@@ -3,8 +3,10 @@ import {
   BriefcaseBusiness,
   Building2,
   CalendarDays,
+  CalendarOff,
   CalendarRange,
   CreditCard,
+  FileCheck2,
   Files,
   FileText,
   Hash,
@@ -13,11 +15,13 @@ import {
   List,
   ListChecks,
   type LucideIcon,
+  MessageSquareText,
   Minus,
   Paperclip,
   Sheet,
   TextQuote,
   UserRound,
+  UserRoundMinus,
 } from 'lucide-react'
 import { useSyncExternalStore } from 'react'
 
@@ -63,11 +67,15 @@ export const isShort = (kind: FormKind) => shortKinds.includes(kind)
 /** Shown while writing only. They hold no value and cannot be required. */
 export const isDecoration = (kind: FormKind) => kind === 'notice' || kind === 'divider'
 export const isNumeric = (kind: string) => kind === 'number' || kind === 'amount'
-const weight = (field: FormField) => (field.kind === 'period' ? 2 : 1)
+const weight = (field: FormField) => (field.kind !== 'period' ? 1 : field.time ? 3 : 2)
 
 const tones = ['lilac', 'mint', 'blue', 'peach', 'rose'] as const
 export function formIcon(form: { name: string; fields: FormField[] }): LucideIcon {
   if (/(^|\s)이체/.test(form.name)) return CreditCard
+  if (/^부재/.test(form.name)) return CalendarOff
+  if (/^사유/.test(form.name)) return MessageSquareText
+  if (/^사직/.test(form.name)) return UserRoundMinus
+  if (/^서약/.test(form.name)) return FileCheck2
   if (form.fields.some((f) => f.kind === 'table')) return Sheet
   if (/출장/.test(form.name)) return BriefcaseBusiness
   if (form.fields.some((f) => f.kind === 'file')) return Files
@@ -78,9 +86,10 @@ export function formTone(index: number) {
 }
 
 /**
- * Lines up consecutive short items, up to three units in a row where a period takes two. A lone last item
- * borrows one from a full row, so four become 2+2. Long items take a row of their own. The editor, the
- * preview and the compose dialog all use this, and phones stack every row with CSS.
+ * Lines up consecutive short items, up to three units in a row where a period takes two, or all three
+ * with times. A lone last item borrows one from a full row, so four become 2+2. Long items take a row
+ * of their own. The editor, the preview and the compose dialog all use this, and phones stack every
+ * row with CSS.
  */
 export function formRows(fields: FormField[], columns: number): FormField[][] {
   const rows: FormField[][] = []
@@ -103,7 +112,12 @@ export function formRows(fields: FormField[], columns: number): FormField[][] {
     rows.push(...lines)
     run = []
   }
-  for (const field of fields) {
+  // A form that opens with a person and their department keeps the two in a row of their own.
+  const [first, second] = fields
+  const opening =
+    first?.kind === 'member' && !first.multiple && second?.kind === 'department' && !second.multiple
+  if (opening) rows.push([first, second])
+  for (const field of opening ? fields.slice(2) : fields) {
     if (isShort(field.kind)) run.push(field)
     else {
       flush()

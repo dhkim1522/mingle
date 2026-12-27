@@ -122,6 +122,10 @@ function validFields(fields: Field[]) {
       if (!isReference(field.kind)) fail(422, 'INVALID_INPUT')
       item.multiple = true
     }
+    if (field.time) {
+      if (field.kind !== 'period') fail(422, 'INVALID_INPUT')
+      item.time = true
+    }
     if (field.kind === 'notice') item.text = clean(field.text ?? '', 500)
     else if (field.text !== undefined) fail(422, 'INVALID_INPUT')
     if (isDecoration(field.kind) && field.required) fail(422, 'INVALID_INPUT')
@@ -196,8 +200,14 @@ async function lock(ctx: Access) {
   await ctx.db.query("SELECT pg_advisory_xact_lock(hashtextextended('approval_forms:'||$1,0))", [ctx.tenant])
 }
 
-// 030-default-forms.sql and 039-transfer-form.sql add the same forms once to companies created earlier.
-const defaults: Schema['ApprovalFormInput'][] = [
+// Only new companies get these. Companies created earlier keep the forms that 030-default-forms.sql and
+// 039-transfer-form.sql gave them, so changing this list needs no migration.
+// The writer and their department open every default form. Both are filled in for them.
+const writer: Field[] = [
+  { id: 'requester', label: '신청자', kind: 'member', required: true },
+  { id: 'team', label: '부서', kind: 'department', required: true },
+]
+const defaults: Pick<Schema['ApprovalFormInput'], 'name' | 'description' | 'fields'>[] = [
   {
     name: '품의서',
     description: '안건과 기대 효과를 정리해 승인받아요.',
@@ -207,32 +217,68 @@ const defaults: Schema['ApprovalFormInput'][] = [
       { id: 'effect', label: '기대 효과', kind: 'longText', required: false },
       { id: 'amount', label: '예상 금액', kind: 'amount', required: false },
     ],
-    approverIds: [],
-    referenceIds: [],
-    active: true,
   },
   {
     name: '지출결의서',
-    description: '업무에 쓴 비용을 정산해요.',
+    description: '비용 정산이나 대금 지급을 요청해요.',
     fields: [
       { id: 'purpose', label: '지출 목적', kind: 'text', required: true },
-      { id: 'spentOn', label: '지출 일자', kind: 'date', required: true },
-      { id: 'total', label: '합계 금액', kind: 'amount', required: true },
+      {
+        id: 'method',
+        label: '지급 방법',
+        kind: 'choice',
+        required: true,
+        options: ['계좌이체', '법인카드', '개인 카드·현금'],
+      },
+      { id: 'spentOn', label: '지출일(지급 희망일)', kind: 'date', required: true },
+      { id: 'total', label: '합계 금액(VAT 포함)', kind: 'amount', required: true },
+      {
+        id: 'proof',
+        label: '증빙 종류',
+        kind: 'choice',
+        required: true,
+        options: ['세금계산서', '계산서', '카드 영수증', '현금영수증', '그 외', '나중에 제출'],
+      },
       {
         id: 'items',
         label: '지출 내역',
         kind: 'table',
         required: false,
+        sum: true,
         columns: [
           { id: 'item', label: '항목', kind: 'text' },
           { id: 'cost', label: '금액', kind: 'amount' },
         ],
       },
-      { id: 'receipt', label: '영수증', kind: 'file', required: false },
+      { id: 'accountInfo', label: '받는 계좌(이체할 때만)', kind: 'divider', required: false },
+      { id: 'payee', label: '받는 곳(예금주)', kind: 'text', required: false },
+      { id: 'bank', label: '은행', kind: 'text', required: false },
+      { id: 'account', label: '계좌번호', kind: 'text', required: false },
+      { id: 'receipt', label: '증빙 파일', kind: 'file', required: false },
     ],
-    approverIds: [],
-    referenceIds: [],
-    active: true,
+  },
+  {
+    name: '구매 요청서',
+    description: '필요한 물품이나 서비스의 구매를 요청해요.',
+    fields: [
+      { id: 'purpose', label: '구매 목적', kind: 'text', required: true },
+      { id: 'due', label: '필요한 날', kind: 'date', required: true },
+      { id: 'amount', label: '예상 금액(VAT 포함)', kind: 'amount', required: true },
+      {
+        id: 'items',
+        label: '구매 품목',
+        kind: 'table',
+        required: true,
+        sum: true,
+        columns: [
+          { id: 'item', label: '품명', kind: 'text' },
+          { id: 'count', label: '수량', kind: 'number' },
+          { id: 'cost', label: '금액', kind: 'amount' },
+        ],
+      },
+      { id: 'vendor', label: '구매처', kind: 'text', required: false },
+      { id: 'quote', label: '견적서', kind: 'file', required: false },
+    ],
   },
   {
     name: '출장 신청서',
@@ -251,43 +297,82 @@ const defaults: Schema['ApprovalFormInput'][] = [
       },
       { id: 'budget', label: '예상 경비', kind: 'amount', required: false },
     ],
-    approverIds: [],
-    referenceIds: [],
-    active: true,
   },
   {
-    name: '이체(지급) 신청서',
-    description: '거래처에 보낼 돈을 요청해요.',
+    name: '부재 일정 신청서',
+    description: '휴가가 아닌 교육·훈련 부재를 알려요.',
     fields: [
-      { id: 'requester', label: '신청자', kind: 'member', required: true },
-      { id: 'team', label: '부서', kind: 'department', required: true },
-      { id: 'payInfo', label: '지급 정보', kind: 'divider', required: false },
-      { id: 'payee', label: '받는 곳', kind: 'text', required: true },
-      { id: 'due', label: '지급 희망일', kind: 'date', required: true },
-      { id: 'amount', label: '금액(VAT 포함)', kind: 'amount', required: true },
-      { id: 'accountInfo', label: '받는 계좌', kind: 'divider', required: false },
-      { id: 'bank', label: '은행', kind: 'text', required: true },
-      { id: 'account', label: '계좌번호', kind: 'text', required: true },
-      { id: 'holder', label: '예금주', kind: 'text', required: true },
-      { id: 'proofInfo', label: '증빙', kind: 'divider', required: false },
+      { id: 'kind', label: '부재 종류', kind: 'choice', required: true, options: ['교육', '훈련', '기타'] },
+      { id: 'period', label: '기간', kind: 'period', required: true, time: true },
+      { id: 'place', label: '장소', kind: 'text', required: false },
+      { id: 'cover', label: '업무 대행자', kind: 'member', required: false },
+    ],
+  },
+  {
+    name: '사유서',
+    description: '지각·결근이나 업무 문제의 경위를 설명해요.',
+    fields: [
+      { id: 'day', label: '발생일', kind: 'date', required: true },
+      { id: 'place', label: '장소', kind: 'text', required: false },
+      { id: 'detail', label: '경위와 사유', kind: 'longText', required: true },
+      { id: 'plan', label: '재발 방지 계획', kind: 'longText', required: false },
+      { id: 'proof', label: '증빙 파일', kind: 'file', required: false },
+    ],
+  },
+  {
+    name: '사직서',
+    description: '퇴직 의사와 예정일을 알려요.',
+    fields: [
+      { id: 'lastDay', label: '퇴직 예정일', kind: 'date', required: true },
+      { id: 'reason', label: '사직 사유', kind: 'longText', required: true },
+      { id: 'handover', label: '인수인계 계획', kind: 'longText', required: false },
+    ],
+  },
+  {
+    name: '서약서',
+    description: '회사가 정한 내용을 지키겠다고 확인해요.',
+    fields: [
       {
-        id: 'proof',
-        label: '증빙 종류',
+        id: 'kind',
+        label: '서약 구분',
         kind: 'choice',
         required: true,
-        options: ['세금계산서', '계산서', '현금영수증', '그 외', '나중에 제출'],
+        options: ['입사', '프로젝트 참여', '퇴사'],
       },
-      { id: 'receipt', label: '증빙 파일', kind: 'file', required: false },
+      { id: 'terms', label: '서약 내용', kind: 'divider', required: false },
+      {
+        id: 'text',
+        label: '서약 내용',
+        kind: 'notice',
+        required: false,
+        text: '업무를 하며 알게 된 회사와 고객의 비공개 정보를 외부에 알리지 않습니다.\n회사 자료와 계정은 업무에만 사용합니다.\n퇴사할 때 회사 자료를 돌려주거나 삭제합니다.',
+      },
+      {
+        id: 'agree',
+        label: '확인',
+        kind: 'multiChoice',
+        required: true,
+        options: ['위 내용을 모두 읽고 지키겠습니다.'],
+      },
     ],
-    approverIds: [],
-    referenceIds: [],
-    active: true,
   },
 ]
 
-// A new company starts with usable forms. Its first administrator is the author.
+// A new company starts with these switched off. The form owner fits them to the company, then
+// switches them on. Its first administrator is the author.
 export async function addDefaultForms(ctx: Access, author?: string) {
-  for (const item of defaults) await insert(ctx, item as Awaited<ReturnType<typeof validInput>>, author)
+  for (const { fields, ...item } of defaults)
+    await insert(
+      ctx,
+      {
+        ...item,
+        fields: [...writer, ...fields],
+        approverIds: [],
+        referenceIds: [],
+        active: false,
+      } as Awaited<ReturnType<typeof validInput>>,
+      author,
+    )
 }
 
 export async function approvalForms(ctx: Access) {
@@ -361,9 +446,12 @@ function isDate(value: unknown) {
 const isAmount = (v: unknown) => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0
 const isNumber = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
 
-function isPeriod(value: unknown) {
+const isTime = (value: string) =>
+  isDate(value.slice(0, 10)) && /^T([01]\d|2[0-3]):[0-5]\d$/.test(value.slice(10))
+function isPeriod(value: unknown, time?: boolean) {
   if (typeof value !== 'string') return false
   const [start, end, ...rest] = value.split('/')
+  if (time) return !rest.length && !!end && isTime(start) && isTime(end) && start < end
   return !rest.length && isDate(start) && isDate(end) && start <= end
 }
 
@@ -389,7 +477,7 @@ function matches(field: Field, value: unknown): boolean {
     case 'date':
       return isDate(value)
     case 'period':
-      return isPeriod(value)
+      return isPeriod(value, field.time)
     case 'choice':
       return typeof value === 'string' && !!field.options?.includes(value)
     case 'multiChoice':
