@@ -236,7 +236,12 @@ const approvalTabs = [
   ['history', '처리 내역'],
   ['reference', '참조·열람'],
 ]
-function approvals(id = 'approvals') {
+// 평소 목록에는 ‘일괄 처리’만 둔다. 누르면 체크박스가 나타나고 고른 뒤 ‘N건 선택’ 옆에서 처리한다.
+const QUEUE_CSS = `.queue>.flex:first-child{margin-right:auto}
+@media(max-width:700px){.queue{display:flex!important;flex-flow:row wrap!important;align-items:center;gap:8px}.queue>.search{order:9;width:100%}.queue .btn{padding-inline:15px}}`
+function approvals(id = 'approvals', picked) {
+  const picking = picked !== undefined
+  const mark = (on, some) => div('tick' + (on || some ? ' on' : ''), on ? i('check', 13) : some ? i('minus', 13) : '')
   const data = {
     approvals: [
       ['휴가 신청 · 연차 1일', '이윤서 · 제품팀', '결재 대기', 'lilac', 'document'],
@@ -256,30 +261,59 @@ function approvals(id = 'approvals') {
     reference: [['분기별 운영 보고서', '이윤서 · 열람 전용', '참조', 'blue']],
   }
   const rows = data[id]
-    .map(([t, d, status, c, to], j) =>
-      shortcut(
-        'file-text',
-        t,
-        d,
-        to,
-        c,
-        flex(div('pc', small('12월 ' + (14 - j) + '일')), tag(status, c)),
-      ),
-    )
+    .map(([t, d, status, c, to], j) => {
+      const end = flex(div('pc', small('12월 ' + (14 - j) + '일')), tag(status, c))
+      if (!picking) return shortcut('file-text', t, d, to, c, end)
+      const pick = go(picked ? 'approvals-picking' : 'approvals-picked', mark(j < picked))
+      return line(flex(pick, box('file-text', c), copy(t, d)), end, to)
+    })
     .join('')
   return desk(
     'approvals',
     header('결재', flex(btn('위임 관리', 'delegation', 'user-round-check'), main('새 기안', 'compose-pick', 'plus'))) +
       tabs(approvalTabs, id) +
       card(
-        row(
-          flex(b(pages[id].name), tag(data[id].length + '건')),
+        div(
+          'row queue',
+          picking
+            ? flex(
+                go(picked ? 'approvals-picking' : 'approvals-picked', mark(picked === data[id].length, picked)),
+                b(picked ? picked + '건 선택' : '전체 선택'),
+              )
+            : flex(b(pages[id].name), tag(data[id].length + '건')),
+          picked ? flex(btn('반려', 'approvals-reject'), main('승인', 'approvals-confirm')) : '',
+          picked ? '<span class="pc" style="flex:1"></span>' : '',
           search('제목 또는 기안자 검색'),
+          id === 'approvals' ? btn(picking ? '취소' : '일괄 처리', picking ? 'approvals' : 'approvals-picking') : '',
         ),
         div('', rows),
-      ),
+      ) +
+      `<style>${QUEUE_CSS}</style>`,
   )
 }
+const togetherRow = (title, detail, end = ic('minus')) => between(copy(title, detail), end)
+const together = (name, rows, body, actions) =>
+  modal(approvals('approvals', 2), 'approvals-picked', name, stack(div('panel stack', rows), body), actions)
+const togetherRows = (verb) =>
+  togetherRow('휴가 신청 · 연차 1일', '이윤서 · 12월 22일 · 정다은님 대신 ' + verb) +
+  togetherRow('디자인 자료 구입 요청', '박솔 · 86,000원')
+const approvalsConfirm = () =>
+  together('2건을 승인할까요?', togetherRows('승인'), '', footer('approvals-picked', '승인', 'approvals-refused'))
+const approvalsReject = () =>
+  together(
+    '2건을 반려할까요?',
+    togetherRows('반려'),
+    inp('반려 사유', '1월 예산이 확정된 뒤 다시 올려 주세요.', 'area'),
+    footer('approvals-picked', '반려', 'history', '취소', true),
+  )
+const approvalsRefused = () =>
+  together(
+    '1건을 승인하지 못했어요',
+    togetherRow('디자인 자료 구입 요청', '박솔 · 86,000원', '') +
+      '<small style="color:#b7304c">기안자가 문서를 회수했어요.</small>',
+    '',
+    div('actions single-action', main('확인', 'approvals')),
+  )
 const delegationList = () =>
   modal(
     approvals(),
@@ -753,6 +787,11 @@ function people(id) {
   if (['ops-settings', 'settings', 'settings-work', 'alerts', 'password', 'account'].includes(id))
     return preferences(id)
   if (approvalTabs.some(([k]) => k === id)) return approvals(id)
+  if (id === 'approvals-picking') return approvals('approvals', 0)
+  if (id === 'approvals-picked') return approvals('approvals', 2)
+  if (id === 'approvals-confirm') return approvalsConfirm()
+  if (id === 'approvals-reject') return approvalsReject()
+  if (id === 'approvals-refused') return approvalsRefused()
   if (id === 'delegation') return delegationList()
   if (id === 'today' || id.startsWith('today-')) return today(id)
   if (['attendance', 'on-duty', 'attendance-done', 'leave', 'attendance-blocked', 'attendance-waiting'].includes(id)) return attendance(id)
@@ -843,10 +882,10 @@ function people(id) {
             facts([
               ['휴게 시간 제외', '8시간'],
               ['예상 차감', '8시간'],
-              ['승인 후 잔여량', '112시간'],
+              ['승인 후 남은 휴가', '112시간'],
             ]),
           ),
-          note('최종 승인 후에 잔여량이 변경돼요.', 'mint'),
+          note('최종 승인 후에 남은 휴가가 바뀌어요.', 'mint'),
         ),
         footer('leave', '초안 만들기', 'sent'),
       )

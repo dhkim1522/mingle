@@ -1304,7 +1304,7 @@ async function review(owner, large) {
   const breakCapture = () =>
     page.evaluate(() => {
       const serialize = XMLSerializer.prototype.serializeToString
-      XMLSerializer.prototype.serializeToString = function () {
+      XMLSerializer.prototype.serializeToString = () => {
         XMLSerializer.prototype.serializeToString = serialize
         throw new Error('capture test')
       }
@@ -2561,6 +2561,88 @@ async function review(owner, large) {
         await page.keyboard.press('Escape')
         await expect(dialog).toHaveCount(0)
         await page.unroute(grants)
+        // Enough documents to scroll. They are shown to the screen only.
+        const queue = origin + '/v1/approvals?*box=inbox*'
+        await page.route(queue, async (route) => {
+          const headers = route.request().headers()
+          const people = await (await route.fetch({ url: origin + '/v1/members', headers })).json()
+          const items = Array.from({ length: 14 }, (_, n) => ({
+            id: 'shown-' + n,
+            version: 1,
+            etag: '"1"',
+            kind: 'general',
+            title: n
+              ? `디자인 자료 구입 요청 ${n}`
+              : '연말 워크숍 진행 요청과 외부 장소 대관 비용 사전 승인 요청',
+            body: '',
+            amountKrw: 86000 + n,
+            state: 'pending',
+            authorId: 'shown-author',
+            referenceIds: [],
+            steps: people.items.map(({ id }, i) => ({
+              id: `shown-${n}-${i}`,
+              order: 1,
+              mode: 'parallel',
+              approverId: id,
+              state: 'active',
+            })),
+          }))
+          await route.fulfill({ json: { items, nextCursor: null } })
+        })
+        await page.reload()
+        await click('결재')
+        await expect(page.locator('.biz-list > button')).toHaveCount(14)
+        await inspect('approvals-waiting')
+        const head = page.locator('.biz-search')
+        const field = page.getByRole('searchbox', { name: '제목 또는 기안자 검색' })
+        const places = async () => {
+          const [a, b] = [
+            await field.boundingBox(),
+            await page.locator('.biz-list > *').first().boundingBox(),
+          ]
+          return [a.x, a.y, a.width, b.y].map(Math.round)
+        }
+        const still = {}
+        for (const w of [390, 1440]) {
+          await width(w)
+          still[w] = await places()
+        }
+        await click('일괄 처리')
+        await inspect('approvals-picking')
+        const slips = await page.locator('.biz-tick').evaluateAll((all) =>
+          all.map((row) => {
+            const middle = (el) => (el.getBoundingClientRect().top + el.getBoundingClientRect().bottom) / 2
+            return Math.abs(middle(row.querySelector('input')) - middle(row.querySelector('button > *')))
+          }),
+        )
+        assert.ok(Math.max(...slips) <= 1, `체크박스와 문서 아이콘의 높이가 다릅니다 ${slips}`)
+        for (const name of [/^연말 워크숍/, /요청 1 선택$/])
+          await page.getByRole('checkbox', { name }).check()
+        await expect(page.getByRole('heading', { name: '2건 선택' })).toBeVisible()
+        await inspect('approvals-picked')
+        for (const w of [390, 1440]) {
+          await width(w)
+          // Neither the search nor the list moves when the answers appear. A long title may still wrap.
+          assert.ok(
+            (await places()).every((value, i) => Math.abs(value - still[w][i]) <= 1),
+            `일괄 처리 버튼이 나타나며 화면이 움직입니다 ${w} ${still[w]} → ${await places()}`,
+          )
+          await page.locator('.biz-tick').last().scrollIntoViewIfNeeded()
+          await expect(btn('승인', head)).toBeInViewport({ ratio: 0.99 })
+          await page.locator('.biz-tick').first().scrollIntoViewIfNeeded()
+        }
+        await click('승인', head)
+        await expect(dialog).toHaveAccessibleName('2건을 승인할까요?')
+        await inspect('approvals-confirm')
+        await page.keyboard.press('Escape')
+        await expect(dialog).toHaveCount(0)
+        await click('반려', head)
+        await click('반려', dialog)
+        await expect(dialog.getByText('반려 사유를 입력해 주세요.')).toBeVisible()
+        await inspect('approvals-reject')
+        await page.keyboard.press('Escape')
+        await expect(dialog).toHaveCount(0)
+        await page.unroute(queue)
         await page.reload()
       }
       await item('attendance', '근태')

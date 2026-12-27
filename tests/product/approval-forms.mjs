@@ -104,6 +104,7 @@ const resignForm = {
   ],
 }
 const agreement = '위 내용을 모두 읽고 지키겠습니다.'
+// Not a default form any more. A company that already has it keeps using it.
 const pledgeForm = {
   ...base,
   name: '서약서',
@@ -118,7 +119,7 @@ const pledgeForm = {
     item('agree', '확인', 'multiChoice', true, { options: [agreement] }),
   ],
 }
-export const addedForms = [expenseForm, purchaseForm, absenceForm, reasonForm, resignForm, pledgeForm]
+export const addedForms = [expenseForm, purchaseForm, absenceForm, reasonForm, resignForm]
 const match = (item) => ({ 'If-Match': item.etag })
 const seq = (member) => ({ mode: 'sequential', approverIds: [member] })
 const act = (client, doc, action, body, status = 200) =>

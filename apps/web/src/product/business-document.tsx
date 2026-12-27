@@ -8,6 +8,7 @@ import {
   type Approval,
   type BusinessProps,
   type Delegation,
+  decisionProblem,
   fieldHint,
   kindLabels,
   leaveDuration,
@@ -381,9 +382,7 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
             {leave.period.workMode && ' · ' + workLabels[leave.period.workMode]}
           </strong>
           <p>{period(leave.period.startsAt, leave.period.endsAt, zone)}</p>
-          <small>
-            {leave.minutesToDebit ? `차감 기준 ${minutes(leave.minutesToDebit)}` : '잔액 차감 없음'}
-          </small>
+          <small>{leave.minutesToDebit ? `차감 기준 ${minutes(leave.minutesToDebit)}` : '차감 없음'}</small>
           {leave.reason && <p className="biz-text">사유 · {leave.reason}</p>}
           {leave.cancelledAt && <Notice>취소된 휴가예요. 부재 일정과 차감 내역을 되돌렸어요.</Notice>}
         </div>
@@ -785,6 +784,34 @@ const verdicts = {
   rejected: '반려',
   cancelled: '취소',
 }
+/** Whether this person may answer a step now, and the grant they would use to answer for someone else. */
+export function actorOf(
+  item: Approval,
+  step: Schema['Step'],
+  me: string,
+  delegations: Delegation[],
+  now: number,
+): { grant?: Delegation } | undefined {
+  if (item.state !== 'pending' || item.authorId === me || item.referenceIds.includes(me)) return
+  if (step.state !== 'active') return
+  const stage = item.steps.filter((s) => s.order === step.order)
+  if (stage.some((s) => s.actualActorId === me)) return
+  if (step.approverId === me) return {}
+  if (stage.some((s) => s.approverId === me)) return
+  const grant = delegations.find(
+    (d) =>
+      d.grantorId === step.approverId &&
+      d.delegateId === me &&
+      (d.scope === item.kind || d.scope === 'all') &&
+      grantState(d, now) === '위임 중',
+  )
+  return grant && { grant }
+}
+export const approval = (stepId: string, grant?: Delegation): Schema['Decision'] => ({
+  stepId,
+  ...(grant ? { delegationId: grant.id } : {}),
+  decision: 'approve',
+})
 type ActionChoice = { type: 'approve' | 'reject'; stepId: string; grant?: Delegation } | { type: 'withdraw' }
 function DecisionPanel({
   item,
@@ -809,20 +836,7 @@ function DecisionPanel({
     fields.clear()
     pick(next)
   }
-  function currentActor(step: Schema['Step']) {
-    if (!pending || author || reference || step.state !== 'active') return
-    if (item.steps.some((s) => s.order === step.order && s.actualActorId === me)) return
-    if (step.approverId === me) return { own: true }
-    if (item.steps.some((s) => s.order === step.order && s.approverId === me)) return
-    const grant = delegations.find(
-      (d) =>
-        d.grantorId === step.approverId &&
-        d.delegateId === me &&
-        (d.scope === item.kind || d.scope === 'all') &&
-        grantState(d, now) === '위임 중',
-    )
-    if (grant) return { grant }
-  }
+  const currentActor = (step: Schema['Step']) => actorOf(item, step, me, delegations, now)
   const actionable = item.steps.some((step) => currentActor(step))
   const confirmation =
     choice &&
@@ -841,16 +855,14 @@ function DecisionPanel({
       try {
         if (choice.type === 'withdraw') saved(await send<Approval>(`${path}/withdraw`, undefined, item.etag))
         else {
-          const base = { stepId: choice.stepId, ...(choice.grant ? { delegationId: choice.grant.id } : {}) }
+          const yes = approval(choice.stepId, choice.grant)
           const body: Schema['Decision'] =
-            choice.type === 'approve'
-              ? { ...base, decision: 'approve' }
-              : { ...base, decision: 'reject', reason }
+            choice.type === 'approve' ? yes : { ...yes, decision: 'reject', reason }
           saved(await send<Approval>(`${path}/decisions`, body, item.etag))
         }
         choose(undefined)
       } catch (e) {
-        action.setError(problem(e))
+        action.setError(choice.type === 'withdraw' ? problem(e) : decisionProblem(e))
         if (e instanceof ApiError && [403, 404, 409, 412].includes(e.status)) {
           choose(undefined)
           reload()

@@ -328,34 +328,6 @@ const defaults: Pick<Schema['ApprovalFormInput'], 'name' | 'description' | 'fiel
       { id: 'handover', label: '인수인계 계획', kind: 'longText', required: false },
     ],
   },
-  {
-    name: '서약서',
-    description: '회사가 정한 내용을 지키겠다고 확인해요.',
-    fields: [
-      {
-        id: 'kind',
-        label: '서약 구분',
-        kind: 'choice',
-        required: true,
-        options: ['입사', '프로젝트 참여', '퇴사'],
-      },
-      { id: 'terms', label: '서약 내용', kind: 'divider', required: false },
-      {
-        id: 'text',
-        label: '서약 내용',
-        kind: 'notice',
-        required: false,
-        text: '업무를 하며 알게 된 회사와 고객의 비공개 정보를 외부에 알리지 않습니다.\n회사 자료와 계정은 업무에만 사용합니다.\n퇴사할 때 회사 자료를 돌려주거나 삭제합니다.',
-      },
-      {
-        id: 'agree',
-        label: '확인',
-        kind: 'multiChoice',
-        required: true,
-        options: ['위 내용을 모두 읽고 지키겠습니다.'],
-      },
-    ],
-  },
 ]
 
 // A new company starts with these switched off. The form owner fits them to the company, then

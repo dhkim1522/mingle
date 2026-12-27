@@ -105,8 +105,8 @@ async function balance(page, origin, keys) {
   const dialog = page.getByRole('dialog')
   const hours = dialog.getByLabel('정정할 시간 시간', { exact: true })
   const adjust = async (name) => {
-    await button(page, '잔액 정정').click()
-    await expect(dialog.getByText('지금 잔액', { exact: true })).toBeVisible()
+    await button(page, '남은 휴가 정정').click()
+    await expect(dialog.getByText('지금 남은 휴가', { exact: true })).toBeVisible()
     await button(dialog, name).click()
     await expect(dialog.getByText('정정할 시간을 입력해 주세요.')).toBeVisible()
     await expect(dialog.getByText('처리 사유를 입력해 주세요.')).toBeVisible()
