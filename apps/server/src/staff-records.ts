@@ -77,8 +77,12 @@ async function saveRecord(
   const endedOn = value.endedOn === undefined ? (existing?.endedOn ?? null) : value.endedOn
   if (endedOn && endedOn < joinedOn) fail(422, 'INVALID_DATES')
   const effectiveFrom = 'effectiveFrom' in value ? value.effectiveFrom : joinedOn
-  // A change takes effect as soon as it is saved. Only a first record may start later, on the joining day.
-  if (existing && effectiveFrom > (await today(ctx))) fail(422, 'FUTURE_EFFECTIVE_DATE')
+  // A change takes effect as soon as it is saved. Only someone who has not joined yet has a later date: the joining day.
+  if (existing) {
+    const now = await today(ctx)
+    const joining = existing.joinedOn > now && effectiveFrom === joinedOn
+    if (effectiveFrom > now && !joining) fail(422, 'FUTURE_EFFECTIVE_DATE')
+  }
   if (effectiveFrom < joinedOn || (endedOn && effectiveFrom > endedOn)) fail(422, 'INVALID_EFFECTIVE_DATE')
   // Two registrations at once would otherwise be given the same number.
   if (!existing || value.employeeNumber)

@@ -115,8 +115,8 @@ export async function adminUpdates(browser, origin, keys) {
       await button(page, /^팀원 구성원 2명/).click()
       const person = (name) => dialog.locator('.ma-members > div').filter({ hasText: name })
       await expect(person('관리자 second')).toBeVisible()
-      await expect(button(person('관리자 second'), '계정 관리')).toHaveCount(0)
-      await expect(button(person('신규 구성원'), '계정 관리')).toBeVisible()
+      await expect(button(person('관리자 second'), '구성원 관리')).toHaveCount(0)
+      await expect(button(person('신규 구성원'), '구성원 관리')).toBeVisible()
     } finally {
       await context.close()
     }

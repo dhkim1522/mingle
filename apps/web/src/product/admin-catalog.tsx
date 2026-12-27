@@ -164,7 +164,7 @@ export function CatalogView({
                           onMember(m)
                         }}
                       >
-                        계정 관리
+                        구성원 관리
                       </Button>
                     )}
                   </div>

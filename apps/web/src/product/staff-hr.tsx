@@ -99,6 +99,8 @@ function Editor({
   const fields = useFieldErrors<RecordField>('staff-record')
   const today = todayIn(session.timeZone)
   const record = person.record
+  // Before the joining day nothing else is possible than changing what starts on that day.
+  const joining = !!record && record.joinedOn > today
   const [outdated, setOutdated] = useState(false)
   // The HR history keeps both people's changes, each with only what that person changed.
   const conflict = useEditConflict<EditedRecord>(record, {
@@ -262,11 +264,12 @@ function Editor({
             <DateField
               name="effectiveFrom"
               label="발령 적용일"
+              value={joining ? shown?.joinedOn : undefined}
               field={fields.field('effectiveFrom', {
                 with: ['joinedOn', 'endedOn'],
                 late: (from, other) =>
                   // Read again each time: the form may stay open past midnight.
-                  (from > todayIn(session.timeZone) && notYet) ||
+                  (from > todayIn(session.timeZone) && !(joining && from === other('joinedOn')) && notYet) ||
                   ((from < other('joinedOn') || (!!other('endedOn') && from > other('endedOn'))) &&
                     effectiveRange),
               })}
