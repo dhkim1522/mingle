@@ -34,6 +34,7 @@ import { PeopleMenu } from './people-picker'
 import { usePreferences } from './preferences'
 import { TaskBoard } from './workspace-board'
 import {
+  dayInMonth,
   type Directory,
   type Item,
   memberLabel,
@@ -472,13 +473,13 @@ function TeamPanel({
         ) : (
           <div className="msw-scroll msw-calendar">
             <div className="msw-month">
-              <IconButton label="이전 달" onClick={() => move(monthAt(first, -1))}>
+              <IconButton label="이전 달" onClick={() => move(dayInMonth(first, -1, today))}>
                 <ChevronLeft size={18} />
               </IconButton>
               <h2>
                 {first.slice(0, 4)}년 {Number(first.slice(5, 7))}월
               </h2>
-              <IconButton label="다음 달" onClick={() => move(monthAt(first, 1))}>
+              <IconButton label="다음 달" onClick={() => move(dayInMonth(first, 1, today))}>
                 <ChevronRight size={18} />
               </IconButton>
               <Button variant="secondary" size="sm" onClick={() => move(today)}>

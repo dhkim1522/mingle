@@ -97,6 +97,13 @@ export async function board(browser, origin, keys) {
     await expect(month).toHaveText(selected)
     await side.getByRole('button', { name: /제품팀/ }).click()
     await expect(month).toHaveText(selected)
+    // Another month opens on its first day; coming back to this one selects today, not the first.
+    const picked = page.locator('.msw-pick-day[aria-pressed=true]')
+    await expect(picked.locator('.msw-date')).toHaveText('1')
+    await button(page, '이전 달').click()
+    await expect(picked).toHaveAttribute('aria-current', 'date')
+    await button(page, '다음 달').click()
+    await expect(month).toHaveText(selected)
     await button(page, '보드').click()
     await button(side, '새 프로젝트').click()
     await dialog.getByLabel('프로젝트 이름').fill(project)

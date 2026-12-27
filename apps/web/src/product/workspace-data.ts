@@ -229,6 +229,11 @@ export function monthAt(date: string, offset: number) {
   first.setUTCMonth(first.getUTCMonth() + offset)
   return first.toISOString().slice(0, 10)
 }
+/** The day to select on moving `offset` months: today in its own month, otherwise the first. */
+export function dayInMonth(date: string, offset: number, today: string) {
+  const first = monthAt(date, offset)
+  return first === monthAt(today, 0) ? today : first
+}
 export function monthGrid(first: string) {
   const weekday = new Date(`${first}T00:00:00Z`).getUTCDay()
   const from = dayAt(first, -weekday)

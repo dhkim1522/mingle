@@ -50,6 +50,7 @@ import { PeopleField } from './people-picker'
 import {
   type Directory,
   dayAt,
+  dayInMonth,
   instant,
   memberLabel,
   monthAt,
@@ -371,13 +372,13 @@ export function CompanyCalendar({
           </aside>
           <div className="msw-scroll msw-calendar">
             <div className="msw-month">
-              <IconButton label="이전 달" onClick={() => select(monthAt(first, -1))}>
+              <IconButton label="이전 달" onClick={() => select(dayInMonth(first, -1, today))}>
                 <ChevronLeft size={18} />
               </IconButton>
               <h2>
                 {first.slice(0, 4)}년 {Number(first.slice(5, 7))}월
               </h2>
-              <IconButton label="다음 달" onClick={() => select(monthAt(first, 1))}>
+              <IconButton label="다음 달" onClick={() => select(dayInMonth(first, 1, today))}>
                 <ChevronRight size={18} />
               </IconButton>
               <Button variant="secondary" size="sm" onClick={() => select(today)}>

@@ -383,6 +383,12 @@ async function liveOrganization(browser, origin, keys) {
     await expect(dialog).toHaveCount(0)
     await expect(event).toHaveCount(0)
     await expect(box).toHaveCount(0)
+    // Another month opens on its first day; coming back to this one selects today, not the first.
+    await page.getByRole('button', { name: '다음 달', exact: true }).click()
+    const picked = page.locator('.msw-pick-day[aria-pressed=true]')
+    await expect(picked.locator('.msw-date')).toHaveText('1')
+    await page.getByRole('button', { name: '이전 달', exact: true }).click()
+    await expect(picked).toHaveAttribute('aria-current', 'date')
   } finally {
     await page.close()
     if (moved) await restore(moved)
