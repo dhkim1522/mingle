@@ -105,7 +105,12 @@ export async function submit(ctx: Access) {
   return ok(await notifyApproval(ctx, doc.id))
 }
 
-async function transition(ctx: Access, id: string, state: Schema['ApprovalState']) {
+export async function transition(
+  ctx: Access,
+  id: string,
+  state: Schema['ApprovalState'],
+  closedReason?: Approval['closedReason'],
+) {
   if (state !== 'pending') {
     await ctx.db.query(
       `UPDATE approval_steps SET state='cancelled' WHERE tenant_id=$1 AND approval_id=$2 AND state IN ('waiting','active')`,
@@ -113,8 +118,9 @@ async function transition(ctx: Access, id: string, state: Schema['ApprovalState'
     )
   }
   await ctx.db.query(
-    `UPDATE approvals SET state=$3,version=version+1,updated_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2`,
-    [ctx.tenant, id, state],
+    `UPDATE approvals SET state=$3,closed_reason=$4,version=version+1,updated_at=clock_timestamp()
+      WHERE tenant_id=$1 AND id=$2`,
+    [ctx.tenant, id, state, closedReason],
   )
   return notifyApproval(ctx, id)
 }
@@ -157,7 +163,12 @@ export async function decide(ctx: Access) {
       [ctx.tenant, doc.id, step.order + 1],
     )
     if (!next.rowCount) {
-      if (doc.leave) await finalizeLeave(ctx, doc.leave)
+      const moved = doc.leave && (await finalizeLeave(ctx, doc.leave))
+      if (moved) {
+        // Whoever approved the earlier dates may not be in this route.
+        const told = [doc.authorId, ...doc.referenceIds, ...doc.steps.map((s) => s.approverId)]
+        await notifyApproval(ctx, moved, told)
+      }
       state = 'approved'
     }
   }
@@ -193,7 +204,7 @@ export async function suspended(ctx: Access, memberId: string) {
     [ctx.tenant, memberId],
   )
   for (const { id } of rows) {
-    await transition(ctx, id, 'systemClosed')
+    await transition(ctx, id, 'systemClosed', 'approverSuspended')
     await ctx.db.query(
       `INSERT INTO audit(tenant_id,actor_type,actor_id,action,target_type,target_id,reason,result,request_id)
        VALUES($1,'system','system','systemClosed','approvals',$2,'approverSuspended','allowed',$3)`,

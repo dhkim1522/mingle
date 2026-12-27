@@ -253,7 +253,11 @@ export function summary(row: Row, zone: string): [string, ...(string | undefined
     case 'approvals':
       return [
         row.value.title,
-        (row.value.leave?.cancelledAt ? '휴가 취소' : phase[row.value.state]) +
+        (row.value.leave?.cancelledAt
+          ? row.value.leave.moved
+            ? '날짜 변경'
+            : '휴가 취소'
+          : phase[row.value.state]) +
           ' · 기안자 ' +
           name(row.value.authorId),
       ]
@@ -284,7 +288,7 @@ export function summary(row: Row, zone: string): [string, ...(string | undefined
     case 'leaves':
       return [
         name(row.value.memberId) + ' · ' + (row.value.leaveTypeName ?? '이전 정책 휴가'),
-        (row.value.cancelledAt ? '휴가 취소' : phase[row.value.state]) +
+        (row.value.cancelledAt ? (row.value.moved ? '날짜 변경' : '휴가 취소') : phase[row.value.state]) +
           ' · ' +
           when(row.value.period.startsAt) +
           ' ~ ' +

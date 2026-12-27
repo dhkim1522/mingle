@@ -32,5 +32,6 @@
   "038": ["038-work-history.sql"],
   "039": ["039-transfer-form.sql"],
   "040": ["040-member-photos.sql"],
-  "041": ["041-attachment-size.sql"]
+  "041": ["041-attachment-size.sql"],
+  "042": ["042-leave-change.sql"]
 }

@@ -403,7 +403,9 @@ function today(id) {
   return desk('today', div('stack home', header('홈', '', '12월 15일 화요일') + punch + div('wide', todo + events))) + `<style>${TODAY_CSS}</style>`
 }
 function attendance(id = 'attendance') {
-  const leave = id === 'leave',
+  const changing = id === 'leave-changing',
+    booked = changing || id === 'leave-booked',
+    leave = booked || id === 'leave',
     on = id === 'on-duty',
     blocked = id === 'attendance-blocked',
     waiting = id === 'attendance-waiting',
@@ -472,11 +474,24 @@ function attendance(id = 'attendance') {
   const balance = card(
     title('calendar-check', '휴가 잔여량', 'mint'),
     two(
-      div('balance lilac', b('연차') + '<h2>15일</h2>' + div('', '부여 15일 · 사용 0일')),
+      div('balance lilac', b('연차') + (booked ? '<h2>14일</h2>' + div('', '부여 15일 · 사용 1일') : '<h2>15일</h2>' + div('', '부여 15일 · 사용 0일'))),
       div('balance mint', b('보상 휴가') + '<h2>4시간</h2>' + div('', '부여 4시간 · 사용 0일')),
     ),
     small('2026년 1월 1일 ~ 12월 31일 · 1일 8시간 기준'),
   )
+  const leaveRow = (name, when, state, tone, extra) =>
+    card(
+      row(flex(box('calendar-days'), copy(name, when)), tag(state, tone)),
+      extra,
+    )
+  const leaves = id === 'leave-booked'
+    ? leaveRow('연차 · 1일', '12월 29일 09:00 ~ 18:00 · 차감 기준 1일', '승인 완료', 'mint', flex(btn('날짜 변경', 'leave-change'), btn('휴가 취소', null)))
+    : changing
+    ? stack(
+        leaveRow('연차 · 1일', '12월 30일 · 기존 휴가 12월 29일', '결재 중', 'lilac', ''),
+        leaveRow('연차 · 1일', '12월 29일 09:00 ~ 18:00 · 차감 기준 1일', '변경 요청 중', 'lilac', flex(btn('휴가 취소', null))),
+      )
+    : div('center', box('calendar-days') + b('신청한 휴가가 없어요'))
   const leavePanel = stack(
     balance,
     card(
@@ -491,7 +506,7 @@ function attendance(id = 'attendance') {
           'leave',
         ),
       ),
-      div('center', box('calendar-days') + b('신청한 휴가가 없어요')),
+      leaves,
     ),
   )
   return desk(
@@ -527,6 +542,21 @@ const leaveKind = (name, left, open) =>
         : '',
     ),
   )
+function leaveChange() {
+  return modal(
+    attendance('leave-booked'),
+    'leave',
+    '휴가 날짜 변경',
+    stack(
+      div('panel', facts([['기존 휴가', '12월 29일 · 연차 1일']])),
+      two(date('시작일', '2026. 12. 30.'), date('마지막 날', '2026. 12. 30.')),
+      inp('변경 사유', '고객 회의 일정 변경'),
+      sel(counted('결재자', 1), '이윤서'),
+      small('승인 전까지 기존 휴가가 유지돼요.'),
+    ),
+    footer('leave', '변경 요청', 'leave-changing'),
+  )
+}
 function leaveRequest(id) {
   const half = id === 'request-half'
   const evidence = id === 'request-evidence'
@@ -858,7 +888,7 @@ function people(id) {
   if (id === 'approvals-refused') return approvalsRefused()
   if (id === 'delegation') return delegationList()
   if (id === 'today' || id.startsWith('today-')) return today(id)
-  if (['attendance', 'on-duty', 'attendance-done', 'leave', 'attendance-blocked', 'attendance-waiting'].includes(id)) return attendance(id)
+  if (['attendance', 'on-duty', 'attendance-done', 'leave', 'leave-changing', 'attendance-blocked', 'attendance-waiting'].includes(id)) return attendance(id)
   if (['hr', 'contracts', 'ledger', 'correction', 'correction-blocked'].includes(id)) return hr(id)
   if (id === 'hr-empty') return hr('hr', true)
   if (id === 'contracts-empty') return hr('contracts', true)
@@ -931,6 +961,8 @@ function people(id) {
         ),
         footer('delegation', '등록'),
       )
+    case 'leave-change':
+      return leaveChange()
     case 'request':
     case 'request-types':
     case 'request-half':

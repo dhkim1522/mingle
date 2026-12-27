@@ -8,11 +8,12 @@ import { useFieldErrors } from './field-errors'
 type Props = BusinessProps & {
   leave: Schema['ScheduledLeave']
   managed?: { id: string; name: string }
-  change?: boolean
+  /** A request to move this leave is waiting, and ends with it. */
+  changing?: boolean
   close: () => void
   done: () => void
 }
-export function LeaveCancellation({ client, session, leave, managed, change, close, done }: Props) {
+export function LeaveCancellation({ client, session, leave, managed, changing, close, done }: Props) {
   const guard = useDiscardGuard()
   const action = useAction()
   const send = useWrite(client)
@@ -42,7 +43,7 @@ export function LeaveCancellation({ client, session, leave, managed, change, clo
   return (
     <Modal
       open
-      title={change ? '기존 휴가를 취소하고 다시 신청할까요?' : '승인된 휴가를 취소할까요?'}
+      title="승인된 휴가를 취소할까요?"
       onOpenChange={(open) => {
         if (!open) back()
       }}
@@ -60,8 +61,7 @@ export function LeaveCancellation({ client, session, leave, managed, change, clo
           {leave.minutesToDebit
             ? '부재 일정이 삭제되고 ' + leaveDebit(leave) + '을 원래 사용 기간에 돌려줘요.'
             : '부재 일정이 삭제돼요. 남은 휴가는 그대로예요.'}
-          {change &&
-            ' 새 신청서를 제출하지 않아도 기존 휴가는 취소돼요. 변경한 일정은 다시 승인을 받아야 해요.'}
+          {changing && ' 결재 중인 날짜 변경 요청도 함께 종료돼요.'}
         </Notice>
         <label htmlFor="biz-cancel-reason">
           취소 사유
@@ -80,7 +80,7 @@ export function LeaveCancellation({ client, session, leave, managed, change, clo
             돌아가기
           </Button>
           <Button type="submit" variant="danger" loading={action.busy}>
-            {change ? '휴가 취소' : '휴가 취소 확정'}
+            휴가 취소 확정
           </Button>
         </div>
       </form>
