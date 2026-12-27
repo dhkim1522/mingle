@@ -94,6 +94,9 @@ function fields(row: Row, zone: string): Field[] {
       return []
   }
 }
+const saveCodes = {
+  FUTURE_EFFECTIVE_DATE: ['effectiveFrom', '오늘까지의 날짜를 선택해 주세요.'],
+} as const
 const order = endAfter('startsAt', '종료 시간은 시작 시간보다 늦게 선택해 주세요.')
 // 을 after a final consonant, 를 otherwise.
 function object(word: string) {
@@ -161,7 +164,7 @@ export function OwnerEditor({ client, scope, zone, row, target, title, expired, 
         saved()
       } catch (e) {
         if (e instanceof ApiError && e.code === 'SCOPE_EXPIRED') expired()
-        else throw e
+        else if (!form.fromApi(e, saveCodes)) throw e
       }
     })
   }

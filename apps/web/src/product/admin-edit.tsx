@@ -46,7 +46,7 @@ export const editTitles: Record<AdminEdit['kind'], string> = {
   issue: '새 계정 발급',
   bulk: '일괄 발급',
   member: '소속·역할 관리',
-  access: '계정 관리',
+  access: '구성원 관리',
   catalog: '목록 변경',
   'create-group': '새 그룹',
   group: '그룹 편집',
@@ -71,6 +71,7 @@ type EditorProps = {
   error: string
   refresh: () => void
   cancel: () => void
+  onEdit: (edit: AdminEdit) => void
 }
 // Server rejections that blame one field of the account form.
 const accountCodes = {
@@ -955,7 +956,12 @@ export function Editor(props: EditorProps) {
     )
   if (edit.kind === 'delete-group') return <GroupDelete {...props} group={edit.group} />
   if (edit.kind === 'bulk') return <BulkAccounts {...props} domain={activeDomain(props.overview)} />
-  if (edit.kind === 'access') return <AccountChange {...props} member={edit.member} />
+  if (edit.kind === 'access') {
+    const { member } = edit
+    return (
+      <AccountChange {...props} member={member} editRoles={() => props.onEdit({ kind: 'member', member })} />
+    )
+  }
   if (edit.kind === 'member' || edit.kind === 'issue') return <MemberEditor {...props} submit={submit} />
   if (edit.kind === 'team' || edit.kind === 'create-team') {
     const team = edit.kind === 'team' ? edit.team : undefined

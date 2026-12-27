@@ -4,6 +4,7 @@ import {
   ChevronRight,
   ImageIcon,
   KeyRound,
+  Network,
   PauseCircle,
   ShieldCheck,
   UserMinus,
@@ -244,6 +245,7 @@ type ChangeProps = {
   me: string
   owner: boolean
   save: (job: () => Promise<unknown>, message: string) => void
+  editRoles: () => void
   busy: boolean
   error: string
   onAccessChange: () => void
@@ -298,6 +300,7 @@ export function AccountChange({
   busy,
   me,
   onAccessChange,
+  editRoles,
 }: ChangeProps) {
   const [action, setAction] = useState<Action>()
   const [handoverId, handTo] = useState('')
@@ -309,6 +312,15 @@ export function AccountChange({
   }
   const reissue = member.emailDelivery ? '비밀번호 설정 링크 재발송' : labels.reissue
   const active = member.status === 'active'
+  const self = member.id === me
+  const roles =
+    member.teamIds
+      .map((id) => {
+        const name = teams.find((t) => t.id === id)?.name
+        return name && name + (member.roles.leadTeamIds.includes(id) ? ' 조직장' : '')
+      })
+      .filter(Boolean)
+      .join(' · ') || '소속 조직 없음'
   const transfer = owner && member.roles.admin && active
   const handover = members.filter((m) => m.id !== member.id && !m.firstLogin && m.status === 'active')
   const desc = <MemberProfile member={member} teams={teams} />
@@ -317,51 +329,63 @@ export function AccountChange({
       <div className="mx-form">
         {desc}
         <div className="ma-shortcuts">
-          {member.photoId && (
-            <Shortcut icon={ImageIcon} tone="blue" title={labels.photo} onClick={() => choose('photo')} />
-          )}
-          {active && (
+          <Shortcut
+            icon={Network}
+            tone="mint"
+            title={!active ? '재활성화' : self && !owner ? '내 정보' : '소속·역할'}
+            note={roles}
+            onClick={editRoles}
+          />
+          {/* Nobody suspends or departs their own account, and the owner's is handed over instead. */}
+          {!self && !member.owner && (
             <>
-              <Shortcut
-                icon={KeyRound}
-                title={reissue}
-                note={
-                  member.emailDelivery
-                    ? '기존 비밀번호와 로그인 세션이 만료돼요.'
-                    : '로그인 정보를 다시 발급해요.'
-                }
-                onClick={() => choose('reissue')}
-              />
-              {transfer && (
-                <Shortcut
-                  icon={ShieldCheck}
-                  tone="blue"
-                  title={labels.transfer}
-                  note={
-                    member.firstLogin
-                      ? '후임 관리자가 첫 로그인을 마쳐야 이관할 수 있어요.'
-                      : '회사 관리의 최종 권한을 넘겨요.'
-                  }
-                  disabled={member.firstLogin}
-                  onClick={() => choose('transfer')}
-                />
+              {member.photoId && (
+                <Shortcut icon={ImageIcon} tone="blue" title={labels.photo} onClick={() => choose('photo')} />
+              )}
+              {active && (
+                <>
+                  <Shortcut
+                    icon={KeyRound}
+                    title={reissue}
+                    note={
+                      member.emailDelivery
+                        ? '기존 비밀번호와 로그인 세션이 만료돼요.'
+                        : '로그인 정보를 다시 발급해요.'
+                    }
+                    onClick={() => choose('reissue')}
+                  />
+                  {transfer && (
+                    <Shortcut
+                      icon={ShieldCheck}
+                      tone="blue"
+                      title={labels.transfer}
+                      note={
+                        member.firstLogin
+                          ? '후임 관리자가 첫 로그인을 마쳐야 이관할 수 있어요.'
+                          : '회사 관리의 최종 권한을 넘겨요.'
+                      }
+                      disabled={member.firstLogin}
+                      onClick={() => choose('transfer')}
+                    />
+                  )}
+                  <Shortcut
+                    icon={PauseCircle}
+                    tone="peach"
+                    title="계정 정지"
+                    note="모든 기기에서 접속을 중단해요."
+                    onClick={() => choose('suspend')}
+                  />
+                </>
               )}
               <Shortcut
-                icon={PauseCircle}
-                tone="peach"
-                title="계정 정지"
-                note="모든 기기에서 접속을 중단해요."
-                onClick={() => choose('suspend')}
+                icon={UserMinus}
+                tone="rose"
+                title={labels.depart}
+                note="계정을 영구 비활성화해요."
+                onClick={() => choose('depart')}
               />
             </>
           )}
-          <Shortcut
-            icon={UserMinus}
-            tone="rose"
-            title={labels.depart}
-            note="계정을 영구 비활성화해요."
-            onClick={() => choose('depart')}
-          />
         </div>
         <div className="mx-actions">
           <Button variant="secondary" onClick={cancel}>

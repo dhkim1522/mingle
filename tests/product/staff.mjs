@@ -355,6 +355,11 @@ export async function staffTest(origin, keys, browser) {
       await hr.patch(member, { ...edit, endedOn: '2023-12-31' }, created.etag, 422),
       'INVALID_EFFECTIVE_DATE',
     )
+    assert.equal(
+      await hr.patch(member, { ...edit, effectiveFrom: '2099-01-01' }, created.etag, 422),
+      'FUTURE_EFFECTIVE_DATE',
+    )
+    assert.equal((await hr.get(member)).etag, created.etag)
     const changed = await hr.patch(member, edit, created.etag)
     assert.equal(changed.position, edit.position)
     await hr.patch(member, edit, created.etag, 412)

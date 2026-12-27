@@ -47,10 +47,11 @@ function adminFlow(id) {
       'members',
       card(
         memberFilters('전체 구성원', '1명', at('members', filterSelect('재발급 필요'))),
-        div(
-          'memberrow',
+        go(
+          'manage',
           badgeName('한가람', '제품팀 · garam@sand.mingle.test', 'blue', stateTag('재발급 필요')) +
-            btn('계정 관리', 'manage', '', 'soft'),
+            i('chevron-right', 16),
+          'memberrow',
         ),
       ),
     )
@@ -424,7 +425,7 @@ function adminFlow(id) {
           card(
             title('palette', '테마·시간대') +
               stack(b('테마 색상'), go('edit-theme', palette(theme))) +
-              sel('시간대', 'Asia/Seoul') +
+              sel('시간대', '서울 (한국 표준시)') +
               (theme ? saveHere() : ''),
           ),
         ),

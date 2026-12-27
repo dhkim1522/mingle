@@ -17,7 +17,7 @@ const rules = {
       'apps/web/src/product/account-security.tsx': 2,
       'apps/web/src/product/admin-catalog.tsx': 1,
       'apps/web/src/product/admin-groups.tsx': 1,
-      'apps/web/src/product/admin.tsx': 5,
+      'apps/web/src/product/admin.tsx': 6,
       'apps/web/src/product/bulk-accounts.tsx': 1,
       'apps/web/src/product/business-approvals.tsx': 2,
       'apps/web/src/product/business-form-fields.tsx': 2,

@@ -119,6 +119,8 @@ export function NameRow({ company, owner, ...props }: Props & { company: string;
 }
 
 const zones = Intl.supportedValuesOf('timeZone')
+// The browser has no Korean city names, so other zones keep their standard name.
+const zoneName = (zone: string) => (zone === 'Asia/Seoul' ? '서울 (한국 표준시)' : zone)
 
 /** Theme and time zone, chosen in place. They reach the whole company, so they wait for 저장. */
 export function ThemeCard(props: Props) {
@@ -177,7 +179,9 @@ export function ThemeCard(props: Props) {
             {/* A zone saved under an older name is missing from the browser's list. */}
             {!zones.includes(settings.timeZone) && <option>{settings.timeZone}</option>}
             {zones.map((zone) => (
-              <option key={zone}>{zone}</option>
+              <option key={zone} value={zone}>
+                {zoneName(zone)}
+              </option>
             ))}
           </Select>
         </label>
