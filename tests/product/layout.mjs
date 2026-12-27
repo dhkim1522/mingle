@@ -1368,6 +1368,32 @@ async function review(owner, large) {
     await expect(editor).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(editor).toHaveCount(0)
+    // 편집 창이 보이기 전에 초점을 옮겨야 뜨자마자 누른 Esc가 사라지지 않는다.
+    // 늦게 옮겨도 대부분은 티가 나지 않으므로, 화면을 처음 그리는 순간에 이미 옮겼는지 확인한다.
+    for (const size of [390, 1440]) {
+      await width(size)
+      await page.evaluate(() => {
+        const getContext = HTMLCanvasElement.prototype.getContext
+        window.__captureFocused = undefined
+        HTMLCanvasElement.prototype.getContext = function (...args) {
+          const dialog = this.closest('[role="dialog"]')
+          if (dialog) {
+            HTMLCanvasElement.prototype.getContext = getContext
+            window.__captureFocused = dialog.contains(document.activeElement)
+          }
+          return getContext.apply(this, args)
+        }
+      })
+      await click('영역 캡처')
+      await expect(editor).toBeVisible()
+      assert.equal(
+        await page.evaluate(() => window.__captureFocused),
+        true,
+        `${size}px: 캡처 편집 창을 그릴 때 초점이 창 밖에 있습니다`,
+      )
+      await page.keyboard.press('Escape')
+      await expect(editor).toHaveCount(0)
+    }
     // 캡처할 때마다 한글 글꼴 120여 조각을 모두 받으면 느려진다. 화면에 쓰인 조각만 받고 다시 쓴다.
     const fonts = []
     const onFont = (request) => request.url().includes('.woff2') && fonts.push(request.url())
