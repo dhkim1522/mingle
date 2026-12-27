@@ -297,7 +297,9 @@ export async function legacyLogin(origin, keys) {
       await session.post(action, { email, password: randomUUID() }, 401)
       await session.post(action, { email, password: keys[alias], otp: '000000' }, 422)
       await session.get(platform ? '/platform/tenants' : '/auth/memberships', 401)
-      const auth = await session.post(action, { email, password: keys[alias] }, platform ? 201 : 200)
+      const auth = platform
+        ? await session.login('owner', keys.owner)
+        : await session.post(action, { email, password: keys[alias] }, 200)
       assert.deepEqual(Object.keys(auth).sort(), platform ? ['expiresAt', 'ownerId'] : ['accountId', 'email'])
       if (!platform) {
         const {

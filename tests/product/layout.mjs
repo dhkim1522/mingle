@@ -12,7 +12,7 @@ import { fieldsHold } from './field-alignment.mjs'
 import { formOwnerLayout } from './form-owner.mjs'
 import { homeLayout } from './home.mjs'
 import { checkLanding } from './landing.mjs'
-import { address, localDirectory, testSite } from './managed-login.mjs'
+import { address, appCode, localDirectory, testSite } from './managed-login.mjs'
 import { seedNotifications, simulatePush } from './notifications.mjs'
 import { choosePeople, leaveForm, peopleField, peopleList } from './people.mjs'
 import { fixDisplayTime, visualInstant } from './visual-fixture.mjs'
@@ -129,7 +129,9 @@ async function review(owner, large) {
   }
   async function inspect(id, capture = true) {
     const html = page.locator('html')
-    if (!['login', 'login-return', 'landing', 'no-access'].includes(id)) {
+    if (
+      !['login', 'login-return', 'landing', 'no-access', 'operator-enroll', 'operator-codes'].includes(id)
+    ) {
       await expect(html).toHaveAttribute('data-mode', large ? 'dark' : 'light')
       await expect(html).toHaveAttribute('data-text-size', large ? 'large' : 'normal')
     }
@@ -1532,6 +1534,19 @@ async function review(owner, large) {
     await loginId.fill(owner && !large ? alias : address(alias))
     await page.locator('[name=password]').fill(keys[alias])
     await click('로그인')
+    if (owner) {
+      // Each run starts with no app, so the whole registration is shown once.
+      await page.locator('.mx-qr').waitFor()
+      await inspect('operator-enroll')
+      await click('설정 키 직접 입력')
+      const digits = page.getByLabel('인증 앱의 6자리 숫자')
+      const secret = (await page.locator('.mx-setup-key code').innerText()).replace(/\s/g, '')
+      await digits.fill(appCode(secret))
+      await click('등록')
+      await page.locator('.mx-codes').waitFor()
+      await inspect('operator-codes')
+      await click('저장했어요')
+    }
     await btn(owner ? '고객사 등록' : '오늘 일정 전체 보기').waitFor()
     await expect(page.locator('html')).toHaveAttribute('data-mode', 'light')
     if (large) {

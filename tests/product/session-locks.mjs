@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as pause } from 'node:timers/promises'
 import { api } from './access.mjs'
-import { address, fixture } from './managed-login.mjs'
+import { address, fixture, operatorLogin } from './managed-login.mjs'
 import { activateLink } from './password-links.mjs'
 
 // Server-side key of a session cookie, computed with the test instance's signing key.
@@ -166,7 +166,9 @@ export async function sessionLocks(origin, keys) {
     assert.equal(Math.round(kept / 3600_000), 720, 'the app cookie survives a restart')
     assert.ok(!/Expires|Max-Age/i.test(browser.issuedCookie()), 'browser cookies end with the browser')
     const owner = api(origin, 'platform')
-    await owner.post('/platform/sessions', { email: address('owner'), password: keys.owner }, 201, app)
+    await operatorLogin(origin, { email: address('owner'), password: keys.owner }, (body, status) =>
+      owner.post('/platform/sessions', body, status, app),
+    )
     assert.deepEqual(await lifetime(owner), { hours: 2, whole: false })
     await phone.request('DELETE', '/auth/sessions/current', undefined, 204)
     await phone.request('GET', '/rooms', undefined, 401)

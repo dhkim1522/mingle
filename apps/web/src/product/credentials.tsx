@@ -3,6 +3,7 @@ import type { Schema } from '@mingle/contracts'
 import { Button, Checkbox, Input, Notice, Steps } from '@mingle/ui'
 import { ArrowLeft, Eye, EyeOff, KeyRound, UserRound } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { OperatorOtp, type SecondAnswer, type SecondStep } from './operator-otp'
 import { FindPassword } from './password-links'
 import { ApiError, type Client } from './api'
 import { alertFor, Gate, read, submitted, useAction } from './controls'
@@ -46,6 +47,8 @@ export function Credentials({ client, message, onSuccess, find = false }: Creden
   const input = useRef<HTMLInputElement>(null)
   const suffix = id.includes('@') ? '' : saved.suffix
   const [temporary, setTemporary] = useState<Pick<Schema['Credentials'], 'email' | 'password'>>()
+  // Only an operator gets here, after the password. It is sent again with every step and never stored.
+  const [second, setSecond] = useState<{ credentials: Schema['Credentials']; step: SecondStep }>()
   const [visible, show] = useState(false)
   const fields = useFieldErrors<'email' | 'password' | 'newPassword' | 'confirm'>('mx-login')
   const { busy, error, setError, run } = useAction()
@@ -61,6 +64,29 @@ export function Credentials({ client, message, onSuccess, find = false }: Creden
   const change = !!temporary
   const title = change ? '최초 비밀번호 설정' : '로그인'
   const reused = '임시 비밀번호와 다른 비밀번호를 입력해 주세요.'
+  async function signIn(credentials: Schema['Credentials'], answer?: SecondAnswer) {
+    const result = await client.request<Schema['Session'] | Schema['OwnerSession'] | Schema['LoginStep']>(
+      '/auth/login',
+      { method: 'POST', body: { ...credentials, ...answer, startSession: true } },
+    )
+    if ('step' in result) {
+      show(false)
+      const { email, password, newPassword } = credentials
+      if (result.step === 'change') setTemporary({ email, password })
+      else {
+        setTemporary(undefined)
+        const step = { ...result, step: result.step }
+        setSecond({ credentials: { email, password: newPassword ?? password }, step })
+      }
+      return
+    }
+    setTemporary(undefined)
+    const email = credentials.email.toLowerCase()
+    const domain = 'ownerId' in result ? '' : email.slice(email.indexOf('@'))
+    saveLogin(remember ? email : domain)
+    if ('ownerId' in result) onSuccess('platform')
+    else onSuccess('app', result)
+  }
   const submit = submitted((values) => {
     const entered = read(values, 'email')
     const credentials = temporary ?? {
@@ -84,23 +110,7 @@ export function Credentials({ client, message, onSuccess, find = false }: Creden
     if (ready)
       void run(async () => {
         try {
-          const result = await client.request<
-            Schema['Session'] | Schema['OwnerSession'] | Schema['LoginStep']
-          >('/auth/login', {
-            method: 'POST',
-            body: { ...credentials, newPassword, startSession: true },
-          })
-          if ('step' in result) {
-            show(false)
-            setTemporary(credentials)
-            return
-          }
-          setTemporary(undefined)
-          const email = credentials.email.toLowerCase()
-          const domain = 'ownerId' in result ? '' : email.slice(email.indexOf('@'))
-          saveLogin(remember ? email : domain)
-          if ('ownerId' in result) onSuccess('platform')
-          else onSuccess('app', result)
+          await signIn({ ...credentials, newPassword })
         } catch (e) {
           if (change && fields.fromApi(e, passwordCodes(reused))) return
           if (e instanceof ApiError && ['TEMP_EXPIRED', 'INVALID_CREDENTIALS'].includes(e.code)) {
@@ -141,6 +151,17 @@ export function Credentials({ client, message, onSuccess, find = false }: Creden
       {error}
     </div>
   )
+  if (second)
+    return (
+      <OperatorOtp
+        step={second.step}
+        answer={(value) => signIn(second.credentials, value)}
+        back={(text = '') => {
+          setSecond(undefined)
+          setError(text)
+        }}
+      />
+    )
   if (finding)
     return (
       <FindPassword
