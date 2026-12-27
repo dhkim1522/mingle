@@ -38,26 +38,18 @@ const keys = JSON.parse(readFileSync(localDirectory(instance) + '/accounts.json'
 const data = []
 const problems = []
 const stableTabs = new Map([
-  [
-    '정책 종류',
-    {
-      rules: '근무 정책',
-      'leave-policy': '휴가 정책',
-      'approval-policy': '결재 정책',
-      'approval-forms': '결재 양식',
-      'attendance-check': '출근 확인',
-    },
-  ],
+  ['근태 설정 메뉴', { rules: '근무 시간', 'leave-policy': '휴가', 'attendance-check': '출퇴근 제한' }],
+  ['결재 설정 메뉴', { 'approval-policy': '결재선', 'approval-forms': '결재 양식' }],
+  ['보안 메뉴', { changes: '변경 이력' }],
+  ['인사 관리 메뉴', { hr: '구성원', correction: '근태 정정' }],
   ['구성원별 인사 메뉴', { hr: '인사 정보', contracts: '계약 문서', ledger: '휴가 원장' }],
   [
     '결재함',
     {
       approvals: '결재 대기',
       sent: '내 기안',
-      draft: '임시 저장',
       history: '처리 내역',
       reference: '참조·열람',
-      delegation: '위임 관리',
     },
   ],
   ['근태 메뉴', { attendance: '내 근무', leave: '내 휴가' }],
@@ -212,7 +204,8 @@ async function review(owner, large) {
         if (w === 1440) {
           const rail = page.getByRole('navigation', { name: '주 메뉴' })
           await expect(rail.getByRole('button').nth(3)).toHaveAccessibleName('일정')
-          await expect(rail.getByRole('button').nth(4)).toHaveAccessibleName('알림')
+          await expect(rail.getByRole('button').nth(7)).toHaveAccessibleName('알림')
+          await expect(rail.getByRole('button')).toHaveCount(10)
           await expect(btn('새 기안')).toBeVisible()
         }
         if (w <= 700) {
@@ -228,6 +221,7 @@ async function review(owner, large) {
           assert.ok((await notice.boundingBox()).y < (await dialog.locator('#msw-title').boundingBox()).y)
         }
       }
+      if (id === 'settings') await expect(btn('관리자 시스템', dialog)).toBeVisible({ visible: w > 700 })
       if (id === 'attendance') await expect(btn('출근 기록')).toBeInViewport({ ratio: 0.99 })
       if (id === 'message-edit')
         await expect(page.locator('[data-editing=true] .mg-bubble-body')).toBeInViewport({ ratio: 0.99 })
@@ -335,12 +329,12 @@ async function review(owner, large) {
         )
         assert.ok(
           await tabs.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
-          '조직·계정 탭 가로 넘침 ' + w,
+          '조직 관리 탭 가로 넘침 ' + w,
         )
         const top = Math.round((await tabs.boundingBox()).y)
         const key = 'members-' + w
         if (!tabPositions.has(key)) tabPositions.set(key, top)
-        else assert.ok(Math.abs(top - tabPositions.get(key)) <= 1, '조직·계정 탭 위치 ' + id + ' ' + w)
+        else assert.ok(Math.abs(top - tabPositions.get(key)) <= 1, '조직 관리 탭 위치 ' + id + ' ' + w)
       }
       const frame = await page.evaluate(frameIssues, { 1440: 56.5, 390: 105.5 }[w])
       if (frame.length) problems.push([profile, id, w, ...frame])
@@ -385,7 +379,7 @@ async function review(owner, large) {
   // 고객사 상세와 처리 창, 회사 자료, 정지된 회사. 회사 상태는 실제로 바꾸지 않는다.
   async function companyDetails() {
     await item('company', /모래상자/)
-    await item('company-edit', '수정', true)
+    await item('company-edit', '회사 정보 수정', true)
     await item('company-recover', /최고관리자 복구/, true)
     await item('company-stop', /운영 정지/, true)
     await click(/회사 자료 열람/)
@@ -446,7 +440,7 @@ async function review(owner, large) {
     // Only the answers to this page are replaced, so nothing is published for later screens.
     const setups = /\/v1\/admin\/policies\/(work|leave|approval)(?:\?|$)/
     let published = false
-    const answer = async (edits) => {
+    const answer = async (edits, menu = '근태 설정') => {
       await page.unroute(setups)
       await page.route(setups, async (route) => {
         if (route.request().method() !== 'GET') {
@@ -458,7 +452,7 @@ async function review(owner, large) {
         const edit = edits[route.request().url().match(setups)[1]]
         await route.fulfill({ response, json: edit ? { ...setup, ...edit(setup) } : setup })
       })
-      await click('정책 설정')
+      await click(menu)
     }
     const withRules =
       (change) =>
@@ -471,7 +465,6 @@ async function review(owner, large) {
     }))
     await click('회사 설정')
     await answer({ work: single })
-    await click('근무 정책')
     await box('금요일').uncheck()
     await open()
     await expect(dialog.getByText('2027년 3월 2일 (Asia/Seoul)', { exact: true })).toBeVisible()
@@ -485,7 +478,7 @@ async function review(owner, large) {
     await inspect('policy-review-open')
     await back()
     await page.getByLabel('가장 이른 출근').fill('07:00')
-    await click('휴가 정책')
+    await click('휴가')
     await page
       .getByLabel(/이월 상한/)
       .first()
@@ -496,8 +489,7 @@ async function review(owner, large) {
     await inspect('policy-review-many')
     await back()
     await leave()
-    await click('정책 설정')
-    await click('결재 정책')
+    await click('결재 설정')
     await box('금액별 결재선').click()
     await click('금액 구간 추가')
     await page.getByLabel('상한 미만 (원)').fill('1000000')
@@ -520,16 +512,18 @@ async function review(owner, large) {
       approverIds,
     })
     const [first, second, third] = people
-    await answer({
-      approval: withRules(({ enabledModes }) => ({
-        enabledModes: [...new Set([...enabledModes, 'amountRoute'])],
-        amountRoutes: [
-          { minKrw: 0, maxExclusiveKrw: 1_000_000, stages: [stage(first)] },
-          { minKrw: 1_000_000, maxExclusiveKrw: null, stages: [stage(first), stage(second)] },
-        ],
-      })),
-    })
-    await click('결재 정책')
+    await answer(
+      {
+        approval: withRules(({ enabledModes }) => ({
+          enabledModes: [...new Set([...enabledModes, 'amountRoute'])],
+          amountRoutes: [
+            { minKrw: 0, maxExclusiveKrw: 1_000_000, stages: [stage(first)] },
+            { minKrw: 1_000_000, maxExclusiveKrw: null, stages: [stage(first), stage(second)] },
+          ],
+        })),
+      },
+      '결재 설정',
+    )
     await page.getByLabel('상한 미만 (원)').fill('2000000')
     const last = page.locator('.mg-pick-stack').last()
     const named = (id) => members.find((member) => member.id === id).displayName
@@ -546,24 +540,30 @@ async function review(owner, large) {
         const { rules } = single(setup)
         return { rules: { ...rules, workdays: [1, 2, 3, 4, 5, 6, 7] } }
       },
-      approval: withRules(() => ({ leaveDefaultStages: [stage(first, second, third), stage(first)] })),
     })
-    await click('근무 정책')
     for (const name of ['토요일', '일요일']) await box(name).click()
-    await click('휴가 정책')
+    await click('휴가')
     await page.getByRole('button', { name: '종류 삭제', exact: true }).last().click()
-    await click('결재 정책')
+    await open()
+    const days = await dialog.locator('.biz-diff-old s').allInnerTexts()
+    assert.ok(days.includes('토') && days.includes('일'), '빠진 요일의 취소선')
+    await inspect('policy-review-long')
+    await back()
+    await leave()
+    await answer(
+      { approval: withRules(() => ({ leaveDefaultStages: [stage(first, second, third), stage(first)] })) },
+      '결재 설정',
+    )
     await page.locator('.mg-pick-lines > li').first().getByRole('button', { name: /빼기$/ }).click()
     await open()
     const struck = await dialog.locator('.biz-diff-old s').allInnerTexts()
-    assert.ok(struck.includes('토') && struck.includes('일'), '빠진 요일의 취소선')
     assert.match(struck.at(-1), /^1\. .+ \(병렬 합의\)$/, '없어진 단계는 번호부터 취소선')
     assert.deepEqual(
-      struck.filter((value) => value.includes('·')),
+      [...days, ...struck].filter((value) => value.includes('·')),
       [],
       '구분점에는 취소선을 긋지 않는다',
     )
-    await inspect('policy-review-long')
+    await inspect('policy-review-stages')
     await back()
     await leave()
     // 두 팀의 정책을 고치는 동안 다른 관리자가 먼저 발행했다.
@@ -575,15 +575,16 @@ async function review(owner, large) {
         return { version: setup.version + 1, rules: { ...rules, schedules } }
       },
     })
-    await click('근무 정책')
-    await click('적용 대상 변경')
+    await click(/^근무·휴가 적용 대상/)
+    const teamList = page.locator('.ma-scope-list')
     for (const name of ['디자인팀', '제품팀'])
-      await dialog.getByRole('checkbox', { name, exact: true }).click()
-    await click('불러오기', dialog)
-    await expect(dialog).toHaveCount(0)
+      await teamList.getByRole('checkbox', { name, exact: true }).click()
+    await inspect('rules-scope')
+    await page.keyboard.press('Escape')
+    await expect(teamList).toHaveCount(0)
     await box('금요일').uncheck()
     await open()
-    await expect(dialog.getByRole('heading', { name: /^근무 정책 · .+, .+/ })).toBeVisible()
+    await expect(dialog.getByRole('heading', { name: /^근무 시간 · .+, .+/ })).toBeVisible()
     await click('정책 발행', dialog)
     await expect(btn('다시 발행', dialog)).toBeEnabled()
     await expect(dialog.getByText(/^다른 관리자가 먼저 정책을 변경했어요/)).toBeVisible()
@@ -593,7 +594,6 @@ async function review(owner, large) {
     await leave()
     const none = () => ({ rules: null })
     await answer({ work: none, leave: none, approval: none })
-    await click('근무 정책')
     await expect(page.getByText('정책을 발행해야 구성원이 신청할 수 있어요.')).toBeVisible()
     // The usual office week is already filled in.
     await expect(page.getByLabel('휴게 1 종료', { exact: true })).toHaveValue('13:00')
@@ -605,8 +605,7 @@ async function review(owner, large) {
     await back()
     await leave()
     await page.unroute(setups)
-    await click('정책 설정')
-    await click('결재 정책')
+    await click('결재 설정')
   }
   // 영역 캡처: 화면 덮기 → 영역 고르기 → 도구 막대·세부 줄이 화면 안 → 키보드 → 작성창 칩
   async function checkCapture() {
@@ -1625,10 +1624,10 @@ async function review(owner, large) {
       await page.goForward()
       await expect(btn('대화 목록')).toBeVisible()
       await click('대화 목록')
-      const keyword = page.getByLabel('대화방·메시지 검색')
+      const keyword = page.getByLabel('구성원·대화방·메시지 검색')
       await keyword.fill('확인 메일')
       const hit = page
-        .getByRole('region', { name: '메시지 검색 결과' })
+        .getByRole('region', { name: '검색 결과', exact: true })
         .getByRole('button')
         .filter({ hasText: '확인 메일' })
         .first()
@@ -1638,7 +1637,7 @@ async function review(owner, large) {
       await hit.click()
       const source = page.locator('[data-source=true]').filter({ hasText: '확인 메일' })
       await expect(source).toBeFocused()
-      await click('메시지 검색')
+      await click('이 대화에서 검색')
       const find = page.getByRole('complementary', { name: '이 대화에서 검색' })
       const findText = find.getByLabel('이 대화에서 검색')
       await findText.fill('찾을 수 없는 낱말')
@@ -2332,7 +2331,7 @@ async function review(owner, large) {
       await item('group-room', '그룹 대화', true)
       await item('profile', /이윤서/, true)
       await click(/내 프로필/)
-      await dialog.locator('.msw-mine').click()
+      await click(/^내 상태 (변경|설정)$/, dialog)
       await dialog.getByRole('heading', { name: '내 상태' }).waitFor()
       await expect(dialog.getByRole('radio', { name: /바쁨/ })).toBeVisible()
       await expect(dialog.getByRole('radio')).toHaveCount(3)
@@ -2484,15 +2483,18 @@ async function review(owner, large) {
       await expect(dialog).toHaveCount(0)
       for (const [key, n] of [
         ['sent', '내 기안'],
-        ['draft', '임시 저장'],
         ['history', '처리 내역'],
         ['reference', '참조·열람'],
-        ['delegation', '위임 관리'],
       ])
         await item(key, n)
-      await item('delegate', '위임 등록', true)
+      await click('위임 관리')
+      // Nothing is delegated yet, so the form opens instead of an empty list.
+      await expect(dialog).toHaveAccessibleName('위임 등록')
+      await inspect('delegate')
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
       if (!visual) {
-        await click('위임 등록')
+        await click('위임 관리')
         await peopleField(dialog, '대결자').click()
         await inspect('delegate-people')
         await page.keyboard.press('Escape')
@@ -2511,6 +2513,29 @@ async function review(owner, large) {
         await page.keyboard.press('Escape')
         await click('나가기')
         await expect(dialog).toHaveCount(0)
+        // Shown to the screen only, so the next run still starts with nothing delegated.
+        const grants = origin + '/v1/me/delegations*'
+        await page.route(grants, async (route) => {
+          const headers = route.request().headers()
+          const people = await (await route.fetch({ url: origin + '/v1/members', headers })).json()
+          const [first, second] = people.items
+          const at = (hours) => new Date(Date.now() + hours * 3_600_000).toISOString()
+          const grant = { version: 1, etag: '"1"', scope: 'all', fromTime: at(-1), toTime: at(24) }
+          const items = [
+            { ...grant, id: 'shown-1', grantorId: first.id, delegateId: second.id, revoked: false },
+            { ...grant, id: 'shown-2', grantorId: second.id, delegateId: first.id, revoked: true },
+          ]
+          await route.fulfill({ json: { items, nextCursor: null } })
+        })
+        await page.reload()
+        await click('결재')
+        await click('위임 관리')
+        await expect(dialog.locator('.biz-list > div')).toHaveCount(2)
+        await inspect('delegation')
+        await page.keyboard.press('Escape')
+        await expect(dialog).toHaveCount(0)
+        await page.unroute(grants)
+        await page.reload()
       }
       await item('attendance', '근태')
       await click('내 휴가')
@@ -2555,8 +2580,38 @@ async function review(owner, large) {
       await item('attendance-request', '정정 요청', true)
       await page.unroute(shiftNow)
       await click(/내 프로필/)
-      await click('내 계정', dialog)
-      await expect(dialog.getByRole('heading', { name: '내 계정' })).toBeVisible()
+      await expect(dialog).toHaveAccessibleName('내 프로필')
+      await inspect('profile-empty')
+      // The photo is removed again so that later screens and the image baselines stay unchanged.
+      await dialog.locator('input[type=file]').setInputFiles({
+        name: 'photo.png',
+        mimeType: 'image/png',
+        buffer: logoFixture,
+      })
+      await expect(dialog).toHaveAccessibleName('사진 등록')
+      await inspect('photo-check')
+      await click('저장', dialog)
+      await expect(dialog.locator('.msw-photo img')).toBeVisible()
+      await inspect('profile-me')
+      await click(/^연락처 (변경|등록)$/, dialog)
+      await inspect('profile-phone')
+      await click('취소', dialog)
+      await click(/^프로필 사진 변경/, dialog)
+      await inspect('photo-change')
+      await click('기본 이미지 사용', dialog)
+      await inspect('photo-default')
+      await click('저장', dialog)
+      await expect(btn(/^프로필 사진 등록/, dialog)).toBeVisible()
+      await page.keyboard.press('Escape')
+      await width(390)
+      await click('더보기')
+      await inspect('more')
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+      await width(1440)
+      await click(/내 프로필/)
+      await click('계정 보안', dialog)
+      await expect(dialog.getByRole('heading', { name: '계정 보안' })).toBeVisible()
       await inspect('account')
       await click(/^비밀번호 변경/, dialog)
       await expect(dialog).toHaveAccessibleName('비밀번호 변경')
@@ -2608,16 +2663,17 @@ async function review(owner, large) {
       }
       await click('취소', dialog)
       await expect(dialog).toHaveCount(0)
+      await page.goto(origin + '/admin')
+      await btn('계정 발급').waitFor()
+      await item('home')
       await item('hr', '인사 관리')
       await item('register', '정보 등록', true)
       await item('contracts', '계약 문서')
       await item('ledger', '휴가 원장')
       await item('correction', '근태 정정')
-      await page.goto(origin + '/admin')
-      await btn('계정 발급').waitFor()
-      await item('home')
+      await click('관리 홈')
       await item('members-suspended', /^이용 정지/)
-      await item('members', '조직·계정')
+      await item('members', '조직 관리')
       await item('org', '조직')
       await page
         .locator('.ma-tree')
@@ -2683,31 +2739,43 @@ async function review(owner, large) {
       ])
         await item(key, n, true)
       await item('theme', '회사 설정')
-      await item('company-name', '회사 이름 변경', true)
+      await item('company-name', '회사 이름 변경')
+      await page.keyboard.press('Escape')
+      await expect(btn('회사 이름 변경')).toBeFocused()
       await item('domain', '도메인 연결', true)
-      await item('edit-theme', '테마·시간대 변경', true)
-      await item('rules', '정책 설정')
-      await item('leave-policy', '휴가 정책')
-      await item('approval-policy', '결재 정책')
+      const look = page.locator('.ma-card', { hasText: '테마·시간대' })
+      await click('포레스트', look)
+      await inspect('edit-theme')
+      await click('취소', look)
+      await expect(btn('저장', look)).toHaveCount(0)
+      await item('rules', '근태 설정')
+      if (!visual) {
+        // The target comes before the rules it decides, and its field stays as narrow as its names.
+        await width(1440)
+        const target = await page.locator('.ma-scope-field').boundingBox()
+        assert.ok(target.width <= 360, `적용 대상 폭 ${target.width}`)
+        assert.ok(target.y < (await page.locator('.ma-policy-editor').boundingBox()).y, '적용 대상 위치')
+      }
+      await item('leave-policy', '휴가')
+      await item('attendance-check', '출퇴근 제한')
+      await item('attendance-check-add', '인터넷 추가', true)
+      await item('approval-policy', '결재 설정')
       await policyReview()
       await item('approval-forms', '결재 양식')
       await expect(page.getByText('지출결의서', { exact: true })).toBeVisible()
       await inspect('approval-forms-list')
       await approvalFormEditor({ page, inspect, width, large, origin, keys })
       await formOwnerLayout({ page, inspect, click, origin })
-      await item('attendance-check', '출근 확인')
-      await item('attendance-check-add', '인터넷 추가', true)
-      await click('결재 정책')
-      await item('changes', '변경 이력')
+      await item('changes', '보안')
       if (!visual) {
-        await click('정책 설정')
-        for (const tab of ['근무 정책', '휴가 정책']) {
+        await click('근태 설정')
+        for (const tab of ['근무 시간', '휴가']) {
           await click(tab)
           // Not by label: an error joins the label text, and the next leave type would match instead.
           const field = page.locator('.ma-policy-editor .biz-columns input').first()
           // Days and hours make one length, so it is only empty once both are.
           const parts = page.locator('.ma-policy-editor .biz-columns .mx-units').first().locator('input')
-          for (const part of tab === '휴가 정책' ? await parts.all() : [field]) await part.fill('')
+          for (const part of tab === '휴가' ? await parts.all() : [field]) await part.fill('')
           await fieldsHold({
             page,
             root: page.locator('main'),
@@ -2735,10 +2803,11 @@ async function review(owner, large) {
         await click('등록', dialog)
         await expect(card.getByRole('img', { name: /로고$/ })).toBeVisible()
         await inspect('theme-logo')
-        await click('로고 삭제', card)
-        await expect(dialog).toHaveAccessibleName('회사 로고를 삭제할까요?')
-        await inspect('logo-remove')
-        await click('삭제', dialog)
+        await click('로고 변경', card)
+        await expect(dialog).toHaveAccessibleName('회사 로고 변경')
+        await inspect('logo-change')
+        await click('기본 로고 사용', dialog)
+        await click('저장', dialog)
         await expect(btn('로고 등록', card)).toBeVisible()
         // A long record wraps beside its copy button. The company itself stays without a domain.
         const overview = '**/v1/admin/overview'

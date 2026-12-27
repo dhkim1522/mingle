@@ -160,12 +160,12 @@ function NetworkEditor({
                     enabled: state.enabled && !last,
                     networks: entries(state).filter((_, position) => position !== index),
                   },
-                  last ? '주소를 삭제하고 출근 확인을 껐어요.' : `${editing.name} 인터넷을 삭제했어요.`,
+                  last ? '주소를 삭제하고 출퇴근 제한을 껐어요.' : `${editing.name} 인터넷을 삭제했어요.`,
                 ),
               )
             }
           >
-            {last ? '삭제하고 출근 확인 끄기' : '삭제'}
+            {last ? '삭제하고 출퇴근 제한 끄기' : '삭제'}
           </Button>
         )}
         {alertFor(action.error)}
@@ -221,7 +221,7 @@ export function AttendanceNetworks({ client }: { client: Client }) {
   }
   const change = (enabled: boolean) =>
     void action.run(() =>
-      save(state, { enabled, networks: entries(state) }, `출근 확인을 ${enabled ? '켰' : '껐'}어요.`),
+      save(state, { enabled, networks: entries(state) }, `출퇴근 제한을 ${enabled ? '켰' : '껐'}어요.`),
     )
   return (
     <div className="ma-policy biz-networks">

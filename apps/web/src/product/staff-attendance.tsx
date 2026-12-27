@@ -29,6 +29,7 @@ import {
   shiftTimes,
 } from './staff-common'
 import { instant, monthAt, wallClock } from './workspace-data'
+import './staff.css'
 
 function Clock({ sync, zone, since, note }: { sync: number; zone: string; since?: string; note?: string }) {
   const [time, tick] = useState(Date.now())

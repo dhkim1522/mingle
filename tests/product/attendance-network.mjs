@@ -148,7 +148,7 @@ async function clockIns({ origin, admin, employee, hr, outsider, state }) {
   const done = await employee.post(`${ask}/${second.id}/end`, undefined, 200, match(second))
   const rejected = await hr.post(
     decide(second.id),
-    { decision: 'reject', reason: '출근 확인 안 됨' },
+    { decision: 'reject', reason: '확인 안 됨' },
     200,
     match(done),
   )
@@ -215,11 +215,11 @@ async function adminScreen(browser, origin, keys, admin) {
     const btn = (name, root = page) => root.getByRole('button', { name, exact: true })
     const dialog = page.getByRole('dialog')
     const limit = page.getByRole('switch', { name: '회사 인터넷에서만 출근' })
-    await btn('정책 설정').first().click()
-    await btn('출근 확인').click()
+    await btn('근태 설정').first().click()
+    await btn('출퇴근 제한').click()
     await expect(page.getByText('이 인터넷에서는 출근이 막혀요.')).toBeVisible()
     await limit.click()
-    await expect(page.getByText('출근 확인을 껐어요.')).toBeVisible()
+    await expect(page.getByText('출퇴근 제한을 껐어요.')).toBeVisible()
     await btn('되돌리기').click()
     await expect(page.getByText('되돌렸어요.')).toBeVisible()
     await expect(limit).toBeChecked()
@@ -257,11 +257,11 @@ async function adminScreen(browser, origin, keys, admin) {
     await expect(page.getByRole('button').filter({ hasText: replaced.address })).toBeVisible()
     await admin.request('PUT', path, { enabled: true, networks: [main, branch] }, 200, match(after))
     await page.reload()
-    await btn('정책 설정').first().click()
-    await btn('출근 확인').click()
+    await btn('근태 설정').first().click()
+    await btn('출퇴근 제한').click()
     for (const name of ['부산 지점', '본사']) {
       await page.getByRole('button').filter({ hasText: name }).click()
-      await btn(name === '본사' ? '삭제하고 출근 확인 끄기' : '삭제', dialog).click()
+      await btn(name === '본사' ? '삭제하고 출퇴근 제한 끄기' : '삭제', dialog).click()
       await expect(dialog).toHaveCount(0)
     }
     await expect(page.getByText('등록한 회사 인터넷이 없어요')).toBeVisible()
@@ -278,7 +278,7 @@ async function adminScreen(browser, origin, keys, admin) {
     await expect(dialog).toHaveAccessibleName('회사 인터넷이 맞는지 확인해 주세요')
     await btn('켜기', dialog).click()
     await expect(limit).toBeChecked()
-    await btn('변경 이력').first().click()
+    await btn('보안').first().click()
     await expect(page.getByText('본사 인터넷 추가').first()).toBeVisible()
   } finally {
     await page.close()

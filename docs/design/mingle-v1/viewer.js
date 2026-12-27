@@ -1,7 +1,8 @@
 const $ = (s) => document.getElementById(s)
 const sheets = {
-  workmenu: ['더보기', 'my-status', 'inbox', 'company-calendar', 'attendance', 'hr', 'home', 'settings', 'account', 'login-return'],
-  adminmenu: ['관리자 시스템', 'home', 'members', 'theme', 'rules', 'changes', 'managermenu'],
+  workmenu: ['더보기', 'profile-me', 'company-calendar', 'contacts', 'attendance', 'home', 'settings'],
+  profilemenu: ['내 프로필', 'profile-me', 'account', 'login-return'],
+  adminmenu: ['관리자 시스템', 'home', 'theme', 'members', 'hr', 'rules', 'approval-policy', 'changes', 'managermenu'],
   opsmenu: ['플랫폼 운영', 'ops', 'events', 'operatormenu'],
   operatormenu: ['김민준 · 플랫폼 운영자', 'ops-settings', 'login'],
   managermenu: ['김하늘 · 최고관리자', 'account', 'settings', 'start', 'login-return'],
@@ -16,10 +17,12 @@ const sheets = {
 const menuOptions = {
   login: ['log-out', '로그아웃'],
   'login-return': ['log-out', '로그아웃'],
-  account: ['user-round', '내 계정'],
+  account: ['lock-keyhole', '계정 보안'],
+  'profile-me': ['user-round', '내 프로필'],
+  'my-status': ['circle-dot', '내 상태'],
   start: ['messages-square', '그룹웨어로 이동'],
-  settings: ['settings-2', '개인 설정'],
-  'ops-settings': ['settings-2', '개인 설정'],
+  settings: ['settings', '개인 설정'],
+  'ops-settings': ['settings', '개인 설정'],
   operatormenu: ['user-round', '계정 메뉴'],
   managermenu: ['user-round', '계정 메뉴'],
 }
@@ -66,13 +69,20 @@ function showMenu(id) {
             id === 'workmenu' &&
             {
               'my-status': ['circle-dot', '내 상태'],
-              inbox: ['bell', '알림'],
               'company-calendar': ['calendar-days', '일정'],
               attendance: ['clock-3', '근태'],
-              hr: ['briefcase-business', '인사 관리'],
               home: ['building-2', '관리자 시스템'],
             }[x]
-          const [icon, label] = workOption || menuOptions[x] || [pages[x].icon, pages[x].name]
+          const adminOption =
+            id === 'adminmenu' &&
+            {
+              theme: ['palette', '회사 설정'],
+              hr: ['briefcase-business', '인사 관리'],
+              rules: ['clock-3', '근태 설정'],
+              'approval-policy': ['clipboard-check', '결재 설정'],
+              changes: ['shield-check', '보안'],
+            }[x]
+          const [icon, label] = workOption || adminOption || menuOptions[x] || [pages[x].icon, pages[x].name]
           const title =
             id === 'teammenu'
               ? { board: '제품팀', 'empty-board': '디자인팀', project: '새 프로젝트' }[x]
@@ -200,7 +210,9 @@ const pathways = {
   'room-menu': ['room-pinned', 'room-rename', 'room-leave'],
   'room-rename': ['room-renamed'],
   contacts: ['contacts-team', 'profile', 'profile-me', 'direct'],
-  'profile-me': ['my-status'],
+  'profile-me': ['my-status', 'profile-phone', 'photo-change', 'profile-empty', 'account'],
+  'profile-empty': ['photo-check'],
+  'photo-change': ['photo-check', 'photo-default'],
   'company-calendar': ['company-calendar-filter', 'company-event', 'member-event', 'company-holiday', 'calendar-updated'],
   'company-event': ['company-audience', 'company-holiday'],
   'company-audience': ['company-event'],
@@ -210,16 +222,16 @@ const pathways = {
   roles: ['roles-single', 'single-check', 'roles-check'],
   issue: ['issue-check', 'issue-limited', 'limited-check', 'import', 'import-check'],
   catalog: ['catalog-edit', 'catalog-members', 'ranks', 'rank-edit', 'types', 'type-edit'],
-  theme: ['logo-empty', 'logo-check', 'logo-remove', 'logo-work'],
+  theme: ['company-name', 'edit-theme', 'logo-change', 'logo-empty', 'logo-check', 'logo-work'],
   register: ['register-empty'],
   board: ['task', 'detail', 'calendar', 'empty-board'],
-  approvals: ['compose', 'document', 'delegation'],
+  approvals: ['compose', 'document', 'sent', 'delegation'],
   'attendance-check': ['attendance-check-add', 'attendance-check-edit', 'attendance-check-confirm', 'changes', 'attendance-blocked'],
   'attendance-blocked': ['attendance-request', 'attendance-waiting', 'correction-blocked'],
   'attendance-waiting': ['correction-blocked', 'attendance'],
   attendance: ['on-duty', 'attendance-blocked', 'correct-request', 'leave'],
   hr: ['hr-empty', 'register', 'ledger', 'correction'],
-  request: ['draft', 'document', 'calendar'],
+  request: ['sent', 'document', 'calendar'],
   account: ['password', 'settings'],
   inbox: ['inbox-read', 'inbox-unread', 'alerts', 'document'],
   'inbox-unread': ['inbox-unread-read', 'inbox'],

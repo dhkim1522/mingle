@@ -12,7 +12,7 @@ const seoulDay = (offset = 0) =>
 const seoulTime = (time, offset = 0) => new Date(`${seoulDay(offset)}T${time}:00+09:00`).toISOString()
 const titles = (items) => items.map((item) => item.title)
 
-const workRules = {
+export const workRules = {
   targetTeamIds: [],
   workdays: [1, 2, 3, 4, 5, 6, 7],
   dailyMinutes: 540,
@@ -21,7 +21,7 @@ const workRules = {
   enabledLocations: ['office'],
   schedules: [{ mode: 'fixed', window: { start: '09:00', end: '18:00', endsNextDay: false }, breaks: [] }],
 }
-const publish = (admin, kind, rules) =>
+export const publish = (admin, kind, rules) =>
   admin.request(
     'PUT',
     '/admin/policies/' + kind,

@@ -114,21 +114,25 @@ export function Avatar({
   size = 36,
   tone = 'lilac',
   src,
+  onDuty = false,
 }: {
   name: string
   size?: number
   tone?: 'lilac' | 'mint' | 'peach' | 'blue' | 'rose'
   src?: string
+  /** 근무 중이면 오른쪽 아래에 초록 점을 붙인다. 대화와 프로필에서만 넘긴다. */
+  onDuty?: boolean
 }) {
   return (
     <span
       role="img"
-      aria-label={name}
+      aria-label={onDuty ? `${name} · 근무 중` : name}
       data-tone={tone}
       className="mg-avatar"
       style={{ width: size, height: size, fontSize: Math.max(12, Math.round(size * 0.34)) }}
     >
       {src ? <img src={src} alt="" /> : Array.from(name).slice(-2).join('')}
+      {onDuty && <i data-size={size < 32 ? 'small' : undefined} />}
     </span>
   )
 }
@@ -309,6 +313,8 @@ type OverlayProps = Slot & {
   illustration?: ReactNode
   /** Returns to the previous step inside the same dialog. */
   back?: { label: string; onClick: () => void }
+  /** One button beside the close button. */
+  action?: ReactNode
 }
 function Overlay({
   open,
@@ -322,6 +328,7 @@ function Overlay({
   steps,
   illustration,
   back,
+  action,
 }: OverlayProps & { side: boolean }) {
   const opener = useRef<HTMLElement | null>(null)
   return (
@@ -379,6 +386,8 @@ function Overlay({
             <Dialog.Close aria-label="닫기" className="mg-icon">
               <X size={20} />
             </Dialog.Close>
+            {/* Follows the close button so that opening the dialog never focuses it. */}
+            {action && <div className="mg-modal-action">{action}</div>}
           </div>
           {description && <Dialog.Description>{description}</Dialog.Description>}
           {children}
@@ -389,11 +398,24 @@ function Overlay({
 }
 export const Modal = (p: OverlayProps) => <Overlay {...p} side={false} />
 export const Drawer = (p: OverlayProps) => <Overlay {...p} side />
-export function SearchField({ label, ...props }: Omit<ComponentProps<'input'>, 'type'> & { label: string }) {
+export function SearchField({
+  label,
+  clear,
+  ...props
+}: Omit<ComponentProps<'input'>, 'type'> & {
+  label: string
+  /** Shows our own clear button inside the field while it has text. */
+  clear?: () => void
+}) {
   return (
-    <div className="mg-search">
+    <div className="mg-search" data-clear={clear && !!props.value}>
       <Search size={17} aria-hidden />
       <Input type="search" aria-label={label} placeholder={label} {...props} />
+      {clear && !!props.value && (
+        <IconButton label="검색 지우기" onClick={clear}>
+          <X size={19} />
+        </IconButton>
+      )}
     </div>
   )
 }

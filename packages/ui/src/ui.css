@@ -346,11 +346,27 @@ button svg {
   --tone-bg: var(--rose-bg);
 }
 .mg-avatar {
+  position: relative;
   border-radius: 50%;
   font-weight: 700;
   flex: none;
-  overflow: hidden;
   letter-spacing: -0.04em;
+}
+/* On duty: a dot that sits on the edge, so the avatar itself cannot clip. */
+.mg-avatar > i {
+  --dot: 10px;
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: 50%;
+  background: var(--duty);
+  box-shadow: 0 0 0 2px var(--surface);
+  forced-color-adjust: none;
+}
+.mg-avatar > i[data-size="small"] {
+  --dot: 8px;
 }
 .mg-wordmark {
   display: block;
@@ -368,6 +384,7 @@ button svg {
   height: 100%;
   width: 100%;
   object-fit: cover;
+  border-radius: inherit;
 }
 .mg-tile {
   width: 39px;
@@ -588,6 +605,17 @@ textarea.mg-field {
   min-height: var(--control-height);
   font-size: var(--font-body);
 }
+.mg-search[data-clear="true"] .mg-field {
+  padding-right: 41px;
+}
+.mg-search[data-clear="true"] .mg-field::-webkit-search-cancel-button {
+  display: none;
+}
+.mg-search > .mg-icon {
+  --icon-size: var(--icon-action);
+  position: absolute;
+  right: 3px;
+}
 .mg-check {
   gap: 8px;
   cursor: pointer;
@@ -758,6 +786,13 @@ textarea.mg-field {
 .mg-modal-title > .mg-icon {
   align-self: flex-start;
   margin: -6px 0 0 0;
+}
+.mg-modal-action {
+  align-self: flex-start;
+  margin-top: -6px;
+}
+.mg-modal-title:has(> .mg-modal-action) > .mg-icon:not(.mg-modal-back) {
+  order: 1;
 }
 .mg-modal-title > .mg-modal-back {
   align-self: center;

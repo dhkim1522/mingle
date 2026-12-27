@@ -1,13 +1,22 @@
 import type { Schema } from '@mingle/contracts'
-import { Button, IconButton } from '@mingle/ui'
-import { X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { Button } from '@mingle/ui'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { MemberAvatar } from './photos'
 import { errorMessage, Loading, stamp } from './controls'
-import { type Directory, memberLabel, type Room } from './workspace-data'
+import {
+  avatarTone,
+  type Directory,
+  groupsOf,
+  isOnDuty,
+  type Member,
+  memberLabel,
+  type Room,
+} from './workspace-data'
 
 type Results = Schema['MessageSearchPage']
+export type RoomHit = Schema['MessageSearchRooms']['items'][number]
 
-function Excerpt({ text, keyword }: { text: string; keyword: string }) {
+export function Excerpt({ text, keyword }: { text: string; keyword: string }) {
   const start = text.toLowerCase().indexOf(keyword.toLowerCase())
   if (start < 0) return text
   const end = start + keyword.length
@@ -20,24 +29,152 @@ function Excerpt({ text, keyword }: { text: string; keyword: string }) {
   )
 }
 
+/** A colleague to start talking to: the avatar and whatever names them. */
+export function PersonButton({
+  person,
+  onClick,
+  children,
+}: {
+  person: Member
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <button type="button" onClick={onClick}>
+      <MemberAvatar
+        memberId={person.id}
+        name={person.displayName}
+        tone={avatarTone(person.id)}
+        onDuty={person.presence?.onDuty}
+      />
+      {children}
+    </button>
+  )
+}
+
+const PEOPLE_FIRST = 3
+
+// What the conversation list becomes while there is a keyword: colleagues whose name
+// matches, then every conversation whose name or messages match, one line each.
 // A different keyword or login mounts a new result list. Never persist
 // query text, cursor or previews in local storage or the browser URL.
-export function MessageSearch({
+export function ChatSearch({
   directory,
   rooms,
   keyword,
   revision,
+  openPerson,
+  row,
+}: {
+  directory: Directory
+  /** Every room of mine, hidden ones included, most recent first. */
+  rooms: Room[]
+  keyword: string
+  revision: number
+  openPerson: (person: Member) => void
+  row: (room: Room, hit?: RoomHit) => ReactNode
+}) {
+  const { client, me } = directory
+  const [hits, setHits] = useState<Map<string, RoomHit>>()
+  const [error, setError] = useState('')
+  const [retry, reload] = useState(0)
+  const [everyone, showEveryone] = useState(false)
+  const loaded = useRef(false)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a refreshed room list or a retry reads the hits again.
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    const timer = window.setTimeout(
+      () => {
+        client
+          .request<Schema['MessageSearchRooms']>('/messages/search/rooms', {
+            method: 'POST',
+            body: { keyword },
+            signal,
+          })
+          .then(({ items }) => {
+            if (signal.aborted) return
+            loaded.current = true
+            setError('')
+            setHits(new Map(items.map((hit) => [hit.roomId, hit])))
+          })
+          .catch((e) => {
+            if (signal.aborted) return
+            loaded.current = false
+            setHits(undefined)
+            setError(errorMessage(e))
+          })
+      },
+      loaded.current || retry ? 0 : 260,
+    )
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [client, keyword, revision, retry])
+  const named = (name: string) => name.toLowerCase().includes(keyword.toLowerCase())
+  const people = directory.members.filter((member) => member.id !== me && named(member.displayName))
+  const listed = new Set(people.map((member) => member.id))
+  const found = rooms.filter(
+    (room) =>
+      // The colleague's own line above already opens this conversation.
+      !(room.kind === 'direct' && room.memberIds.some((id) => listed.has(id))) &&
+      (hits?.has(room.id) || named(room.name)),
+  )
+  found.sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned))
+  return (
+    <section className="msw-results" aria-label="검색 결과" aria-busy={!hits && !error}>
+      {people.length > 0 && (
+        <section>
+          <h3>구성원</h3>
+          {(everyone ? people : people.slice(0, PEOPLE_FIRST)).map((person) => (
+            <PersonButton key={person.id} person={person} onClick={() => openPerson(person)}>
+              <span className="msw-room-copy">
+                <b>
+                  <Excerpt text={person.displayName} keyword={keyword} />
+                </b>
+                <small>
+                  {[groupsOf(directory, person) || '소속 팀 없음', person.title].filter(Boolean).join(' · ')}
+                </small>
+              </span>
+            </PersonButton>
+          ))}
+          {!everyone && people.length > PEOPLE_FIRST && (
+            <Button size="sm" variant="ghost" onClick={() => showEveryone(true)}>
+              더 보기
+            </Button>
+          )}
+        </section>
+      )}
+      {/* Wait for the messages, so lines never move under the pointer. */}
+      {(hits || error) && found.length > 0 && (
+        <section>
+          <h3>대화방</h3>
+          {found.map((room) => row(room, hits?.get(room.id)))}
+        </section>
+      )}
+      {!hits ? (
+        <Loading error={error} reload={() => reload((n) => n + 1)} />
+      ) : (
+        !people.length && !found.length && <p role="status">검색 결과가 없어요.</p>
+      )}
+    </section>
+  )
+}
+
+// Messages of one open conversation. Remounts for a different keyword or login too.
+export function MessageSearch({
+  directory,
+  keyword,
+  revision,
   jump,
-  clear,
   selected,
   roomId,
 }: {
-  /** Search one open conversation; its name and the clear button are already on screen. */
-  roomId?: string
-  clear?: () => void
-  selected?: { room: string; seq?: number }
+  roomId: string
+  /** The message now open in the conversation. */
+  selected?: number
   directory: Directory
-  rooms: Room[]
   keyword: string
   revision: number
   jump: (roomId: string, seq: number) => void
@@ -94,17 +231,11 @@ export function MessageSearch({
       controller.abort()
     }
   }, [keyword, roomId, client, pages, revision, retry])
-  const names = new Map(rooms.map((room) => [room.id, room.name]))
-  const items = data?.items.filter((hit) => names.has(hit.roomId))
+  const items = data?.items
   return (
     <section className="msw-hits" aria-label="메시지 검색 결과" aria-busy={busy}>
       <header className="msw-between">
         <strong>메시지 {items && `${items.length}건${data?.nextCursor ? ' 이상' : ''}`}</strong>
-        {clear && (
-          <IconButton label="검색 지우기" onClick={clear}>
-            <X size={19} />
-          </IconButton>
-        )}
       </header>
       {!items ? (
         <Loading
@@ -121,16 +252,23 @@ export function MessageSearch({
           <button
             key={hit.roomId + ':' + hit.seq}
             type="button"
-            aria-current={selected?.room === hit.roomId && selected?.seq === hit.seq ? 'location' : undefined}
+            aria-current={selected === hit.seq ? 'location' : undefined}
             onClick={() => jump(hit.roomId, hit.seq)}
           >
-            {!roomId && <b>{names.get(hit.roomId)}</b>}
-            <small>
-              {memberLabel(directory, hit.senderId)} ·{' '}
-              <time dateTime={hit.createdAt}>{stamp(hit.createdAt, directory.session.timeZone)}</time>
-            </small>
+            <MemberAvatar
+              memberId={hit.senderId}
+              name={memberLabel(directory, hit.senderId)}
+              tone={avatarTone(hit.senderId)}
+              onDuty={isOnDuty(directory, hit.senderId)}
+            />
             <span>
-              <Excerpt text={hit.excerpt} keyword={keyword} />
+              <small>
+                {memberLabel(directory, hit.senderId)} ·{' '}
+                <time dateTime={hit.createdAt}>{stamp(hit.createdAt, directory.session.timeZone)}</time>
+              </small>
+              <span className="msw-hit-text">
+                <Excerpt text={hit.excerpt} keyword={keyword} />
+              </span>
             </span>
           </button>
         ))

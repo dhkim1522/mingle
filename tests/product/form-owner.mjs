@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { fixture } from './managed-login.mjs'
-import { peopleList } from './people.mjs'
+import { peopleField, peopleList } from './people.mjs'
 
 const url = '/admin/approval-forms'
 const ownerUrl = '/admin/approval-form-owner'
@@ -149,17 +149,17 @@ export async function formOwnerLayout({ page, inspect, click, origin }) {
       ),
     )
   const box = page.locator('.biz-form-owner')
-  const change = page.getByRole('button', { name: '양식 담당자 바꾸기' })
+  const change = peopleField(page, '양식 담당자')
   const create = page.getByRole('button', { name: '새 양식', exact: true })
   const choice = (name) => peopleList(page, '양식 담당자').getByRole('radio', { name })
   const reopen = async () => {
-    await click('결재 정책')
+    await click('결재선')
     await click('결재 양식')
   }
   await setAdmin(true)
   try {
     await reopen()
-    await expect(box).toContainText('양식 담당자 · 김하늘 (최고관리자)')
+    await expect(box).toContainText('김하늘 (최고관리자)')
     await expect(create).toBeVisible()
     await change.focus()
     await page.keyboard.press('Enter')

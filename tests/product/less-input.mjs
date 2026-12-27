@@ -18,7 +18,7 @@ export async function lessInput(browser, origin, keys) {
   try {
     await loginPage(admin, origin, keys, 'min', '/admin')
     await accountId(admin)
-    await admin.goto(origin + '/app')
+    await admin.goto(origin + '/admin')
     await balance(admin, origin, keys)
   } finally {
     await admin.close()
@@ -64,7 +64,7 @@ async function companyCode(page, origin, keys) {
 }
 
 async function accountId(page) {
-  await button(page, '조직·계정').click()
+  await button(page, '조직 관리').click()
   await button(page, '계정 발급').click()
   const dialog = page.getByRole('dialog')
   const id = dialog.locator('[name=username]')

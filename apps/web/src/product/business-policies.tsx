@@ -1,6 +1,18 @@
 import type { Schema } from '@mingle/contracts'
-import { IconTile, Badge, Button, Checkbox, Input, Modal, Notice, Textarea, toast } from '@mingle/ui'
-import { SlidersHorizontal, Send, Check, ChevronRight, UsersRound } from 'lucide-react'
+import {
+  Badge,
+  Button,
+  Checkbox,
+  IconTile,
+  Input,
+  Modal,
+  Notice,
+  PickFilter,
+  PickPerson,
+  Textarea,
+  toast,
+} from '@mingle/ui'
+import { Check, ChevronRight, Send, SlidersHorizontal } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
 import {
@@ -27,13 +39,21 @@ import {
 } from './business-rules'
 import { alertFor, Loading, useAction, useLoad } from './controls'
 import { useFieldErrors } from './field-errors'
+import { Floating } from './people-picker'
 import { sameRules } from './policy-changes'
 import { PolicyReview } from './policy-review'
 import { dayLabel, wallClock } from './workspace-data'
 
 type Kind = keyof Rules
-const kinds: Kind[] = ['work', 'leave', 'approval']
-const labels = { work: '근무 정책', leave: '휴가 정책', approval: '결재 정책' }
+type Extra = 'forms' | 'network'
+/** Each admin menu edits, reviews, and publishes only its own policies. */
+const areas: Record<'attendance' | 'approval', { label: string; kinds: Kind[]; extra: Extra }> = {
+  attendance: { label: '근태 설정 메뉴', kinds: ['work', 'leave'], extra: 'network' },
+  approval: { label: '결재 설정 메뉴', kinds: ['approval'], extra: 'forms' },
+}
+type Area = keyof typeof areas
+const labels = { work: '근무 시간', leave: '휴가', approval: '결재선' }
+const extras = { forms: '결재 양식', network: '출퇴근 제한' }
 type Team = Schema['Team']
 type Versions = {
   work: Schema['WorkSetup'][]
@@ -82,17 +102,19 @@ const published = (rules: Rules, versions: Versions): Rules => ({
   leave: continued(rules.leave, versions.leave[0].rules, versions.company?.rules),
 })
 /** Compares what would be published, so filled-in values never count as an edit without a row to show. */
-function differs(before: Rules, after: Rules, versions: Versions) {
+function differs(kinds: Kind[], before: Rules, after: Rules, versions: Versions) {
   const [old, next] = [published(before, versions), published(after, versions)]
   return kinds.filter((kind) => !sameRules(old[kind], next[kind]))
 }
 
 export function Policies({
+  area,
   client,
   session,
-  initialKind = 'work',
+  initialKind = areas[area].kinds[0],
   onDirtyChange,
 }: BusinessProps & {
+  area: Area
   initialKind?: Kind
   onDirtyChange: (dirty: boolean) => void
 }) {
@@ -117,6 +139,7 @@ export function Policies({
         {state.data?.targets === targets ? (
           <Editor
             {...state.data}
+            area={area}
             onDirtyChange={onDirtyChange}
             kind={kind}
             setKind={setKind}
@@ -135,7 +158,58 @@ export function Policies({
   )
 }
 
+/** The teams whose policies are shown. Several are chosen one after another and read when the list closes. */
+function ScopeField({
+  teams,
+  value,
+  onChange,
+}: {
+  teams: Team[]
+  value: string[]
+  onChange: (ids: string[]) => void
+}) {
+  const [chosen, choose] = useState<string[]>()
+  const name = '근무·휴가 적용 대상'
+  const close = (ids = value) => {
+    choose(undefined)
+    if (ids.length !== value.length || ids.some((id) => !value.includes(id))) onChange(ids)
+  }
+  return (
+    <Floating
+      name={name}
+      open={!!chosen}
+      onOpenChange={(open) => (open ? choose(value) : close(chosen))}
+      align="start"
+      trigger={
+        <PickFilter className="ma-scope-field" label={name} value={scopeLabel(teams, chosen ?? value)} />
+      }
+    >
+      <div className="mg-pick-box">
+        <ul className="mg-pick-scroll ma-scope-list">
+          <PickPerson
+            name="회사 전체"
+            kind="one"
+            checked={!(chosen ?? value).length}
+            onPick={() => close([])}
+          />
+          {teams.map((team) => (
+            <li key={team.id}>
+              <Checkbox
+                label={team.name}
+                checked={(chosen ?? value).includes(team.id)}
+                onChange={() => choose((ids = value) => toggle(ids, team.id))}
+              />
+            </li>
+          ))}
+          {!teams.length && <li className="mg-pick-empty">등록된 조직이 없어요.</li>}
+        </ul>
+      </div>
+    </Floating>
+  )
+}
+
 type EditorProps = BusinessProps & {
+  area: Area
   kind: Kind
   onDirtyChange: (dirty: boolean) => void
   setKind: (kind: Kind) => void
@@ -148,6 +222,7 @@ type EditorProps = BusinessProps & {
   done: () => void
 }
 function Editor({
+  area,
   client,
   session,
   targets,
@@ -161,13 +236,15 @@ function Editor({
   setKind,
   onDirtyChange,
 }: EditorProps) {
+  const { kinds, extra: extraTab } = areas[area]
   const [base, rebase] = useState(versions)
   const [draft, setDraft] = useState<Rules>(() => formValues(base, targets))
   const [review, setReview] = useState(false)
   const [conflict, warn] = useState(false)
+  // The teams chosen while unpublished changes would be lost by reading their policies.
   const [scope, changeScope] = useState<string[]>()
-  // These tabs save on their own and keep this editor mounted, so unpublished policy changes stay intact.
-  const [extra, showExtra] = useState<'forms' | 'network'>()
+  // This tab saves on its own and keeps this editor mounted, so unpublished policy changes stay intact.
+  const [extra, showExtra] = useState(false)
   const [date, setDate] = useState('')
   const [reason, setReason] = useState('')
   const save = useAction()
@@ -177,7 +254,7 @@ function Editor({
   // A field the server blamed, shown once the review dialog has closed and returned its focus.
   const blamed = useRef<[string, string]>(undefined)
   const before = formValues(base, targets)
-  const edited = differs(before, draft, base)
+  const edited = differs(kinds, before, draft, base)
   // The first work policy starts filled in, so it can be published as it stands from its own tab.
   const dirty = kinds.filter(
     (key) => edited.includes(key) || (key === 'work' && key === kind && !base.work[0].rules),
@@ -238,7 +315,7 @@ function Editor({
       try {
         if (dirty.length === 1) await write(endpoint + first, one.policy, one.expectedTag, 'PUT')
         else await write(`${endpoint}publish`, payload)
-        toast.success(`${dirty.map((key) => labels[key]).join(' · ')}을 발행했어요.`, {
+        toast.success(`${dirty.map((key) => labels[key]).join(' · ')} 정책을 발행했어요.`, {
           description: `${date}부터 적용돼요.`,
         })
         done()
@@ -287,15 +364,15 @@ function Editor({
     !current.rules.targetTeamIds.length
   return (
     <>
-      <div className="mx-row ma-policy-heading">
-        <fieldset className="mg-tabs biz-tabs biz-policy-tabs" aria-label="정책 종류">
+      <div className="ma-setting-tabs">
+        <fieldset className="mg-tabs biz-tabs biz-policy-tabs" aria-label={areas[area].label}>
           {kinds.map((key) => (
             <button
               type="button"
               key={key}
               aria-pressed={!extra && key === kind}
               onClick={() => {
-                showExtra(undefined)
+                showExtra(false)
                 setKind(key)
               }}
             >
@@ -307,35 +384,31 @@ function Editor({
               )}
             </button>
           ))}
-          {(['forms', 'network'] as const).map((key) => (
-            <button type="button" key={key} aria-pressed={extra === key} onClick={() => showExtra(key)}>
-              {key === 'forms' ? '결재 양식' : '출근 확인'}
-            </button>
-          ))}
+          <button type="button" aria-pressed={extra} onClick={() => showExtra(true)}>
+            {extras[extraTab]}
+          </button>
         </fieldset>
       </div>
-      {extra === 'network' ? (
+      {extra && extraTab === 'network' ? (
         <AttendanceNetworks client={client} />
-      ) : extra === 'forms' ? (
+      ) : extra ? (
         <ApprovalForms client={client} session={session} people={people} names={names} teams={teams} />
       ) : (
-        <div className="ma-policy">
+        <div className="ma-policy" data-choose-scope={kind === 'approval' ? undefined : ''}>
           <section className="biz-card ma-scope">
-            <div className="biz-between">
-              <div className="biz-grow">
-                <h2 className="ma-title">
-                  <IconTile icon={SlidersHorizontal} size="section" />
-                  {kind === 'approval' ? '결재 적용 대상' : '근무·휴가 적용 대상'}
-                </h2>
-                <p>{target}</p>
-              </div>
-              {kind !== 'approval' && (
-                <Button size="sm" variant="secondary" onClick={() => changeScope(targets)}>
-                  <UsersRound size={16} />
-                  적용 대상 변경
-                </Button>
-              )}
-            </div>
+            <h2 className="ma-title">
+              <IconTile icon={SlidersHorizontal} size="section" />
+              {kind === 'approval' ? '결재 적용 대상' : '근무·휴가 적용 대상'}
+            </h2>
+            {kind === 'approval' ? (
+              <p>{target}</p>
+            ) : (
+              <ScopeField
+                teams={teams}
+                value={targets}
+                onChange={(ids) => (unsaved ? changeScope(ids) : select(ids))}
+              />
+            )}
           </section>
           <section className="biz-card ma-policy-editor">
             {!disabled && (current.rules || edited.includes(kind)) && (
@@ -440,37 +513,18 @@ function Editor({
         </div>
       )}
       {scope && (
-        <Modal open title="근무·휴가 적용 대상" onOpenChange={() => changeScope(undefined)}>
-          <div className="biz-form">
-            <Button variant={scope.length ? 'secondary' : 'primary'} onClick={() => changeScope([])}>
-              회사 전체 기본값
+        <Modal
+          open
+          width="narrow"
+          title="적용 대상을 바꿀까요?"
+          description="발행하지 않은 변경 사항이 사라져요."
+          onOpenChange={() => changeScope(undefined)}
+        >
+          <div className="mx-actions">
+            <Button variant="secondary" onClick={() => changeScope(undefined)}>
+              계속 작성
             </Button>
-            <fieldset className="biz-picker">
-              <legend>
-                조직별 예외 <Badge>{scope.length}개 조직</Badge>
-              </legend>
-              <div>
-                {teams.map((team) => (
-                  <Checkbox
-                    key={team.id}
-                    label={team.name}
-                    checked={scope.includes(team.id)}
-                    onChange={() => changeScope(toggle(scope, team.id))}
-                  />
-                ))}
-                {!teams.length && <p>등록된 조직이 없어요.</p>}
-              </div>
-            </fieldset>
-            <p>조직을 선택하지 않으면 회사 전체에 적용돼요.</p>
-            {unsaved && (
-              <Notice tone="warning">대상을 다시 불러오면 발행하지 않은 변경 사항은 사라져요.</Notice>
-            )}
-            <div className="mx-actions">
-              <Button variant="secondary" onClick={() => changeScope(undefined)}>
-                취소
-              </Button>
-              <Button onClick={() => select([...scope])}>불러오기</Button>
-            </div>
+            <Button onClick={() => select(scope)}>바꾸기</Button>
           </div>
         </Modal>
       )}

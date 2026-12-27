@@ -64,7 +64,6 @@
 }
 
 .biz-stack,
-.biz-picker,
 .biz-choices {
   min-width: 0;
   border: 0;
@@ -196,7 +195,6 @@
   margin-top: 6px;
 }
 .biz-choices legend,
-.biz-picker legend,
 .biz-body label:not(.mg-check, .mf-pick, .mg-file-picker),
 .biz-form label:not(.mg-check, .mf-pick, .mg-file-picker) {
   min-width: 0;
@@ -219,24 +217,8 @@
   min-width: 0;
   max-width: 100%;
 }
-.biz-choices legend,
-.biz-picker legend {
+.biz-choices legend {
   margin-bottom: 10px;
-}
-.biz-picker > div {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(148px, 100%), 1fr));
-  gap: 10px;
-  max-height: 178px;
-  overflow: auto;
-  padding: 8px 4px;
-}
-.biz-picker .mg-check {
-  justify-content: flex-start;
-  flex-wrap: nowrap;
-}
-.biz-picker input[type="checkbox"] {
-  flex-shrink: 0;
 }
 .biz-slots {
   display: grid;
@@ -370,16 +352,8 @@
     width: 100%;
     justify-content: flex-start;
   }
-  .biz-body > .biz-policy-tabs {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
   .biz-filters .mg-tabs > button {
     padding-inline: 10px;
-  }
-  .biz-policy-tabs > button {
-    padding-inline: 4px;
-    flex: 1 1 auto;
   }
   .biz-approvals .biz-tabs > button {
     padding-inline: 10px;
@@ -583,23 +557,6 @@
   margin: 0;
   white-space: pre-wrap;
 }
-@media (max-width: 700px) {
-  .ma-policy-heading .mg-tabs.biz-policy-tabs {
-    grid-template-columns: repeat(5, minmax(max-content, 1fr));
-  }
-  .ma-policy-heading .mg-tabs.biz-policy-tabs > button {
-    padding-inline: 2px;
-    white-space: nowrap;
-  }
-}
-@media (max-width: 365px) {
-  .ma-policy-heading .mg-tabs.biz-policy-tabs {
-    gap: 2px;
-  }
-  html[data-text-size="large"] .ma-policy-heading .mg-tabs.biz-policy-tabs {
-    grid-template-columns: repeat(3, 1fr);
-  }
-}
 .biz-network-switch {
   flex-wrap: nowrap;
   padding-bottom: 17px;
@@ -749,6 +706,14 @@
 .biz-period:has([aria-invalid="true"]) {
   border-color: var(--error-line);
 }
+.biz-period[data-time] > .mg-field {
+  flex-basis: 190px;
+}
+@media (max-width: 640px) {
+  .biz-period[data-time] > span {
+    display: none;
+  }
+}
 .biz-reference {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -850,18 +815,9 @@
   border-radius: 12px;
   background: var(--canvas);
 }
-.biz-form-owner > div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.biz-form-owner span {
+.biz-form-owner > span {
   min-width: 0;
   overflow-wrap: anywhere;
-}
-.biz-form-owner .mg-btn {
-  flex: none;
 }
 .biz-form-owner small {
   color: var(--muted);

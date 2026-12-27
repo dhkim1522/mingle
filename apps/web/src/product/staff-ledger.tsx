@@ -1,7 +1,8 @@
 import type { Schema } from '@mingle/contracts'
-import { Avatar, Badge, Button, EmptyState, Modal, Notice, Select, toast } from '@mingle/ui'
+import { Badge, Button, EmptyState, Modal, Notice, Select, toast } from '@mingle/ui'
 import { ArrowDown, CalendarDays, Minus, Plus } from 'lucide-react'
 import { type MouseEvent, useCallback, useState } from 'react'
+import { MemberAvatar } from './photos'
 import { LeaveCancellation } from './business-cancel'
 import { leaveDuration, period, useWrite } from './business-common'
 import {
@@ -107,7 +108,7 @@ function EditBalance({
     <div className="staff-balance">
       {named && (
         <div className="staff-balance-who">
-          <Avatar name={person.name} />
+          <MemberAvatar memberId={person.id} name={person.name} />
           <strong>{person.name}</strong>
           <Badge>{target.leaveTypeName ?? '이전 정책 휴가'}</Badge>
         </div>

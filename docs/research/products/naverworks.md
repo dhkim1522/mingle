@@ -1,6 +1,6 @@
 # 네이버웍스
 
-조사일 2026-12-26 · 범위: 메시지와 업무 연결, 근태(출퇴근 IP는 2026-12-24), 화면 모드, 구성원 추가와 이메일 항목(2026-12-20), 알림 목록, 일정의 수정 표시, 홈, 업무 댓글, 일괄 승인, 주소록, 내 상태, 회사 로고, 회사 이름과 도메인 설정(2026-12-25), 대화방 안 검색과 관리자 메뉴 구성(2026-12-26), 지출결의서(2026-12-23), 역할 이름과 서비스별 메뉴 이름(2026-12-26). 앞의 세 항목은 2026-12-13~14 기록을 옮김(재확인 안 함).
+조사일 2026-12-26 · 범위: 메시지와 업무 연결, 근태(출퇴근 IP는 2026-12-24), 화면 모드, 구성원 추가와 이메일 항목(2026-12-20), 알림 목록, 일정의 수정 표시, 홈, 업무 댓글, 일괄 승인, 주소록, 내 상태, 프로필(2026-12-26), 회사 로고, 회사 이름과 도메인 설정(2026-12-25), 대화방 안 검색과 관리자 메뉴 구성(2026-12-26), 지출결의서(2026-12-23), 역할 이름과 서비스별 메뉴 이름(2026-12-26). 앞의 세 항목은 2026-12-13~14 기록을 옮김(재확인 안 함).
 
 ## 메시지와 업무 연결
 
@@ -71,6 +71,13 @@
 - 프로필, 1:1 메시지방 목록과 상단, 단체방의 대화 중·읽은·멘션할 멤버 목록, 구성원 목록에 표시한다. — [상태 설정](https://help.worksmobile.com/ko/use-guides/settings/personal/set-my-status/)
 - 유료 상품은 관리자가 상태를 20개까지 추가한다. — [관리자 도움말](https://help.worksmobile.com/ko/admin-guides/manage-members/status/)
 
+## 프로필
+
+- 본인이 사진, 닉네임, 사내 번호, 휴대폰, 담당 업무 등을 고친다. 이름, 직책·직급, 부서, 회사 이메일은 관리자만 고친다. — [내 프로필 수정](https://help.worksmobile.com/ko/?p=108718)
+- PC 웹은 프로필 사진 위의 아이콘을 누른 뒤 ‘변경’을, 모바일은 ‘수정’ 뒤 아이콘을 누른다. — [Edit my profile](https://help.worksmobile.com/en/use-guides/settings/personal/edit-my-profile/)
+- 사진은 10MB까지이고 관리자가 변경을 막으면 카메라 아이콘이 나오지 않는다. — [내 프로필 수정](https://help.worksmobile.com/ko/?p=108718)
+- 설정 메뉴에서 ‘개인 정보’(프로필, 상태)와 ‘보안’(비밀번호, 로그인)을 나눈다. — [도움말 메뉴](https://help.worksmobile.com/ko/use-guides/settings/personal/set-my-status/)
+
 ## 회사 로고와 서비스 이름
 
 - PC 웹 상단에 회사 로고를 등록한다(2MB 미만, 120×30으로 변환). 로고를 누르면 열릴 주소도 정한다. — [PC웹 설정](https://help.worksmobile.com/ko/admin-guides/settings/customize/pc-web/)
@@ -86,13 +93,26 @@
 
 ## 대화방 안 검색
 
-- 메시지방 안에서 그 방의 메시지를 찾는다. PC 웹과 모바일은 방의 검색 아이콘, PC 앱은 더보기 메뉴로 연다(요약으로 확인, 원문 재확인 필요). — [메시지 검색](https://help.worksmobile.com/ko/use-guides/message/search-message/)
+- 메시지방 안에서 그 방의 메시지를 찾는다. PC 웹은 방 화면 오른쪽 위 아이콘, 모바일은 방의 아이콘, PC 앱은 ‘메시지 검색’ 메뉴로 연다. 날짜로도 찾는다. — [메시지 검색](https://help.worksmobile.com/ko/use-guides/message/search-message/)
+
+## 전체 메시지 검색
+
+- 메시지방 이름, 멤버 이름, 메시지 내용, 파일명을 함께 찾는다. PC 앱은 방 목록 위, PC 웹은 메시지 화면 위의 검색창이다. 멤버 이름은 그 사람이 있는 메시지방을 찾는 데 쓴다. 아직 대화하지 않은 구성원이 나오는지는 확인 못 함. — [메시지 검색](https://help.worksmobile.com/ko/use-guides/message/search-message/)
+- PC 웹은 결과를 ‘메시지방/멤버 이름’, 메시지, 파일 탭으로 나눈다. 메시지와 파일은 최신순만, 메시지방은 정확도순도 고른다(2025-04-10). — [메시지 검색](https://help.worksmobile.com/ko/use-guides/message/search-message/), [릴리스 노트](https://naver.worksmobile.com/release-notes/core_20250410/)
+- 2020년 PC 웹은 자리가 셋이었다. 화면 오른쪽 위 ‘사원검색’은 동료, 메시지방 목록 위 ‘메시지방, 메시지 검색’은 메시지방·멤버·메시지, 방 오른쪽 위 돋보기는 그 방 안. 2025-04-10에 검색칸을 화면 맨 위로 옮겼다. — [공공용 시작 안내서 4·6쪽](https://gov-naverworks.com/wp-content/uploads/2020/08/step4-freeplan-start-guide.pdf), [릴리스 노트](https://naver.worksmobile.com/release-notes/core_20250410/)
+- 키워드 결과가 방별로 묶이는지는 국내 자료에서 확인 못 함.
+- 일본판 LINE WORKS 모바일은 키워드를 치면 메시지방마다 한 줄과 건수가 나오고, 방을 누르면 그 방의 해당 메시지 목록이 나온다. 방 안 검색은 메시지·멤버·파일 탭이다(2차, 2020년 화면, 지금도 같은지 확인 못 함). — [ASCII](https://ascii.jp/elem/000/004/006/4006193/)
 
 ## 지출결의서
 
 - 지출 내역마다 증빙 유형(세금계산서·법인 카드·개인 카드 등), 증빙일, 거래처, 계좌 번호, 공급가액과 부가세액, 증빙 자료, 내용을 적는다. — [도움말](https://help.worksmobile.com/ko/use-guides/approval/write-approval-document/)
 - 거래처와 계좌는 회계 관리자가 등록한 목록에서 고르고, 등록된 계좌가 없으면 선택할 수 없다. — [도움말](https://help.worksmobile.com/ko/use-guides/approval/write-approval-document/)
 - 지출품의서와 지출결의서는 PC에서만 작성한다. — [도움말](https://help.worksmobile.com/ko/use-guides/approval/write-approval-document/)
+
+## 기본 결재 서식
+
+- 일반, 부재 일정(취소), 근무 계획 및 결과 신청(취소), 연차 사용 계획, 증명서, 비용 계획 및 정산 신청, 지출품의서, 지출결의서, 급여 증명서, 프로젝트 코드 신청, 거래처 신청, 공문서 수신 신청을 기본으로 준다. — [도움말](https://help.worksmobile.com/ko/?p=34)
+- 기본 서식을 쓰지 않으려면 작성 권한 대상자를 비운다. 그러면 구성원에게 보이지 않는다. — [서식 관리](https://help.worksmobile.com/ko/admin-guides/manage-service/manage-approval/manage-forms/)
 
 ## 관리자 메뉴 구성
 
@@ -110,6 +130,10 @@
 - 조직의 책임자는 주소록과 결재선에서 ‘조직장’, 인사의 조직·발령 화면에서 ‘부서장’이다. — [조직도](https://help.worksmobile.com/ko/use-guides/contacts/company-members/open-organization-contact/), [인사 조직](https://help.worksmobile.com/ko/admin-guides/manage-service/hr/org/)
 - 회사 소속 사람은 ‘구성원’, 대화방·게시판·프로젝트 참여자는 ‘멤버’, 경영지원 도움말은 ‘사원’이라고 쓴다. 직책(팀장)·직급(대리)·사용자 유형은 역할과 따로 둔다. — [직책·직급·사용자 유형](https://help.worksmobile.com/ko/admin-guides/manage-members/position-level-user-type/)
 - 판매사는 ‘파트너사’, 그 화면은 ‘파트너 콘솔’이다. 제공사 내부 운영자의 이름은 확인 못 함. — [파트너 콘솔](https://help.worksmobile.com/ko/admin-guides/audit/partnerconsole/)
+
+## 서비스 메뉴 순서
+
+- PC 앱 메뉴의 서비스 순서는 관리자가 끌어서 정한다. — [PC앱 설정](https://help.worksmobile.com/ko/admin-guides/settings/customize/pc-app/)
 
 ## 서비스별 메뉴 이름
 

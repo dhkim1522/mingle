@@ -1023,6 +1023,154 @@ paths:
             schema:
               $ref: '#/components/schemas/PresenceInput'
       description: 본인 상태만 바꾼다. 근무 중·퇴근·휴가·회의 중은 근태 기록, 승인된 휴가, 일정에서 자동으로 정해 직접 고를 수 없다. choice와 message가 모두 없으면 직접 고른 상태를 해제한다. 유지 시간이 지나면 자동 상태로 돌아간다.
+  /me/photo:
+    put:
+      tags:
+      - 업무 공간
+      operationId: setMyPhoto
+      summary: 내 프로필 사진 등록 또는 교체
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/PublicMemberResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PhotoUpload'
+      description: 본인 사진만 바꾼다. PNG·JPEG·WEBP를 1MB 이하, 가로·세로 16~4096px로 받아 320px 정사각 WEBP로 다시 저장하고 촬영 정보는 버린다. 같은 회사의 활성 구성원에게 공개한다.
+    delete:
+      tags:
+      - 업무 공간
+      operationId: removeMyPhoto
+      summary: 내 프로필 사진을 기본 이미지로 되돌림
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/PublicMemberResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      description: 사진이 없으면 404다.
+  /me/phone:
+    put:
+      tags:
+      - 업무 공간
+      operationId: setMyPhone
+      summary: 내 업무 연락처 변경
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/PublicMemberResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhoneInput'
+      description: 본인 연락처만 바꾼다. null이면 지운다. 이름·직함·소속·이메일은 관리자만 바꾼다. 다른 기기의 로그인은 유지한다.
+  /member-photos/{id}:
+    get:
+      tags:
+      - 업무 공간
+      operationId: getMemberPhoto
+      summary: 같은 회사 구성원의 프로필 사진
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/Download'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      description: 활성 구성원의 현재 사진만 받는다. 정지된 구성원의 사진은 관리자만 받는다. 교체·삭제된 사진이나 다른 회사의 사진 ID는 404다.
   /members:
     get:
       tags:
@@ -1587,6 +1735,50 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/MessageSearch'
+  /messages/search/rooms:
+    post:
+      tags:
+      - 대화
+      operationId: searchMessageRooms
+      summary: 검색어가 든 메시지를 대화방별로 묶어 조회
+      description: 검색어는 본문으로만 전송한다. 참여한 방마다 현재 열람 가능한 메시지 중 검색어가 든 건수와 가장 최근 한 건을 반환한다. 맞는 메시지가 없는 방은 넣지 않는다. 인용문과 삭제된 메시지는 검색하지 않으며 읽은 위치는 변경하지 않는다.
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          description: 검색어가 든 메시지가 있는 대화방. 최근에 맞은 메시지가 있는 방부터
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageSearchRooms'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageSearchTerm'
   /rooms/{id}/messages:
     get:
       tags:
@@ -3121,6 +3313,40 @@ paths:
       - $ref: '#/components/parameters/Limit'
       - $ref: '#/components/parameters/Search'
       - $ref: '#/components/parameters/teamId'
+  /admin/members/{id}/photo:
+    delete:
+      tags:
+      - 회사 관리
+      operationId: removeMemberPhoto
+      summary: 구성원의 프로필 사진 삭제
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/AdminMemberWithTagResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: admin
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      description: 관리자는 삭제만 할 수 있고 대신 등록할 수 없다. 관리자와 기능 담당자의 사진은 최고관리자만 삭제한다. 변경 이력에 남긴다. 사진이 없으면 404다.
   /admin/members/{id}:
     get:
       tags:
@@ -3656,7 +3882,7 @@ paths:
       parameters:
       - $ref: '#/components/parameters/Context'
       - $ref: '#/components/parameters/Key'
-      description: 양식이 하나도 없는 회사에만 품의서·지출결의서·출장 신청서·이체(지급) 신청서를 추가한다. 이미 양식이 있으면 409를 반환한다. 새 회사는 기본 양식을 갖고 시작하므로 화면에서는 쓰지 않고, 예전 클라이언트 호환용으로 유지한다.
+      description: 양식이 하나도 없는 회사에만 기본 양식 8개(품의서·지출결의서·구매 요청서·출장 신청서·부재 일정 신청서·사유서·사직서·서약서)를 모두 사용 안 함으로 추가한다. 이미 양식이 있으면 409를 반환한다. 새 회사는 기본 양식을 갖고 시작하므로 화면에서는 쓰지 않고, 예전 클라이언트 호환용으로 유지한다.
   /admin/approval-forms/{id}:
     put:
       tags:
@@ -3871,7 +4097,7 @@ paths:
         '415':
           $ref: '#/components/responses/Error415'
       x-access: member
-      description: location은 office만 받고 다른 값은 INVALID_SHIFT로 거절한다. 회사 인터넷 출근 확인이 켜져 있으면 서버가 확인한 접속 주소를 등록한 주소와 비교한다. 다르면 OUTSIDE_OFFICE로 거절하고 막힌 시각만 남긴다. 승인 대기 중인 출근 요청에 퇴근이 없으면 SHIFT_REQUESTED다. 퇴근을 기록하지 않은 지난 근무와 지난 요청은 새 출근을 막지 않는다.
+      description: location은 office만 받고 다른 값은 INVALID_SHIFT로 거절한다. 회사 인터넷 출퇴근 제한이 켜져 있으면 서버가 확인한 접속 주소를 등록한 주소와 비교한다. 다르면 OUTSIDE_OFFICE로 거절하고 막힌 시각만 남긴다. 승인 대기 중인 출근 요청에 퇴근이 없으면 SHIFT_REQUESTED다. 퇴근을 기록하지 않은 지난 근무와 지난 요청은 새 출근을 막지 않는다.
       parameters:
       - $ref: '#/components/parameters/Context'
       - $ref: '#/components/parameters/Key'
@@ -5680,7 +5906,7 @@ paths:
       tags:
       - 회사 관리
       operationId: getAttendanceNetwork
-      summary: 회사 인터넷 출근 확인 설정
+      summary: 회사 인터넷 출퇴근 제한 설정
       security:
       - Session: []
       responses:
@@ -5703,14 +5929,14 @@ paths:
         '503':
           $ref: '#/components/responses/Error503'
       x-access: admin
-      description: 정책 설정의 출근 확인 탭. 켜짐 여부, 등록한 회사 인터넷과 지금 요청이 들어온 주소를 반환한다. 저장한 적이 없으면 꺼진 버전 1이다. 주소는 관리자에게만 제공한다.
+      description: 근태 설정의 출퇴근 제한 탭. 켜짐 여부, 등록한 회사 인터넷과 지금 요청이 들어온 주소를 반환한다. 저장한 적이 없으면 꺼진 버전 1이다. 주소는 관리자에게만 제공한다.
       parameters:
       - $ref: '#/components/parameters/Context'
     put:
       tags:
       - 회사 관리
       operationId: editAttendanceNetwork
-      summary: 회사 인터넷 출근 확인 설정 저장
+      summary: 회사 인터넷 출퇴근 제한 설정 저장
       security:
       - Session: []
         Csrf: []
@@ -7218,6 +7444,9 @@ components:
         workPhone:
           type: string
           minLength: 1
+        photoId:
+          description: 등록한 프로필 사진의 ID. 없으면 이름 두 글자를 보인다. 이미지는 getMemberPhoto로 받는다.
+          $ref: '#/components/schemas/Id'
         presence:
           $ref: '#/components/schemas/Presence'
       required:
@@ -7389,6 +7618,11 @@ components:
       properties:
         state:
           $ref: '#/components/schemas/PresenceState'
+        onDuty:
+          type: boolean
+          enum:
+          - true
+          description: 출근해서 아직 퇴근하지 않았으면 있다. 회의 중이거나 바쁨이어도 있고, 휴가·자리 비움·퇴근 기록 누락이면 없다.
         message:
           type: string
           minLength: 1
@@ -8067,6 +8301,52 @@ components:
           - $ref: '#/components/schemas/Id'
       required:
       - keyword
+    MessageSearchTerm:
+      type: object
+      additionalProperties: false
+      properties:
+        keyword:
+          type: string
+          minLength: 1
+          maxLength: 100
+      required:
+      - keyword
+    MessageSearchRooms:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              roomId:
+                $ref: '#/components/schemas/Id'
+              count:
+                type: integer
+                minimum: 1
+                description: 이 방에서 내가 열람할 수 있는 메시지 중 검색어가 든 건수
+              seq:
+                type: integer
+                minimum: 1
+                description: 가장 최근에 맞은 메시지의 순번. 아래 값도 같은 메시지의 것이다.
+              senderId:
+                $ref: '#/components/schemas/Id'
+              excerpt:
+                type: string
+              createdAt:
+                type: string
+                format: date-time
+            required:
+            - roomId
+            - count
+            - seq
+            - senderId
+            - excerpt
+            - createdAt
+      required:
+      - items
     MessageSearchPage:
       type: object
       additionalProperties: false
@@ -9213,6 +9493,9 @@ components:
       properties:
         contact:
           $ref: "#/components/schemas/DirectoryCard"
+        photoId:
+          description: 등록한 프로필 사진의 ID. 없으면 이름 두 글자를 보인다. 이미지는 getMemberPhoto로 받는다.
+          $ref: '#/components/schemas/Id'
         id:
           $ref: "#/components/schemas/Id"
         version:
@@ -9351,6 +9634,28 @@ components:
       - mediaType
       - width
       - height
+    PhotoUpload:
+      type: object
+      additionalProperties: false
+      properties:
+        file:
+          type: string
+          format: binary
+      required:
+      - file
+    PhoneInput:
+      type: object
+      additionalProperties: false
+      properties:
+        workPhone:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 40
+            pattern: '\S'
+          - type: 'null'
+      required:
+      - workPhone
     LogoUpload:
       type: object
       additionalProperties: false
@@ -10381,6 +10686,9 @@ components:
         multiple:
           type: boolean
           description: 구성원과 부서에만 사용한다. 켜면 여러 명이나 여러 부서를 고를 수 있다.
+        time:
+          type: boolean
+          description: 기간에만 사용한다. 켜면 시작과 종료를 시간까지 입력한다.
         text:
           type: string
           minLength: 1
@@ -12539,6 +12847,7 @@ components:
       - approvalPolicy
       - titles
       - logo
+      - photo
       - group
       - calendar
       - attendanceNetwork
@@ -12569,7 +12878,7 @@ components:
       - kind
       - before
       - after
-      description: 출근 확인의 켜짐 여부, 회사 인터넷 한 건 또는 되돌리기의 변경 전·후 값이다.
+      description: 출퇴근 제한의 켜짐 여부, 회사 인터넷 한 건 또는 되돌리기의 변경 전·후 값이다.
     AttendanceNetwork:
       type: object
       additionalProperties: false
@@ -12719,7 +13028,7 @@ components:
       - category
       - actor
       - action
-      description: 회사 범위로 필드를 제한한 확정 변경 이력이다. 원문·대상자 식별자·이메일·사유·설정값·운영자 감사 세부 정보를 포함하지 않는다. 회사 인터넷 출근 확인만 변경 전·후 값을 detail로 제공한다.
+      description: 회사 범위로 필드를 제한한 확정 변경 이력이다. 원문·대상자 식별자·이메일·사유·설정값·운영자 감사 세부 정보를 포함하지 않는다. 회사 인터넷 출퇴근 제한만 변경 전·후 값을 detail로 제공한다.
       examples:
       - id: change-7
         at: '2027-01-04T05:00:00Z'

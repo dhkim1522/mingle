@@ -1,5 +1,23 @@
 // 이 화면들에서만 쓰는 모양이라 공통 스타일시트 대신 여기서 정의한다.
 const ADDRESS_CSS = `.member-flow .address-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px;} .member-flow .address-head > .search { flex: 0 1 260px; margin-left: auto;} .member-flow .address-head > .btn { order: 1;} .member-flow .orgtree .treerow > .between { width: 100%;} .member-flow .status-quick { display: flex; flex-wrap: wrap; gap: 8px;} .member-flow .inset .btn, .member-flow .status-quick .btn { min-height: 36px; padding: 7px 12px; font-size: 13px;} .member-flow .contact-link { color: var(--deep); text-decoration: underline; text-underline-offset: 3px;} @media (max-width: 700px){ .member-flow .status-now .row { flex-wrap: nowrap;} .member-flow .status-now b { font-size: 12px;} .member-flow .address { gap: 14px;} .member-flow .org-fold { padding: 14px 16px;} .member-flow .address-head > .search { flex: 1 0 100%; order: 2; margin-left: 0;} .member-flow .address-head > .btn { margin-left: auto;}}`
+// 내 프로필과 사진 화면에서만 쓴다.
+const MINE_CSS = `<style>.member-flow .cam-wrap { position: relative; display: inline-block;} .member-flow .cam { position: absolute; right: -4px; bottom: -3px; display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--stroke); border-radius: 50%; background: #fff; box-shadow: 0 2px 8px #22214724; color: var(--violet);} .member-flow .cam-wrap > .avatar { width: 75px; height: 75px; font-size: 24px;} .member-flow .me-pen { flex: none; width: 16px; height: 16px; color: var(--muted);} .member-flow .me-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px;} .member-flow .me-two .off { opacity: 0.45;} .member-flow .me-save { display: flex; justify-content: flex-end; gap: 8px;} .member-flow .me-save .btn { min-height: 36px; padding: 7px 14px; font-size: 13px;} .member-flow .me-now { display: grid; place-items: center; height: 180px; border-radius: 16px; background: var(--canvas, #f7f8fc);} .member-flow .me-now > .avatar { width: 96px; height: 96px; font-size: 30px;} .member-flow .me-crop { position: relative; display: grid; place-items: center; height: 260px; overflow: hidden; border-radius: 16px; background: #dcd5fd;} .member-flow .me-crop > svg { width: 260px; height: 260px;} .member-flow .me-crop::after { content: ''; position: absolute; top: 50%; left: 50%; width: 212px; height: 212px; margin: -106px; border-radius: 50%; box-shadow: 0 0 0 400px rgb(37 40 66 / 50%), inset 0 0 0 2px #fff;} .member-flow .me-zoom { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; color: var(--muted);} .member-flow .me-zoom > div { height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--violet) 12%, #e1e3ee 12%);}</style>`
+icons['camera'] =
+  '<path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/>'
+// 가상 인물의 프로필 사진. 사진은 이 화면들에만 그리고, 나머지 화면은 등록하지 않은 모습으로 둔다.
+const portraits = {
+  김하늘: ['#dcd5fd', '#f3cdb3', '#3a2f3e', '#6650ce', true],
+  이윤서: ['#bcd8fb', '#f0c6a6', '#2b2b38', '#255fbc', false],
+  박솔: ['#ffd9e6', '#f3cdb3', '#4b3029', '#b02c60', true],
+}
+function photo(name) {
+  const [back, skin, hair, top, long] = portraits[name]
+  return `<svg viewBox="0 0 80 80" role="img" aria-label="${name}" style="display:block;width:100%;height:100%"><rect width="80" height="80" fill="${back}"/>${long ? `<path fill="${hair}" d="M20 36c0-14 9-22 20-22s20 8 20 22v24H20z"/>` : ''}<path fill="${top}" d="M12 84c0-17 12-25 28-25s28 8 28 25z"/><rect x="34" y="48" width="12" height="15" rx="6" fill="${skin}"/><ellipse cx="40" cy="38" rx="13.5" ry="16" fill="${skin}"/><path fill="${hair}" d="${long ? 'M25 38c0-14 6-20 15-20s15 6 15 20c-4-3-6-8-7-11-5 5-14 7-23 11z' : 'M25 36c-2-14 6-21 16-21s16 7 14 21c-2-4-3-7-5-9-7 2-15 1-20-1-3 3-4 6-5 10z'}"/></svg>`
+}
+const shot = (name) =>
+  `<div class="avatar" style="padding:0;overflow:hidden;background:none">${photo(name)}</div>`
+const withPhotos = (html) =>
+  html.replaceAll(face('이윤서', 'blue'), shot('이윤서')).replaceAll(av('이윤서', 'blue'), shot('이윤서')).replaceAll(av('김하늘'), shot('김하늘'))
 // 동료에게 공개되는 상태와 직접 설정한 상태를 구분한다.
 function memberFlow(key) {
   function contacts(mode = 'contacts') {
@@ -56,7 +74,7 @@ function memberFlow(key) {
             )
             return line(
               flex(av(name, color), div('copy', label, small(belongs))),
-              small(status(contactStatus[name])),
+              '',
               name === '김하늘' ? 'profile-me' : 'profile',
             )
           })
@@ -68,8 +86,7 @@ function memberFlow(key) {
       header('주소록') + div('split address', fold + div('pc', side), list),
     )
   }
-  function profile(me) {
-    const [name, team, color] = me ? ['김하늘', '제품팀 · 디자인팀', 'lilac'] : ['이윤서', '제품팀', 'blue']
+  function profile() {
     // 메일 앱과 전화 앱을 여는 링크 옆에 복사 단추를 둔다.
     const contact = (text) => flex(`<span class="contact-link">${text}</span>`, i('copy', 16))
     return modal(
@@ -77,17 +94,17 @@ function memberFlow(key) {
       'contacts',
       '구성원 프로필',
       stack(
-        div('center', av(name, color), `<h2>${name}</h2>`, muted(me ? '대표' : '기획자')),
+        div('center', shot('이윤서'), '<h2>이윤서</h2>', muted('기획자')),
         div(
           'panel',
           facts([
-            ['상태', me ? status('meeting') : status('leave')],
-            ['소속', team],
-            ['이메일', contact(me ? 'min@sand.mingle.test' : 'yun@sand.mingle.test')],
-            ...(me ? [] : [['연락처', contact('02-555-0114')]]),
+            ['상태', status('working')],
+            ['소속', '제품팀'],
+            ['이메일', contact('yun@sand.mingle.test')],
+            ['연락처', contact('02-555-0114')],
           ]),
         ),
-        me ? btn('내 상태 변경', 'my-status', '', 'soft') : main('1:1 대화', 'direct'),
+        main('1:1 대화', 'direct'),
       ),
       '',
       '',
@@ -95,6 +112,77 @@ function memberFlow(key) {
       'narrow',
     )
   }
+  const over = (title, body, foot = '', back = 'start') =>
+    modal(withPhotos(chats('start')), back, title, MINE_CSS + body, foot, '', false, 'narrow')
+  // 고칠 수 있는 줄에만 연필을 두고, 나머지 줄도 같은 자리를 비워 값의 끝을 맞춘다.
+  function mine({ empty, editing } = {}) {
+    const value = (text, to) => flex(text, to ? go(to, i('pencil', 16), 'me-pen') : '<span class="me-pen"></span>')
+    const picture = empty ? av('김하늘') : shot('김하늘')
+    return over(
+      '내 프로필',
+      stack(
+        div(
+          'center',
+          go(empty ? 'photo-check' : 'photo-change', picture + `<span class="cam">${i('camera', 15)}</span>`, 'cam-wrap'),
+          '<h2>김하늘</h2>',
+          muted('대표'),
+        ),
+        div(
+          'panel stack',
+          facts([
+            ['상태', value('회의 중', 'my-status')],
+            ['소속', value('제품팀 · 디자인팀')],
+            ['이메일', value('min@sand.mingle.test')],
+            ...(editing ? [] : [['연락처', value('02-555-0112', 'profile-phone')]]),
+          ]),
+          editing
+            ? stack(inp('연락처', '02-555-0112'), div('me-save', btn('취소', 'profile-me', '', 'soft') + main('저장', 'profile-me')))
+            : '',
+        ),
+        div('me-two', btn('계정 보안', 'account', 'lock-keyhole') + btn('로그아웃', 'login-return', 'log-out')),
+      ),
+    )
+  }
+  const photoCheck = () =>
+    over(
+      '사진 등록',
+      stack(
+        div('me-crop', photo('김하늘')),
+        div('me-zoom', i('minus', 18) + '<div></div>' + i('plus', 18)),
+      ),
+      footer('profile-empty', '저장', 'profile-me'),
+      'profile-empty',
+    )
+  const photoChange = (plain) =>
+    over(
+      '사진 변경',
+      stack(
+        div('me-now', plain ? av('김하늘') : shot('김하늘')),
+        div(
+          'me-two',
+          btn('이미지 선택', 'photo-check', 'image') +
+            btn('기본 이미지 사용', plain ? null : 'photo-default', 'rotate-ccw', plain ? 'off' : ''),
+        ),
+      ),
+      footer('profile-me', '저장', plain ? 'profile-empty' : 'profile-me'),
+      'profile-me',
+    )
+  const more = () =>
+    over(
+      '더보기',
+      stack(
+        go(
+          'profile-me',
+          flex(shot('김하늘'), copy('김하늘', '내 프로필')) + flex(small('회의 중'), i('chevron-right', 18)),
+          'between',
+        ),
+        btn('일정', 'company-calendar', 'calendar-days'),
+        btn('주소록', 'contacts', 'contact-round'),
+        btn('근태', 'attendance', 'clock-3'),
+        btn('관리자 시스템', 'home', 'external-link'),
+        btn('개인 설정', 'settings', 'settings'),
+      ),
+    )
   function room(changed) {
     const chosen = ['이윤서', changed ? '정다은' : '박솔']
     return modal(
@@ -124,12 +212,12 @@ function memberFlow(key) {
       away = key === 'status-away'
     const chosen = busy || away
     const now = leave
-      ? status('leave')
+      ? dotStatus('leave')
       : key === 'status-off'
         ? '퇴근'
         : chosen
-          ? status(busy ? 'busy' : 'away', ' · 오후 3시까지 · 견적 검토 중')
-          : status('working')
+          ? dotStatus(busy ? 'busy' : 'away', ' · 오후 3시까지 · 견적 검토 중')
+          : dotStatus('working')
     const choice = (to, icon, label, desc, selected) =>
       go(to, flex(icon, copy(label, desc)) + div('radio' + (selected ? ' on' : '')), 'listrow')
     const choose = div(
@@ -204,12 +292,23 @@ function memberFlow(key) {
       case 'status-off':
         return stateForm()
       case 'profile':
+        return profile()
       case 'profile-me':
-        return profile(key === 'profile-me')
+        return mine()
+      case 'profile-empty':
+        return mine({ empty: true })
+      case 'profile-phone':
+        return mine({ editing: true })
+      case 'photo-check':
+        return photoCheck()
+      case 'photo-change':
+      case 'photo-default':
+        return photoChange(key === 'photo-default')
+      case 'more':
+        return more()
+      case 'start':
       case 'direct':
-        return innerWidth <= 700
-          ? chats('direct').replace(status('leave'), status('leave') + ' · 제품팀')
-          : chats('direct')
+        return withPhotos(chats(key))
       case 'logo-work':
         // 등록한 로고는 밍글 심볼 자리에 정사각 아이콘으로 보인다.
         return contacts().replaceAll(mark, companyIcon)

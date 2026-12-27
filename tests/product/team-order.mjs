@@ -168,7 +168,7 @@ export async function teamOrder(browser, origin, keys) {
   }
   try {
     await loginPage(page, origin, { [leader.email]: newPassword }, leader.email, '/admin')
-    await button('조직·계정').click()
+    await button('조직 관리').click()
     await expect(button('순서 바꾸기')).toHaveCount(0)
     await button('조직').click()
     await button('순서 바꾸기').click()
@@ -251,7 +251,7 @@ export async function teamOrder(browser, origin, keys) {
     const page = await phone.newPage()
     await loginPage(page, origin, { [leader.email]: newPassword }, leader.email, '/admin')
     const tap = (name) => page.getByRole('button', { name, exact: true }).click()
-    await tap('조직·계정')
+    await tap('조직 관리')
     await tap('조직')
     await tap('순서 바꾸기')
     const at = async (name) => {

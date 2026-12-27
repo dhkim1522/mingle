@@ -193,7 +193,7 @@ function PeopleList({
 }
 
 /** Floats the list over the page, so nothing under the field moves. */
-function Floating({
+export function Floating({
   name,
   open,
   onOpenChange,
@@ -303,6 +303,7 @@ export function PeopleField({
   inline,
   disabled,
   mark,
+  display,
   ...choices
 }: ChoiceProps & {
   label: ReactNode
@@ -310,6 +311,8 @@ export function PeopleField({
   inline?: boolean
   disabled?: boolean
   mark?: FieldControl
+  /** Shown in the field instead of the chosen names. */
+  display?: string
 }) {
   const [open, setOpen] = useState(!!inline)
   const { directory, value, multiple, ordered, rooms, none } = choices
@@ -324,7 +327,7 @@ export function PeopleField({
           {label} {multiple && names.length > 0 && <Badge>{names.length + (rooms ? '곳' : '명')}</Badge>}
         </>
       }
-      value={names.join(ordered ? ' → ' : ', ')}
+      value={display ?? names.join(ordered ? ' → ' : ', ')}
       placeholder={placeholder ?? none ?? '선택 안 함'}
       open={open}
       disabled={disabled}

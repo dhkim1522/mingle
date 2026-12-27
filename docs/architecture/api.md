@@ -16,7 +16,7 @@
 
 | 웹 진입점 | 필요한 자격 | API에서 확인할 범위 |
 | --- | --- | --- |
-| `/app` | 회사 아이디·비밀번호, 활성 회사 소속 | `/me`와 업무 API. 팀·대화 참여와 문서 관계를 검사한다. 인사 담당자는 `/hr/*`에서 허용된 기능과 담당 범위 안에서만 기록을 관리한다. |
+| `/app` | 회사 아이디·비밀번호, 활성 회사 소속 | `/me`와 업무 API. 팀·대화 참여와 문서 관계를 검사한다. 인사 담당자는 `/admin` 화면을 열고 `/hr/*`에서 허용된 기능과 담당 범위 안에서만 기록을 관리한다. |
 | `/admin` | 활성 소속 중 관리자 | 관리자는 `/admin/*`에서 회사 설정과 계정을 관리한다. 관리자라는 이유로 개인 대화나 인사 원문을 볼 수 없다. |
 | `/admin` | 플랫폼 운영자 | `/platform/*`에서 회사 목록·생성·수정·상태를 관리하고, 회사 자료는 한 회사씩 사유와 비밀번호를 확인해 접근한다. 회사 세션은 접근할 수 없다. |
 
@@ -25,7 +25,7 @@
 3. 웹은 `startSession: true`를 보낸다. 서버에서 회사 계정의 유일한 활성 소속을 확인한 뒤 회사·소속·권한 버전을 대조하고 200 응답에 `Session`을 반환한다. 임시 비밀번호 교체가 필요한 동안에는 소속 세션을 만들지 않는다. 기존 클라이언트는 이 옵션을 생략해 `Account`를 받은 후 `GET /auth/memberships`와 `POST /auth/sessions`로 소속을 선택할 수 있다. `GET /me`부터 소속이 필요한 모든 요청에 `X-Membership-Id`를 보낸다. 다른 탭에서 계정을 바꿨다면 이전 화면·소켓·대기 요청을 비운다.
 4. `DELETE /auth/sessions/current`로 현재 세션을 종료한다. 암호 분실 시 [개인 이메일 재설정 또는 관리자 복구](provisioning.md)를 따른다. 기존 자유 가입·초대·메일 복구 API는 폐쇄했다.
 
-[내 계정](../design/managed-accounts.html#6)은 직원의 `/auth/security`와 운영자의 `/platform/security`로 구분한다. GET은 `email`과 `otherSessions`만 반환한다. POST는 현재 비밀번호를 확인한 뒤 다른 세션을 종료하거나 비밀번호를 변경하고 전체 세션을 종료한다.
+[계정 보안](../design/mingle-v1/index.html#account)은 직원의 `/auth/security`와 운영자의 `/platform/security`로 구분한다. GET은 `email`과 `otherSessions`만 반환한다. POST는 현재 비밀번호를 확인한 뒤 다른 세션을 종료하거나 비밀번호를 변경하고 전체 세션을 종료한다.
 
 서버 세션 쿠키는 Secure, HttpOnly, SameSite, Path=/를 사용하며 Domain을 생략한다. 인증 값·임시 비밀번호·파일 본문을 운영 로그에 남기지 않는다. 인증 및 회사 자료 응답에는 `Cache-Control: no-store`를 적용한다.
 
@@ -36,10 +36,12 @@
 | 조직 유형 | `POST /admin/teams`와 `PATCH /admin/teams/{id}`는 선택 필드 `organizationType`에 `division` 또는 `team`을 받는다. 생략하면 생성 시 팀, 편집 시 기존 값을 쓴다. null과 미지원 값은 거절한다. 기존 권한과 버전 조건을 적용한다. Team 응답은 유형을 포함한다. |
 | 조직 순서 | `PUT /admin/teams/order`는 순서가 바뀐 상위 조직마다 화면에서 보던 순서(`previousTeamIds`)와 새 순서(`teamIds`)를 받고 204를 돌려준다. 새 순서에 빠지거나 중복되거나 다른 조직이 섞이면 422다. 보던 순서가 저장된 순서와 다르면(다른 관리자의 변경, 조직 추가·이동, 다른 상위 조직이나 다른 회사의 조직) 412이며 아무것도 저장하지 않는다. `GET /teams`와 `GET /admin/teams`는 상위 조직 바로 다음에 하위 조직이 오는 조직도 순서로 반환한다. 구성원의 `teamIds`는 주 소속 다음에 이 순서를 따른다. |
 | 조직도와 동료 찾기 | `GET /teams`, `GET /members?q=…&teamId=…`, `GET /members/{id}`는 업무용 공개 필드만 반환한다. |
+| 내 사진과 연락처 | `PUT·DELETE /me/photo`, `PUT /me/phone`은 본인 것만 바꾼다. 사진은 PNG·JPEG·WEBP 1MB까지 받아 320px WEBP로 다시 저장하고(화면은 10MB까지의 파일을 골라 잘라서 줄인 뒤 보낸다) 원본과 촬영 정보는 남기지 않는다. 바꿀 때마다 `photoId`가 새로 생기고 이전 ID는 404다. `GET /member-photos/{id}`는 같은 회사의 활성 구성원 사진만 반환하며, 정지된 구성원의 사진은 관리자만 읽는다. `workPhone`에 null을 보내면 연락처를 지운다. 연락처를 바꿔도 다른 기기의 로그인은 유지되지만 구성원의 ETag는 바뀌므로, 그 전에 연 관리자 편집은 412를 받는다. |
+| 구성원 사진 삭제 | `DELETE /admin/members/{id}/photo`는 관리자가 쓴다. 관리 권한이 있는 구성원의 사진은 최고관리자만 삭제한다. 관리자가 사진을 대신 등록하는 경로는 없다. |
 | 기록에 남은 이름 | `GET /inactive-members`는 같은 회사에서 정지되거나 퇴사한 구성원의 ID와 이름만 반환한다. 남아 있는 기록에 이름을 표시할 때만 쓰고, 사람을 고르는 목록에는 쓰지 않는다. 상태·소속·연락처는 보내지 않는다. 첫 로그인을 마치지 않은 활성 구성원은 포함하지 않는다. |
 | 대화 시작 | `GET·POST /rooms`에서 참여 방을 조회하거나 만든다. 목록의 `preview`는 본인의 참여 시작 순번 이상인 마지막 메시지의 앞 100자와 시각만 제공한다. 삭제 시 삭제 여부만, 열람 범위 밖이거나 빈 방이면 null을 반환한다. 기존 1:1 방은 200, 새 방은 201이다. [그룹 대화](../design/review.html#84)는 이름과 본인을 제외한 서로 다른 두 명 이상의 활성 소속을 지정한다. 생성 후 반환한 방 ID로 [새 그룹 대화](../design/review.html#114)를 연다. |
 | 메시지와 읽은 위치 | `GET·POST /rooms/{id}/messages`, `PUT /rooms/{id}/read`, `DELETE /rooms/{id}/messages/{messageId}`를 쓴다. 방 목록의 `messageVersion`은 글 추가·삭제와 첨부 변경에 따라 증가한다. 읽은 위치 갱신에는 증가하지 않는다. 메시지 목록에서 `includeOwnIds=true`를 요청하면 현재 참여자가 보낸 삭제되지 않은 글에만 `clientMessageId`를 포함한다. 삭제는 보낸 지 24시간 이내의 본인 글만 허용하고 지나면 409 `DELETE_EXPIRED`를 반환한다(수정과 같은 기한). 삭제한 메시지는 순번과 삭제 표시만 제공한다. 읽음 요청이 늦게 도착해도 읽은 위치를 되돌리지 않는다. |
-| 메시지 검색과 답장 | `POST /messages/search`에 `keyword`를 본문으로 보내 참여한 방의 메시지를 찾는다. 검색어는 1~100자다. 선택 필드 `roomId`를 보내면 그 방에서만 찾고, 참여하지 않은 방이나 없는 방이면 빈 결과를 반환한다. 대소문자를 구분하지 않고 기호를 그대로 찾는다. 결과는 방 ID, 발신자 ID, 원문 순번과 발신 시각, 발췌문을 최신순으로 제공한다. 커서는 같은 세션·소속·권한과 동일 검색 조건에만 유효하다. 답장은 전송할 때 같은 방의 원문 순번 `replyToSeq`를 지정한다. 서버는 원문 순번만 저장하고, 조회와 재시도 때 원문이 삭제됐거나 현재 열람 범위 밖이면 `replyTo`를 `null`로 반환한다. 인용문과 첨부는 본문 검색에 포함하지 않는다. |
+| 메시지 검색과 답장 | `POST /messages/search`에 `keyword`를 본문으로 보내 참여한 방의 메시지를 찾는다. 검색어는 1~100자다. 선택 필드 `roomId`를 보내면 그 방에서만 찾고, 참여하지 않은 방이나 없는 방이면 빈 결과를 반환한다. 대소문자를 구분하지 않고 기호를 그대로 찾는다. 결과는 방 ID, 발신자 ID, 원문 순번과 발신 시각, 발췌문을 최신순으로 제공한다. 커서는 같은 세션·소속·권한과 동일 검색 조건에만 유효하다. `POST /messages/search/rooms`는 같은 범위에서 찾아 참여한 방마다 맞은 건수와 가장 최근 한 건의 순번·발신자·시각·발췌문을 최근 순으로 반환한다. 맞는 메시지가 없는 방은 넣지 않으며 방마다 한 줄이라 나눠 받지 않는다. 답장은 전송할 때 같은 방의 원문 순번 `replyToSeq`를 지정한다. 서버는 원문 순번만 저장하고, 조회와 재시도 때 원문이 삭제됐거나 현재 열람 범위 밖이면 `replyTo`를 `null`로 반환한다. 인용문과 첨부는 본문 검색에 포함하지 않는다. |
 | 메시지 전달 | `POST /rooms/{id}/messages/{messageId}/forwards`는 `roomIds`와 `memberIds`(각각 최대 20곳)를 받아 201과 전달 ID·대상 방 ID를 반환한다. 동료 대상은 1:1 방을 재사용하거나 만든다. 다른 회사·비참여 방·첨부가 있는 메시지·시스템 메시지는 거부한다. 메시지의 `forwarded`로 전달한 사본을 표시한다. |
 | 대화방 공지 | `GET /rooms/{id}/notices`는 현재 공지와 지난 공지(최근 등록순, 20개씩, 마지막으로 받은 공지를 가리키는 서명 커서)를 반환한다. 다른 세션·방·사람의 커서나 고친 커서는 400 `INVALID_CURSOR`다. `POST /rooms/{id}/notices`는 `body` 또는 `messageId`(내가 볼 수 있는 글이 있는 메시지, 첨부는 복사하지 않음)를 받아 본문을 복사한 공지를 201로 올리고 이전 공지를 지난 공지로 옮긴다. `PATCH /rooms/{id}/notices/{noticeId}`는 현재 공지만 `version`과 함께 고치고(다르면 409 `NOTICE_CHANGED`, 지난 공지는 409 `NOTICE_ENDED`), `POST …/end`는 확인 없이 내린다. 1,000자를 넘는 메시지는 422 `NOTICE_TOO_LONG`, 다른 회사·비참여 방은 404다. 각 동작은 `system.kind: notice` 안내 줄과 `room.changed`를 남기고 `Room.notice`로 현재 공지를 보인다. |
 | 팀 프로젝트와 보드 | `GET·POST /teams/{id}/projects`, `GET·POST /teams/{id}/tasks`, `GET·PATCH /tasks/{id}`. 조직장은 프로젝트를 만들고 업무를 조정한다. 팀원은 본인이 작성하거나 맡은 업무를 바꾼다. 업무 생성 시 선택한 열의 `status`를 보낸다. 생략하면 `todo`다. 이동 시 `If-Match`와 `status`, `beforeTaskId`를 보내며 다음 업무가 없으면 `null`로 보낸다. |
@@ -50,7 +52,7 @@
 | 출퇴근 | `GET·POST /me/shifts`, `GET /me/shifts/current`, `GET /me/shifts/{id}`, `POST /me/shifts/{id}/end`. PC와 휴대폰 웹에서 직접 기록한다. 서버 시각을 쓰고 자정 이후에도 같은 근무를 종료한다. |
 | 휴가 | `GET /me/leave-balances`, `POST /me/leave-preview`, `GET·POST /me/leaves`, `GET /me/leaves/{id}`. 신청 시 연결된 결재 초안도 만든다. 반환한 `approvalId`로 원문과 ETag를 읽은 뒤 상신한다. |
 | 인사와 계약 | `GET·POST /hr/records`, `GET·PATCH /hr/records/{memberId}`, 하위 `GET /history`, `GET·POST /contracts`, `GET·POST /hr/contracts/{id}/versions`. 담당 범위에서만 열고 변경 사유와 이전 버전을 남긴다. |
-| 첨부 | `POST /attachments`에 임시 메시지·기존 메시지·결재·계약 버전 중 한 대상과 파일을 multipart로 보낸다. 형식은 제한하지 않고 20MB(20,971,520바이트)를 넘으면 413 `FILE_SIZE`로 거부한다. 동시에 메모리에 담는 양은 올리기 합계 30MB, 내려받기 합계 60MB로 제한한다. 자리가 없으면 30초까지 기다렸다가 503 `UPLOAD_BUSY`나 `DOWNLOAD_BUSY`를 보낸다. `GET /attachments/{id}`에서 검사 상태 확인 후 `GET /attachments/{id}/content`에서 부모 권한을 다시 확인한다. |
+| 첨부 | `POST /attachments`에 임시 메시지·기존 메시지·결재·계약 버전 중 한 대상과 파일을 multipart로 보낸다. 실행 파일과 실행 파일이 든 ZIP은 `rejected`(`rejectionCode`: `format`)로 저장해 내려받지 못하게 하고, 20MB(20,971,520바이트)를 넘으면 413 `FILE_SIZE`로 거부한다. 동시에 메모리에 담는 양은 올리기 합계 30MB, 내려받기 합계 60MB로 제한한다. 자리가 없으면 30초까지 기다렸다가 503 `UPLOAD_BUSY`나 `DOWNLOAD_BUSY`를 보낸다. `GET /attachments/{id}`에서 검사 상태 확인 후 `GET /attachments/{id}/content`에서 부모 권한을 다시 확인한다. |
 | 알림 | `GET /notifications`, `PUT /notifications/{id}/read`. 권한이 회수된 항목은 목록과 건수에서 제거한다. |
 
 ### 대화에서 업무 만들기
@@ -92,7 +94,7 @@
 | `GET /admin/members`, `GET·PATCH /admin/members/{id}` | 역할·팀·상태를 관리한다. 관리자는 자신이나 다른 관리자·기능 담당자의 역할을 바꿀 수 없다. 최고관리자의 본인 소속·기능 담당 범위 설정은 허용한다. `departed`와 `handoverId`로 퇴사와 미완료 업무 인계를 함께 처리한다. |
 | `GET·PATCH /admin/settings` | 테마는 lilac, forest, ocean, terracotta 중 하나다. 미리보기에서는 저장하지 않는다. 회사 이름(`name`)은 최고관리자만 바꾸며 다른 관리자는 403(`OWNER_REQUIRED`)이다. |
 | `GET·PUT /admin/policies/work` | 고정 출퇴근, 시차·유연, 교대·야간 중 하나를 설정한다. 이전 정책에 여러 형태가 있으면 서버는 모두 받고 웹은 `enabledModes`의 첫 번째 형태로 출근한다. `enabledLocations`는 `office`로 발행한다. |
-| `GET·PUT /admin/attendance-network` | [출근 확인](../design/mingle-v1/index.html#attendance-check)의 켜짐과 회사 인터넷 목록 전체를 읽고 바꾼다. `If-Match`가 필요하다. 주소는 범위의 첫 주소로 맞춰 저장하고 내부·과도한 범위·중복 주소는 422로 거부한다. `currentAddress`는 서버가 확인한 관리자 본인의 접속 주소다. |
+| `GET·PUT /admin/attendance-network` | [출퇴근 제한](../design/mingle-v1/index.html#attendance-check)의 켜짐과 회사 인터넷 목록 전체를 읽고 바꾼다. `If-Match`가 필요하다. 주소는 범위의 첫 주소로 맞춰 저장하고 내부·과도한 범위·중복 주소는 422로 거부한다. `currentAddress`는 서버가 확인한 관리자 본인의 접속 주소다. |
 | `GET·PUT /admin/policies/leave` | 하루·반차·반반차·시간 단위와 휴가 종류를 정한다. 팀을 선택하거나 회사 전체를 지정한다. 실제 근무 예정 분에서 휴게를 제외해 계산하고 반올림 기준이 없으면 나누어떨어지지 않는 신청은 거부한다. |
 | `GET·PUT /admin/policies/approval` | 순차·병렬·대결 및 위임·참조 및 열람·금액별 결재선의 허용 범위를 정한다. 금액은 원 단위, 구간은 하한 포함·상한 제외다. 빈 구간과 중첩을 막는다. |
 | `GET·POST /admin/approval-forms`, `PUT /admin/approval-forms/{id}` | 목록에 양식 담당자(`owner`)를 함께 담는다. 생성·수정은 담당자만 할 수 있고 다른 관리자는 403 `FORM_OWNER_REQUIRED`다. |
@@ -108,14 +110,14 @@
 
 ### 관리자에게 보이는 변경 이력
 
-`GET /admin/change-history`는 관리자 전용 읽기 경로다. `category`, `from`, `to`로 범위를 좁힌다. 조직·계정 발급·소속 상태·역할·테마·시간대·출근 확인과 세 정책의 **확정된 변경**만 시각과 ID 내림차순으로 반환한다. 정책은 종류별 한 건이고 같은 `releaseId`로 묶는다. 예약 발행은 처리 시각과 효력일을 구별한다.
+`GET /admin/change-history`는 관리자 전용 읽기 경로다. `category`, `from`, `to`로 범위를 좁힌다. 조직·계정 발급·소속 상태·역할·테마·시간대·출퇴근 제한과 세 정책의 **확정된 변경**만 시각과 ID 내림차순으로 반환한다. 정책은 종류별 한 건이고 같은 `releaseId`로 묶는다. 예약 발행은 처리 시각과 효력일을 구별한다.
 
-행마다 변경 분류·행위·처리자·시각과 해당하는 버전·효력일만 공개한다. 소속은 업무용 표시명과 회사 내 식별자를 사용하고 운영자는 ‘플랫폼 운영자’로만 표시한다. 출근 확인만 `detail`에 변경 전후 값을 담는다. 그 밖의 변경 전후 값, 대상자 식별자, 이메일, 자유 입력 사유, 메시지·결재·계약 원문과 운영자 로그인 정보는 제외한다. 미리보기·취소·실패·열람도 목록에 넣지 않는다. 인사 권한만 있거나 관리 역할을 잃은 계정은 이전 커서로도 접근할 수 없다.
+행마다 변경 분류·행위·처리자·시각과 해당하는 버전·효력일만 공개한다. 소속은 업무용 표시명과 회사 내 식별자를 사용하고 운영자는 ‘플랫폼 운영자’로만 표시한다. 출퇴근 제한만 `detail`에 변경 전후 값을 담는다. 그 밖의 변경 전후 값, 대상자 식별자, 이메일, 자유 입력 사유, 메시지·결재·계약 원문과 운영자 로그인 정보는 제외한다. 미리보기·취소·실패·열람도 목록에 넣지 않는다. 인사 권한만 있거나 관리 역할을 잃은 계정은 이전 커서로도 접근할 수 없다.
 
 ## 근무와 휴가
 
 - [출근](../design/review.html#91) 때 근무 정책을 고정한다. `location`은 `office`만 받고 다른 값은 422 `INVALID_SHIFT`로 거절한다. 이전 정책의 `enabledLocations`에 `office`가 없어도 출근할 수 있다. 유연근무의 출근 허용 구간은 양 끝을 포함하는 안이다. [응답 유실](../design/review.html#94) 때는 `GET /me/shifts/current`로 진행 중인 근무와 최근 종료 기록을 확인하고 필요하면 ID로 조회한다. 자정을 넘겨도 같은 근무이며 미확정 명령만 기존 키로 재시도한다.
-- [출근 확인](../design/mingle-v1/index.html#attendance-check)이 켜져 있으면 `location=office`인 출근만 접속 주소를 검사한다. 주소는 서버가 정한 접속원만 쓰고 본문이나 클라이언트가 보낸 헤더는 믿지 않는다. 등록되지 않았으면 422 `OUTSIDE_OFFICE`를 반환하고, 거절된 명령과 별도 트랜잭션으로 당일 첫 막힌 시각을 남긴다. `GET /me/shifts/current`의 `blockedAt`이 그 시각이다. 등록한 주소는 직원 응답에 넣지 않는다.
+- [출퇴근 제한](../design/mingle-v1/index.html#attendance-check)이 켜져 있으면 `location=office`인 출근만 접속 주소를 검사한다. 주소는 서버가 정한 접속원만 쓰고 본문이나 클라이언트가 보낸 헤더는 믿지 않는다. 등록되지 않았으면 422 `OUTSIDE_OFFICE`를 반환하고, 거절된 명령과 별도 트랜잭션으로 당일 첫 막힌 시각을 남긴다. `GET /me/shifts/current`의 `blockedAt`이 그 시각이다. 등록한 주소는 직원 응답에 넣지 않는다.
 - 휴가 및 위임은 시작 포함, 끝 제외다. 화면에서 마지막 날을 포함해 입력하면 다음 날 0시로 바꾼다. 휴가 사용 기간은 회계연도 또는 입사일 기준이며 경계를 넘으면 기간별로 나눈다. 휴게를 뺀 480분 근무일 예시에서 하루·반차·반반차는 480·240·120분이다.
 - [신청](../design/review.html#6) 전 예상 차감량을 확인하고 상신 시 계산 기준을 고정한다. 미리보기 이후 조건이 달라지면 409로 재확인한다. 중간 승인은 잔액을 바꾸지 않는다. 최종 승인과 차감 대상 휴가의 사용 기록을 함께 확정한다. [잔액·기간 충돌](../design/review.html#95)이면 결재 중으로 남기고 부재도 표시하지 않는다.
 
@@ -178,7 +180,7 @@
 | `approval.changed`, `leave.changed` | 허용된 결재함·문서 또는 본인의 신청·잔액. 팀에는 휴가 이벤트를 보내지 않는다. |
 | `settings.changed`, `permissions.changed` | 메뉴·테마·정책을 다시 읽는다. 접근 회수 시 기존 데이터를 먼저 지운다. |
 | `organization.changed` | 조직 생성·수정 후 같은 회사의 활성 연결에 고정 식별자 `directory`만 전달한다. 조직도와 일정 조회를 갱신하고 현재 공개 대상에서 빠진 일정 상세는 닫는다. |
-| `presence.changed` | 같은 회사 활성 구성원의 주소록을 다시 읽는다. 상태 변경, 출퇴근, 휴가 승인·취소 시 보낸다. 프레임에는 구성원 ID만 있고 상태·메시지는 없다. 직접 고른 상태의 유지 시간이 끝날 때는 이벤트가 없다. 본인 화면은 만료 시각에, 동료 화면은 1분마다 다시 읽는다. |
+| `presence.changed` | 같은 회사 활성 구성원의 주소록을 다시 읽는다. 상태·사진·연락처 변경, 출퇴근, 휴가 승인·취소 시 보낸다. 프레임에는 구성원 ID만 있고 상태·메시지는 없다. 직접 고른 상태의 유지 시간이 끝날 때는 이벤트가 없다. 본인 화면은 만료 시각에, 동료 화면은 1분마다 다시 읽는다. |
 | `session.revoked` | 연결과 재시도를 중단하고 세션을 폐기한다. 통지가 유실돼도 서버가 다음 요청을 차단한다. |
 
 같은 이벤트 ID와 대상별 이전 버전은 버린다. 연결을 복구하면 새 티켓과 권한을 확인하고 현재 화면을 다시 읽는다. 조회 중 받은 변경은 다시 조회해 ID로 합친다. 확정되지 않은 메시지만 기존 `clientMessageId`로 재시도한다. 다른 계정으로 로그인한 뒤 이전 대기열을 자동 전송하지 않는다.

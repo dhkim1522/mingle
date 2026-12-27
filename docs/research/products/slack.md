@@ -1,6 +1,6 @@
 # Slack
 
-조사일 2026-12-26 · 범위: 메신저(1:1·그룹 DM·채널), 대화방 안 검색(2026-12-26), 알림 목록, 사람 찾기, 내 상태, 워크스페이스 아이콘·이름·도메인 설정, 관리자 감사 로그(2026-12-26). [화면 구성과 업무 도구](#화면-구성과-업무-도구)는 2026-12-13~14 기록을 옮김(재확인 안 함).
+조사일 2026-12-26 · 범위: 메신저(1:1·그룹 DM·채널), 대화방 안 검색(2026-12-26), 알림 목록, 사람 찾기, 내 상태, 프로필(2026-12-26), 워크스페이스 아이콘·이름·도메인 설정, 관리자 감사 로그(2026-12-26). [화면 구성과 업무 도구](#화면-구성과-업무-도구)는 2026-12-13~14 기록을 옮김(재확인 안 함).
 
 ## 사람 추가와 그룹 전환
 
@@ -64,6 +64,7 @@
 ## 화면 구성과 업무 도구
 
 - 사이드바에서 탐색 막대와 대화 목록을 구분한다. — [사이드바](https://slack.com/intl/ko-kr/help/articles/212596808-사이드바-환경설정-조정)
+- 탐색 막대에 둘 항목과 순서를 사용자가 환경설정에서 정한다. 뺀 항목은 ‘More’에 마우스를 올리면 나온다(2026-12-26 확인). — [탐색 막대](https://slack.com/help/articles/212596808-Adjust-your-sidebar-preferences)
 - 메시지 표시 방식에서 정보 밀도를 고른다. — [표시 방식](https://slack.com/intl/ko-kr/help/articles/213893898-메시지가-표시되는-방법-변경)
 - 리스트: 메시지를 항목으로 추가, 표↔보드 전환, 필터와 보드 이동. — [리스트](https://slack.com/intl/ko-kr/help/articles/27452748828179-Slack%EC%97%90%EC%84%9C-%EB%A6%AC%EC%8A%A4%ED%8A%B8-%EC%82%AC%EC%9A%A9)
 
@@ -80,6 +81,13 @@
 ## 사람 찾기
 
 - People 탭에서 이름, 직함, 팀, 이메일로 찾는다. — [Browse people](https://slack.com/help/articles/360003534892)
+
+## 프로필
+
+- 본인이 이름, 표시 이름, 직함, 전화번호, 시간대 등을 고친다. 자물쇠가 붙은 항목은 소유자나 관리자만 고친다. — [프로필 편집](https://slack.com/help/articles/204092246-Edit-your-profile)
+- 사진은 512~1024px이고 올릴 때 자른다. 지우기는 PC에서만 된다. — [프로필 사진](https://slack.com/help/articles/115005506003-Upload-a-profile-photo)
+- Enterprise는 조직 소유자가 구성원의 사진과 이름 수정을 막을 수 있다. — [조직의 프로필 설정](https://slack.com/help/articles/5836076140691-Manage-profile-settings-in-your-Enterprise-organization)
+- 접속 여부는 표시 이름 옆의 점으로, 상태 이모티콘은 따로 보여 준다. 도움말 그림에서 Active는 초록으로 채운 점, Away는 회색 빈 원이다. — [상태](https://slack.com/help/articles/201864558-Set-your-Slack-status-and-availability)
 
 ## 내 상태
 
@@ -108,6 +116,10 @@
 ## 관리자 감사 로그
 
 - Enterprise 요금제에서 조직 소유자와 감사 로그 관리자만 조직 설정의 ‘Security → Audit logs’에서 본다. 기간, 행동한 사람, 대상, 이벤트로 거르고 최대 2년 보관한다. — [감사 로그](https://slack.com/help/articles/360000394286-Audit-logs-in-Slack)
+
+## 대화 목록 검색
+
+- DM 목록에서 검색이나 필터로 특정 대화를 찾는다(2026-12-26). — [DM](https://slack.com/help/articles/212281468)
 
 ## 확인 필요
 

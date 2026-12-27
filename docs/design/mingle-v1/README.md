@@ -23,7 +23,7 @@
 | 영역 | 화면 |
 | --- | --- |
 | 플랫폼 운영 | [고객사 목록](index.html#ops) · [고객사 등록](index.html#create-company) · [운영 기록](index.html#events) |
-| 고객사 관리 | [관리 홈](index.html#home) · [조직·계정](index.html#members) · [정책 설정](index.html#rules) |
+| 고객사 관리 | [관리 홈](index.html#home) · [회사 설정](index.html#theme) · [조직 관리](index.html#members) · [근태 설정](index.html#rules) · [결재 설정](index.html#approval-policy) · [보안](index.html#changes) |
 | 시작·개인 설정 | [서비스 소개](index.html#landing) · [로그인](index.html#login) · [다시 로그인](index.html#login-return) · [최초 설정 메일](index.html#invite) · [비밀번호 찾기](index.html#ask) · [발송 결과](index.html#reset-sent) · [화면 설정](index.html#settings) |
 | 대화·주소록 | [대화 시작](index.html#start) · [그룹 대화](index.html#chat) · [주소록](index.html#contacts) |
 | 업무·캘린더 | [업무 보드](index.html#board) · [팀 캘린더](index.html#calendar) · [일정](index.html#company-calendar) · [공개 대상](index.html#company-audience) |

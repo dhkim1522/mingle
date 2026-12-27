@@ -1,9 +1,9 @@
 import type { Schema } from '@mingle/contracts'
-import { Button, toast } from '@mingle/ui'
+import { toast } from '@mingle/ui'
 import type { Client } from './api'
 import { problem, useWrite } from './business-common'
 import { useAction } from './controls'
-import { asPerson, type PeopleDirectory, PeopleMenu } from './people-picker'
+import { asPerson, type PeopleDirectory, PeopleField } from './people-picker'
 
 type FormOwnerInfo = Schema['ApprovalFormOwner']
 
@@ -38,29 +38,25 @@ export function FormOwner({
       }
       changed()
     })
+  const shown = owner.displayName + (owner.owner ? ' (최고관리자)' : '')
   return (
     <div className="biz-form-owner">
-      <div>
+      {candidates ? (
+        <PeopleField
+          label="양식 담당자"
+          name="양식 담당자"
+          directory={directory}
+          candidates={candidates.map(asPerson)}
+          value={[owner.membershipId]}
+          display={shown}
+          disabled={action.busy}
+          onChange={([id]) => id && id !== owner.membershipId && choose(id)}
+        />
+      ) : (
         <span>
-          <strong>양식 담당자</strong> · {owner.displayName}
-          {owner.owner && ' (최고관리자)'}
+          <strong>양식 담당자</strong> · {shown}
         </span>
-        {candidates && (
-          <PeopleMenu
-            name="양식 담당자"
-            align="end"
-            directory={directory}
-            candidates={candidates.map(asPerson)}
-            value={[owner.membershipId]}
-            onChange={([id]) => id && id !== owner.membershipId && choose(id)}
-            trigger={
-              <Button size="sm" variant="secondary" loading={action.busy} aria-label="양식 담당자 바꾸기">
-                바꾸기
-              </Button>
-            }
-          />
-        )}
-      </div>
+      )}
       <small>담당자만 양식을 만들고 고칠 수 있어요.</small>
     </div>
   )

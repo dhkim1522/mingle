@@ -34,10 +34,10 @@ async function dispatch(ctx: Access, path: string): Promise<Reply> {
   if (path.startsWith('/v1/platform/')) return platform(ctx)
   if (/^\/v1\/(admin\/)?groups\b/.test(path)) return memberGroups(ctx)
   if (
-    /^\/v1\/(admin|members|inactive-members|company\/logo)\b/.test(path) ||
+    /^\/v1\/(admin|members|member-photos|inactive-members|company\/logo)\b/.test(path) ||
     path === '/v1/teams' ||
     path === '/v1/catalog' ||
-    path === '/v1/me/presence'
+    /^\/v1\/me\/(presence|photo|phone)$/.test(path)
   )
     return directory(ctx)
   return work(ctx)
@@ -61,6 +61,7 @@ async function replay(ctx: Access, id: string, status: number) {
     case 'editTeam':
       return ok((await teams(ctx)).find((r) => r.id === id) ?? fail(404, 'NOT_FOUND'), status)
     case 'updateAdminMember':
+    case 'removeMemberPhoto':
       return ok((await members(ctx, id))[0] ?? fail(404, 'NOT_FOUND'))
     case 'createGroup':
     case 'editGroup':
@@ -76,6 +77,10 @@ async function replay(ctx: Access, id: string, status: number) {
       return ok(await attendanceNetwork(ctx))
     case 'setMyPresence':
       return ok(await myPresence(ctx))
+    case 'setMyPhoto':
+    case 'removeMyPhoto':
+    case 'setMyPhone':
+      return directory({ ...ctx, op: 'getMember', params: { id: ctx.member } })
     case 'requestPasswordLink':
     case 'completePasswordLink':
     case 'issueAccounts':
@@ -111,7 +116,7 @@ export async function run(ctx: Access, req: Request) {
   if (
     ctx.op === 'checkPasswordLink' ||
     req.method === 'GET' ||
-    ['previewLeave', 'previewApprovalRoute', 'searchMessages'].includes(ctx.op)
+    ['previewLeave', 'previewApprovalRoute', 'searchMessages', 'searchMessageRooms'].includes(ctx.op)
   )
     return dispatch(ctx, req.path)
   const actor = ctx.member || ctx.auth.account_id || ctx.sid
@@ -127,7 +132,9 @@ export async function run(ctx: Access, req: Request) {
   const fingerprint = seal(
     'input',
     ctx.match,
-    ctx.op === 'upload' || ctx.op === 'uploadLogo' ? { ...(ctx.body as object), file: undefined } : ctx.body,
+    ['upload', 'uploadLogo', 'setMyPhoto'].includes(ctx.op)
+      ? { ...(ctx.body as object), file: undefined }
+      : ctx.body,
   )
   const { db } = ctx
   await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [digest])

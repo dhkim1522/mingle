@@ -13,7 +13,7 @@ import {
   Toaster,
   toast,
 } from '@mingle/ui'
-import { ChevronRight, CircleAlert, Copy, ShieldCheck } from 'lucide-react'
+import { ChevronRight, CircleAlert, Copy, Pencil, ShieldCheck } from 'lucide-react'
 import {
   type ComponentProps,
   type FormEvent,
@@ -126,6 +126,8 @@ export function useLoad<T>(
   const [result, setResult] = useState<{ load: typeof load; serial: number; data?: T; error?: string }>()
   const [serial, setSerial] = useState(0)
   const reload = useCallback(() => setSerial((x) => x + 1), [])
+  // Read when a load fails, so that a change of screen alone never loads again.
+  const keepsOnError = useEffectEvent(() => keepOnError)
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
@@ -139,14 +141,15 @@ export function useLoad<T>(
       .catch((e) => {
         if (signal.aborted) return
         // A failed background refresh keeps the shown list so open editors below it stay mounted.
+        const keep = keepsOnError()
         setResult((previous) =>
-          keepOnError && previous?.load === load && previous.data !== undefined
+          keep && previous?.load === load && previous.data !== undefined
             ? { ...previous, serial }
             : { load, serial, error: errorMessage(e) },
         )
       })
     return () => controller.abort()
-  }, [load, serial, keepOnReload, keepOnError, revision])
+  }, [load, serial, keepOnReload, revision])
   // Never retain the previous view for a new company, permission scope or query.
   const current = result?.load === load ? result : undefined
   return {
@@ -316,7 +319,16 @@ export function CopyButton({ label, object, value }: { label: string; object: st
   )
 }
 
-export function Header({ title, children }: { title: string; children: ReactNode }) {
+/** Changes the value shown beside it. The label says which value: 회사 이름 변경. */
+export function EditButton({ label, className = '', ...props }: ComponentProps<typeof IconButton>) {
+  return (
+    <IconButton label={label} className={'mx-edit ' + className} {...props}>
+      <Pencil size={16} aria-hidden />
+    </IconButton>
+  )
+}
+
+export function Header({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <header className="mx-header">
       <h1>{title}</h1>

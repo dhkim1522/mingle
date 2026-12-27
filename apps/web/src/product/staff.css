@@ -376,9 +376,6 @@
   .staff-reviews > .staff-row > .staff-inline {
     gap: 4px;
   }
-  .staff-header .staff-inline .mg-btn {
-    padding-inline: 9px;
-  }
 }
 
 @media (max-width: 700px) and (max-height: 810px) {
@@ -481,4 +478,12 @@
 .staff-balance-actions .mg-btn[data-change="plus"] {
   background: var(--mint-bg);
   color: var(--mint);
+}
+/* Long content must scroll instead of squeezing the tabs, which are a scroll container themselves. */
+.mg-management-body > .staff-root {
+  grid-auto-rows: max-content;
+}
+/* The management body already insets this page. */
+.mg-management-body > .staff-root > .staff-content {
+  padding: 0;
 }

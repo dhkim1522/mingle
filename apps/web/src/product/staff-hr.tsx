@@ -1,6 +1,5 @@
 import type { Schema } from '@mingle/contracts'
 import {
-  Avatar,
   Badge,
   Button,
   EmptyState,
@@ -12,11 +11,13 @@ import {
   Tabs,
   toast,
 } from '@mingle/ui'
-import { BookUser, ChevronRight, Clock3, History, PencilLine, Plus, Search, UsersRound } from 'lucide-react'
+import { BookUser, ChevronRight, Clock3, History, Plus, Search, UsersRound } from 'lucide-react'
 import { type RefObject, useCallback, useRef, useState } from 'react'
+import { MemberAvatar, PhotoProvider } from './photos'
 import { ApiError } from './api'
 import { loadPeople, useWrite } from './business-common'
 import {
+  EditButton,
   Loading,
   read,
   stamp,
@@ -46,6 +47,7 @@ import { Contracts } from './staff-contracts'
 import { Ledger } from './staff-ledger'
 import { dayLabel, todayIn } from './workspace-data'
 import './account-forms.css'
+import './staff.css'
 
 const labels: Record<string, string> = {
   department: '부서',
@@ -171,7 +173,7 @@ function Editor({
         onSubmit={submit}
       >
         <div className="staff-inline">
-          <Avatar name={person.name} />
+          <MemberAvatar memberId={person.id} name={person.name} />
           <div className="staff-grow">
             <strong>{person.name}</strong>
             <small>{person.teams}</small>
@@ -321,10 +323,7 @@ function RecordInfo({ client, session, person, actorName, edit }: MemberProps & 
       <section className="staff-stack">
         <div className="staff-row">
           <h3>재직 정보</h3>
-          <Button variant="secondary" size="sm" onClick={edit}>
-            <PencilLine size={16} />
-            정보 변경
-          </Button>
+          <EditButton label="재직 정보 변경" onClick={edit} />
         </div>
         <Readout
           items={[
@@ -393,7 +392,7 @@ function Profile(
   return (
     <section className="staff-panel staff-profile">
       <div className="staff-inline">
-        <Avatar name={person.name} />
+        <MemberAvatar memberId={person.id} name={person.name} />
         <div className="staff-grow">
           <h2 ref={props.heading} tabIndex={-1}>
             {person.name}
@@ -649,6 +648,7 @@ export function HR(props: StaffProps & { correctionId?: string }) {
           }
         return {
           rows,
+          members,
           names: new Map(names.map((m) => [m.id, m.displayName])),
           departments: [...new Set(teams.map((team) => team.name))],
         }
@@ -678,110 +678,106 @@ export function HR(props: StaffProps & { correctionId?: string }) {
     if (tab === '기록') reload()
   })
   return (
-    <div className="msw-page staff-root">
-      <header className="msw-top staff-header">
-        <h1>{tab === '기록' ? '인사 관리' : '근태 정정'}</h1>
-        <div className="staff-inline">
-          {hasPeople &&
-            canReview &&
-            (tab === '기록' ? (
-              <Button variant="secondary" onClick={() => chooseTab('정정')}>
-                <Clock3 size={17} />
-                근태 정정
-              </Button>
-            ) : (
-              <Button variant="secondary" onClick={() => chooseTab('기록')}>
-                <UsersRound size={17} />
-                {canRead ? '인사 정보' : '휴가 관리'}
-              </Button>
-            ))}
-        </div>
-      </header>
-      <div className="staff-content">
-        {!session.hrAll && <h2 className="staff-heading">담당 조직 인사</h2>}
-        {!people ? (
-          <Loading error={error} reload={reload} />
-        ) : tab === '정정' ? (
-          <Reviews {...props} actorName={actorName} />
-        ) : (
-          <>
-            <div className="staff-people">
-              <section className="staff-directory">
-                <div className="staff-row">
-                  <h2 className="staff-heading">
-                    <IconTile icon={UsersRound} size="section" />
-                    구성원 <Badge>{list.length}명</Badge>
-                  </h2>
-                </div>
-                <SearchField
-                  label="담당 구성원 찾기"
-                  placeholder={canRead ? '이름, 조직 또는 사번 검색' : '이름 또는 조직 검색'}
-                  value={query}
-                  onChange={(e) => {
-                    search(e.target.value)
-                  }}
-                />
-                {!!list.length && (
-                  <div className="staff-person-list">
-                    {list.map((p) => (
-                      <button
-                        type="button"
-                        key={p.id}
-                        aria-pressed={person?.id === p.id}
-                        onClick={() => {
-                          select(p.id)
-                          if (window.matchMedia('(max-width: 870px)').matches) {
-                            requestAnimationFrame(() => {
-                              heading.current?.focus({ preventScroll: true })
-                              heading.current?.scrollIntoView({ block: 'start' })
-                            })
-                          }
-                        }}
-                      >
-                        <Avatar name={p.name} tone={person?.id === p.id ? 'lilac' : 'blue'} />
-                        <div className="staff-grow">
-                          <strong>{p.name}</strong>
-                          <small>
-                            {canRead &&
-                              p.name !== p.record?.employeeNumber &&
-                              (p.record?.employeeNumber ?? '미등록') + ' · '}
-                            {p.teams}
-                          </small>
-                        </div>
-                        <ChevronRight size={16} />
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </section>
-              {person ? (
-                <Profile
-                  key={person.id}
-                  heading={heading}
-                  activeTab={profileTab}
-                  onTabChange={setProfileTab}
-                  {...props}
-                  person={person}
-                  departments={data.departments}
-                  actorName={actorName}
-                  reload={refresh}
-                  saved={() => {
-                    select(person.id)
-                    search('')
-                    toast.success('인사 기록과 변경 이력을 저장했어요.')
-                    reload()
-                  }}
-                />
-              ) : (
-                <EmptyState
-                  icon={query.trim() ? Search : UsersRound}
-                  title={query.trim() ? '검색 결과가 없어요' : '담당 구성원이 없어요'}
-                />
-              )}
-            </div>
-          </>
+    <PhotoProvider client={client} people={data?.members}>
+      <div className="mx-body staff-root">
+        {hasPeople && canReview && (
+          <Tabs
+            label="인사 관리 메뉴"
+            items={['구성원', '근태 정정']}
+            active={tab === '기록' ? '구성원' : '근태 정정'}
+            onChange={(item) => chooseTab(item === '구성원' ? '기록' : '정정')}
+          />
         )}
+        <div className="staff-content">
+          {!session.hrAll && <h2 className="staff-heading">담당 조직 인사</h2>}
+          {!people ? (
+            <Loading error={error} reload={reload} />
+          ) : tab === '정정' ? (
+            <Reviews {...props} actorName={actorName} />
+          ) : (
+            <>
+              <div className="staff-people">
+                <section className="staff-directory">
+                  <div className="staff-row">
+                    <h2 className="staff-heading">
+                      <IconTile icon={UsersRound} size="section" />
+                      구성원 <Badge>{list.length}명</Badge>
+                    </h2>
+                  </div>
+                  <SearchField
+                    label="담당 구성원 찾기"
+                    placeholder={canRead ? '이름, 조직 또는 사번 검색' : '이름 또는 조직 검색'}
+                    value={query}
+                    onChange={(e) => {
+                      search(e.target.value)
+                    }}
+                  />
+                  {!!list.length && (
+                    <div className="staff-person-list">
+                      {list.map((p) => (
+                        <button
+                          type="button"
+                          key={p.id}
+                          aria-pressed={person?.id === p.id}
+                          onClick={() => {
+                            select(p.id)
+                            if (window.matchMedia('(max-width: 870px)').matches) {
+                              requestAnimationFrame(() => {
+                                heading.current?.focus({ preventScroll: true })
+                                heading.current?.scrollIntoView({ block: 'start' })
+                              })
+                            }
+                          }}
+                        >
+                          <MemberAvatar
+                            memberId={p.id}
+                            name={p.name}
+                            tone={person?.id === p.id ? 'lilac' : 'blue'}
+                          />
+                          <div className="staff-grow">
+                            <strong>{p.name}</strong>
+                            <small>
+                              {canRead &&
+                                p.name !== p.record?.employeeNumber &&
+                                (p.record?.employeeNumber ?? '미등록') + ' · '}
+                              {p.teams}
+                            </small>
+                          </div>
+                          <ChevronRight size={16} />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </section>
+                {person ? (
+                  <Profile
+                    key={person.id}
+                    heading={heading}
+                    activeTab={profileTab}
+                    onTabChange={setProfileTab}
+                    {...props}
+                    person={person}
+                    departments={data.departments}
+                    actorName={actorName}
+                    reload={refresh}
+                    saved={() => {
+                      select(person.id)
+                      search('')
+                      toast.success('인사 기록과 변경 이력을 저장했어요.')
+                      reload()
+                    }}
+                  />
+                ) : (
+                  <EmptyState
+                    icon={query.trim() ? Search : UsersRound}
+                    title={query.trim() ? '검색 결과가 없어요' : '담당 구성원이 없어요'}
+                  />
+                )}
+              </div>
+            </>
+          )}
+        </div>
       </div>
-    </div>
+    </PhotoProvider>
   )
 }

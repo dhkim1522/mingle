@@ -2,12 +2,13 @@ import { createHash, randomUUID } from 'node:crypto'
 import type { Schema } from '@mingle/contracts'
 import busboy from 'busboy'
 import type { NextFunction, Request, Response } from 'express'
-import { type Access, audit, emit, fail, ok, one, tag } from './core'
 import { approvalFile } from './business'
-import { record } from './platform'
-import { contractFile } from './staff'
-import { safeContent } from './screening'
+import { type Access, audit, emit, fail, ok, one, tag } from './core'
+import { findProgram } from './executable'
 import { getObject, putObject, removeObject } from './objects'
+import { record } from './platform'
+import { safeContent } from './screening'
+import { contractFile } from './staff'
 import { releaseAfter, TransferBudget } from './transfers'
 
 type Upload = {
@@ -127,9 +128,10 @@ export async function multipart(req: Request): Promise<Upload> {
   if (received.tooLarge) fail(413, 'FILE_SIZE')
   return { ...Object.fromEntries(form), name, file, digest: digest(file) } as Upload
 }
-// Every format is accepted. Recognising malware is left to the scanner in screening.ts.
-async function safe(file: Buffer) {
-  return !file.includes('EICAR-STANDARD-ANTIVIRUS-TEST-FILE') && (await safeContent(file))
+// Every format but programs is accepted. Recognising malware is left to the scanner in screening.ts.
+async function inspect({ name, file }: Upload): Promise<Schema['Attachment']['rejectionCode']> {
+  if (await findProgram(name, file.length, (start, end) => file.subarray(start, end))) return 'format'
+  if (file.includes('EICAR-STANDARD-ANTIVIRUS-TEST-FILE') || !(await safeContent(file))) return 'unsafe'
 }
 function item(row: Row): Schema['Attachment'] {
   return {
@@ -176,7 +178,7 @@ async function upload(ctx: Access) {
   if (type === 'messageDraft') await room(ctx, input.roomId ?? '')
   if (type === 'approval') await approvalFile(ctx, parent)
   if (type === 'contractVersion') await contractFile(ctx, parent)
-  const code = (await safe(input.file)) ? undefined : 'unsafe'
+  const code = await inspect(input)
   const row = await one<Row>(
     ctx.db,
     `INSERT INTO attachments

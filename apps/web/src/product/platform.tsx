@@ -37,7 +37,6 @@ import {
   LogOut,
   Logs,
   Palette,
-  Pencil,
   Plus,
   Search,
   Settings,
@@ -49,6 +48,7 @@ import { ApiError, type Client, createClient } from './api'
 import { suggestedCode } from './company-code'
 import {
   alertFor,
+  EditButton,
   Gate,
   Header,
   Loading,
@@ -93,7 +93,7 @@ const ownerCheck = {
 } as const
 const states = { active: '운영 중', suspended: '정지', provisioning: '개설 중' }
 const preferencesTab = { id: 'preferences', utility: true, label: '개인 설정', icon: <Settings size={20} /> }
-const accountTab = { id: 'security', utility: true, label: '내 계정', icon: <UserRound size={20} /> }
+const accountTab = { id: 'security', utility: true, label: '계정 보안', icon: <UserRound size={20} /> }
 const menu = [
   { id: 'list', label: '고객사 목록', icon: <Building2 size={20} /> },
   { id: 'audit', label: '운영 기록', icon: <Logs size={20} /> },
@@ -512,10 +512,7 @@ function Console({
                     회사 정보
                   </h2>
                   {tenant.state === 'active' && (
-                    <Button variant="secondary" onClick={() => open('edit')}>
-                      <Pencil size={17} />
-                      수정
-                    </Button>
+                    <EditButton label="회사 정보 수정" onClick={() => open('edit')} />
                   )}
                 </div>
                 <dl className="mx-facts mx-facts-start">

@@ -32,6 +32,8 @@ async function rewrite(page) {
   await page.keyboard.press('Escape')
   await button(page, '계속 작성').click()
   await expect(panel.getByLabel('본문')).toHaveValue('수정 전 문서')
+  // Focus returns to the field that was being written, which must not catch the amount.
+  await expect(panel.getByLabel('본문')).toBeFocused()
   await panel.getByLabel('금액').fill('1500')
   await button(panel, '결재선 확인').click()
   await submitAndWithdraw(page, title)
@@ -50,7 +52,11 @@ async function rewrite(page) {
   await search.fill(title)
   await button(page, '내 기안').click()
   await expect(search).toHaveValue(title)
-  const row = page.locator('.biz-list button').filter({ hasText: title })
+  // The new draft and the withdrawn original share one title and one list.
+  const rows = page.locator('.biz-list button').filter({ hasText: title })
+  await expect(rows).toHaveCount(2)
+  await expect(rows.first()).toContainText('작성 중')
+  const row = rows.filter({ hasText: '회수' })
   const screen = page.viewportSize()
   await page.setViewportSize({ width: 320, height: 720 })
   await expect(row).toBeVisible()
@@ -65,8 +71,8 @@ async function rewrite(page) {
 
 async function delegationDraft(page) {
   const panel = dialog(page)
+  // Nothing is delegated yet, so the form opens at once.
   await button(page, '위임 관리').click()
-  await button(page, '위임 등록').click()
   await chooseOne(panel, '대결자', '박솔')
   await panel.getByLabel('위임 범위').selectOption('leave')
   await page.keyboard.press('Escape')
@@ -76,8 +82,9 @@ async function delegationDraft(page) {
   await button(panel, '닫기').click()
   await button(page, '나가기').click()
   await expect(panel).toHaveCount(0)
-  await button(page, '위임 등록').click()
+  await button(page, '위임 관리').click()
   await expect(peopleField(panel, '대결자')).toHaveText('대결자를 선택해 주세요')
+  // With no list behind the form, one Escape closes it.
   await page.keyboard.press('Escape')
   await expect(panel).toHaveCount(0)
 }
@@ -117,7 +124,6 @@ async function sameNames(page) {
     await page.reload()
     await button(page, '결재').click()
     await button(page, '위임 관리').click()
-    await button(page, '위임 등록').click()
     for (const at of [0, 1]) {
       await field.click()
       await list.getByRole('searchbox').fill('김하늘')

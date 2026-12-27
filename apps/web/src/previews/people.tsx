@@ -450,7 +450,7 @@ const policyOptions = [
 ]
 const adminNav = [
   { id: 'home', label: '관리 홈', icon: <LayoutDashboard size={20} /> },
-  { id: 'org', label: '조직·계정', icon: <UsersRound size={20} /> },
+  { id: 'org', label: '조직 관리', icon: <UsersRound size={20} /> },
   { id: 'role', label: '역할 관리', icon: <ShieldCheck size={20} /> },
   ...policyOptions,
   { id: 'hr', label: '인사 기록', icon: <ContactRound size={20} /> },

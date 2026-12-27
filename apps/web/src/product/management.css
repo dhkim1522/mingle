@@ -132,20 +132,6 @@
 .ma-company-settings {
   align-items: start;
 }
-.ma-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-width: 0;
-}
-/* The space around a button's label reaches into the card's padding, so the label ends at the card's text edge. */
-.ma-card-head:has(> .mg-btn) {
-  margin-right: -12px;
-}
-.ma-card-head > .mg-btn {
-  margin-block: -8px;
-}
 .ma-rows {
   display: grid;
   margin: 0 -12px -10px 0;
@@ -182,6 +168,32 @@
   display: flex;
   gap: 2px;
 }
+.ma-rows .ma-row-edit {
+  grid-column: 2 / -1;
+  padding-right: 12px;
+}
+.ma-rows > div:has(> .ma-row-edit) {
+  align-items: start;
+}
+.ma-rows > div:has(> .ma-row-edit) > dt {
+  line-height: var(--field-height);
+}
+.ma-row-edit form {
+  display: grid;
+  gap: 8px;
+}
+.ma-inline-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.ma-inline-actions > .mg-btn[data-variant="secondary"] {
+  background: var(--soft);
+  border-color: transparent;
+}
+.ma-rows .mx-edit {
+  margin-right: 2px;
+}
 .ma-rows .ma-row-note {
   grid-column: 1 / -1;
   padding: 8px 12px 8px 0;
@@ -189,15 +201,6 @@
 :is(.ma-rows, .ma-logo-empty) .mg-company-logo {
   width: 48px;
   height: 48px;
-}
-.ma-theme-dot {
-  display: inline-block;
-  width: 16px;
-  height: 16px;
-  margin-right: 8px;
-  border-radius: 50%;
-  background: var(--accent);
-  vertical-align: -3px;
 }
 .ma-logo-empty {
   display: flex;
@@ -209,6 +212,25 @@
   display: block;
   margin-top: 0;
   color: var(--muted);
+}
+.ma-logo-now {
+  display: grid;
+  place-items: center;
+  height: 180px;
+  border-radius: 15px;
+  background: var(--canvas);
+}
+.ma-logo-now .mg-company-logo {
+  width: 96px;
+  height: 96px;
+}
+.ma-logo-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.ma-logo-choices > .mg-btn {
+  flex: 1 1 calc(50% - 5px);
 }
 .ma-logo-crop {
   display: grid;
@@ -713,6 +735,9 @@ section > .ma-company-name {
   width: 56px;
   height: 56px;
 }
+.ma-profile > .mg-avatar {
+  margin: 1px;
+}
 .ma-profile .mx-grow strong {
   font-size: calc(var(--font-body) + 6px);
   line-height: 1.45;
@@ -843,6 +868,32 @@ section > .ma-company-name {
 .ma-publish {
   grid-column: 2;
 }
+/* A target that can be chosen decides what the rules below show, so it comes before them. */
+.ma-policy[data-choose-scope] > .ma-scope {
+  grid-area: 1 / 1 / 2 / -1;
+}
+.ma-policy[data-choose-scope] > .ma-policy-editor {
+  grid-area: 2 / 1;
+}
+.ma-policy > .ma-scope .ma-scope-field {
+  width: 100%;
+  max-width: 360px;
+  min-height: var(--field-height);
+}
+.ma-scope-field[aria-expanded="true"] > svg {
+  rotate: 180deg;
+}
+.ma-scope-list > li:not(:first-child) > .mg-check {
+  display: flex;
+  justify-content: flex-start;
+  min-height: 44px;
+  padding: 6px 10px;
+}
+.ma-scope-list > li:first-child {
+  margin-bottom: 4px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--divider);
+}
 .ma-publish .biz-columns {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -853,7 +904,7 @@ section > .ma-company-name {
   border-top: 1px solid var(--divider);
   padding-top: 13px;
 }
-.ma-policy-heading .mg-tabs {
+.ma-setting-tabs .mg-tabs {
   width: fit-content;
 }
 @media (max-width: 1060px) {
@@ -865,12 +916,11 @@ section > .ma-company-name {
   .ma-policy {
     grid-template-rows: auto;
   }
-  .ma-policy-editor,
-  .ma-scope,
-  .ma-publish {
+  .ma-policy > :is(.ma-policy-editor, .ma-scope, .ma-publish),
+  .ma-policy[data-choose-scope] > :is(.ma-policy-editor, .ma-scope) {
     grid-area: auto;
   }
-  .ma-policy-editor {
+  .ma-policy:not([data-choose-scope]) > .ma-policy-editor {
     order: -1;
   }
 }
@@ -1000,10 +1050,9 @@ section > .ma-company-name {
   .ma-issue .mg-btn {
     padding-inline: 9px;
   }
-  .ma-policy-heading .mg-tabs {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .ma-setting-tabs .mg-tabs {
     width: 100%;
+    justify-content: flex-start;
   }
 }
 @media (max-width: 365px) {

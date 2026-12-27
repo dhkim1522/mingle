@@ -444,6 +444,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 내 프로필 사진 등록 또는 교체
+         * @description 본인 사진만 바꾼다. PNG·JPEG·WEBP를 1MB 이하, 가로·세로 16~4096px로 받아 320px 정사각 WEBP로 다시 저장하고 촬영 정보는 버린다. 같은 회사의 활성 구성원에게 공개한다.
+         */
+        put: operations["setMyPhoto"];
+        post?: never;
+        /**
+         * 내 프로필 사진을 기본 이미지로 되돌림
+         * @description 사진이 없으면 404다.
+         */
+        delete: operations["removeMyPhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 내 업무 연락처 변경
+         * @description 본인 연락처만 바꾼다. null이면 지운다. 이름·직함·소속·이메일은 관리자만 바꾼다. 다른 기기의 로그인은 유지한다.
+         */
+        put: operations["setMyPhone"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/member-photos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 같은 회사 구성원의 프로필 사진
+         * @description 활성 구성원의 현재 사진만 받는다. 정지된 구성원의 사진은 관리자만 받는다. 교체·삭제된 사진이나 다른 회사의 사진 ID는 404다.
+         */
+        get: operations["getMemberPhoto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/members": {
         parameters: {
             query?: never;
@@ -685,6 +749,26 @@ export interface paths {
          * @description 검색어는 본문으로만 전송한다. 현재 열람 가능한 메시지를 최신순으로 반환하며 인용문과 삭제된 메시지는 검색하지 않는다. 읽은 위치는 변경하지 않는다.
          */
         post: operations["searchMessages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/search/rooms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 검색어가 든 메시지를 대화방별로 묶어 조회
+         * @description 검색어는 본문으로만 전송한다. 참여한 방마다 현재 열람 가능한 메시지 중 검색어가 든 건수와 가장 최근 한 건을 반환한다. 맞는 메시지가 없는 방은 넣지 않는다. 인용문과 삭제된 메시지는 검색하지 않으며 읽은 위치는 변경하지 않는다.
+         */
+        post: operations["searchMessageRooms"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1209,6 +1293,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/members/{id}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 구성원의 프로필 사진 삭제
+         * @description 관리자는 삭제만 할 수 있고 대신 등록할 수 없다. 관리자와 기능 담당자의 사진은 최고관리자만 삭제한다. 변경 이력에 남긴다. 사진이 없으면 404다.
+         */
+        delete: operations["removeMemberPhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/members/{id}": {
         parameters: {
             query?: never;
@@ -1373,7 +1477,7 @@ export interface paths {
         /**
          * 기본 양식 불러오기
          * @deprecated
-         * @description 양식이 하나도 없는 회사에만 품의서·지출결의서·출장 신청서·이체(지급) 신청서를 추가한다. 이미 양식이 있으면 409를 반환한다. 새 회사는 기본 양식을 갖고 시작하므로 화면에서는 쓰지 않고, 예전 클라이언트 호환용으로 유지한다.
+         * @description 양식이 하나도 없는 회사에만 기본 양식 8개(품의서·지출결의서·구매 요청서·출장 신청서·부재 일정 신청서·사유서·사직서·서약서)를 모두 사용 안 함으로 추가한다. 이미 양식이 있으면 409를 반환한다. 새 회사는 기본 양식을 갖고 시작하므로 화면에서는 쓰지 않고, 예전 클라이언트 호환용으로 유지한다.
          */
         post: operations["addDefaultApprovalForms"];
         delete?: never;
@@ -1474,7 +1578,7 @@ export interface paths {
         put?: never;
         /**
          * 허용된 형태로 직접 출근 기록
-         * @description location은 office만 받고 다른 값은 INVALID_SHIFT로 거절한다. 회사 인터넷 출근 확인이 켜져 있으면 서버가 확인한 접속 주소를 등록한 주소와 비교한다. 다르면 OUTSIDE_OFFICE로 거절하고 막힌 시각만 남긴다. 승인 대기 중인 출근 요청에 퇴근이 없으면 SHIFT_REQUESTED다. 퇴근을 기록하지 않은 지난 근무와 지난 요청은 새 출근을 막지 않는다.
+         * @description location은 office만 받고 다른 값은 INVALID_SHIFT로 거절한다. 회사 인터넷 출퇴근 제한이 켜져 있으면 서버가 확인한 접속 주소를 등록한 주소와 비교한다. 다르면 OUTSIDE_OFFICE로 거절하고 막힌 시각만 남긴다. 승인 대기 중인 출근 요청에 퇴근이 없으면 SHIFT_REQUESTED다. 퇴근을 기록하지 않은 지난 근무와 지난 요청은 새 출근을 막지 않는다.
          */
         post: operations["clockIn"];
         delete?: never;
@@ -2145,12 +2249,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 회사 인터넷 출근 확인 설정
-         * @description 정책 설정의 출근 확인 탭. 켜짐 여부, 등록한 회사 인터넷과 지금 요청이 들어온 주소를 반환한다. 저장한 적이 없으면 꺼진 버전 1이다. 주소는 관리자에게만 제공한다.
+         * 회사 인터넷 출퇴근 제한 설정
+         * @description 근태 설정의 출퇴근 제한 탭. 켜짐 여부, 등록한 회사 인터넷과 지금 요청이 들어온 주소를 반환한다. 저장한 적이 없으면 꺼진 버전 1이다. 주소는 관리자에게만 제공한다.
          */
         get: operations["getAttendanceNetwork"];
         /**
-         * 회사 인터넷 출근 확인 설정 저장
+         * 회사 인터넷 출퇴근 제한 설정 저장
          * @description 전체 상태를 바로 적용하고 달라진 항목을 변경 이력에 남긴다. 주소는 IPv4 한 개 또는 /24~/32, IPv6 한 개 또는 /48~/128이며 내부망 주소는 INTERNAL_NETWORK, 너무 넓은 IPv4 범위는 WIDE_NETWORK, 형식 오류는 INVALID_NETWORK, 중복은 DUPLICATE_NETWORK로 거절한다. 등록한 주소가 없으면 켤 수 없다.
          */
         put: operations["editAttendanceNetwork"];
@@ -2691,6 +2795,8 @@ export interface components {
             /** Format: email */
             workEmail?: string;
             workPhone?: string;
+            /** @description 등록한 프로필 사진의 ID. 없으면 이름 두 글자를 보인다. 이미지는 getMemberPhoto로 받는다. */
+            photoId?: components["schemas"]["Id"];
             presence?: components["schemas"]["Presence"];
         };
         /** @description 팀과 별개로 관리자가 묶은 구성원 목록. 역할·캘린더·업무·인사 범위에 영향을 주지 않는다. */
@@ -2740,6 +2846,11 @@ export interface components {
         /** @description 같은 회사의 활성 구성원에게만 공개한다. 휴가 종류·사유·기간은 포함하지 않는다. */
         Presence: {
             state?: components["schemas"]["PresenceState"];
+            /**
+             * @description 출근해서 아직 퇴근하지 않았으면 있다. 회의 중이거나 바쁨이어도 있고, 휴가·자리 비움·퇴근 기록 누락이면 없다.
+             * @enum {boolean}
+             */
+            onDuty?: true;
             message?: string;
             /**
              * Format: date-time
@@ -2999,6 +3110,22 @@ export interface components {
             keyword: string;
             /** @description 지정하면 이 방에서만 찾는다. 참여하지 않은 방이면 빈 결과를 반환한다. */
             roomId?: components["schemas"]["Id"];
+        };
+        MessageSearchTerm: {
+            keyword: string;
+        };
+        MessageSearchRooms: {
+            items: {
+                roomId: components["schemas"]["Id"];
+                /** @description 이 방에서 내가 열람할 수 있는 메시지 중 검색어가 든 건수 */
+                count: number;
+                /** @description 가장 최근에 맞은 메시지의 순번. 아래 값도 같은 메시지의 것이다. */
+                seq: number;
+                senderId: components["schemas"]["Id"];
+                excerpt: string;
+                /** Format: date-time */
+                createdAt: string;
+            }[];
         };
         MessageSearchPage: {
             items: {
@@ -3425,6 +3552,8 @@ export interface components {
         };
         AdminMember: {
             contact?: components["schemas"]["DirectoryCard"];
+            /** @description 등록한 프로필 사진의 ID. 없으면 이름 두 글자를 보인다. 이미지는 getMemberPhoto로 받는다. */
+            photoId?: components["schemas"]["Id"];
             id: components["schemas"]["Id"];
             version: number;
             etag: components["schemas"]["ETag"];
@@ -3471,6 +3600,13 @@ export interface components {
             mediaType: "image/png" | "image/jpeg" | "image/webp";
             width: number;
             height: number;
+        };
+        PhotoUpload: {
+            /** Format: binary */
+            file: string;
+        };
+        PhoneInput: {
+            workPhone: string | null;
         };
         LogoUpload: {
             /** Format: binary */
@@ -3807,6 +3943,8 @@ export interface components {
             sum?: boolean;
             /** @description 구성원과 부서에만 사용한다. 켜면 여러 명이나 여러 부서를 고를 수 있다. */
             multiple?: boolean;
+            /** @description 기간에만 사용한다. 켜면 시작과 종료를 시간까지 입력한다. */
+            time?: boolean;
             /** @description 안내 문구에만 사용하며 이때 반드시 보낸다. */
             text?: string;
         };
@@ -4636,8 +4774,8 @@ export interface components {
             txtValue?: string;
         };
         /** @enum {string} */
-        ChangeCategory: "organization" | "invitation" | "membership" | "role" | "name" | "theme" | "timeZone" | "workPolicy" | "leavePolicy" | "approvalPolicy" | "titles" | "logo" | "group" | "calendar" | "attendanceNetwork";
-        /** @description 출근 확인의 켜짐 여부, 회사 인터넷 한 건 또는 되돌리기의 변경 전·후 값이다. */
+        ChangeCategory: "organization" | "invitation" | "membership" | "role" | "name" | "theme" | "timeZone" | "workPolicy" | "leavePolicy" | "approvalPolicy" | "titles" | "logo" | "photo" | "group" | "calendar" | "attendanceNetwork";
+        /** @description 출퇴근 제한의 켜짐 여부, 회사 인터넷 한 건 또는 되돌리기의 변경 전·후 값이다. */
         ChangeDetail: {
             /** @enum {string} */
             kind: "enabled" | "network" | "undo";
@@ -4691,7 +4829,7 @@ export interface components {
             displayName: "플랫폼 운영자";
         };
         /**
-         * @description 회사 범위로 필드를 제한한 확정 변경 이력이다. 원문·대상자 식별자·이메일·사유·설정값·운영자 감사 세부 정보를 포함하지 않는다. 회사 인터넷 출근 확인만 변경 전·후 값을 detail로 제공한다.
+         * @description 회사 범위로 필드를 제한한 확정 변경 이력이다. 원문·대상자 식별자·이메일·사유·설정값·운영자 감사 세부 정보를 포함하지 않는다. 회사 인터넷 출퇴근 제한만 변경 전·후 값을 detail로 제공한다.
          * @example {
          *       "id": "change-7",
          *       "at": "2027-01-04T05:00:00Z",
@@ -7140,6 +7278,118 @@ export interface operations {
             503: components["responses"]["Error503"];
         };
     };
+    setMyPhoto: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["PhotoUpload"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PublicMemberResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            413: components["responses"]["Error413"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    removeMyPhoto: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["PublicMemberResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    setMyPhone: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneInput"];
+            };
+        };
+        responses: {
+            200: components["responses"]["PublicMemberResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getMemberPhoto: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Download"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
     listMembers: {
         parameters: {
             query?: {
@@ -7600,6 +7850,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageSearchPage"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    searchMessageRooms: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageSearchTerm"];
+            };
+        };
+        responses: {
+            /** @description 검색어가 든 메시지가 있는 대화방. 최근에 맞은 메시지가 있는 방부터 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageSearchRooms"];
                 };
             };
             400: components["responses"]["Error400"];
@@ -8900,6 +9186,34 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["AdminMemberPageResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    removeMemberPhoto: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["AdminMemberWithTagResult"];
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];

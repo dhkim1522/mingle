@@ -146,6 +146,10 @@ export function autoRoomName(names: string[]) {
 export function memberLabel(directory: Directory, id: string) {
   return nameOf(directory.names, id)
 }
+/** Whether the avatar of this member shows the on-duty dot. Used in chats and profiles only. */
+export function isOnDuty(directory: Directory, id: string) {
+  return !!directory.members.find((member) => member.id === id)?.presence?.onDuty
+}
 /** What UpdateInfo shows for a saved item. A cancelled one already says who cancelled it and when. */
 export function updateInfo(
   directory: Directory,

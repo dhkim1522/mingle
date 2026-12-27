@@ -470,9 +470,6 @@ function DraftEditor({
           <div className="biz-form-head">
             <IconTile icon={form ? formIcon(form) : FileText} tone={form ? 'mint' : undefined} />
             <strong>{form?.name ?? '일반 기안'}</strong>
-            <Button size="sm" variant="ghost" onClick={(event) => changeForm(event.currentTarget)}>
-              양식 변경
-            </Button>
           </div>
         )}
         {recovery.draft && (
@@ -523,8 +520,8 @@ function DraftEditor({
               directory={directory}
               refusedFiles={refused}
               dismissRefused={(key) => setRefused((old) => old.filter((f) => f.key !== key))}
-              addFiles={(picked) => {
-                const { valid, refused: problems } = sortPicked(picked)
+              addFiles={async (picked) => {
+                const { valid, refused: problems } = await sortPicked(picked)
                 setRefused((old) => [...old, ...problems])
                 if (!valid.length) return
                 setFiles((previous) => [...previous, ...valid])
@@ -616,7 +613,7 @@ function DraftEditor({
           </Button>
         )}
         {formInactive && changeForm ? (
-          <Button onClick={(event) => changeForm(event.currentTarget)}>양식 변경</Button>
+          <Button onClick={(event) => changeForm(event.currentTarget)}>다른 양식 선택</Button>
         ) : (
           <Button type="submit" disabled={!!conflict && status !== 'changed'} loading={action.busy}>
             {status === 'changed' ? '저장' : '결재선 확인'}

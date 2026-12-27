@@ -232,3 +232,9 @@ html[data-cards="compact"] .msw-board [data-before]::before {
     gap: 3px;
   }
 }
+/* On a phone 더보기 already has this entrance. */
+@media (max-width: 700px) {
+  .mg-btn.mp-admin {
+    display: none;
+  }
+}

@@ -70,7 +70,7 @@ export async function passwordLinksOff(browser, origin, keys) {
       await expect(page.getByRole('button', { name: '비밀번호 찾기' })).toHaveCount(0)
       await loginPage(page, origin, keys, 'min', '/admin')
       const button = (name) => page.getByRole('button', { name, exact: true })
-      await button('조직·계정').click()
+      await button('조직 관리').click()
       await button('계정 발급').click()
       const dialog = page.getByRole('dialog')
       await expect(dialog.locator('[name=username]')).toBeVisible()

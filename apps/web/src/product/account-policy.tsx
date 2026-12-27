@@ -1,7 +1,16 @@
 import type { Schema } from '@mingle/contracts'
 import { Badge, Button, IconTile, Input, Modal, Notice, toast } from '@mingle/ui'
-import { ChevronRight, KeyRound, PauseCircle, ShieldCheck, UserMinus, UserRound } from 'lucide-react'
-import { useState } from 'react'
+import {
+  ChevronRight,
+  ImageIcon,
+  KeyRound,
+  PauseCircle,
+  ShieldCheck,
+  UserMinus,
+  UserRound,
+} from 'lucide-react'
+import { type ComponentProps, useState } from 'react'
+import { MemberAvatar } from './photos'
 import type { Client } from './api'
 import { useAsking } from './company-logo'
 import { alertFor, CopyButton, read, submitted, useAction } from './controls'
@@ -194,9 +203,13 @@ export function MemberProfile({ member, teams }: { member: Member; teams: Schema
     .join(' · ')
   return (
     <div className="ma-profile">
-      <span className="ma-person">
-        <UserRound size={27} />
-      </span>
+      {member.photoId ? (
+        <MemberAvatar memberId={member.id} name={member.displayName} size={54} />
+      ) : (
+        <span className="ma-person">
+          <UserRound size={27} />
+        </span>
+      )}
       <div className="mx-grow">
         <div className="mx-inline">
           <strong>{member.displayName}</strong>
@@ -235,7 +248,7 @@ type ChangeProps = {
   error: string
   onAccessChange: () => void
 }
-type Action = 'reissue' | 'suspend' | 'transfer' | 'depart'
+type Action = 'photo' | 'reissue' | 'suspend' | 'transfer' | 'depart'
 // Rejections caused by one field. Only the signed-in admin's own password is asked here, so naming it reveals nothing.
 const accessCodes = {
   INVALID_CREDENTIALS: ['password', '비밀번호가 맞지 않아요. 다시 입력해 주세요.'],
@@ -243,10 +256,35 @@ const accessCodes = {
   INVALID_HANDOVER: ['handoverId', '모든 미완료 업무를 맡을 수 있는 같은 팀 구성원을 선택해 주세요.'],
 } as const
 const labels = {
+  photo: '프로필 사진 삭제',
   reissue: '임시 비밀번호 재발급',
   suspend: '정지',
   transfer: '최고관리자 이관',
   depart: '퇴사 처리',
+}
+function Shortcut({
+  icon,
+  tone,
+  title,
+  note,
+  disabled,
+  onClick,
+}: Pick<ComponentProps<typeof IconTile>, 'icon' | 'tone'> & {
+  title: string
+  note?: string
+  disabled?: boolean
+  onClick: () => void
+}) {
+  return (
+    <button type="button" disabled={disabled} onClick={onClick}>
+      <IconTile icon={icon} size="section" tone={tone} />
+      <span className="mx-grow">
+        <strong>{title}</strong>
+        {note && <small>{note}</small>}
+      </span>
+      <ChevronRight size={16} />
+    </button>
+  )
 }
 export function AccountChange({
   cancel,
@@ -279,52 +317,51 @@ export function AccountChange({
       <div className="mx-form">
         {desc}
         <div className="ma-shortcuts">
+          {member.photoId && (
+            <Shortcut icon={ImageIcon} tone="blue" title={labels.photo} onClick={() => choose('photo')} />
+          )}
           {active && (
             <>
-              <button type="button" onClick={() => choose('reissue')}>
-                <IconTile icon={KeyRound} size="section" />
-                <span className="mx-grow">
-                  <strong>{reissue}</strong>
-                  <small>
-                    {member.emailDelivery
-                      ? '기존 비밀번호와 로그인 세션이 만료돼요.'
-                      : '로그인 정보를 다시 발급해요.'}
-                  </small>
-                </span>
-                <ChevronRight size={16} />
-              </button>
+              <Shortcut
+                icon={KeyRound}
+                title={reissue}
+                note={
+                  member.emailDelivery
+                    ? '기존 비밀번호와 로그인 세션이 만료돼요.'
+                    : '로그인 정보를 다시 발급해요.'
+                }
+                onClick={() => choose('reissue')}
+              />
               {transfer && (
-                <button type="button" onClick={() => choose('transfer')} disabled={member.firstLogin}>
-                  <IconTile icon={ShieldCheck} size="section" tone="blue" />
-                  <span className="mx-grow">
-                    <strong>{labels.transfer}</strong>
-                    <small>
-                      {member.firstLogin
-                        ? '후임 관리자가 첫 로그인을 마쳐야 이관할 수 있어요.'
-                        : '회사 관리의 최종 권한을 넘겨요.'}
-                    </small>
-                  </span>
-                  <ChevronRight size={16} />
-                </button>
+                <Shortcut
+                  icon={ShieldCheck}
+                  tone="blue"
+                  title={labels.transfer}
+                  note={
+                    member.firstLogin
+                      ? '후임 관리자가 첫 로그인을 마쳐야 이관할 수 있어요.'
+                      : '회사 관리의 최종 권한을 넘겨요.'
+                  }
+                  disabled={member.firstLogin}
+                  onClick={() => choose('transfer')}
+                />
               )}
-              <button type="button" onClick={() => choose('suspend')}>
-                <IconTile icon={PauseCircle} size="section" tone="peach" />
-                <span className="mx-grow">
-                  <strong>계정 정지</strong>
-                  <small>모든 기기에서 접속을 중단해요.</small>
-                </span>
-                <ChevronRight size={16} />
-              </button>
+              <Shortcut
+                icon={PauseCircle}
+                tone="peach"
+                title="계정 정지"
+                note="모든 기기에서 접속을 중단해요."
+                onClick={() => choose('suspend')}
+              />
             </>
           )}
-          <button type="button" onClick={() => choose('depart')}>
-            <IconTile icon={UserMinus} size="section" tone="rose" />
-            <span className="mx-grow">
-              <strong>{labels.depart}</strong>
-              <small>계정을 영구 비활성화해요.</small>
-            </span>
-            <ChevronRight size={16} />
-          </button>
+          <Shortcut
+            icon={UserMinus}
+            tone="rose"
+            title={labels.depart}
+            note="계정을 영구 비활성화해요."
+            onClick={() => choose('depart')}
+          />
         </div>
         <div className="mx-actions">
           <Button variant="secondary" onClick={cancel}>
@@ -340,7 +377,9 @@ export function AccountChange({
     const reauth = action === 'transfer' || action === 'reissue'
     if (!fields.check({ password: reauth && !password && '내 비밀번호를 입력해 주세요.' })) return
     const guarded = (job: () => Promise<unknown>) => () => fields.guard(job, accessCodes)
-    if (action === 'reissue') {
+    if (action === 'photo') {
+      save(() => client.request(path + '/photo', { method: 'DELETE' }), '프로필 사진을 삭제했어요.')
+    } else if (action === 'reissue') {
       save(
         guarded(() =>
           client.request(path + '/temporary-password', {

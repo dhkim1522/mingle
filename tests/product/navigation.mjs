@@ -5,7 +5,7 @@ const button = (page, name) => page.getByRole('button', { name, exact: typeof na
 
 export async function navigation(browser, origin, keys) {
   for (const [screen, who, path, label] of [
-    ['admin', 'min', '/admin', '조직·계정'],
+    ['admin', 'min', '/admin', '조직 관리'],
     ['platform', 'owner', '/admin', '고객사 등록'],
     ['workspace', 'min', '/login', '출근하기'],
   ]) {

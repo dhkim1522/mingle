@@ -1,7 +1,8 @@
 import type { Schema } from '@mingle/contracts'
-import { Avatar, Badge, Button, EmptyState, IconTile, Input, SearchField } from '@mingle/ui'
+import { Badge, Button, EmptyState, IconTile, Input, SearchField } from '@mingle/ui'
 import { ChevronRight, Pencil, Plus, UsersRound } from 'lucide-react'
 import { useState } from 'react'
+import { MemberAvatar } from './photos'
 import type { Client } from './api'
 import { alertFor, read, submitted } from './controls'
 import { useFieldErrors } from './field-errors'
@@ -125,7 +126,8 @@ export function GroupsPanel({
               <div className="mx-list ma-members">
                 {people.map((m, index) => (
                   <div key={m.id}>
-                    <Avatar
+                    <MemberAvatar
+                      memberId={m.id}
                       name={m.displayName}
                       size={39}
                       tone={(['lilac', 'blue', 'rose', 'mint', 'peach'] as const)[index % 5]}

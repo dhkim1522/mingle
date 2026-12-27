@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { expect } from '@playwright/test'
 import { address, loginPage, testSite } from './managed-login.mjs'
 
 // Fixed lab profile. The landing page and sign-in form have separate LCP
@@ -30,7 +31,6 @@ const menus = {
   approvals: ['결재', '결재'],
   calendar: ['일정', '일정', true],
   attendance: ['근태', '근태', true],
-  hr: ['인사 관리', '인사 관리', true],
 }
 const runs = 4
 const roomTitle = '신규 서비스 출시 준비'
@@ -206,6 +206,12 @@ async function sample(browser, origin, keys, width, index, peer) {
     values.save = await page.evaluate(() => performance.now() - window.clickTime)
     await painted(page, '.msw-history [data-seq]', message)
     values.peer = (await arrived) - (await page.evaluate(() => performance.timeOrigin + window.clickTime))
+    // People records are in the management app.
+    await page.goto(origin + '/admin')
+    await expect(page.getByRole('heading', { name: '관리 홈' })).toBeVisible()
+    if (width === 390) await button('메뉴 열기').click()
+    await button('인사 관리').click()
+    values.hr = await settled(page, '인사 관리')
     return values
   } finally {
     await page.close()
