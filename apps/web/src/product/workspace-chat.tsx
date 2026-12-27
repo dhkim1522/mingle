@@ -1134,14 +1134,13 @@ function Conversation({
   function settle(resized = false) {
     const box = scroll.current
     if (!box) return
-    // The scroll event comes a frame late. A reader who has just moved up must not be pulled back down.
-    if (
-      pinned.current &&
-      box.clientHeight === viewport.current.height &&
-      box.scrollTop < lastTop.current &&
-      toBottom(box) > 24
-    ) {
-      pinned.current = false
+    // The scroll event comes a frame late. A reader who has just moved must not be pulled back.
+    // A browser that clamps scrollTop also lowers it, but always leaves it at the bottom.
+    const same = box.clientWidth === viewport.current.width && box.clientHeight === viewport.current.height
+    const up = box.scrollTop < lastTop.current && toBottom(box) > 24
+    const down = !pinned.current && box.scrollTop > lastTop.current
+    if (same && (up || down)) {
+      pinned.current = down && !newer.current && toBottom(box) <= 24
       remember(box)
     }
     viewport.current = { width: box.clientWidth, height: box.clientHeight }
@@ -1150,8 +1149,9 @@ function Conversation({
     else if (prior && box.contains(prior.node)) {
       const rect = prior.node.getBoundingClientRect()
       const offset = Math.max(prior.offset, 1 - rect.height)
+      const before = box.scrollTop
       box.scrollTop += rect.top - box.getBoundingClientRect().top - offset
-      restored.current = box.scrollTop
+      if (box.scrollTop !== before) restored.current = box.scrollTop
     }
     // While editing, keep the highlighted bubble in view when the width or composer changes.
     // An image arriving must not do this: the reader may have scrolled up to look at something.

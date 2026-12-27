@@ -225,11 +225,17 @@ export async function chatImages(browser, origin, keys) {
           requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))),
         ),
     )
+    // 스크롤 이벤트는 한 프레임 늦게 온다. 그림이 그보다 먼저 떠도 방금 올린 자리를 지켜야 한다.
+    await pc.evaluate(() => {
+      window.lateScroll = (event) => event.stopImmediatePropagation()
+      window.addEventListener('scroll', window.lateScroll, true)
+    })
     await history.evaluate((box) => (box.scrollTop = 0))
     assert.ok((await hidden()) > 50, '수정 중인 메시지가 화면 밖에 있어야 합니다')
     release()
     for (const file of ['넓은 화면.png', '첫째.png', '둘째.jpg', '셋째.png']) await drawn(pc, file)
     assert.equal(await history.evaluate((box) => box.scrollTop), 0)
+    await pc.evaluate(() => window.removeEventListener('scroll', window.lateScroll, true))
     await pc.unroute(content)
 
     // 서버가 원본을 거부하면 기억해 둔 축소 그림도 보여 주지 않는다. 거부 조건은 boundaries.mjs에서 확인한다.
