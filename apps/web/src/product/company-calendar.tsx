@@ -50,6 +50,7 @@ import { PeopleField } from './people-picker'
 import {
   type Directory,
   dayAt,
+  dayInMonth,
   instant,
   memberLabel,
   monthAt,
@@ -57,6 +58,7 @@ import {
   periodLabel,
   type Schedule,
   updateInfo,
+  useLatestEvent,
   wallClock,
 } from './workspace-data'
 import { EventEditor } from './workspace-editors'
@@ -239,20 +241,27 @@ export function CompanyCalendar({
     return () => document.removeEventListener('visibilitychange', revalidate)
   }, [])
   const loaded = state?.path === path ? state : undefined
-  // Revoke an open detail as soon as a refreshed response no longer includes
-  // it. Never keep an inaccessible event readable behind an error.
-  const currentEvent =
-    editing && editing !== 'new'
-      ? loaded?.items?.find((item) => item.type === 'company' && item.event.id === editing.id)
-      : undefined
-  const liveEvent = currentEvent?.type === 'company' ? currentEvent.event : undefined
-  const lostAccess = editing && editing !== 'new' && loaded?.revision === revision && !liveEvent
-  useEffect(() => {
-    if (lostAccess) {
-      edit(undefined)
-      toast.info('일정이 변경되었거나 더 이상 볼 수 없어요.')
-    }
-  }, [lostAccess])
+  const finished = loaded?.revision === revision && loaded
+  // Revoke an open detail once a refreshed response no longer includes the event
+  // and the event itself turns out to be cancelled or closed to me.
+  const opened = editing === 'new' ? undefined : editing
+  const currentEvent = loaded?.items?.find((item) => item.type === 'company' && item.event.id === opened?.id)
+  const latestEvent = useLatestEvent(client, opened, {
+    path: '/company/events',
+    listed: currentEvent?.type === 'company' ? currentEvent.event : undefined,
+    read: finished,
+    ended: (event) => !!event.cancelledAt,
+    close: () => edit(undefined),
+  })
+  const currentTeamEvent = loaded?.items?.find(
+    (item) => item.type === 'team' && item.event.id === teamEvent?.id,
+  )
+  const latestTeamEvent = useLatestEvent(client, teamEvent, {
+    path: '/events',
+    listed: currentTeamEvent?.type === 'team' ? currentTeamEvent.event : undefined,
+    read: finished,
+    close: () => openTeamEvent(undefined),
+  })
   const mine = (item: CompanyItem) =>
     item.type === 'absence'
       ? item.memberId === me
@@ -371,13 +380,13 @@ export function CompanyCalendar({
           </aside>
           <div className="msw-scroll msw-calendar">
             <div className="msw-month">
-              <IconButton label="이전 달" onClick={() => select(monthAt(first, -1))}>
+              <IconButton label="이전 달" onClick={() => select(dayInMonth(first, -1, today))}>
                 <ChevronLeft size={18} />
               </IconButton>
               <h2>
                 {first.slice(0, 4)}년 {Number(first.slice(5, 7))}월
               </h2>
-              <IconButton label="다음 달" onClick={() => select(monthAt(first, 1))}>
+              <IconButton label="다음 달" onClick={() => select(dayInMonth(first, 1, today))}>
                 <ChevronRight size={18} />
               </IconButton>
               <Button variant="secondary" size="sm" onClick={() => select(today)}>
@@ -440,13 +449,13 @@ export function CompanyCalendar({
             </div>
           </Modal>
         )}
-        {editing && !lostAccess && (
+        {editing && (
           <CompanyEventEditor
-            key={liveEvent && !liveEvent.editable ? liveEvent.etag : undefined}
+            key={latestEvent && !latestEvent.editable ? latestEvent.etag : undefined}
             directory={directory}
             admin={admin}
             day={selected}
-            event={editing === 'new' ? undefined : liveEvent && !liveEvent.editable ? liveEvent : editing}
+            event={latestEvent && !latestEvent.editable ? latestEvent : opened}
             expired={() => {
               edit(undefined)
               refresh('calendar.changed')
@@ -483,12 +492,12 @@ export function CompanyCalendar({
             }}
           />
         )}
-        {teamEvent && filters.teams.includes(teamEvent.teamId) && (
+        {latestTeamEvent && filters.teams.includes(latestTeamEvent.teamId) && (
           <EventEditor
             directory={directory}
-            teamId={teamEvent.teamId}
+            teamId={latestTeamEvent.teamId}
             day={selected}
-            event={teamEvent}
+            event={latestTeamEvent}
             close={() => openTeamEvent(undefined)}
             saved={(event) => {
               openTeamEvent(undefined)

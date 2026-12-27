@@ -362,18 +362,21 @@ export function EventEditor({
   directory,
   teamId,
   day,
-  event,
+  event: latest,
   saved,
   close,
 }: EditorProps & {
   teamId: string
   day: string
+  /** Followed while it is only read. Editing starts from the version shown then and keeps to it. */
   event?: Schedule
   saved: (event: Schedule) => void
 }) {
   const { client } = directory
   const [confirming, confirmCancel] = useState(false)
-  const [editing, edit] = useState(!event)
+  const [editing, edit] = useState(!latest)
+  const [editedFrom, startFrom] = useState(latest)
+  const event = editing ? editedFrom : latest
   const teamName = directory.teams.find((team) => team.id === teamId)?.name
   const canSave = (item: Schedule) => !item.cancelledAt && canEdit(directory, item)
   const conflict = useEditConflict(event, {
@@ -381,7 +384,7 @@ export function EventEditor({
     reload: () => client.request<Schedule>(`/events/${event?.id}`),
     editable: canSave,
   })
-  const { current, values } = conflict
+  const { current, values } = editing ? conflict : { current: latest, values: latest }
   const zone = values?.timeZone ?? directory.session.timeZone
   const editable = !current || canSave(current)
   const command = useCommand()
@@ -529,7 +532,14 @@ export function EventEditor({
                 닫기
               </Button>
               {editable && (
-                <Button type="button" onClick={() => edit(true)}>
+                <Button
+                  type="button"
+                  onClick={() => {
+                    startFrom(event)
+                    conflict.restart(event)
+                    edit(true)
+                  }}
+                >
                   일정 수정
                 </Button>
               )}

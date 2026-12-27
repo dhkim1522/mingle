@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { api } from './access.mjs'
@@ -383,6 +384,7 @@ async function liveOrganization(browser, origin, keys) {
     await expect(dialog).toHaveCount(0)
     await expect(event).toHaveCount(0)
     await expect(box).toHaveCount(0)
+    await openDetails(page, admin, origin, keys)
   } finally {
     await page.close()
     if (moved) await restore(moved)
@@ -391,4 +393,132 @@ async function liveOrganization(browser, origin, keys) {
         'If-Match': meeting.etag,
       })
   }
+}
+
+// An open detail follows what others save, and never costs what I am typing.
+async function openDetails(page, admin, origin, keys) {
+  const mine = api(origin)
+  await mine.login('yun', keys.yun, 'sand')
+  const tag = randomUUID().slice(0, 8)
+  const timeZone = 'Asia/Seoul'
+  const now = Date.now()
+  const at = (days, minutes = 0) => new Date(now + days * 864e5 + minutes * 60_000).toISOString()
+  const today = { startsAt: at(0), endsAt: at(0, 30), timeZone }
+  // Far enough to be outside every month grid that shows today.
+  const later = { startsAt: at(45), endsAt: at(45, 30), timeZone }
+  const dialog = page.getByRole('dialog')
+  const button = (name, root = page) => root.getByRole('button', { name, exact: true })
+  const entry = (title) => page.locator('.msw-grid .mg-schedule-item').filter({ hasText: title }).first()
+  const toast = page.locator('.mg-toast').filter({ hasText: '일정이 변경되었거나 더 이상 볼 수 없어요.' })
+  const picked = page.locator('.msw-pick-day[aria-pressed=true]')
+  const comeBack = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  const meeting = (client, title) =>
+    client.post('/company/events', { kind: 'meeting', title, audienceTeamIds: ['product'], ...today })
+  const change = async (path, body) => admin.patch(path, body, (await admin.get(path)).etag)
+  const cancel = async (path) =>
+    admin.post(path + '/cancel', undefined, 200, { 'If-Match': (await admin.get(path)).etag })
+
+  // Another month opens on its first day; coming back to this one selects today, not the first.
+  await button('다음 달').click()
+  await expect(picked.locator('.msw-date')).toHaveText('1')
+  await button('이전 달').click()
+  await expect(picked).toHaveAttribute('aria-current', 'date')
+
+  // Coming back while the server or the connection fails for a moment keeps the form.
+  const visit = await meeting(mine, '거래처 방문 ' + tag)
+  const visitPath = '/company/events/' + visit.id
+  const place = dialog.locator('[name=location]')
+  await entry(visit.title).click()
+  await place.fill('작성 중인 장소')
+  const month = (url) => url.pathname === '/v1/company/calendar'
+  const detail = origin + '/v1' + visitPath
+  for (const status of [503, 429, 0]) {
+    let asked = 0
+    const fail = (route) =>
+      status
+        ? route.fulfill({ status, json: { code: 'UNAVAILABLE', requestId: randomUUID() } })
+        : route.abort('internetdisconnected')
+    await page.route(month, fail)
+    await page.route(detail, (route) => {
+      asked++
+      return fail(route)
+    })
+    await comeBack()
+    await expect(page.locator('.msw-calendar button').filter({ hasText: '다시 시도' })).toHaveCount(1)
+    await expect(place).toHaveValue('작성 중인 장소')
+    await expect.poll(() => asked).toBeGreaterThan(0)
+    await page.unroute(month)
+    await page.unroute(detail)
+    await comeBack()
+    await expect(entry(visit.title)).toHaveCount(1)
+    await expect(place).toHaveValue('작성 중인 장소')
+  }
+  // Moved to a month that is not on screen: the form stays and saves on top of the new time.
+  await change(visitPath, later)
+  await expect(entry(visit.title)).toHaveCount(0)
+  await expect(place).toHaveValue('작성 중인 장소')
+  await button('저장', dialog).click()
+  await expect(dialog).toHaveCount(0)
+  const moved = await mine.get(visitPath)
+  assert.deepEqual([moved.location, moved.startsAt], ['작성 중인 장소', later.startsAt])
+  await button('오늘').click()
+  await expect(toast).toHaveCount(0)
+
+  // Somebody else's event is read only, and shows the newest version wherever it moved.
+  const notice = await meeting(admin, '사내 점검 ' + tag)
+  const noticePath = '/company/events/' + notice.id
+  await entry(notice.title).click()
+  const title = dialog.locator('[name=title]')
+  await expect(title).toBeDisabled()
+  await change(noticePath, { title: '점검 변경 ' + tag })
+  await expect(title).toHaveValue('점검 변경 ' + tag)
+  await change(noticePath, { title: '점검 연기 ' + tag, ...later })
+  await expect(title).toHaveValue('점검 연기 ' + tag)
+  await expect(title).toBeDisabled()
+  await expect(entry('점검')).toHaveCount(0)
+  // Cancelled: the detail closes, as it does when I may no longer see it.
+  await cancel(noticePath)
+  await expect(dialog).toHaveCount(0)
+  await expect(toast).toBeVisible()
+  await cancel(visitPath)
+
+  // A team event, in the company calendar and in the team's own.
+  for (const own of [false, true]) {
+    if (own) {
+      await button('업무').click()
+      await page
+        .getByRole('complementary')
+        .getByRole('button', { name: /제품팀/ })
+        .click()
+      await button('캘린더').click()
+    }
+    const event = await mine.post('/teams/product/events', { title: '팀 회의 ' + tag + own, ...today })
+    const path = '/events/' + event.id
+    const heading = dialog.getByLabel('일정 제목', { exact: true })
+    await entry(event.title).click()
+    await expect(heading).toHaveValue(event.title)
+    await change(path, { title: '바뀐 회의 ' + tag })
+    await expect(heading).toHaveValue('바뀐 회의 ' + tag)
+    // Editing starts from what is shown. From then on my input stays until I save it.
+    await button('일정 수정', dialog).click()
+    await expect(heading).toHaveValue('바뀐 회의 ' + tag)
+    await heading.fill('내가 고친 회의 ' + tag)
+    await change(path, { title: '또 바뀐 회의 ' + tag, ...later })
+    await expect(entry('회의 ' + tag)).toHaveCount(0)
+    await expect(heading).toHaveValue('내가 고친 회의 ' + tag)
+    await button('저장', dialog).click()
+    await expect(dialog).toHaveCount(0)
+    const saved = await mine.get(path)
+    assert.deepEqual([saved.title, saved.startsAt], ['내가 고친 회의 ' + tag, later.startsAt])
+    await button('오늘').click()
+    await change(path, today)
+    await entry(saved.title).click()
+    await expect(button('일정 수정', dialog)).toBeVisible()
+    await cancel(path)
+    await expect(dialog.getByText(/^취소된 일정 · /)).toBeVisible()
+    await expect(button('일정 수정', dialog)).toHaveCount(0)
+    await button('일정 상세 닫기', dialog).click()
+    await expect(dialog).toHaveCount(0)
+  }
+  await mine.request('DELETE', '/auth/sessions/current', undefined, 204)
 }
