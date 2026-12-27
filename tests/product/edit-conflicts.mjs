@@ -561,6 +561,34 @@ export async function editConflicts(browser, origin, keys) {
     await lost.stop()
     ;[mine] = await kept('이사', '경영')
     assert.deepEqual(mine.changes, [moved('department', '운영', '경영')])
+
+    // A change takes effect at once, so its date is never after today where the company is. These two zones
+    // are never on the same day, and at least one differs from the browser's.
+    const day = (zone, offset) =>
+      new Intl.DateTimeFormat('sv-SE', { timeZone: zone }).format(new Date(Date.now() + offset * 864e5))
+    for (const [index, zone] of ['Pacific/Kiritimati', 'Pacific/Pago_Pago'].entries()) {
+      const settings = await admin.get('/admin/settings')
+      await admin.patch('/admin/settings', { timeZone: zone }, settings.etag)
+      await page.goto(origin + '/admin')
+      await button('인사 관리').click()
+      await page.getByRole('button').filter({ hasText: record.employeeNumber }).click()
+      const position = ['사원', '대리'][index]
+      const { etag } = await me.get(recordPath)
+      const early = { position, effectiveFrom: day(zone, 1), reason: '이른 발령' }
+      assert.equal(await me.patch(recordPath, early, etag, 422), 'FUTURE_EFFECTIVE_DATE')
+      assert.equal((await me.get(recordPath)).etag, etag)
+      await openRecord()
+      await field('직급').selectOption(position)
+      await field('발령 적용일').fill(day(zone, 1))
+      await button('저장', dialog).click()
+      await expect(field('발령 적용일')).toBeFocused()
+      await expect(dialog.getByText('오늘까지의 날짜를 선택해 주세요.')).toBeVisible()
+      await field('발령 적용일').fill(day(zone, 0))
+      await expect(dialog.getByText('오늘까지의 날짜를 선택해 주세요.')).toHaveCount(0)
+      await saved()
+      ;[mine] = await history()
+      assert.equal(mine.effectiveFrom, day(zone, 0))
+    }
     assert.deepEqual(errors, [])
   } finally {
     await context.close()

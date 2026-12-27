@@ -708,66 +708,55 @@ function CompanyAdmin({
                             ))}
                           {filtered.length || extra.length ? (
                             <div className="mx-list ma-members">
-                              {[...filtered, ...extra].map((m, index) => (
-                                <div key={m.id}>
-                                  <MemberAvatar
-                                    memberId={m.id}
-                                    name={m.displayName}
-                                    size={39}
-                                    tone={(['lilac', 'blue', 'rose', 'mint', 'peach'] as const)[index % 5]}
-                                  />
-                                  <div className="mx-grow">
-                                    <b>{m.displayName}</b> {m.id === me && <Badge>나</Badge>}
-                                    {extra.includes(m) && <Badge>겸직</Badge>}
-                                    {m.owner && <Badge>최고관리자</Badge>}
-                                    {memberState(m) !== 'active' && (
-                                      <Badge tone={m.status === 'departed' ? 'neutral' : 'warning'}>
-                                        {memberStates.find((state) => state.id === memberState(m))?.label}
-                                      </Badge>
-                                    )}
-                                    <small>
-                                      {memberView === '권한' ? (
-                                        <>
-                                          {roleLabel(m.roles)}
-                                          {m.roles.leadTeamIds.length
-                                            ? ' · ' + names(m.roles.leadTeamIds) + ' 조직장'
-                                            : ''}
-                                        </>
-                                      ) : (
-                                        <>
-                                          <span>{m.email}</span> · {names(m.teamIds)}
-                                        </>
+                              {[...filtered, ...extra].map((m, index) => {
+                                const content = (
+                                  <>
+                                    <MemberAvatar
+                                      memberId={m.id}
+                                      name={m.displayName}
+                                      size={39}
+                                      tone={(['lilac', 'blue', 'rose', 'mint', 'peach'] as const)[index % 5]}
+                                    />
+                                    <span className="mx-grow">
+                                      <b>{m.displayName}</b> {m.id === me && <Badge>나</Badge>}
+                                      {extra.includes(m) && <Badge>겸직</Badge>}
+                                      {m.owner && <Badge>최고관리자</Badge>}
+                                      {memberState(m) !== 'active' && (
+                                        <Badge tone={m.status === 'departed' ? 'neutral' : 'warning'}>
+                                          {memberStates.find((state) => state.id === memberState(m))?.label}
+                                        </Badge>
                                       )}
-                                    </small>
-                                  </div>
-                                  {editable(m) && (
-                                    <div className="mx-inline">
-                                      <Button
-                                        size="sm"
-                                        variant="secondary"
-                                        onClick={() => open({ kind: 'member', member: m })}
-                                      >
-                                        {m.id === me
-                                          ? session.owner
-                                            ? '내 정보·역할'
-                                            : '내 정보'
-                                          : m.status === 'active'
-                                            ? '역할 관리'
-                                            : '재활성화'}
-                                      </Button>
-                                      {m.id !== me && !m.owner && (
-                                        <Button
-                                          size="sm"
-                                          variant="ghost"
-                                          onClick={() => open({ kind: 'access', member: m })}
-                                        >
-                                          계정 관리
-                                        </Button>
-                                      )}
-                                    </div>
-                                  )}
-                                </div>
-                              ))}
+                                      <small>
+                                        {memberView === '권한' ? (
+                                          <>
+                                            {roleLabel(m.roles)}
+                                            {m.roles.leadTeamIds.length
+                                              ? ' · ' + names(m.roles.leadTeamIds) + ' 조직장'
+                                              : ''}
+                                          </>
+                                        ) : (
+                                          <>
+                                            <span>{m.email}</span> · {names(m.teamIds)}
+                                          </>
+                                        )}
+                                      </small>
+                                    </span>
+                                  </>
+                                )
+                                // A row nobody here may change is plain text, without the arrow.
+                                return editable(m) ? (
+                                  <button
+                                    type="button"
+                                    key={m.id}
+                                    onClick={() => open({ kind: 'access', member: m })}
+                                  >
+                                    {content}
+                                    <ChevronRight size={16} aria-hidden />
+                                  </button>
+                                ) : (
+                                  <div key={m.id}>{content}</div>
+                                )
+                              })}
                             </div>
                           ) : (
                             <EmptyState
@@ -895,6 +884,7 @@ function CompanyAdmin({
                 me={me}
                 owner={session.owner}
                 onAccessChange={onAccessChange}
+                onEdit={open}
                 client={client}
                 {...data}
                 save={save}

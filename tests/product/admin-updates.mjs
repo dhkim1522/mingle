@@ -57,6 +57,54 @@ export async function adminUpdates(browser, origin, keys) {
   const admin = await browser.newPage()
   const ops = await browser.newPage({ viewport: { width: 320, height: 670 } })
   const button = (page, name) => page.getByRole('button', { name, exact: typeof name === 'string' })
+  // An administrator who is not the owner opens only the people they may change.
+  async function limitedAdmin() {
+    // Administrators are issued one at a time.
+    const issueAdmin = async (username) => {
+      const { accounts } = await client.post('/admin/accounts', {
+        accounts: [
+          {
+            username,
+            personalEmail: username + '@example.com',
+            displayName: '관리자 ' + username,
+            teamIds: [team.id],
+            roles: { admin: true, hrAll: false, hrTeamIds: [], leadTeamIds: [] },
+          },
+        ],
+      })
+      return accounts[0]
+    }
+    const deputy = await issueAdmin('deputy')
+    const second = await issueAdmin('second')
+    const { client: helper, newPassword: password } = await activate(deputy)
+    for (const id of [leader.id, second.id]) {
+      const { etag, ...before } = await helper.get('/admin/members/' + id)
+      await helper.patch('/admin/members/' + id, { status: 'suspended' }, etag, [403, 409])
+      expect((await helper.get('/admin/members/' + id)).status).toBe(before.status)
+    }
+    const context = await browser.newContext()
+    try {
+      const page = await context.newPage()
+      await loginPage(page, origin, { [deputy.email]: password }, deputy.email, '/admin')
+      await button(page, '조직 관리').click()
+      const list = page.locator('.ma-members')
+      const dialog = page.getByRole('dialog')
+      await expect(list.locator('> div').filter({ hasText: leader.email })).toBeVisible()
+      await expect(list.locator('> div').filter({ hasText: second.email })).toBeVisible()
+      await expect(list.locator('> div')).toHaveCount(3) // and the one who left
+      await list.getByRole('button').filter({ hasText: deputy.email }).click()
+      await expect(dialog.locator('.ma-shortcuts button')).toHaveText([/^내 정보/])
+      await button(dialog, /^내 정보/).click()
+      await expect(dialog.getByLabel('주 소속 조직', { exact: true })).toBeDisabled()
+      await page.keyboard.press('Escape')
+      await list.getByRole('button').filter({ hasText: account.email }).click()
+      await expect(button(dialog, /^소속·역할/)).toBeVisible()
+      await expect(button(dialog, /^퇴사 처리/)).toBeVisible()
+      await expect(button(dialog, /^최고관리자 이관/)).toHaveCount(0)
+    } finally {
+      await context.close()
+    }
+  }
   try {
     await loginPage(admin, origin, { [leader.email]: newPassword }, leader.email, '/admin')
     const pending = button(admin, /첫 로그인 대기/)
@@ -71,10 +119,30 @@ export async function adminUpdates(browser, origin, keys) {
     })
     await button(admin, '조직 관리').click()
     const dialog = admin.getByRole('dialog')
-    await button(admin, '계정 관리').click()
+    // The whole row opens one window, by keyboard too, and closing it returns to the row.
+    const row = (email) => admin.locator('.ma-members').getByRole('button').filter({ hasText: email })
+    await row(account.email).focus()
+    await admin.keyboard.press('Enter')
+    await expect(dialog).toHaveAccessibleName('구성원 관리')
+    await expect(button(dialog, /^소속·역할/)).toContainText('신규팀')
+    await admin.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect(row(account.email)).toBeFocused()
+    // My own window has my teams and roles, and nothing that would lock me out.
+    await row(leader.email).click()
+    await expect(dialog.locator('.ma-shortcuts button')).toHaveCount(1)
+    await button(dialog, /^소속·역할/).click()
+    await expect(dialog).toHaveAccessibleName('소속·역할 관리')
+    await admin.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await row(account.email).click()
     await button(dialog, /^계정 정지/).click()
     await button(dialog, '계정 정지').click()
-    await button(admin, '재활성화').click()
+    await expect(row(account.email)).toContainText('이용 정지')
+    await row(account.email).click()
+    // A suspended account has no password to send again and is not suspended twice.
+    await expect(dialog.locator('.ma-shortcuts button')).toHaveText([/^재활성화/, /^퇴사 처리/])
+    await button(dialog, /^재활성화/).click()
     const membership = dialog.getByRole('group', { name: '소속 조직' })
     const teamChoice = membership.getByLabel('주 소속 조직', { exact: true })
     // The previous team is filled in, but not the roles held there.
@@ -111,8 +179,7 @@ export async function adminUpdates(browser, origin, keys) {
     const heldRow = await client.get('/admin/members/' + held.id)
     await client.patch('/admin/members/' + held.id, { status: 'suspended' }, heldRow.etag)
     // The chosen successor is what the departure sends.
-    const goneRow = admin.locator('.ma-members > div').filter({ hasText: gone.email })
-    await button(goneRow, '계정 관리').click()
+    await row(gone.email).click()
     await button(dialog, /^퇴사/).click()
     const successor = '미완료 업무 인계 대상'
     await peopleField(dialog, successor).click()
@@ -156,11 +223,14 @@ export async function adminUpdates(browser, origin, keys) {
       } else await filter.selectOption(value)
       await expect(filter).toHaveValue(value)
       await expect(admin.getByText(who.email, { exact: true })).toBeVisible()
-      await expect(admin.locator('.ma-members > div')).toHaveCount(count)
+      await expect(admin.locator('.ma-members > *')).toHaveCount(count)
+      // Nothing can be changed after a departure, so that row alone does not open.
+      await expect(row(who.email)).toHaveCount(value === 'departed' ? 0 : 1)
     }
     await button(admin, '관리 홈').click()
     await expect(admin.getByRole('heading', { name: '구성원 4명 퇴사 1명' })).toBeVisible()
     await button(admin, '조직 관리').click()
+    await limitedAdmin()
 
     await loginPage(ops, origin, keys, 'owner', '/admin')
     await button(ops, new RegExp(name)).click()

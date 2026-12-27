@@ -1,4 +1,5 @@
 import type { Schema } from '@mingle/contracts'
+import { today } from './business-policy'
 import { CompanyCatalog } from './company-catalog'
 import { type Access, audit, check, clean, fail, ok, one, page, type Reply, tag } from './core'
 import { actor, requireHr, visibleIds } from './staff-scope'
@@ -76,6 +77,8 @@ async function saveRecord(
   const endedOn = value.endedOn === undefined ? (existing?.endedOn ?? null) : value.endedOn
   if (endedOn && endedOn < joinedOn) fail(422, 'INVALID_DATES')
   const effectiveFrom = 'effectiveFrom' in value ? value.effectiveFrom : joinedOn
+  // A change takes effect as soon as it is saved. Only a first record may start later, on the joining day.
+  if (existing && effectiveFrom > (await today(ctx))) fail(422, 'FUTURE_EFFECTIVE_DATE')
   if (effectiveFrom < joinedOn || (endedOn && effectiveFrom > endedOn)) fail(422, 'INVALID_EFFECTIVE_DATE')
   // Two registrations at once would otherwise be given the same number.
   if (!existing || value.employeeNumber)

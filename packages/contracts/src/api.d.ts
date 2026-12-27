@@ -4148,7 +4148,10 @@ export interface components {
             endedOn?: string | null;
             department?: string;
             reason: string;
-            /** Format: date */
+            /**
+             * Format: date
+             * @description 회사 시간대의 오늘까지만 받는다. 뒤 날짜는 422 FUTURE_EFFECTIVE_DATE로 거절한다.
+             */
             effectiveFrom: string;
         };
         History: {
