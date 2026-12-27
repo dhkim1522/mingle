@@ -77,10 +77,11 @@ export async function adminUpdates(browser, origin, keys) {
     const deputy = await issueAdmin('deputy')
     const second = await issueAdmin('second')
     const { client: helper, newPassword: password } = await activate(deputy)
-    // The owner and an ordinary member share a title, for the list of people under it.
+    // Another administrator and an ordinary member share a title, for the list of people under it.
+    // Not the owner: a change to them would sign the owner's open page out.
     const { etag: listTag } = await client.get('/catalog')
     await client.patch('/admin/catalog', { titles: ['팀원'] }, listTag)
-    for (const id of [leader.id, account.id]) {
+    for (const id of [second.id, account.id]) {
       const { etag } = await client.get('/admin/members/' + id)
       await client.patch('/admin/members/' + id, { contact: { title: '팀원' } }, etag)
     }
@@ -113,8 +114,8 @@ export async function adminUpdates(browser, origin, keys) {
       await button(page, '직책·직급·유형').click()
       await button(page, /^팀원 구성원 2명/).click()
       const person = (name) => dialog.locator('.ma-members > div').filter({ hasText: name })
-      await expect(person('회사 관리자')).toBeVisible()
-      await expect(button(person('회사 관리자'), '계정 관리')).toHaveCount(0)
+      await expect(person('관리자 second')).toBeVisible()
+      await expect(button(person('관리자 second'), '계정 관리')).toHaveCount(0)
       await expect(button(person('신규 구성원'), '계정 관리')).toBeVisible()
     } finally {
       await context.close()
