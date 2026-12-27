@@ -285,8 +285,8 @@ export async function balances(ctx: Access) {
       if (type.periodBasis !== 'hireDate' || (state.joined && state.joined <= period.fromDate)) add(period)
     }
   }
-  // Lets the amount of leave be written in working days. Only managers enter it.
-  const dailyMinutes = managed ? (await workRules(ctx, member, state.date))?.rules.dailyMinutes : undefined
+  // Lets the amount of leave be read and written in working days.
+  const dailyMinutes = (await workRules(ctx, member, state.date))?.rules.dailyMinutes
   const rows = Array.from(periods.values()).map((p) => ({
     ...account(state, p).value,
     ...(dailyMinutes ? { dailyMinutes } : {}),

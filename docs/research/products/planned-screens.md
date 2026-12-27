@@ -107,6 +107,8 @@
 
 - **시프티** 유형 → 날짜 → 승인권자와 사유 → 보내기를 한 흐름에서. — [휴가 생성 요청](https://shiftee.io/ko/help/article/createLeavesRequest)
 - **네이버웍스** 결재 문서로 쓰고, 정해진 결재선이 미리 표시됨. — [결재 문서 작성](https://help.worksmobile.com/ko/use-guides/approval/pc-web/write-approval-document/)
+- **Dayforce** 관리자가 켜면 휴가 신청 창에서 증빙 파일을 올림(2026-12-27, 요약만 봄). — [증빙 첨부](https://help.dayforce.com/r/documents/Employee-Guide/Attach-Supporting-Documents)
+- **Sage HR** 휴가 신청의 첨부를 선택, 필수, 조건부 필수로 정함(2026-12-27, 요약만 봄). — [휴가 신청 첨부](https://support.sage.hr/en/articles/4265431-add-attachments-to-time-off-requests)
 - **시프티** 승인된 휴가의 내역이 채워진 상태로 수정 요청. 관리자가 기능을 켜야 함. — [수정 요청](https://shiftee.io/ko/help/article/editLeaveRequest)
 - **네이버웍스** 취소 서식을 따로 올림. — [결재 문서 작성](https://help.worksmobile.com/ko/use-guides/approval/pc-web/write-approval-document/)
 - **flex** 점 3개 메뉴에서 취소. 설정한 경우만 승인. — [휴가 개요](https://guide.flex.team/en/articles/10288573-leave-overview)

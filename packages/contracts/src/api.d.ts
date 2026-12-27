@@ -1651,7 +1651,7 @@ export interface paths {
         /** 본인 휴가의 신청 및 결재 상태 */
         get: operations["listLeaves"];
         put?: never;
-        /** 휴가 신청과 연결된 결재 초안 생성 */
+        /** 휴가 신청과 연결된 결재 초안 생성 또는 상신하지 못한 초안의 내용 변경 */
         post: operations["requestLeave"];
         delete?: never;
         options?: never;
@@ -3739,6 +3739,7 @@ export interface components {
                     name: string;
                     paid?: boolean;
                     usesBalance: boolean;
+                    evidence?: components["schemas"]["LeaveEvidence"];
                 }[];
             } | null;
             approval: {
@@ -3792,7 +3793,7 @@ export interface components {
          *     }
          */
         Balance: {
-            /** @description 오늘 적용되는 근무 정책의 하루 근무 시간(분). 인사 담당자가 구성원 잔액을 볼 때만 있고, 근무 정책이 없으면 없음 */
+            /** @description 오늘 적용되는 근무 정책의 하루 근무 시간(분). 남은 휴가를 일 단위로 읽는 기준이며 근무 정책이 없으면 없음 */
             dailyMinutes?: number;
             leaveTypeName?: string;
             leaveType: components["schemas"]["Id"];
@@ -3870,6 +3871,12 @@ export interface components {
             reason?: string;
             workPolicyVersion: number;
             leavePolicyVersion: number;
+            /** @description 앞서 만들었지만 상신하지 못한 본인의 휴가 초안. 새 초안을 만들지 않고 이 초안의 내용을 바꾼다. */
+            draft?: {
+                approvalId: components["schemas"]["Id"];
+                /** @description 초안에 이미 올린 파일 중 남길 것. 목록에 없는 파일은 초안에서 뺀다. */
+                attachmentIds: components["schemas"]["Id"][];
+            };
         };
         Leave: {
             duration?: components["schemas"]["LeaveDuration"];
@@ -4916,6 +4923,11 @@ export interface components {
             flexStartFrom?: string;
             flexStartTo?: string;
         };
+        /**
+         * @description 신청할 때 증빙 파일을 받는지 정한다. 값이 없는 이전 정책은 받지 않음(none)과 같다. required이면 파일이 없는 신청의 상신을 거부한다.
+         * @enum {string}
+         */
+        LeaveEvidence: "none" | "optional" | "required";
         /** @description 부여 시점은 회사의 사용 기간 기준이다. 정기 부여이면 기간별 부여 분이 필요하다. 이월 상한 0은 이월을 허용하지 않는다. 잔액을 쓰지 않는 항목의 부여 방식은 none이다. */
         LeaveType: {
             code: components["schemas"]["Id"];
@@ -4931,6 +4943,7 @@ export interface components {
             fiscalStartMonth?: number;
             fiscalStartDay?: number;
             carryValidDays?: number;
+            evidence?: components["schemas"]["LeaveEvidence"];
         } & (unknown & unknown & unknown & unknown);
         /**
          * @description 종류별로 한 건만 제출한다. 각 expectedTag는 해당 정책 기준의 강한 ETag다. 생략한 종류는 그대로 둔다.

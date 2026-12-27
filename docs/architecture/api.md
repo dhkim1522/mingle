@@ -50,7 +50,7 @@
 | 결재 | `GET·POST /approvals`, `GET·PATCH /approvals/{id}`. 문서 경로 뒤에 `/route-preview`, `/submit`, `/withdraw`, `/decisions`를 붙여 POST한다. 결재함은 `box`로 지정한다. |
 | 위임 | `GET·POST /me/delegations`, `POST /me/delegations/{id}/revoke`. 범위와 시작·종료, 위임자와 실제 판단자를 구분한다. |
 | 출퇴근 | `GET·POST /me/shifts`, `GET /me/shifts/current`, `GET /me/shifts/{id}`, `POST /me/shifts/{id}/end`. PC와 휴대폰 웹에서 직접 기록한다. 서버 시각을 쓰고 자정 이후에도 같은 근무를 종료한다. |
-| 휴가 | `GET /me/leave-balances`, `POST /me/leave-preview`, `GET·POST /me/leaves`, `GET /me/leaves/{id}`. 신청 시 연결된 결재 초안도 만든다. 반환한 `approvalId`로 원문과 ETag를 읽은 뒤 상신한다. |
+| 휴가 | `GET /me/leave-balances`, `POST /me/leave-preview`, `GET·POST /me/leaves`, `GET /me/leaves/{id}`. 신청 시 연결된 결재 초안도 만든다. 상신하지 못한 초안의 `approvalId`를 `draft`로 보내면 새로 만들지 않고 그 초안의 내용을 바꾸며 `attachmentIds`에 없는 파일은 뺀다. 증빙이 필수인 종류는 파일 없이 상신하면 422 `REQUIRED_MISSING`이다. 반환한 `approvalId`로 원문과 ETag를 읽은 뒤 상신한다. |
 | 인사와 계약 | `GET·POST /hr/records`, `GET·PATCH /hr/records/{memberId}`, 하위 `GET /history`, `GET·POST /contracts`, `GET·POST /hr/contracts/{id}/versions`. 담당 범위에서만 열고 변경 사유와 이전 버전을 남긴다. |
 | 첨부 | `POST /attachments`에 임시 메시지·기존 메시지·결재·계약 버전 중 한 대상과 파일을 multipart로 보낸다. 실행 파일과 실행 파일이 든 ZIP은 `rejected`(`rejectionCode`: `format`)로 저장해 내려받지 못하게 하고, 20MB(20,971,520바이트)를 넘으면 413 `FILE_SIZE`로 거부한다. 동시에 메모리에 담는 양은 올리기 합계 30MB, 내려받기 합계 60MB로 제한한다. 자리가 없으면 30초까지 기다렸다가 503 `UPLOAD_BUSY`나 `DOWNLOAD_BUSY`를 보낸다. `GET /attachments/{id}`에서 검사 상태 확인 후 `GET /attachments/{id}/content`에서 부모 권한을 다시 확인한다. |
 | 알림 | `GET /notifications`, `PUT /notifications/{id}/read`. 권한이 회수된 항목은 목록과 건수에서 제거한다. |

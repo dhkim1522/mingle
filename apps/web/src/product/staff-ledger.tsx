@@ -4,7 +4,7 @@ import { ArrowDown, CalendarDays, Minus, Plus } from 'lucide-react'
 import { type MouseEvent, useCallback, useState } from 'react'
 import { MemberAvatar } from './photos'
 import { LeaveCancellation } from './business-cancel'
-import { leaveDuration, period, useWrite } from './business-common'
+import { leaveAmount, leaveDuration, period, useWrite } from './business-common'
 import {
   alertFor,
   Loading,
@@ -18,7 +18,7 @@ import {
 } from './controls'
 import { LengthInput, lengthMinutes, lengthRule, noLength } from './duration-input'
 import { useFieldErrors } from './field-errors'
-import { dates, duration, type MemberProps, problem, Readout, Reason, Submit } from './staff-common'
+import { dates, type MemberProps, problem, Readout, Reason, Submit } from './staff-common'
 import { dayAt, dayLabel, wallClock } from './workspace-data'
 
 type Balance = Schema['Balance']
@@ -62,7 +62,7 @@ function EditBalance({
     if (Number.isNaN(minutes) || minutes > 2147483647) return '숫자로 입력해 주세요. 예) 4'
     if (!minutes) return '0보다 큰 값으로 입력해 주세요.'
     if (sign < 0 && minutes > target.remainingMinutes)
-      return `남은 휴가 ${duration(target.remainingMinutes)}까지만 차감할 수 있어요.`
+      return `남은 휴가 ${leaveAmount(target.remainingMinutes, target.dailyMinutes)}까지만 차감할 수 있어요.`
     return false
   }
   const save = (values: FormData, sign = 1) =>
@@ -120,7 +120,7 @@ function EditBalance({
         </div>
         <div>
           <dt>{balanceLabel}</dt>
-          <dd className="staff-balance-left">{duration(row.remainingMinutes)}</dd>
+          <dd className="staff-balance-left">{leaveAmount(row.remainingMinutes, row.dailyMinutes)}</dd>
         </div>
       </dl>
     </div>
@@ -167,10 +167,17 @@ function EditBalance({
               <p className="staff-balance-after" aria-live="polite">
                 {minutes <= target.remainingMinutes && (
                   <>
-                    차감하면 <b data-change="minus">{duration(target.remainingMinutes - minutes)}</b> ·{' '}
+                    차감하면{' '}
+                    <b data-change="minus">
+                      {leaveAmount(target.remainingMinutes - minutes, target.dailyMinutes)}
+                    </b>{' '}
+                    ·{' '}
                   </>
                 )}
-                추가하면 <b data-change="plus">{duration(target.remainingMinutes + minutes)}</b>
+                추가하면{' '}
+                <b data-change="plus">
+                  {leaveAmount(target.remainingMinutes + minutes, target.dailyMinutes)}
+                </b>
               </p>
             )}
             {alertFor(action.error)}
@@ -244,7 +251,7 @@ function Entries({ client, session, person, actorName, target }: MemberProps & {
             </div>
             <Badge tone={entry.minutes < 0 ? 'neutral' : 'success'}>
               {entry.minutes > 0 ? '+' : ''}
-              {duration(entry.minutes)}
+              {leaveAmount(entry.minutes, target.dailyMinutes)}
             </Badge>
           </div>
         ))
@@ -359,23 +366,25 @@ export function Ledger(props: MemberProps) {
           <div className="staff-stack">
             <div className="biz-balance">
               <b>남은 {target.leaveTypeName ?? '휴가'}</b>
-              <strong className="biz-total">{duration(target.remainingMinutes)}</strong>
+              <strong className="biz-total">
+                {leaveAmount(target.remainingMinutes, target.dailyMinutes)}
+              </strong>
             </div>
             <Readout
               items={[
-                ['부여', duration(target.grantedMinutes)],
-                ['사용', duration(target.usedMinutes)],
-                ['조정', duration(target.adjustedMinutes)],
-                ['이월받음', duration(target.carriedMinutes)],
-                ['다음 기간 이월', duration(target.transferredOutMinutes)],
+                ['부여', leaveAmount(target.grantedMinutes, target.dailyMinutes)],
+                ['사용', leaveAmount(target.usedMinutes, target.dailyMinutes)],
+                ['조정', leaveAmount(target.adjustedMinutes, target.dailyMinutes)],
+                ['이월받음', leaveAmount(target.carriedMinutes, target.dailyMinutes)],
+                ['다음 기간 이월', leaveAmount(target.transferredOutMinutes, target.dailyMinutes)],
               ]}
             />
             {target.carryUntil && (
               <small>
                 이월분 사용 기한 · {dayLabel(dayAt(target.carryUntil, -1), true)}까지 ·{' '}
                 {target.expiredMinutes
-                  ? `${duration(target.expiredMinutes)} 만료`
-                  : `남은 이월분 ${duration(target.carryRemainingMinutes ?? 0)}`}
+                  ? `${leaveAmount(target.expiredMinutes, target.dailyMinutes)} 만료`
+                  : `남은 이월분 ${leaveAmount(target.carryRemainingMinutes ?? 0, target.dailyMinutes)}`}
               </small>
             )}
             {own ? (
@@ -408,7 +417,7 @@ export function Ledger(props: MemberProps) {
               saved={(entry) => {
                 refresh()
                 toast.success(labels[entry.kind] + ' 내역을 기록했어요.', {
-                  description: duration(entry.minutes),
+                  description: leaveAmount(entry.minutes, target.dailyMinutes),
                 })
               }}
             />

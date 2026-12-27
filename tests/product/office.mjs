@@ -1,7 +1,15 @@
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { dayText, loginPage } from './managed-login.mjs'
-import { chooseOne, choosePeople, peopleField, peopleList, routeSteps } from './people.mjs'
+import {
+  chooseFrom,
+  chooseOne,
+  choosePeople,
+  leaveForm,
+  peopleField,
+  peopleList,
+  routeSteps,
+} from './people.mjs'
 
 const button = (scope, name) => scope.getByRole('button', { name, exact: true })
 const dialog = (page) => page.getByRole('dialog')
@@ -12,12 +20,23 @@ async function submitAndWithdraw(page, label) {
   await expect(routeSteps(panel)).toHaveText([/김하늘/])
   await button(panel, '결재선 검토').click()
   await button(panel, '상신').click()
+  await withdraw(page, label)
+}
+async function withdraw(page, label) {
+  const panel = dialog(page)
   await expect(panel).toHaveCount(0)
   await page.getByRole('button').filter({ hasText: label }).filter({ hasText: '결재 중' }).click()
   await button(panel, '회수').click()
   await button(panel, '회수 확정').click()
   await expect(panel).toHaveCount(0)
-  await page.getByRole('button').filter({ hasText: label }).filter({ hasText: '회수' }).click()
+  await page.getByRole('button').filter({ hasText: label }).filter({ hasText: '회수' }).first().click()
+}
+/** What the server answers once the dialog has counted the period that `act` leads to. */
+async function counted(page, act) {
+  const answer = page.waitForResponse((response) => response.url().endsWith('/me/leave-preview'))
+  await act()
+  const response = await answer
+  return { sent: response.request().postDataJSON(), json: await response.json() }
 }
 
 // A replacement must have a new ID, its own attachments and a fresh approval route.
@@ -161,69 +180,135 @@ async function nightShift(page) {
   await button(page, '내 휴가').click()
   await button(page, '휴가 신청').click()
   const panel = dialog(page)
-  await panel.getByLabel('휴가 종류').selectOption('personal')
-  await panel.getByLabel('시작일', { exact: true }).fill(date)
-  await expect(panel.getByLabel('마지막 날')).toHaveValue(date)
-  await button(panel, '예상 시간 확인').click()
-  await expect(panel.getByText('휴게 제외 신청 시간 · 7시간', { exact: true })).toBeVisible()
-  await expect(panel.getByText('예상 차감 시간 · 0분', { exact: true })).toBeVisible()
-  await button(panel, '입력 수정').click()
+  const form = leaveForm(panel)
+  const first = panel.getByLabel('시작일', { exact: true })
+  const last = panel.getByLabel('마지막 날')
+  const day1 = panel.getByLabel('날짜', { exact: true })
+  const at = (date, time) => new Date(`${date}T${time}:00+09:00`).toISOString()
+  const covers = ({ sent }, from, to) => expect(sent).toMatchObject({ startsAt: from, endsAt: to })
+  await chooseFrom(form.type, '개인 휴가')
+  // Leave that takes nothing from a balance has nothing left to show.
+  await expect(form.type).toHaveAccessibleName('휴가 종류 개인 휴가')
+  const one = await counted(page, () => first.fill(date))
+  await expect(last).toHaveValue(date)
+  expect(one.json).toMatchObject({ workdays: 1, scheduledMinutes: 420, minutesToDebit: 0 })
+  await expect(panel.getByText('차감', { exact: true })).toHaveCount(0)
+  await expect(panel.getByText('야간 근무는 출근일을 선택해 주세요.')).toBeVisible()
   day.setUTCDate(day.getUTCDate() + 1)
   const after = day.toISOString().slice(0, 10)
-  await panel.getByLabel('마지막 날').fill(after)
-  await button(panel, '예상 시간 확인').click()
-  await expect(panel.getByText('신청 일수 · 3근무일')).toBeVisible()
-  await expect(panel.getByText('휴게 제외 신청 시간 · 21시간')).toBeVisible()
-  await button(panel, '입력 수정').click()
-  await panel.getByLabel('신청 단위').selectOption('quarterDay')
-  await panel.getByLabel('근무 시작일').fill(date)
-  await panel.getByRole('button', { name: /4구간/ }).click()
-  await expect(panel.getByLabel('시작 시간')).toHaveValue(next + 'T04:15')
-  await expect(panel.getByLabel('종료 시간')).toHaveValue(next + 'T06:00')
-  const unit = panel.getByLabel('신청 단위')
-  await unit.selectOption('day')
-  await expect(panel.getByLabel('시작일', { exact: true })).toHaveValue(date)
-  await expect(panel.getByLabel('마지막 날')).toHaveValue(date)
-  await unit.selectOption('quarterDay')
-  await expect(panel.getByLabel('근무 시작일')).toHaveValue(date)
-  await panel.getByRole('button', { name: /4구간/ }).click()
-  await unit.selectOption('halfDay')
-  await expect(panel.getByRole('button', { name: /2구간/ })).toHaveAttribute('aria-pressed', 'true')
-  await expect(panel.getByLabel('시작 시간')).toHaveValue(next + 'T01:30')
-  await expect(panel.getByLabel('종료 시간')).toHaveValue(next + 'T06:00')
-  const second = panel.getByRole('button', { name: /2구간/ })
-  await panel.getByLabel('근무 시작일').fill(next)
-  await expect(second).toHaveAttribute('aria-pressed', 'true')
-  await expect(panel.getByLabel('시작 시간')).toHaveValue(after + 'T01:30')
-  await expect(panel.getByLabel('종료 시간')).toHaveValue(after + 'T06:00')
-  await expect(button(panel, '예상 시간 확인')).toBeEnabled()
-  await panel.getByLabel('근무 시작일').fill('')
-  await panel.getByLabel('근무 시작일').fill(date)
-  await expect(second).toHaveAttribute('aria-pressed', 'true')
-  await unit.selectOption('hour')
+  const three = await counted(page, () => last.fill(after))
+  expect(three.json).toMatchObject({ workdays: 3, scheduledMinutes: 1260 })
+  await form.unit('반반차').click()
+  await day1.fill(date)
+  const quarter = '다음 날 04:15 ~ 06:00'
+  const half = '다음 날 01:30 ~ 06:00'
+  covers(await counted(page, () => form.time(quarter).click()), at(next, '04:15'), at(next, '06:00'))
+  await form.unit('하루').click()
+  await expect(first).toHaveValue(date)
+  await expect(last).toHaveValue(date)
+  await form.unit('반반차').click()
+  await expect(day1).toHaveValue(date)
+  await form.time(quarter).click()
+  covers(await counted(page, () => form.unit('반차').click()), at(next, '01:30'), at(next, '06:00'))
+  await expect(form.time(half)).toHaveAttribute('aria-pressed', 'true')
+  covers(await counted(page, () => day1.fill(next)), at(after, '01:30'), at(after, '06:00'))
+  await expect(form.time(half)).toHaveAttribute('aria-pressed', 'true')
+  await day1.fill('')
+  await day1.fill(date)
+  await expect(form.time(half)).toHaveAttribute('aria-pressed', 'true')
+  await form.unit('시간').click()
   await expect(panel.getByLabel('종료 시간')).toHaveValue('')
-  await unit.selectOption('quarterDay')
-  await panel.getByRole('button', { name: /4구간/ }).click()
-  await expect(panel.getByLabel('시작 시간')).toHaveValue(next + 'T04:15')
-  await button(panel, '예상 시간 확인').click()
-  await expect(panel.getByText('휴게 제외 신청 시간 · 1시간 45분')).toBeVisible()
-  await button(panel, '초안 만들기').click()
-  await submitAndWithdraw(page, dayText(next))
-  await button(panel, '휴가 다시 신청').click()
-  await expect(panel.getByLabel('신청 단위')).toHaveValue('quarterDay')
-  await expect(panel.getByLabel('시작 시간')).toHaveValue(next + 'T04:15')
-  await button(panel, '예상 시간 확인').click()
-  await button(panel, '초안 만들기').click()
+  await form.unit('반반차').click()
+  const fourth = await counted(page, () => form.time(quarter).click())
+  expect(fourth.json.scheduledMinutes).toBe(105)
   await expect(routeSteps(panel)).toHaveText([/김하늘/])
+  await form.request.click()
+  await withdraw(page, dayText(next))
+  await button(panel, '휴가 다시 신청').click()
+  await expect(form.unit('반반차')).toHaveAttribute('aria-pressed', 'true')
+  await expect(form.time(quarter)).toHaveAttribute('aria-pressed', 'true')
+  await expect(routeSteps(panel)).toHaveText([/김하늘/])
+  await button(panel, '취소').click()
   await button(panel, '닫기').click()
   await retiredChoices(page, next)
+  await evidence(page, next)
+}
+
+// A file is asked for by the type of leave. A failure on the way keeps the input and one document.
+async function evidence(page, date) {
+  const panel = dialog(page)
+  const form = leaveForm(panel)
+  const reason = '증빙 확인 ' + randomUUID().slice(0, 8)
+  const policies = async (route) => {
+    const response = await route.fetch()
+    const json = await response.json()
+    for (const type of json.leave.leaveTypes)
+      type.evidence = type.code === 'personal' ? 'required' : type.usesBalance ? 'none' : 'optional'
+    await route.fulfill({ response, json })
+  }
+  await page.route('**/v1/me/policies', policies)
+  await page.reload()
+  await button(page, '근태').click()
+  await button(page, '내 휴가').click()
+  await button(page, '휴가 신청').first().click()
+  const files = panel.locator('input[type=file]')
+  // The balance is a badge beside the name of the field. The list itself holds names only.
+  await expect(form.type).toHaveAccessibleName(/^휴가 종류 .*(일|시간|분) 남음/)
+  await expect(files).toHaveCount(0)
+  await form.type.click()
+  await expect(page.locator('.mg-pick-box')).not.toContainText(/남음|\d+일/)
+  await page.locator('.mg-pick-box').getByRole('radio', { name: '개인 휴가', exact: true }).click()
+  await expect(files).toHaveCount(1)
+  await panel.getByLabel('시작일', { exact: true }).fill(date)
+  await panel.getByLabel('신청 사유').fill(reason)
+  const made = []
+  const watch = (request) =>
+    request.method() === 'POST' && request.url().endsWith('/me/leaves') && made.push(request.postDataJSON())
+  page.on('request', watch)
+  await form.request.click()
+  await expect(panel.getByText('증빙 파일을 첨부해 주세요.', { exact: true })).toBeVisible()
+  expect(made).toEqual([])
+  await files.setInputFiles([
+    { name: '진료확인서.txt', mimeType: 'text/plain', buffer: Buffer.from('synthetic') },
+    { name: '영수증.txt', mimeType: 'text/plain', buffer: Buffer.from('synthetic 2') },
+  ])
+  await expect(panel.getByText('증빙 파일을 첨부해 주세요.', { exact: true })).toHaveCount(0)
+
+  // The second file fails, then sending does. Each try goes on with the same document.
+  let uploads = 0
+  const upload = (route) => (++uploads === 2 ? route.abort() : route.fallback())
+  await page.route('**/v1/attachments', upload)
+  await form.request.click()
+  await expect(panel.getByText(/첨부하지 못한 파일이 있어요 · 영수증\.txt/)).toBeVisible()
+  await expect(panel.getByLabel('신청 사유')).toHaveValue(reason)
+  const sending = /\/v1\/approvals\/[^/]+\/submit$/
+  await page.route(sending, (route) => route.abort(), { times: 1 })
+  await form.request.click()
+  await expect(panel.locator('.mg-notice[data-tone=danger]')).toBeVisible()
+  await expect(panel.getByLabel('시작일', { exact: true })).toHaveValue(date)
+  for (const name of ['진료확인서.txt', '영수증.txt']) await expect(panel.getByText(name)).toBeVisible()
+  const done = page.waitForResponse((response) => sending.test(new URL(response.url()).pathname))
+  await form.request.click()
+  const document = await (await done).json()
+  await expect(panel).toHaveCount(0)
+  expect(document.attachmentIds).toHaveLength(2)
+  expect(made).toHaveLength(3)
+  expect(made[0].draft).toBeUndefined()
+  for (const body of made.slice(1)) expect(body.draft.approvalId).toBe(document.id)
+  page.off('request', watch)
+  await page.unrouteAll({ behavior: 'wait' })
+  await withdraw(page, dayText(date))
+  await button(panel, '닫기').click()
 }
 
 // A choice the policy no longer offers stays empty. It must not turn into the first one of the list.
 async function retiredChoices(page, label) {
   const panel = dialog(page)
-  const type = panel.getByLabel('휴가 종류')
-  const unit = panel.getByLabel('신청 단위')
+  const form = leaveForm(panel)
+  const empty = async () => {
+    await expect(form.type).toHaveAccessibleName('휴가 종류 휴가 종류 선택')
+    await expect(form.units.locator('[aria-pressed=true]')).toHaveCount(0)
+  }
   const seoul = (date, time) => new Date(`${date}T${time}:00+09:00`).toISOString()
   const next = new Date(Date.parse(label + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10)
   const sent = []
@@ -262,7 +347,6 @@ async function retiredChoices(page, label) {
     await button(panel, '휴가 다시 신청').click()
   }
   const estimate = async (expected) => {
-    await button(panel, '예상 시간 확인').click()
     await expect.poll(() => sent.length).toBe(1)
     expect(sent[0]).toMatchObject(expected)
   }
@@ -277,17 +361,19 @@ async function retiredChoices(page, label) {
     return all
   }
   await reopen()
-  for (const field of [type, unit]) await expect(field).toHaveValue('')
+  await empty()
   await expect(panel.getByText(/항목은 이제 쓸 수 없어요/)).toBeVisible()
-  await button(panel, '예상 시간 확인').click()
+  await form.request.click()
   for (const text of ['휴가 종류를 선택해 주세요.', '신청 단위를 선택해 주세요.'])
     await expect(panel.getByText(text, { exact: true })).toBeVisible()
   expect(sent).toEqual([])
-  await type.selectOption({ index: 1 })
-  await unit.selectOption('day')
-  await panel.getByLabel('시작일', { exact: true }).fill(label)
-  await panel.getByLabel('마지막 날').fill(label)
-  await estimate({ leaveType: await type.inputValue(), unit: 'day', workMode: 'fixed' })
+  await form.type.click()
+  await page.locator('.mg-pick-box').getByRole('radio').first().click()
+  await form.unit('하루').click()
+  await expect(panel.getByLabel('시작일', { exact: true })).toHaveValue(label)
+  await expect(panel.getByLabel('마지막 날')).toHaveValue(label)
+  await estimate({ unit: 'day', workMode: 'fixed' })
+  expect(sent[0].leaveType).not.toBe('personal')
 
   // A slot of a retired unit or another work type has to be picked again, even when the unit itself remains.
   const slots = [
@@ -298,11 +384,11 @@ async function retiredChoices(page, label) {
   for (const [old, date, start, end] of slots) {
     period = { ...old, startsAt: seoul(date, start), endsAt: seoul(date, end) }
     await reopen()
-    if (old.unit !== 'halfDay') await unit.selectOption('halfDay')
-    await button(panel, '예상 시간 확인').click()
-    await expect(panel.getByText('휴가 구간을 다시 선택해 주세요.')).toBeVisible()
+    if (old.unit !== 'halfDay') await form.unit('반차').click()
+    await form.request.click()
+    await expect(panel.getByText('휴가 시간을 다시 선택해 주세요.')).toBeVisible()
     expect(sent).toEqual([])
-    await panel.getByRole('button', { name: /2구간/ }).click()
+    await form.time('오후 14:00 ~ 18:00').click()
     await estimate({ unit: 'halfDay', startsAt: seoul(date, '14:00'), endsAt: seoul(date, '18:00') })
   }
 
@@ -330,7 +416,7 @@ async function retiredChoices(page, label) {
   offer = only('day')
   await reopen()
   await expect(panel.locator('.biz-facts dt').getByText('신청 단위').locator('+ dd')).toHaveText('하루')
-  await expect(unit).toHaveCount(0)
+  await expect(form.units).toHaveCount(0)
   await expect(panel.getByLabel('시작일', { exact: true })).toHaveValue(label)
   await expect(panel.getByLabel('마지막 날')).toHaveValue(label)
   await estimate({ unit: 'day', startsAt: seoul(label, '09:00'), endsAt: seoul(label, '18:00') })
@@ -339,14 +425,15 @@ async function retiredChoices(page, label) {
   period = undefined
   offer = (all) => all
   await reopen()
-  await expect(type).toHaveValue('personal')
+  await expect(form.type).toHaveAccessibleName('휴가 종류 개인 휴가')
+  sent.length = 0
   offer = (all) => {
     all.leave.leaveTypes = all.leave.leaveTypes.filter((item) => item.code !== 'personal')
     return only('day', 'halfDay')(all)
   }
   await page.evaluate(() => window.dispatchEvent(new Event('mingle:business')))
-  for (const field of [type, unit]) await expect(field).toHaveValue('')
-  await button(panel, '예상 시간 확인').click()
+  await empty()
+  await form.request.click()
   await expect(panel.getByText('휴가 종류를 선택해 주세요.', { exact: true })).toBeVisible()
   expect(sent).toEqual([])
   page.off('request', watch)

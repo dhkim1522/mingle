@@ -51,10 +51,13 @@ type Props = {
   names: PersonLabel[]
   /** The chosen teams no longer share one version to compare with. */
   split: boolean
+  /** Length of a working day, to show amounts of leave in days. */
+  dailyMinutes?: number
 }
 /** One policy in the review before publishing: the items that change, then the untouched ones folded. */
-export function PolicyReview({ title, original, next, names, split }: Props) {
-  const compared = !split && original.rules ? comparePolicy(original.rules, next, names) : undefined
+export function PolicyReview({ title, original, next, names, split, dailyMinutes }: Props) {
+  const compared =
+    !split && original.rules ? comparePolicy(original.rules, next, names, dailyMinutes) : undefined
   return (
     <section className="biz-separator biz-review">
       <div className="biz-review-title">
@@ -100,7 +103,7 @@ export function PolicyReview({ title, original, next, names, split }: Props) {
           )}
         </>
       ) : (
-        <Items items={policyItems(next, names)} />
+        <Items items={policyItems(next, names, dailyMinutes)} />
       )}
     </section>
   )

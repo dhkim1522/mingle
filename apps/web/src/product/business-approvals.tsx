@@ -320,11 +320,6 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
           {...props}
           readers={readers.data}
           id={id}
-          openLeaveDraft={(id) => {
-            select('sent')
-            open(id)
-            update()
-          }}
           close={() => open('')}
           saved={(item, closeAfterSave) => {
             const own = item.authorId === session.membership.membershipId

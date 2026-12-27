@@ -6,8 +6,9 @@ import { useCallback, useState } from 'react'
 import { LeaveCancellation } from './business-cancel'
 import {
   type BusinessProps,
+  leaveAmount,
+  leaveDebit,
   leaveDuration,
-  minutes,
   period,
   RefreshNotice,
   State,
@@ -69,6 +70,16 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
   const openRequest = () => {
     start(true)
   }
+  function finished(item: Schema['Approval']) {
+    show('')
+    if (item.state === 'withdrawn') toast.success('휴가 신청을 회수했어요.')
+    else
+      toast.success('휴가를 신청했어요.', {
+        description: '최종 승인 후 캘린더에 부재로 표시돼요.',
+      })
+    filter('')
+    reload()
+  }
   const label = (code: string) =>
     policy?.leave?.leaveTypes.find((type) => type.code === code)?.name ?? '이전 정책 휴가'
   return (
@@ -129,9 +140,12 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
                         <Badge tone="neutral">{entry.fromDate > today ? '예정' : '기간 종료'}</Badge>
                       )}
                     </div>
-                    <strong className="biz-total">{minutes(entry.remainingMinutes)}</strong>
+                    <strong className="biz-total">
+                      {leaveAmount(entry.remainingMinutes, entry.dailyMinutes)}
+                    </strong>
                     <div>
-                      부여 {minutes(entry.grantedMinutes)} · 사용 {minutes(entry.usedMinutes)}
+                      부여 {leaveAmount(entry.grantedMinutes, entry.dailyMinutes)} · 사용{' '}
+                      {leaveAmount(entry.usedMinutes, entry.dailyMinutes)}
                     </div>
                     <small>
                       {dayLabel(entry.fromDate, true)} ~ {dayLabel(dayAt(entry.untilDate, -1), true)}
@@ -139,17 +153,19 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
                     {entry.carryUntil && (
                       <small>
                         {entry.expiredMinutes
-                          ? `이월분 ${minutes(entry.expiredMinutes)} 만료`
-                          : `남은 이월분 ${minutes(entry.carryRemainingMinutes ?? 0)}`}
+                          ? `이월분 ${leaveAmount(entry.expiredMinutes, entry.dailyMinutes)} 만료`
+                          : `남은 이월분 ${leaveAmount(entry.carryRemainingMinutes ?? 0, entry.dailyMinutes)}`}
                         {' · '}
                         {dayLabel(dayAt(entry.carryUntil, -1), true)}까지
                       </small>
                     )}
-                    {!!entry.carriedMinutes && <small>이월 {minutes(entry.carriedMinutes)}</small>}
+                    {!!entry.carriedMinutes && (
+                      <small>이월 {leaveAmount(entry.carriedMinutes, entry.dailyMinutes)}</small>
+                    )}
                     {!!(entry.adjustedMinutes || entry.transferredOutMinutes) && (
                       <small>
-                        조정 {minutes(entry.adjustedMinutes)} · 다음 기간으로 이월{' '}
-                        {minutes(entry.transferredOutMinutes)}
+                        조정 {leaveAmount(entry.adjustedMinutes, entry.dailyMinutes)} · 다음 기간으로 이월{' '}
+                        {leaveAmount(entry.transferredOutMinutes, entry.dailyMinutes)}
                       </small>
                     )}
                   </div>
@@ -223,7 +239,7 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
                         <small>
                           {period(item.period.startsAt, item.period.endsAt, session.timeZone)} ·{' '}
                           {item.minutesToDebit
-                            ? (item.cancelledAt ? '복원 ' : '차감 기준 ') + minutes(item.minutesToDebit)
+                            ? (item.cancelledAt ? '복원 ' : '차감 기준 ') + leaveDebit(item)
                             : '차감 없음'}
                         </small>
                         {item.cancelledAt && (
@@ -309,12 +325,14 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
           {...props}
           previous={apply === true ? undefined : (history.find((item) => item.id === apply.id) ?? apply)}
           readers={readers.data}
-          close={() => start(undefined)}
-          created={(id) => {
+          close={() => {
             start(undefined)
-            show(id)
-            filter('')
-            reload()
+            // A request that failed half way stays in the list as a draft.
+            ledger.reload()
+          }}
+          requested={(item) => {
+            start(undefined)
+            finished(item)
           }}
         />
       )}
@@ -324,20 +342,8 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
           readers={readers.data}
           key={approvalId}
           id={approvalId}
-          openLeaveDraft={(id) => {
-            show(id)
-            reload()
-          }}
           close={() => show('')}
-          saved={(item) => {
-            show('')
-            if (item.state === 'withdrawn') toast.success('휴가 신청을 회수했어요.')
-            else
-              toast.success('휴가를 신청했어요.', {
-                description: '최종 승인 후 캘린더에 부재로 표시돼요.',
-              })
-            reload()
-          }}
+          saved={finished}
         />
       )}
     </div>

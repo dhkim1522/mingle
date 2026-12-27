@@ -1113,6 +1113,14 @@ textarea.mg-field {
   background: var(--surface);
   box-shadow: 0 1px 6px #24235710;
 }
+.mg-tabs.mg-choice-tabs {
+  display: grid;
+}
+.mg-choice-tabs button {
+  padding-inline: 6px;
+  white-space: normal;
+  word-break: keep-all;
+}
 .mg-table {
   max-width: 100%;
   overflow-x: auto;
@@ -1631,6 +1639,10 @@ button.mg-attachment-file:not(:disabled):hover {
 .mg-attachment-file small[role="alert"] {
   flex: none;
   color: var(--muted);
+}
+/* The muted color is too faint on the tint of the row, whatever form it sits in. */
+.mg-attachment-row.mg-attachment-row small {
+  color: var(--label);
 }
 .mg-attachment-file svg {
   flex: none;

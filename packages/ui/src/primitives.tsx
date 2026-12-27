@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type ComponentProps,
+  useId,
   type CSSProperties,
   type ReactNode,
 } from 'react'
@@ -535,6 +536,56 @@ export function Tabs({
         )
       })}
     </fieldset>
+  )
+}
+/** One choice out of a few, side by side and filling the width of the form. */
+export function ChoiceTabs<T extends string>({
+  label,
+  items,
+  value,
+  long,
+  onChange,
+  error,
+  ...first
+}: Omit<ComponentProps<'button'>, 'onChange' | 'value'> & {
+  label: string
+  items: readonly (readonly [T, string])[]
+  value?: T
+  /** Long names sit two to a row, or one where two do not fit. */
+  long?: boolean
+  onChange: (value: T) => void
+  /** The reason under it. The remaining props mark the first choice as the field to fix. */
+  error?: ReactNode
+}) {
+  const id = useId()
+  return (
+    <div className="mg-pick-field">
+      <span className="mg-pick-label" id={id}>
+        {label}
+      </span>
+      <fieldset
+        className="mg-tabs mg-choice-tabs"
+        aria-labelledby={id}
+        style={{
+          gridTemplateColumns: long
+            ? 'repeat(auto-fit, minmax(max(9em, 40%), 1fr))'
+            : `repeat(${items.length}, minmax(0, 1fr))`,
+        }}
+      >
+        {items.map(([key, name], index) => (
+          <button
+            {...(index ? undefined : first)}
+            type="button"
+            key={key}
+            aria-pressed={key === value}
+            onClick={() => onChange(key)}
+          >
+            {name}
+          </button>
+        ))}
+      </fieldset>
+      {error}
+    </div>
   )
 }
 export function DataTable({

@@ -9,6 +9,7 @@ import type { FieldRule } from './field-rules'
 import { dayLabel, periodLabel, wallClock } from './workspace-data'
 
 export {
+  leaveAmount,
   minutes,
   modeLabels,
   nameOf,
@@ -35,7 +36,14 @@ export const kindLabels = { general: '일반 기안', leave: '휴가', all: '전
 export function leaveDuration(leave: Pick<Schema['Leave'], 'duration' | 'period'>) {
   if (leave.period.unit !== 'day') return unitLabels[leave.period.unit]
   if (!leave.duration) return '일 단위'
-  return `${leave.duration.days}근무일 · ${minutes(leave.duration.minutes)}`
+  return `${leave.duration.days}일`
+}
+/** What a request takes from the balance. Whole days count the working days of its own schedule. */
+export function leaveDebit(leave: Pick<Schema['Leave'], 'duration' | 'period' | 'minutesToDebit'>) {
+  const { duration, period, minutesToDebit } = leave
+  return period.unit === 'day' && duration?.minutes === minutesToDebit
+    ? `${duration.days}일`
+    : minutes(minutesToDebit)
 }
 export const stateLabels = {
   draft: '작성 중',

@@ -11,6 +11,7 @@ import {
   reserve,
 } from './business-ledger'
 import { scheduleMinutes, workRules } from './business-policy'
+import { editable, getApproval } from './business-documents'
 import { type Access, audit, emit, fail, ok, one, tag } from './core'
 import { presenceChanged } from './presence'
 
@@ -204,7 +205,14 @@ async function calculate(
       minutes: 0,
       days,
     })
-  return { preview, portions, name: type.name, allowOverlap: leave.rules.allowOverlap }
+  return {
+    preview,
+    portions,
+    name: type.name,
+    allowOverlap: leave.rules.allowOverlap,
+    // Policies published before this setting existed ask for nothing.
+    evidence: type.evidence ?? 'none',
+  }
 }
 
 export async function previewLeave(ctx: Access) {
@@ -215,20 +223,31 @@ export async function requestLeave(ctx: Access) {
   const input = ctx.body as Schema['LeaveInput']
   const { period, reason } = input
   const { preview, portions, name, allowOverlap } = await calculate(ctx, period, input)
-  const draft = await one<{ id: string }>(
-    ctx.db,
-    "INSERT INTO approvals (tenant_id,author_id,kind,title) VALUES ($1,$2,'leave',$3) RETURNING id",
-    [ctx.tenant, ctx.member, `${name} 신청`],
-  )
+  const title = `${name} 신청`
+  const approval = input.draft
+    ? await rewriteDraft(ctx, title, input.draft)
+    : (
+        await one<{ id: string }>(
+          ctx.db,
+          "INSERT INTO approvals (tenant_id,author_id,kind,title) VALUES ($1,$2,'leave',$3) RETURNING id",
+          [ctx.tenant, ctx.member, title],
+        )
+      ).id
+  // A draft holds one request, so asking again after a failure replaces its content.
   const { id } = await one<{ id: string }>(
     ctx.db,
     `INSERT INTO leave_requests (tenant_id,member_id,approval_id,leave_type,unit,starts_at,ends_at,reason,
           minutes,work_version,leave_version,portions,allow_overlap,work_mode)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+     ON CONFLICT (tenant_id,approval_id) DO UPDATE SET leave_type=excluded.leave_type,unit=excluded.unit,
+       starts_at=excluded.starts_at,ends_at=excluded.ends_at,reason=excluded.reason,minutes=excluded.minutes,
+       work_version=excluded.work_version,leave_version=excluded.leave_version,portions=excluded.portions,
+       allow_overlap=excluded.allow_overlap,work_mode=excluded.work_mode
+     RETURNING id`,
     [
       ctx.tenant,
       ctx.member,
-      draft.id,
+      approval,
       period.leaveType,
       period.unit,
       period.startsAt,
@@ -246,6 +265,22 @@ export async function requestLeave(ctx: Access) {
   return ok(await ownLeave(ctx, id), 201)
 }
 
+/** Keeps the document of a request that was never submitted, with only the files still wanted. */
+async function rewriteDraft(ctx: Access, title: string, draft: NonNullable<Schema['LeaveInput']['draft']>) {
+  const doc = await getApproval(ctx, draft.approvalId)
+  editable(ctx, doc)
+  if (doc.kind !== 'leave') fail(409, 'CONFLICT')
+  const result = await ctx.db.query(
+    `UPDATE approvals SET title=$3,version=version+1,updated_at=clock_timestamp(),
+       attachment_ids=ARRAY(SELECT f FROM unnest(attachment_ids) WITH ORDINALITY AS kept(f,n)
+         WHERE f=ANY($4::text[]) ORDER BY n)
+      WHERE tenant_id=$1 AND id=$2 AND state='draft'`,
+    [ctx.tenant, doc.id, title, draft.attachmentIds],
+  )
+  if (!result.rowCount) fail(409, 'NOT_DRAFT')
+  return doc.id
+}
+
 async function stored(ctx: Access, approval: string) {
   return one<StoredRequest>(
     ctx.db,
@@ -255,7 +290,7 @@ async function stored(ctx: Access, approval: string) {
   )
 }
 
-export async function reviewLeave(ctx: Access, leave: Leave) {
+export async function reviewLeave(ctx: Access, leave: Leave, files: number) {
   const snapshot = await stored(ctx, leave.approvalId)
   const next = await calculate(ctx, leave.period, {
     workPolicyVersion: snapshot.work_version,
@@ -268,6 +303,7 @@ export async function reviewLeave(ctx: Access, leave: Leave) {
       !isDeepStrictEqual(snapshot.portions, next.portions))
   )
     fail(409, 'POLICY_CHANGED')
+  if (next.evidence === 'required' && !files) fail(422, 'REQUIRED_MISSING')
 }
 
 // Called in the final decision's own transaction. Never recompute minutes from a later policy.

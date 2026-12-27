@@ -502,6 +502,83 @@ async function amountBoundaries(admin, employee, adminId, peerId) {
   await act(employee, original, 'withdraw')
 }
 
+// The type of leave decides whether a file is needed. A draft that was not sent is continued, not copied.
+async function leaveEvidence(admin, employee, peer, adminId) {
+  const base = '/admin/policies/leave'
+  const publish = async (evidence) => {
+    const current = await admin.get(base)
+    const rules = structuredClone(current.rules)
+    const type = rules.leaveTypes.find((item) => item.code === 'personal')
+    if (evidence) type.evidence = evidence
+    else delete type.evidence
+    const effectiveFrom = date(new Date(Date.now() + 9 * 3600000))
+    await admin.request('PUT', base, { rules, reason: '증빙 확인', effectiveFrom }, 200, match(current))
+    const { leave, approval } = await employee.get('/me/policies')
+    assert.equal(leave.leaveTypes.find((item) => item.code === 'personal').evidence, evidence ?? 'none')
+    return approval.version
+  }
+  const day = new Date(Date.now() + 45 * 86400000)
+  while ([0, 6].includes(day.getUTCDay())) day.setUTCDate(day.getUTCDate() + 1)
+  const at = (time) => `${date(day)}T${time}:00+09:00`
+  const period = {
+    leaveType: 'personal',
+    unit: 'day',
+    workMode: 'fixed',
+    startsAt: at('09:00'),
+    endsAt: at('18:00'),
+  }
+  const ask = async (extra, status, client = employee) => {
+    const wanted = extra?.period ?? period
+    const seen = await client.post('/me/leave-preview', wanted, 200)
+    const { workPolicyVersion, leavePolicyVersion } = seen
+    const body = { period: wanted, workPolicyVersion, leavePolicyVersion, ...extra }
+    return client.post('/me/leaves', body, status)
+  }
+  const attach = (doc, name) => {
+    const form = new FormData()
+    form.append('parentType', 'approval')
+    form.append('parentId', doc.id)
+    form.append('file', new Blob([name], { type: 'text/plain' }), name)
+    return employee.post('/attachments', form)
+  }
+  const drafts = async () => (await employee.get('/approvals?box=drafts&limit=100')).items.length
+
+  // A policy published before files were asked for keeps working without one.
+  const configured = await employee.get('/me/policies')
+  assert.equal(configured.leave.leaveTypes.find((item) => item.code === 'personal').evidence, 'none')
+  const { version } = configured.approval
+  const early = await ask()
+  const count = await drafts()
+  await publish('required')
+  let doc = await employee.get(`/approvals/${early.approvalId}`)
+  await act(employee, doc, 'submit', { policyVersion: version, stages: [seq(adminId)] }, 409)
+  const again = await ask({ reason: '다시 계산', draft: { approvalId: doc.id, attachmentIds: [] } })
+  assert.deepEqual([again.id, again.approvalId, again.reason], [early.id, doc.id, '다시 계산'])
+  assert.equal(await drafts(), count)
+  doc = await employee.get(path(doc))
+  const body = { policyVersion: version, stages: [seq(adminId)] }
+  assert.equal(await act(employee, doc, 'submit', body, 422), 'REQUIRED_MISSING')
+  const [kept, dropped] = [await attach(doc, '확인서.txt'), await attach(doc, '잘못.txt')]
+  await ask({ draft: { approvalId: doc.id, attachmentIds: [kept.id] } })
+  doc = await employee.get(path(doc))
+  assert.deepEqual(doc.attachmentIds, [kept.id])
+  assert.notEqual(dropped.id, kept.id)
+  // Nobody else can write into it, and what was sent stays as it is.
+  await ask({ draft: { approvalId: doc.id, attachmentIds: [] } }, 404, peer)
+  const sent = await submit(employee, doc, version, [seq(adminId)])
+  assert.deepEqual([sent.state, sent.attachmentIds], ['pending', [kept.id]])
+  const week = (instant) => new Date(Date.parse(instant) + 7 * 86400000).toISOString()
+  const later = { ...period, startsAt: week(period.startsAt), endsAt: week(period.endsAt) }
+  assert.equal(
+    await ask({ period: later, draft: { approvalId: doc.id, attachmentIds: [] } }, 409),
+    'NOT_DRAFT',
+  )
+  await act(employee, sent, 'withdraw')
+  await publish()
+  const [own] = (await employee.get('/me/leave-balances')).items
+  assert.equal(own.dailyMinutes, 480)
+}
+
 export async function businessTest(origin, keys) {
   const admin = api(origin),
     employee = api(origin),
@@ -511,6 +588,7 @@ export async function businessTest(origin, keys) {
   const employeeId = memberId(await employee.login('yun', keys.yun, 'sand'))
   const peerId = memberId(await peer.login('sol', keys.sol, 'sand'))
   const token = randomUUID().slice(0, 8)
+  await leaveEvidence(admin, employee, peer, adminId)
   const version = await publication(admin, employee, adminId, token)
   await leaveApproval(admin, employee, peer, adminId, employeeId, peerId, version)
   await decisions(admin, employee, peer, adminId, peerId, version, `결재 확인 ${token}`)
