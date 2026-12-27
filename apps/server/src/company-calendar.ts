@@ -196,7 +196,7 @@ export async function getCompanyEvent(ctx: Context, id = ctx.params.id) {
 type Input = Omit<Schema['CompanyEventInput'], 'kind'>
 const timeFields = ['startsAt', 'endsAt', 'allDay', 'timeZone'] as const
 
-async function validate(ctx: Context, input: Input, edited: Partial<Input> = input) {
+async function validate(ctx: Context, input: Input, edited: Partial<Input> = input, invited: string[] = []) {
   const startsAt = new Date(input.startsAt)
   const endsAt = new Date(input.endsAt)
   if (!(startsAt < endsAt) || startsAt.getUTCFullYear() < 1 || endsAt.getUTCFullYear() > 9999)
@@ -216,9 +216,10 @@ async function validate(ctx: Context, input: Input, edited: Partial<Input> = inp
   }
   const attendees = [...new Set(input.attendeeIds ?? [])]
   if (attendees.length) {
+    // Someone suspended after the invitation stays on the event. Only new attendees have to be active.
     const found = await ctx.db.query(
-      "SELECT 1 FROM members WHERE tenant_id=$1 AND id=ANY($2::text[]) AND status='active'",
-      [ctx.tenant, attendees],
+      "SELECT 1 FROM members WHERE tenant_id=$1 AND id=ANY($2::text[]) AND (status='active' OR id=ANY($3::text[]))",
+      [ctx.tenant, attendees, invited],
     )
     if (found.rowCount !== attendees.length) fail(422, 'INVALID_INPUT')
   }
@@ -279,7 +280,7 @@ export async function updateCompanyEvent(ctx: Context) {
     else await audit(ctx as Access, 'cancelled', 'calendar', id)
   } else {
     const patch = ctx.body as Schema['CompanyEventPatch']
-    const next = await validate(ctx, { ...current, ...patch }, patch)
+    const next = await validate(ctx, { ...current, ...patch }, patch, current.attendeeIds)
     if (patch.audienceTeamIds) {
       const audience = await EventAudience.select(ctx, patch.audienceTeamIds)
       await audience.save(ctx, id)

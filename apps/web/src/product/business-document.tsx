@@ -360,7 +360,10 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
     reload,
     edit,
   } = props
-  const [uploading, setUploading] = useState(false)
+  const [sending, setUploading] = useState(false)
+  // An upload makes a new version. Nothing is sent with the old one while the new one is read.
+  const [outdated, setOutdated] = useState<string>()
+  const uploading = sending || outdated === item.etag
   const author = item.authorId === session.membership.membershipId
   const draft = item.state === 'draft' && author
   const zone = session.timeZone
@@ -458,7 +461,10 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
             setUploading(value)
             props.lock(value)
           }}
-          onUploaded={reload}
+          onUploaded={() => {
+            setOutdated(item.etag)
+            reload()
+          }}
         />
       )}
       {draft ? (

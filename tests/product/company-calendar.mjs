@@ -103,6 +103,27 @@ export async function companyCalendar(origin, keys) {
   assert.equal(byAdmin.title, '관리자 수정 ' + tag)
   await member.post('/company/events', { ...meetingInput, attendeeIds: ['nobody-' + tag] }, 422)
 
+  // Someone suspended after being invited stays on the event. A new event cannot invite them.
+  const setStatus = (status) =>
+    fixture(origin, (db) => db.query('UPDATE members SET status=$2 WHERE id=$1', [solId, status]))
+  const invited = await member.post('/company/events', { ...meetingInput, title: '정지 확인 ' + tag })
+  await setStatus('suspended')
+  try {
+    const kept = await member.patch(
+      '/company/events/' + invited.id,
+      { title: '제목 수정 ' + tag },
+      invited.etag,
+    )
+    assert.deepEqual([kept.title, kept.attendeeIds], ['제목 수정 ' + tag, [solId]])
+    const same = { title: '다시 수정 ' + tag, attendeeIds: [solId] }
+    const again = await member.patch('/company/events/' + invited.id, same, kept.etag)
+    await member.post('/company/events', meetingInput, 422)
+    const alone = await member.patch('/company/events/' + invited.id, { attendeeIds: [] }, again.etag)
+    await member.patch('/company/events/' + invited.id, { attendeeIds: [solId] }, alone.etag, 422)
+  } finally {
+    await setStatus('active')
+  }
+
   // Changing the audience must not grant readers access through the old attendee list.
   await member.patch(path, { audienceTeamIds: [] }, byAdmin.etag, 422)
   await member.patch(path, { audienceTeamIds: ['product', 'missing-' + tag] }, byAdmin.etag, 422)

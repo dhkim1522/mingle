@@ -344,12 +344,29 @@ async function draft(page, title, edit = false) {
     await panel.getByLabel('본문').fill('기안자가 검토한 내용')
     await button(panel, '결재선 확인').click()
     await expect(panel.getByText('기안자가 검토한 내용')).toBeVisible()
+    // The upload makes a new version, so the review waits until the document is read again.
+    const reads = /\/v1\/approvals\/[^/?]+$/
+    let release
+    const held = new Promise((resolve) => (release = resolve))
+    await page.route(reads, async (route) => {
+      await held
+      await route.continue()
+    })
+    const uploaded = page.waitForResponse(
+      (response) => response.url().endsWith('/v1/attachments') && response.request().method() === 'POST',
+    )
+    const reread = page.waitForRequest(reads)
     await panel.getByLabel('파일 첨부').setInputFiles({
       name: 'review.txt',
       mimeType: 'text/plain',
       buffer: Buffer.from('Synthetic review fixture'),
     })
+    await uploaded
+    await reread
+    await expect(button(panel, '결재선 검토')).toBeDisabled()
+    release()
     await expect(panel.getByText('review.txt', { exact: true })).toBeVisible()
+    await page.unroute(reads)
   }
   await submit(page, edit)
 }
