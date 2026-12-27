@@ -1422,7 +1422,7 @@ function notificationPanel(count) {
     ['messages-square','lilac','신규 서비스 출시 준비','새 메시지 3개 · 11:54','chat'],
     ['square-check','blue','자주 묻는 질문 업데이트','내 업무 배정 · 11:51','detail'],
     ['calendar-days','blue','팀 정기 회의','일정 변경 · 09:40','event-detail'],
-    ['clock-3','peach','근태 정정 요청','근태 정정 · 이윤서 · 09:06','correction'],
+    ['clock-3','peach','근태 정정 요청','이윤서 · 09:06','correction'],
   ]
   return `<style>${FEED_OVERLAY_CSS}</style>` + div('feed',
     between('<h1>알림</h1>', flex(btn('알림 설정','alerts','settings-2','link'),ic('x','approvals'))),

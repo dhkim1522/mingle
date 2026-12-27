@@ -65,6 +65,11 @@ const correctionCodes = {
   INVALID_SHIFT: ['end', '퇴근 시각은 출근 시각보다 늦고 지금보다 이른 시각으로 입력해 주세요.'],
   SHIFT_OVERLAP: ['start', '다른 근무 기록과 겹쳐요. 겹치지 않는 시각으로 입력해 주세요.'],
 } as const
+// The same rejections when only the start is asked for.
+const startCodes = {
+  INVALID_SHIFT: ['start', '지금보다 이른 시각으로 입력해 주세요.'],
+  SHIFT_OVERLAP: correctionCodes.SHIFT_OVERLAP,
+} as const
 
 export function CorrectionEditor({
   client,
@@ -80,6 +85,8 @@ export function CorrectionEditor({
   const zone = session.timeZone
   const before = start(shift),
     after = end(shift)
+  // Work in progress has no clock-out to correct yet.
+  const working = !after && !shift.missed
   const original = (value: string, iso: string | null) =>
     iso && value === wallClock(iso, zone) ? iso : instant(value, zone)
   const ending: FieldRule<'start'> = {
@@ -99,19 +106,19 @@ export function CorrectionEditor({
         const reason = read(values, 'reason')
         const valid = fields.check({
           start: !requestedStart && '출근 시각을 입력해 주세요.',
-          end: !requestedEnd && '퇴근 시각을 입력해 주세요.',
+          end: !working && !requestedEnd && '퇴근 시각을 입력해 주세요.',
           reason: !reason && '정정 사유를 입력해 주세요.',
         })
-        if (!valid || !requestedStart || !requestedEnd) return
+        if (!valid || !requestedStart) return
         try {
           await write(
             '/me/shifts/' + shift.id + '/correction-requests',
-            { requestedStart, requestedEnd, reason },
+            { requestedStart, ...(requestedEnd ? { requestedEnd } : {}), reason },
             shift.etag,
           )
           saved()
         } catch (e) {
-          if (!fields.fromApi(e, correctionCodes)) action.setError(problem(e))
+          if (!fields.fromApi(e, working ? startCodes : correctionCodes)) action.setError(problem(e))
         }
       }),
   )
@@ -141,17 +148,19 @@ export function CorrectionEditor({
             />
             {fields.message('start')}
           </label>
-          <label htmlFor="staff-finish">
-            퇴근 시각
-            <Input
-              type="datetime-local"
-              id="staff-finish"
-              name="end"
-              defaultValue={after ? wallClock(after, zone) : ''}
-              {...fields.field('end', ending)}
-            />
-            {fields.message('end')}
-          </label>
+          {!working && (
+            <label htmlFor="staff-finish">
+              퇴근 시각
+              <Input
+                type="datetime-local"
+                id="staff-finish"
+                name="end"
+                defaultValue={after ? wallClock(after, zone) : ''}
+                {...fields.field('end', ending)}
+              />
+              {fields.message('end')}
+            </label>
+          )}
         </div>
         <Reason
           label="정정 사유"
@@ -194,11 +203,7 @@ export function BlockedEditor({
           await write('/me/shift-corrections', { requestedStart, reason })
           saved()
         } catch (e) {
-          const codes = {
-            INVALID_SHIFT: ['start', '지금보다 이른 시각으로 입력해 주세요.'],
-            SHIFT_OVERLAP: correctionCodes.SHIFT_OVERLAP,
-          } as const
-          if (!fields.fromApi(e, codes)) action.setError(problem(e))
+          if (!fields.fromApi(e, startCodes)) action.setError(problem(e))
         }
       }),
   )
@@ -319,7 +324,16 @@ function Timeline({ client, session, initial, revision, pending, correct }: Time
                       <span className="msw-sr"> · 근무 정책 {row.workPolicyVersion}</span>
                     </small>
                     {row.correctionId && (
-                      <small>원본 · {shiftTimes(row.startedAt, row.endedAt, zone, true, noClockOut)}</small>
+                      <small>
+                        원본 ·{' '}
+                        {shiftTimes(
+                          row.startedAt,
+                          row.endedAt,
+                          zone,
+                          true,
+                          until || row.missed ? noClockOut : undefined,
+                        )}
+                      </small>
                     )}
                   </span>
                   <span className="staff-inline">

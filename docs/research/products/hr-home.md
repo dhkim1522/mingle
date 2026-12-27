@@ -11,6 +11,8 @@
 
 - 앱 홈은 오늘 근무 카드에 근무 시간, 상태, 큰 출근·퇴근 버튼을 두고 아래에 이번 주 근무와 누적 막대를 둔다(화면 속 날짜 2021년). — [앱스토어](https://apps.apple.com/kr/app/id1170002741)
 - 퇴근 버튼을 누르지 않거나 퇴근 허용 시간이 지나면 ‘퇴근 누락’으로 처리한다. 관리자가 고치거나 직원이 수정을 요청한다. — [시프티 도움말](https://shiftee.io/ko/help/article/editAttendance)
+- 빠뜨린 출근을 요청할 때 출근 시각만 넣고 ‘현재 근무중’을 켠다. 퇴근은 나중에 기록한다(2026-12-27 확인). — [출퇴근기록 생성 요청](https://shiftee.io/ko/help/article/createAttendanceRequest)
+- 이미 있는 기록은 수정 요청으로 출근·퇴근 시각을 고친다. 근무 중인 기록도 되는지는 적혀 있지 않다(2026-12-27 확인). — [출퇴근기록 수정 요청](https://shiftee.io/ko/help/article/editAttendanceRequest)
 
 ## Workday
 

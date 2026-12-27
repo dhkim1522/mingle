@@ -233,6 +233,7 @@ const pathways = {
   'attendance-check': ['attendance-check-add', 'attendance-check-edit', 'attendance-check-confirm', 'changes', 'attendance-blocked'],
   'attendance-blocked': ['attendance-request', 'attendance-waiting', 'correction-blocked'],
   'attendance-waiting': ['correction-blocked', 'attendance'],
+  'on-duty': ['correct-start', 'attendance-done'],
   attendance: ['on-duty', 'attendance-blocked', 'correct-request', 'leave'],
   hr: ['hr-empty', 'register', 'ledger', 'correction'],
   request: ['request-types', 'request-half', 'request-evidence', 'leave-change', 'sent', 'document', 'calendar'],

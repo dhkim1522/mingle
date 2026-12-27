@@ -133,11 +133,11 @@
 
 | 사용자 | 경로 | 검증 |
 | --- | --- | --- |
-| [신청자](../design/review.html#107) | `GET /me/shift-corrections`, `POST /me/shifts/{id}/correction-requests` | 본인 근무의 ETag와 변경 시각·사유가 필요하다. 같은 근무에 미처리 요청은 한 건만 둔다. |
+| [신청자](../design/review.html#107) | `GET /me/shift-corrections`, `POST /me/shifts/{id}/correction-requests` | 본인 근무의 ETag와 변경 시각·사유가 필요하다. 근무 중이면 `requestedEnd`를 생략할 수 있고, 퇴근 기록이 있거나 누락한 근무에서 생략하면 422 `INVALID_SHIFT`다. 같은 근무에 미처리 요청은 한 건만 둔다. |
 | [출근이 막힌 신청자](../design/mingle-v1/index.html#attendance-request) | `POST /me/shift-corrections`, `POST /me/shift-corrections/{id}/end` | 당일 막힌 기록이 있어야 하며 없으면 409 `NO_BLOCKED_SHIFT`다. 막힌 날의 현재 이전 시각만 받는다. 처리 전 퇴근 시각은 요청에 담는다. 퇴근 시각이 없는 요청이 있으면 새 출근은 409 `SHIFT_REQUESTED`다. |
 | [인사 담당자](../design/review.html#108) | `GET /hr/shift-corrections`, `POST /hr/shift-corrections/{id}/decisions` | 본인 처리를 막고 담당 범위, 요청 ETag와 기준 근무 버전, 시간 순서·겹침을 다시 검사한다. |
 
-승인하면 정정 이력을 별도로 추가하고 근무 버전을 높인다. 최초 출퇴근은 보존한다. 막힌 출근은 막힌 당시의 근무 정책과 요청한 시각으로 근무를 만들고 요청에 연결한다. 반려하면 사유를 남기고 표시값은 유지한다. 원본이 바뀌면 이전 요청을 적용하지 않는다. 열람과 결정의 실제 처리자를 기록한다.
+승인하면 정정 이력을 별도로 추가하고 근무 버전을 높인다. 최초 출퇴근은 보존한다. 막힌 출근은 막힌 당시의 근무 정책과 요청한 시각으로 근무를 만들고 요청에 연결한다. 반려하면 사유를 남기고 표시값은 유지한다. 원본이 바뀌면 이전 요청을 적용하지 않는다. 출근 시각만 요청한 뒤 본인이 퇴근한 것은 예외로, 승인하면 기록된 퇴근 시각을 보존한다. 열람과 결정의 실제 처리자를 기록한다.
 
 ## 결재 검토와 판단
 

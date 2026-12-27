@@ -58,6 +58,11 @@ export function shiftTimes(start: string, end: string | null, zone: string, date
     (b ? (a.slice(0, 10) === b.slice(0, 10) ? '' : dayLabel(b, full) + ' ') + b.slice(11) : open)
   )
 }
+// A request without a clock-out shows the clock-in alone.
+const clockedIn = (at: string, zone: string, dated = true) => {
+  const local = wallClock(at, zone)
+  return `${dated ? dayLabel(local) + ' ' : ''}${local.slice(11)} 출근`
+}
 export function Readout({ items }: { items: [string, ReactNode][] }) {
   return (
     <dl className="staff-facts">
@@ -185,7 +190,11 @@ export function RequestCard({
         <div className="staff-summary">
           <strong>기존 기록</strong>
           {r.originalStart ? (
-            <span>{shiftTimes(r.originalStart, r.originalEnd, zone, true, noClockOut)}</span>
+            <span>
+              {r.requestedEnd
+                ? shiftTimes(r.originalStart, r.originalEnd, zone, true, noClockOut)
+                : clockedIn(r.originalStart, zone)}
+            </span>
           ) : (
             <>
               <span>{dayLabel(wallClock(r.requestedStart, zone))} 출근 기록 없음</span>
@@ -198,7 +207,7 @@ export function RequestCard({
           <span>
             {r.requestedEnd
               ? shiftTimes(r.requestedStart, r.requestedEnd, zone)
-              : wallClock(r.requestedStart, zone).slice(11) + ' 출근'}
+              : clockedIn(r.requestedStart, zone, !r.blockedAt)}
           </span>
         </div>
       </div>

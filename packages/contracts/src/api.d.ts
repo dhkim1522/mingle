@@ -2965,10 +2965,10 @@ export interface components {
              * @constant
              */
             mention?: true;
-            /** @description 결재 요청 알림은 올린 사람, 승인·반려된 결재 알림은 마지막으로 처리한 사람의 이름. */
+            /** @description 결재 요청 알림은 올린 사람, 승인·반려된 결재 알림은 마지막으로 처리한 사람의 이름. 근태 정정은 인사 담당자에게 신청한 사람, 신청한 사람에게 처리한 사람의 이름. */
             person?: string;
             /**
-             * @description 결재가 끝날 때 보낸 알림에만 담는 결과. 진행 중에 보낸 알림과 결재 요청 알림은 생략한다.
+             * @description 결재가 끝날 때 보낸 알림에만 담는 결과. 진행 중에 보낸 알림과 결재 요청 알림은 생략한다. 근태 정정은 신청한 사람에게 보낸 알림에만 담는다.
              * @enum {string}
              */
             result?: "approved" | "rejected";
@@ -5210,7 +5210,7 @@ export interface components {
             items: components["schemas"]["LeaveEntry"][];
             nextCursor: string | null;
         };
-        /** @description 기존 근무의 정정이면 근무와 원본 시각이 있다. 막힌 출근의 요청이면 blockedAt만 있고 승인할 때 만든 근무의 ID를 담는다. */
+        /** @description 기존 근무의 정정이면 근무와 원본 시각이 있다. 근무 중에 출근 시각만 요청하면 requestedEnd가 null이다. 막힌 출근의 요청이면 blockedAt만 있고 승인할 때 만든 근무의 ID를 담는다. */
         CorrectionRequest: {
             id: components["schemas"]["Id"];
             version: number;
@@ -5257,12 +5257,19 @@ export interface components {
          *       "requestedEnd": "2027-01-06T18:00:00+09:00",
          *       "reason": "기록 시각 확인 요청"
          *     }
+         * @example {
+         *       "requestedStart": "2027-01-06T08:55:00+09:00",
+         *       "reason": "출근을 늦게 눌렀어요."
+         *     }
          */
         RequestCorrection: {
             /** Format: date-time */
             requestedStart: string;
-            /** Format: date-time */
-            requestedEnd: string;
+            /**
+             * Format: date-time
+             * @description 근무 중이면 생략해 출근 시각만 요청한다. 퇴근 기록이 있거나 누락한 근무는 필수다.
+             */
+            requestedEnd?: string;
             reason: string;
         };
         /**

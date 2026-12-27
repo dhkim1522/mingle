@@ -214,7 +214,7 @@ async function clockIn(ctx: Access) {
   // An unfinished request already stands for the shift in progress, until its work day is over.
   const waiting = await ctx.db.query(
     `SELECT 1 FROM staff_requests WHERE tenant_id=$1 AND member_id=$2 AND status='pending'
-      AND requested_end IS NULL AND NOT ${missedRequest}`,
+      AND blocked_at IS NOT NULL AND requested_end IS NULL AND NOT ${missedRequest}`,
     [ctx.tenant, ctx.member],
   )
   if (waiting.rowCount) fail(409, 'SHIFT_REQUESTED')
@@ -356,10 +356,14 @@ async function requestCorrection(ctx: Access) {
   check(ctx, shift.version)
   const start = shift.effectiveStartedAt ?? shift.startedAt
   const end = shift.effectiveEndedAt ?? shift.endedAt
-  if (!Number.isFinite(Date.parse(input.requestedStart)) || !Number.isFinite(Date.parse(input.requestedEnd)))
+  // Only a shift in progress has no clock-out to ask for.
+  if (!input.requestedEnd && (end || shift.missed)) fail(422, 'INVALID_SHIFT')
+  const from = Date.parse(input.requestedStart)
+  const until = input.requestedEnd ? Date.parse(input.requestedEnd) : null
+  if (!Number.isFinite(from) || from > Date.now() || (until !== null && !Number.isFinite(until)))
     fail(422, 'INVALID_SHIFT')
-  const requestedStart = new Date(input.requestedStart).toISOString()
-  const requestedEnd = new Date(input.requestedEnd).toISOString()
+  const requestedStart = new Date(from).toISOString()
+  const requestedEnd = until === null ? null : new Date(until).toISOString()
   if (start === requestedStart && end === requestedEnd) fail(422, 'NO_CHANGES')
   await checkInterval(ctx, ctx.member, requestedStart, requestedEnd, shift.id)
   const { id } = await one<{ id: string }>(
@@ -473,9 +477,12 @@ async function decision(ctx: Access) {
   const shift = row.blockedAt ? null : await byId(ctx, row.shiftId ?? '', row.memberId)
   // A stale request may still be rejected with an explanation. Only an
   // approval attempts to apply the requested times to the captured version.
+  // A request for the start alone keeps the clock-out recorded since then, the one change it allows.
+  const ended = shift && !row.requestedEnd ? (shift.effectiveEndedAt ?? shift.endedAt) : null
+  const end = row.requestedEnd ?? ended
   if (approve && shift) {
-    if (shift.version !== row.shiftVersion) fail(409, 'SHIFT_CHANGED')
-    await checkInterval(ctx, row.memberId, row.requestedStart, row.requestedEnd, shift.id)
+    if (shift.version !== (row.shiftVersion ?? 0) + (ended ? 1 : 0)) fail(409, 'SHIFT_CHANGED')
+    await checkInterval(ctx, row.memberId, row.requestedStart, end, shift.id, shift.missed)
   }
   const now = new Date()
   const created = approve && !shift ? await createBlockedShift(ctx, row) : null
@@ -497,16 +504,16 @@ async function decision(ctx: Access) {
         ctx.member,
         note ?? row.reason,
         row.originalStart,
-        row.originalEnd,
+        row.originalEnd ?? ended,
         row.requestedStart,
-        row.requestedEnd,
+        end,
         now,
       ],
     )
     await ctx.db.query(
       `UPDATE staff_shifts SET effective_start=$3,effective_end=$4,correction_id=$5,version=version+1
       WHERE tenant_id=$1 AND id=$2`,
-      [ctx.tenant, shift.id, row.requestedStart, row.requestedEnd, id],
+      [ctx.tenant, shift.id, row.requestedStart, end, id],
     )
     await audit(ctx, ctx.op, 'corrections', id)
   }
