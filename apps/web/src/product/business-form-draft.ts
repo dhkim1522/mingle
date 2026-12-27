@@ -17,7 +17,7 @@ export const emptyDraft: FormDraft = {
 }
 export function draftOf(form: Schema['ApprovalForm']): FormDraft {
   const { name, description = '', fields, approverIds, referenceIds, active } = form
-  return { name, description, fields, approverIds, referenceIds, active }
+  return { name, description, fields, approverIds, referenceIds, active, routing: form.routing }
 }
 export const newOptions = () => ['선택지 1', '선택지 2']
 export function newField(kind: FormKind): FormField {
@@ -100,13 +100,25 @@ export const descriptionLength = (description = '') =>
   exceeds(description, formLimits.description) ? tooLong(formLimits.description) : undefined
 export function issuesOf(draft: FormDraft): DraftIssues {
   const items: DraftIssues['items'] = {}
+  const r = draft.routing
+  const issue = r?.rules?.some((rule) => !rule.target.trim() || !rule.ids.length)
+    ? '조건별 결재선의 대상과 승인 순서를 선택해 주세요.'
+    : r && !r.editable && !r.managers && !draft.approverIds.length
+      ? '기본 결재자를 선택하거나 신청자의 결재선 변경을 허용해 주세요.'
+      : draft.fields.some((f) => f.documentAmount && f.sum) &&
+          (draft.fields.filter((f) => f.kind === 'amount' || (f.documentAmount && f.sum)).length !== 1 ||
+            draft.fields.some(
+              (f) => f.documentAmount && f.sum && f.columns?.filter((c) => c.kind === 'amount').length !== 1,
+            ))
+        ? '문서 금액은 금액 열이 하나인 표 한 개에만 지정해 주세요.'
+        : undefined
   for (const field of draft.fields) {
     const issue = itemIssue(field)
     if (issue) items[field.id] = issue
   }
   return {
     name: draft.name.trim() ? nameLength(draft.name) : '양식 이름을 입력해 주세요.',
-    description: descriptionLength(draft.description),
+    description: issue ?? descriptionLength(draft.description),
     ...(draft.fields.some((f) => !isDecoration(f.kind))
       ? {}
       : { fields: '입력 항목을 하나 이상 추가해 주세요.' }),
@@ -134,10 +146,13 @@ export function normalize(draft: FormDraft): FormDraft {
       ...(f.kind === 'period' && f.time ? { time: true } : {}),
       ...(f.kind === 'choice' || f.kind === 'multiChoice' ? { options: trimmed(f.options) } : {}),
       ...(f.kind === 'table' ? { columns: f.columns?.map(normalizeColumn) } : {}),
-      ...(f.kind === 'table' && f.sum ? { sum: true } : {}),
+      ...(f.kind === 'table' && f.sum
+        ? { sum: true, ...(f.documentAmount ? { documentAmount: true } : {}) }
+        : {}),
       ...((f.kind === 'member' || f.kind === 'department') && f.multiple ? { multiple: true } : {}),
       ...(f.kind === 'notice' ? { text: f.text?.trim() } : {}),
     })),
+    routing: draft.routing,
     approverIds: draft.approverIds,
     referenceIds: draft.referenceIds,
     active: draft.active,

@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 import type { Schema } from '@mingle/contracts'
+import { forAuthor, validateRouting } from './business-form-routing'
 import { activeMembers } from './business-policy'
 import { type Access, audit, change, check, clean, fail, ok, tag } from './core'
 import { requireOwner } from './managed'
@@ -10,14 +11,15 @@ type Values = Schema['FormValues']
 export type Snapshot = Schema['FormSnapshot']
 
 const MAX_FORMS = 100
-const select = `SELECT id,version,name,description,fields,approver_ids AS "approverIds",reference_ids AS "referenceIds",
+const select = `SELECT routing,id,version,name,description,fields,approver_ids AS "approverIds",reference_ids AS "referenceIds",
   active,updated_at AS "updatedAt" FROM approval_forms`
 
 type Row = Omit<Form, 'etag' | 'updatedAt' | 'description'> & { description: string | null; updatedAt: Date }
 function shape(row: Row): Form {
-  const { description, updatedAt, ...rest } = row
+  const { description, updatedAt, routing, ...rest } = row
   return {
     ...rest,
+    ...(routing ? { routing } : {}),
     ...(description ? { description } : {}),
     etag: tag(row.version),
     updatedAt: updatedAt.toISOString(),
@@ -117,6 +119,11 @@ function validFields(fields: Field[]) {
     if (field.kind === 'table') {
       item.columns = validColumns(field.columns ?? [])
       if (field.sum) item.sum = true
+      if (field.documentAmount) {
+        if (!field.sum || item.columns.filter((c) => c.kind === 'amount').length !== 1)
+          fail(422, 'INVALID_INPUT')
+        item.documentAmount = true
+      }
     } else if (field.columns || field.sum) fail(422, 'INVALID_INPUT')
     if (field.multiple) {
       if (!isReference(field.kind)) fail(422, 'INVALID_INPUT')
@@ -134,6 +141,11 @@ function validFields(fields: Field[]) {
     return item
   })
   // Files belong to the document, so a form may ask for them once.
+  if (
+    out.some((f) => f.documentAmount) &&
+    out.filter((f) => f.documentAmount || f.kind === 'amount').length !== 1
+  )
+    fail(422, 'INVALID_INPUT')
   if (files > 1) fail(422, 'INVALID_INPUT')
   // A form of only notices and dividers would ask for nothing.
   if (out.every((f) => isDecoration(f.kind))) fail(422, 'INVALID_INPUT')
@@ -152,11 +164,13 @@ async function validInput(ctx: Access, current?: Form) {
     !input.active &&
     name === current.name &&
     description === (current.description ?? null) &&
+    isDeepStrictEqual(input.routing, current.routing) &&
     isDeepStrictEqual(fields, current.fields) &&
     isDeepStrictEqual(input.approverIds, current.approverIds) &&
     isDeepStrictEqual(input.referenceIds, current.referenceIds)
   if (!onlyDeactivating && !(await activeMembers(ctx, [...input.approverIds, ...input.referenceIds])))
     fail(409, 'APPROVER_UNAVAILABLE')
+  if (!onlyDeactivating) await validateRouting(ctx, input)
   return { ...input, name, description, fields }
 }
 
@@ -170,8 +184,8 @@ async function unique(ctx: Access, name: string, id?: string) {
 
 async function insert(ctx: Access, input: Awaited<ReturnType<typeof validInput>>, author = ctx.member) {
   const { rows } = await ctx.db.query<{ id: string }>(
-    `INSERT INTO approval_forms(tenant_id,name,description,fields,approver_ids,reference_ids,active,created_by)
-     VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+    `INSERT INTO approval_forms(tenant_id,name,description,fields,approver_ids,reference_ids,active,created_by,routing)
+     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
     [
       ctx.tenant,
       input.name,
@@ -181,6 +195,7 @@ async function insert(ctx: Access, input: Awaited<ReturnType<typeof validInput>>
       input.referenceIds,
       input.active,
       author,
+      input.routing ?? null,
     ],
   )
   await audit(ctx, 'created', 'approvalForms', rows[0].id)
@@ -200,8 +215,7 @@ async function lock(ctx: Access) {
   await ctx.db.query("SELECT pg_advisory_xact_lock(hashtextextended('approval_forms:'||$1,0))", [ctx.tenant])
 }
 
-// Only new companies get these. Companies created earlier keep the forms that 030-default-forms.sql and
-// 039-transfer-form.sql gave them, so changing this list needs no migration.
+// Migration 045 updates the earlier starter forms. Keep new company templates in sync with it.
 // The writer and their department open every default form. Both are filled in for them.
 const writer: Field[] = [
   { id: 'requester', label: '신청자', kind: 'member', required: true },
@@ -209,20 +223,68 @@ const writer: Field[] = [
 ]
 const defaults: Pick<Schema['ApprovalFormInput'], 'name' | 'description' | 'fields'>[] = [
   {
-    name: '품의서',
-    description: '안건과 기대 효과를 정리해 승인받아요.',
+    name: '구매 품의서',
+    description: '소모품이나 비품을 구매하기 전에 승인을 요청해요.',
     fields: [
-      { id: 'subject', label: '안건', kind: 'text', required: true },
-      { id: 'reason', label: '추진 배경', kind: 'longText', required: true },
-      { id: 'effect', label: '기대 효과', kind: 'longText', required: false },
-      { id: 'amount', label: '예상 금액', kind: 'amount', required: false },
+      {
+        id: 'items',
+        label: '상세 내역',
+        kind: 'table',
+        required: true,
+        sum: true,
+        columns: [
+          {
+            label: '품목',
+            kind: 'text',
+            id: 'item',
+          },
+          {
+            label: '용도',
+            kind: 'text',
+            id: 'purpose',
+          },
+          {
+            label: '수량',
+            kind: 'number',
+            id: 'count',
+          },
+          {
+            label: '금액',
+            kind: 'amount',
+            id: 'cost',
+          },
+          {
+            label: '구매 URL',
+            kind: 'text',
+            id: 'url',
+          },
+        ],
+        documentAmount: true,
+      },
+      {
+        id: 'due',
+        label: '희망 수령일',
+        kind: 'date',
+        required: false,
+      },
+      {
+        id: 'quote',
+        label: '첨부 파일',
+        kind: 'file',
+        required: false,
+      },
     ],
   },
   {
     name: '지출결의서',
     description: '비용 정산이나 대금 지급을 요청해요.',
     fields: [
-      { id: 'purpose', label: '지출 목적', kind: 'text', required: true },
+      {
+        id: 'purpose',
+        label: '지출 목적',
+        kind: 'text',
+        required: true,
+      },
       {
         id: 'method',
         label: '지급 방법',
@@ -230,102 +292,135 @@ const defaults: Pick<Schema['ApprovalFormInput'], 'name' | 'description' | 'fiel
         required: true,
         options: ['계좌이체', '법인카드', '개인 카드·현금'],
       },
-      { id: 'spentOn', label: '지출일(지급 희망일)', kind: 'date', required: true },
-      { id: 'total', label: '합계 금액(VAT 포함)', kind: 'amount', required: true },
+      {
+        id: 'spentOn',
+        label: '지출일(지급 희망일)',
+        kind: 'date',
+        required: true,
+      },
       {
         id: 'proof',
         label: '증빙 종류',
         kind: 'choice',
         required: true,
-        options: ['세금계산서', '계산서', '카드 영수증', '현금영수증', '그 외', '나중에 제출'],
+        options: ['세금계산서', '계산서', '카드 영수증', '현금 영수증', '나중에 제출'],
       },
       {
         id: 'items',
         label: '지출 내역',
         kind: 'table',
-        required: false,
-        sum: true,
-        columns: [
-          { id: 'item', label: '항목', kind: 'text' },
-          { id: 'cost', label: '금액', kind: 'amount' },
-        ],
-      },
-      { id: 'accountInfo', label: '받는 계좌(이체할 때만)', kind: 'divider', required: false },
-      { id: 'payee', label: '받는 곳(예금주)', kind: 'text', required: false },
-      { id: 'bank', label: '은행', kind: 'text', required: false },
-      { id: 'account', label: '계좌번호', kind: 'text', required: false },
-      { id: 'receipt', label: '증빙 파일', kind: 'file', required: false },
-    ],
-  },
-  {
-    name: '구매 요청서',
-    description: '필요한 물품이나 서비스의 구매를 요청해요.',
-    fields: [
-      { id: 'purpose', label: '구매 목적', kind: 'text', required: true },
-      { id: 'due', label: '필요한 날', kind: 'date', required: true },
-      { id: 'amount', label: '예상 금액(VAT 포함)', kind: 'amount', required: true },
-      {
-        id: 'items',
-        label: '구매 품목',
-        kind: 'table',
         required: true,
         sum: true,
         columns: [
-          { id: 'item', label: '품명', kind: 'text' },
-          { id: 'count', label: '수량', kind: 'number' },
-          { id: 'cost', label: '금액', kind: 'amount' },
+          {
+            id: 'category',
+            label: '비용 분류',
+            kind: 'choice',
+            options: ['식비', '교통비', '숙박비', '교육비', '소모품비', '통신비', '회의비', '광고비', '기타'],
+          },
+          {
+            id: 'partner',
+            label: '거래처',
+            kind: 'text',
+          },
+          {
+            id: 'cost',
+            label: '금액',
+            kind: 'amount',
+          },
         ],
+        documentAmount: true,
       },
-      { id: 'vendor', label: '구매처', kind: 'text', required: false },
-      { id: 'quote', label: '견적서', kind: 'file', required: false },
-    ],
-  },
-  {
-    name: '출장 신청서',
-    description: '출장 일정과 경비를 요청해요.',
-    fields: [
-      { id: 'place', label: '출장지', kind: 'text', required: true },
-      { id: 'from', label: '출발일', kind: 'date', required: true },
-      { id: 'to', label: '복귀일', kind: 'date', required: true },
-      { id: 'purpose', label: '출장 목적', kind: 'longText', required: true },
       {
-        id: 'travel',
-        label: '교통편',
-        kind: 'choice',
+        id: 'body',
+        label: '상세 내용',
+        kind: 'longText',
         required: false,
-        options: ['대중교통', '자가용', '항공'],
       },
-      { id: 'budget', label: '예상 경비', kind: 'amount', required: false },
-    ],
-  },
-  {
-    name: '부재 일정 신청서',
-    description: '휴가가 아닌 교육·훈련 부재를 알려요.',
-    fields: [
-      { id: 'kind', label: '부재 종류', kind: 'choice', required: true, options: ['교육', '훈련', '기타'] },
-      { id: 'period', label: '기간', kind: 'period', required: true, time: true },
-      { id: 'place', label: '장소', kind: 'text', required: false },
-      { id: 'cover', label: '업무 대행자', kind: 'member', required: false },
+      {
+        id: 'accountInfo',
+        label: '지급 정보',
+        kind: 'divider',
+        required: false,
+      },
+      {
+        id: 'bank',
+        label: '은행명',
+        kind: 'text',
+        required: false,
+      },
+      {
+        id: 'payee',
+        label: '예금주명',
+        kind: 'text',
+        required: false,
+      },
+      {
+        id: 'account',
+        label: '계좌번호',
+        kind: 'text',
+        required: false,
+      },
+      {
+        id: 'receipt',
+        label: '첨부 파일',
+        kind: 'file',
+        required: false,
+      },
     ],
   },
   {
     name: '사유서',
     description: '지각·결근이나 업무 문제의 경위를 설명해요.',
     fields: [
-      { id: 'day', label: '발생일', kind: 'date', required: true },
-      { id: 'place', label: '장소', kind: 'text', required: false },
-      { id: 'detail', label: '경위와 사유', kind: 'longText', required: true },
-      { id: 'plan', label: '재발 방지 계획', kind: 'longText', required: false },
-      { id: 'proof', label: '증빙 파일', kind: 'file', required: false },
+      {
+        id: 'day',
+        label: '발생일',
+        kind: 'period',
+        required: true,
+      },
+      {
+        id: 'detail',
+        label: '경위와 사유',
+        kind: 'longText',
+        required: true,
+      },
+      {
+        kind: 'longText',
+        id: 'action',
+        label: '조치 내용',
+        required: true,
+      },
+      {
+        id: 'plan',
+        label: '재발 방지 계획',
+        kind: 'longText',
+        required: true,
+      },
+      {
+        id: 'proof',
+        label: '첨부 파일',
+        kind: 'file',
+        required: false,
+      },
     ],
   },
   {
     name: '사직서',
     description: '퇴직 의사와 예정일을 알려요.',
     fields: [
-      { id: 'lastDay', label: '퇴직 예정일', kind: 'date', required: true },
-      { id: 'reason', label: '사직 사유', kind: 'longText', required: true },
-      { id: 'handover', label: '인수인계 계획', kind: 'longText', required: false },
+      {
+        id: 'lastDay',
+        label: '퇴사 희망일',
+        kind: 'date',
+        required: true,
+      },
+      {
+        id: 'reason',
+        label: '사직 사유',
+        kind: 'longText',
+        required: true,
+      },
     ],
   },
 ]
@@ -338,6 +433,7 @@ export async function addDefaultForms(ctx: Access, author?: string) {
       ctx,
       {
         ...item,
+        routing: { managers: true, editable: false },
         fields: [...writer, ...fields],
         approverIds: [],
         referenceIds: [],
@@ -350,7 +446,7 @@ export async function addDefaultForms(ctx: Access, author?: string) {
 export async function approvalForms(ctx: Access) {
   switch (ctx.op) {
     case 'listApprovalForms':
-      return ok({ items: await forms(ctx, { activeOnly: true }) })
+      return ok({ items: await forAuthor(ctx, await forms(ctx, { activeOnly: true })) })
     case 'listManagedApprovalForms':
       return ok({ items: await forms(ctx), owner: (await formOwner(ctx)).owner })
     case 'changeApprovalFormOwner':
@@ -378,7 +474,7 @@ export async function approvalForms(ctx: Access) {
       const input = await validInput(ctx, current)
       await unique(ctx, input.name, current.id)
       await ctx.db.query(
-        `UPDATE approval_forms SET name=$3,description=$4,fields=$5,approver_ids=$6,reference_ids=$7,active=$8,
+        `UPDATE approval_forms SET name=$3,description=$4,fields=$5,approver_ids=$6,reference_ids=$7,active=$8,routing=$9,
            version=version+1,updated_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2`,
         [
           ctx.tenant,
@@ -389,6 +485,7 @@ export async function approvalForms(ctx: Access) {
           input.approverIds,
           input.referenceIds,
           input.active,
+          input.routing ?? null,
         ],
       )
       await audit(
@@ -529,6 +626,17 @@ export async function cleanValues(ctx: Access, fields: Field[], values: Values):
 
 // The first amount item drives the document amount and therefore the company's amount routes.
 export function formAmount(fields: Field[], values: Values) {
+  const table = fields.find((f) => f.documentAmount)
+  const key = table?.columns?.find((c) => c.kind === 'amount')?.id
+  if (table && key) {
+    const rows = values[table.id]
+    if (!Array.isArray(rows) || !rows.length) return undefined
+    let total = 0
+    for (const row of rows)
+      if (typeof row !== 'string' && typeof row[key] === 'number') total += Number(row[key])
+    if (!Number.isSafeInteger(total)) fail(422, 'INVALID_INPUT')
+    return total
+  }
   const field = fields.find((f) => f.kind === 'amount')
   const value = field ? values[field.id] : undefined
   return typeof value === 'number' ? value : undefined
@@ -571,5 +679,11 @@ export async function requireComplete(
             )
           : value !== undefined && value !== ''
     if (!filled) fail(422, 'REQUIRED_MISSING')
+    if (field.documentAmount && Array.isArray(value)) {
+      const key = field.columns?.find((c) => c.kind === 'amount')?.id
+      if (!key || value.some((row) => typeof row === 'string' || typeof row[key] !== 'number'))
+        fail(422, 'REQUIRED_MISSING')
+    }
   }
+  return latest
 }

@@ -2,15 +2,23 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { api } from './access.mjs'
-import { program, zip } from './program-files.mjs'
 import { fieldsHold } from './field-alignment.mjs'
 import { fixture } from './managed-login.mjs'
 import { chooseOne, choosePeople, peopleField, peopleList } from './people.mjs'
+import { program, zip } from './program-files.mjs'
 
 const url = '/admin/approval-forms'
 export const transferForm = '이체(지급) 신청서'
 // What 030 and 039 gave the companies created earlier.
-export const starterForms = [transferForm, '지출결의서', '출장 신청서', '품의서']
+export const starterForms = [
+  '구매 품의서',
+  '사유서',
+  '사직서',
+  transferForm,
+  '지출결의서',
+  '출장 신청서',
+  '품의서',
+]
 const item = (id, label, kind, required = false, more = {}) => ({ id, label, kind, required, ...more })
 export const writerItems = [
   item('requester', '신청자', 'member', true),
@@ -18,53 +26,77 @@ export const writerItems = [
 ]
 // The form owner fits the forms to the company before switching them on.
 const base = { approverIds: [], referenceIds: [], active: false }
-// What a company created now starts with, besides the two forms that stayed the same.
+export const purchaseForm = {
+  ...base,
+  name: '구매 품의서',
+  description: '소모품이나 비품을 구매하기 전에 승인을 요청해요.',
+  fields: [
+    ...writerItems,
+    {
+      id: 'items',
+      label: '상세 내역',
+      kind: 'table',
+      required: true,
+      sum: true,
+      columns: [
+        { label: '품목', kind: 'text', id: 'item' },
+        { label: '용도', kind: 'text', id: 'purpose' },
+        { label: '수량', kind: 'number', id: 'count' },
+        { label: '금액', kind: 'amount', id: 'cost' },
+        { label: '구매 URL', kind: 'text', id: 'url' },
+      ],
+      documentAmount: true,
+    },
+    { id: 'due', label: '희망 수령일', kind: 'date', required: false },
+    { id: 'quote', label: '첨부 파일', kind: 'file', required: false },
+  ],
+}
 export const expenseForm = {
   ...base,
   name: '지출결의서',
   description: '비용 정산이나 대금 지급을 요청해요.',
   fields: [
     ...writerItems,
-    item('purpose', '지출 목적', 'text', true),
-    item('method', '지급 방법', 'choice', true, { options: ['계좌이체', '법인카드', '개인 카드·현금'] }),
-    item('spentOn', '지출일(지급 희망일)', 'date', true),
-    item('total', '합계 금액(VAT 포함)', 'amount', true),
-    item('proof', '증빙 종류', 'choice', true, {
-      options: ['세금계산서', '계산서', '카드 영수증', '현금영수증', '그 외', '나중에 제출'],
-    }),
-    item('items', '지출 내역', 'table', false, {
+    { id: 'purpose', label: '지출 목적', kind: 'text', required: true },
+    {
+      id: 'method',
+      label: '지급 방법',
+      kind: 'choice',
+      required: true,
+      options: ['계좌이체', '법인카드', '개인 카드·현금'],
+    },
+    { id: 'spentOn', label: '지출일(지급 희망일)', kind: 'date', required: true },
+    {
+      id: 'proof',
+      label: '증빙 종류',
+      kind: 'choice',
+      required: true,
+      options: ['세금계산서', '계산서', '카드 영수증', '현금 영수증', '나중에 제출'],
+    },
+    {
+      id: 'items',
+      label: '지출 내역',
+      kind: 'table',
+      required: true,
       sum: true,
       columns: [
-        { id: 'item', label: '항목', kind: 'text' },
+        {
+          id: 'category',
+          label: '비용 분류',
+          kind: 'choice',
+          options: ['식비', '교통비', '숙박비', '교육비', '소모품비', '통신비', '회의비', '광고비', '기타'],
+        },
+        { id: 'partner', label: '거래처', kind: 'text' },
         { id: 'cost', label: '금액', kind: 'amount' },
       ],
-    }),
-    item('accountInfo', '받는 계좌(이체할 때만)', 'divider'),
-    item('payee', '받는 곳(예금주)', 'text'),
-    item('bank', '은행', 'text'),
-    item('account', '계좌번호', 'text'),
-    item('receipt', '증빙 파일', 'file'),
-  ],
-}
-export const purchaseForm = {
-  ...base,
-  name: '구매 요청서',
-  description: '필요한 물품이나 서비스의 구매를 요청해요.',
-  fields: [
-    ...writerItems,
-    item('purpose', '구매 목적', 'text', true),
-    item('due', '필요한 날', 'date', true),
-    item('amount', '예상 금액(VAT 포함)', 'amount', true),
-    item('items', '구매 품목', 'table', true, {
-      sum: true,
-      columns: [
-        { id: 'item', label: '품명', kind: 'text' },
-        { id: 'count', label: '수량', kind: 'number' },
-        { id: 'cost', label: '금액', kind: 'amount' },
-      ],
-    }),
-    item('vendor', '구매처', 'text'),
-    item('quote', '견적서', 'file'),
+      documentAmount: true,
+    },
+    { id: 'body', label: '상세 내용', kind: 'longText', required: false },
+    { id: 'accountInfo', label: '지급 정보', kind: 'divider', required: false },
+    { id: 'bank', label: '은행명', kind: 'text', required: false },
+    { id: 'payee', label: '예금주명', kind: 'text', required: false },
+    { id: 'account', label: '계좌번호', kind: 'text', required: false },
+    { id: 'receipt', label: '첨부 파일', kind: 'file', required: false },
   ],
 }
 const absenceForm = {
@@ -85,11 +117,11 @@ const reasonForm = {
   description: '지각·결근이나 업무 문제의 경위를 설명해요.',
   fields: [
     ...writerItems,
-    item('day', '발생일', 'date', true),
-    item('place', '장소', 'text'),
-    item('detail', '경위와 사유', 'longText', true),
-    item('plan', '재발 방지 계획', 'longText'),
-    item('proof', '증빙 파일', 'file'),
+    { id: 'day', label: '발생일', kind: 'period', required: true },
+    { id: 'detail', label: '경위와 사유', kind: 'longText', required: true },
+    { kind: 'longText', id: 'action', label: '조치 내용', required: true },
+    { id: 'plan', label: '재발 방지 계획', kind: 'longText', required: true },
+    { id: 'proof', label: '첨부 파일', kind: 'file', required: false },
   ],
 }
 const resignForm = {
@@ -98,9 +130,8 @@ const resignForm = {
   description: '퇴직 의사와 예정일을 알려요.',
   fields: [
     ...writerItems,
-    item('lastDay', '퇴직 예정일', 'date', true),
-    item('reason', '사직 사유', 'longText', true),
-    item('handover', '인수인계 계획', 'longText'),
+    { id: 'lastDay', label: '퇴사 희망일', kind: 'date', required: true },
+    { id: 'reason', label: '사직 사유', kind: 'longText', required: true },
   ],
 }
 const agreement = '위 내용을 모두 읽고 지키겠습니다.'
@@ -119,7 +150,7 @@ const pledgeForm = {
     item('agree', '확인', 'multiChoice', true, { options: [agreement] }),
   ],
 }
-export const addedForms = [expenseForm, purchaseForm, absenceForm, reasonForm, resignForm]
+export const addedForms = [expenseForm, purchaseForm, reasonForm, resignForm]
 const match = (item) => ({ 'If-Match': item.etag })
 const seq = (member) => ({ mode: 'sequential', approverIds: [member] })
 const act = (client, doc, action, body, status = 200) =>
@@ -128,6 +159,18 @@ const act = (client, doc, action, body, status = 200) =>
 // A company administrator defines forms. Members of the same company write documents with them.
 // Another company, a regular member and an edited or retired form must not change filed documents.
 export async function approvalFormsTest(origin, keys) {
+  const { resolveRoute } = await import('../../apps/server/dist/business-form-routing.js')
+  const managers = (leaders, finalId) =>
+    resolveRoute(
+      { routing: { managers: true, editable: false, finalId }, approverIds: [] },
+      { person: 'writer', leaders },
+    )
+  assert.deepEqual(managers([['lead'], ['director'], ['ceo']]), ['lead', 'director'])
+  assert.deepEqual(managers([['lead'], ['director']], 'ceo'), ['lead', 'director', 'ceo'])
+  assert.deepEqual(managers([['writer'], ['lead'], ['lead'], ['ceo']], 'ceo'), ['lead', 'ceo'])
+  assert.deepEqual(managers([['lead']], 'ceo'), ['lead'])
+  assert.deepEqual(managers([['one', 'two']]), [])
+  assert.deepEqual(managers([]), [])
   const admin = api(origin),
     employee = api(origin),
     moon = api(origin)
@@ -165,8 +208,8 @@ export async function approvalFormsTest(origin, keys) {
   await employee.post(`${url}/defaults`, undefined, 403)
   const starter = (await moon.get(url)).items.filter((f) => starterForms.includes(f.name))
   assert.deepEqual(starter.map((f) => f.name).sort(), starterForms)
-  // 039 adds the transfer form switched off to a company that already had forms.
-  assert.ok(starter.every((f) => f.active === (f.name !== transferForm)))
+  // 045 retires superseded templates without deleting them.
+  assert.ok(starter.every((f) => f.active === addedForms.some((x) => x.name === f.name)))
   await moon.post(`${url}/defaults`, undefined, 409)
   assert.ok(!(await admin.get(url)).items.some((f) => starter.some((s) => s.id === f.id)))
 
@@ -214,7 +257,7 @@ export async function approvalFormsTest(origin, keys) {
     // Run on its own: publish a minimal company approval policy first.
     const current = await admin.get('/admin/policies/approval')
     const effectiveFrom = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })
-    const rules = { enabledModes: ['sequential'], parallelRule: 'all', amountRoutes: [] }
+    const rules = { enabledModes: ['sequential', 'reference'], parallelRule: 'all', amountRoutes: [] }
     await admin.request(
       'PUT',
       '/admin/policies/approval',
@@ -343,6 +386,61 @@ export async function approvalFormsTest(origin, keys) {
   await formItemKinds({ origin, admin, employee, moon, adminId, moonId, yunId, solId, token, route })
   await transferRequest({ admin, employee, yunId, token, route })
   await newDefaults({ admin, employee, yunId, token, route })
+  // The server resolves the author, checks the locked route again and delivers only after approval.
+  const receiver = api(origin)
+  await receiver.login('sol', keys.sol, 'sand')
+  const routing = { managers: true, editable: false, receivers: [solId] }
+  const configured = { ...resignForm, name: '결재선 확인 ' + token, active: true, routing }
+  await admin.post(url, { ...configured, routing: { ...routing, receivers: [moonId] } }, 409)
+  const createdRoute = await admin.post(url, configured, 201)
+  const resolved = async () =>
+    (await employee.get('/approval-forms')).items.find((f) => f.id === createdRoute.id)
+  assert.deepEqual((await resolved()).approverIds, [adminId])
+  const doc = await employee.post(
+    '/approvals',
+    {
+      title: '승인 후 전달',
+      body: '',
+      formId: createdRoute.id,
+      formVersion: createdRoute.version,
+      values: { requester: [yunId], team: ['product'], lastDay: '2027-05-31', reason: '개인 사정' },
+    },
+    201,
+  )
+  assert.equal(await act(employee, doc, 'submit', { ...route, stages: [seq(solId)] }, 422), 'INVALID_ROUTE')
+  assert.equal(
+    await act(employee, doc, 'route-preview', { ...route, referenceIds: [solId] }, 422),
+    'INVALID_ROUTE',
+  )
+  const pending = await act(employee, doc, 'submit', route)
+  await receiver.get('/approvals/' + doc.id, 404)
+  const updated = await admin.request(
+    'PUT',
+    url + '/' + createdRoute.id,
+    {
+      ...configured,
+      routing: {
+        ...routing,
+        receivers: [],
+        rules: [
+          { by: 'person', target: yunId, ids: [solId] },
+          { by: 'team', target: 'product', ids: [adminId] },
+        ],
+      },
+    },
+    200,
+    match(createdRoute),
+  )
+  assert.deepEqual((await resolved()).approverIds, [solId])
+  await act(admin, pending, 'decisions', { stepId: pending.steps[0].id, decision: 'approve' })
+  assert.equal((await receiver.get('/approvals/' + doc.id)).state, 'approved')
+  await admin.request(
+    'PUT',
+    url + '/' + createdRoute.id,
+    { ...configured, active: false },
+    200,
+    match(updated),
+  )
 
   // A retired approver must not prevent deactivating an unchanged form.
   const colleague = api(origin)
@@ -385,8 +483,8 @@ async function newDefaults({ admin, employee, yunId, token, route }) {
         purpose: '사무용품 대금',
         method: '계좌이체',
         spentOn: '2026-12-28',
-        total: 330000,
         proof: '나중에 제출',
+        items: [{ cost: 330000 }],
       },
       { proof: '영수증' },
     ],
@@ -394,9 +492,6 @@ async function newDefaults({ admin, employee, yunId, token, route }) {
       purchaseForm,
       450000,
       {
-        purpose: '새 자리 준비',
-        due: '2026-12-28',
-        amount: 450000,
         items: [{ item: '모니터 받침대', count: 3, cost: 450000 }],
       },
       { items: [{ item: '모니터 받침대', count: 3, cost: '450000' }] },
@@ -410,7 +505,12 @@ async function newDefaults({ admin, employee, yunId, token, route }) {
       { period: '2026-12-29T13:00/2026-12-29T24:00' },
       { period: '2026-12-29T13:00/' },
     ],
-    [reasonForm, undefined, { day: '2026-12-24', detail: '열차가 멈췄습니다.' }, { day: '어제' }],
+    [
+      reasonForm,
+      undefined,
+      { day: '2026-12-24/2026-12-24', detail: '열차가 멈췄습니다.', action: '보고', plan: '사전 연락' },
+      { day: '어제' },
+    ],
     [resignForm, undefined, { lastDay: '2027-01-31', reason: '개인 사정' }, { lastDay: '2027-02-30' }],
     [pledgeForm, undefined, { kind: '입사', agree: [agreement] }, { agree: ['동의'] }, { text: '바꾼 내용' }],
   ]
@@ -783,14 +883,14 @@ export async function approvalFormLayout(page, origin, keys, inspect, large = fa
   await button('초안 편집').click()
   await expect(button('다른 양식 선택')).toBeVisible()
   await inspect('compose-form-other')
-  await pick('품의서')
+  await pick('구매 품의서')
   await expect(change).toBeVisible()
   await inspect('compose-pick-change')
   await button('취소', change).click()
   await expect(change).toHaveCount(0)
   await button('취소').click()
   await expect(editor.getByLabel('바뀐 목적')).toHaveValue('기존 입력')
-  await pick('품의서')
+  await pick('구매 품의서')
   await button('변경', change).click()
   await expect(editor.getByLabel('바뀐 목적')).toHaveCount(0)
   await expect(editor.getByLabel('문서 제목')).toHaveValue(title)
@@ -986,7 +1086,7 @@ async function transferLayout({ page, admin, button, draft, route, inspect }) {
   await admin.request('PUT', `${url}/${form.id}`, { ...input, active: false }, 200, match(form))
 }
 
-// The expense and purchase forms of a new company. The table's total fills the amount with one press.
+// The expense and purchase totals flow into the request without a separate amount field.
 async function newDefaultsLayout({ page, admin, button, draft, route, inspect, large }) {
   const suffix = large ? ' 큰 글자' : ''
   const write = async (input, scene, title, fill, total) => {
@@ -999,7 +1099,7 @@ async function newDefaultsLayout({ page, admin, button, draft, route, inspect, l
     await button('다음', draft).click()
     await draft.getByLabel('문서 제목').fill(title)
     await fill()
-    await button(`표 합계 ${total} 넣기`, draft).click()
+    await expect(button(`표 합계 ${total} 넣기`, draft)).toHaveCount(0)
     await inspect(scene)
     await button('결재선 확인', draft).click()
     await expect(route.getByText(new RegExp(total)).first()).toBeVisible()
@@ -1019,7 +1119,7 @@ async function newDefaultsLayout({ page, admin, button, draft, route, inspect, l
       await draft.getByLabel('지출일(지급 희망일)').fill('2026-12-12')
       await draft.getByLabel('증빙 종류').selectOption('카드 영수증')
       await button('행 추가', draft).click()
-      await cell('1행 항목').fill('대관비')
+      await cell('1행 거래처').fill('대관비')
       await cell('1행 금액').fill('350000')
     },
     '350,000원',
@@ -1029,10 +1129,9 @@ async function newDefaultsLayout({ page, admin, button, draft, route, inspect, l
     'compose-form-purchase',
     '새 자리 사무용품 구매',
     async () => {
-      await draft.getByLabel('구매 목적').fill('새 자리 준비')
-      await draft.getByLabel('필요한 날').fill('2026-12-28')
+      await draft.getByLabel('희망 수령일').fill('2026-12-28')
       await button('행 추가', draft).click()
-      await cell('1행 품명').fill('모니터 받침대')
+      await cell('1행 품목').fill('모니터 받침대')
       await cell('1행 수량').fill('5')
       await cell('1행 금액').fill('150000')
     },

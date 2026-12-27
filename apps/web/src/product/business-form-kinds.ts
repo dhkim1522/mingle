@@ -118,6 +118,7 @@ export function formRows(fields: FormField[], columns: number): FormField[][] {
     first?.kind === 'member' && !first.multiple && second?.kind === 'department' && !second.multiple
   if (opening) rows.push([first, second])
   for (const field of opening ? fields.slice(2) : fields) {
+    if (field.id === 'method' && fields.some((f) => f.documentAmount)) flush()
     if (isShort(field.kind)) run.push(field)
     else {
       flush()
@@ -142,5 +143,15 @@ function watchTextSize(notify: () => void) {
 export function useFormColumns() {
   return useSyncExternalStore(watchTextSize, () =>
     document.documentElement.dataset.textSize === 'large' ? 2 : 3,
+  )
+}
+
+/** The reviewed templates already contain their own details. Never hide text from an older draft. */
+export function hasOwnDetails(fields: FormField[]) {
+  return (
+    fields.some((f) => f.documentAmount) ||
+    (fields.some((f) => f.id === 'action') && fields.some((f) => f.id === 'plan')) ||
+    (fields.some((f) => f.id === 'lastDay' && f.label === '퇴사 희망일') &&
+      fields.some((f) => f.id === 'reason'))
   )
 }

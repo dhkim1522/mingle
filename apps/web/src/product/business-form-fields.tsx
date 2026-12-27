@@ -261,6 +261,16 @@ export function invalidValues(fields: FormField[], values: Values, directory?: F
       rowsOf(value).some((row) => field.columns?.some((c) => cellIssue(c.kind, row[c.id])))
     )
       bad[field.id] = cellsIssue
+    if (field.documentAmount) {
+      const key = field.columns?.find((c) => c.kind === 'amount')?.id
+      if (
+        key &&
+        rowsOf(value).some(
+          (row) => row[key] === undefined || String(row[key]).trim() === '' || badAmount(row[key]),
+        )
+      )
+        bad[field.id] = '각 행의 금액을 입력해 주세요.'
+    }
     if (numeric(field.kind) && typeof value === 'string' && value.trim()) {
       const n = parse(field.kind, value)
       if (typeof n !== 'number' || (field.kind === 'amount' && (!Number.isSafeInteger(n) || n < 0)))

@@ -122,6 +122,9 @@ async function migrate(admin: string) {
         if (existing.rows[0].checksum !== checksum) throw Error('Migration changed. Create a new migration.')
         continue
       }
+      // Exercise the same upgrade of 030/039 starter forms in local and test companies.
+      if (file === '045-form-routing.sql' && !(await db.query('SELECT 1 FROM accounts LIMIT 1')).rowCount)
+        await seed(db)
       await db.query(sql)
       await db.query('INSERT INTO migrations VALUES($1,$2)', [file, checksum])
     }
