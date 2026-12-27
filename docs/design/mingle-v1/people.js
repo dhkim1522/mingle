@@ -1006,6 +1006,19 @@ function people(id) {
         ),
         footer('attendance', '정정 요청'),
       )
+    case 'correct-start':
+      return modal(
+        attendance('on-duty'),
+        'on-duty',
+        '근태 정정 요청',
+        stack(
+          div('panel', copy('현재 기록 · 근무 정책 1', '12월 15일 09:00 ~ 근무 중')),
+          inp('출근 시각', '2026. 12. 15.　08:52'),
+          inp('정정 사유', '출근을 늦게 눌렀어요.', 'area'),
+          small('인사 담당자가 승인하면 바뀌어요.'),
+        ),
+        footer('on-duty', '요청 완료'),
+      )
   }
 }
 

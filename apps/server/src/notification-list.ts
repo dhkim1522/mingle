@@ -11,6 +11,7 @@ type Row = Alert & { detail: Partial<Alert> }
 // A mention removed by an edit reads as a plain new message; the stored flag
 // only keeps that person from being called twice by the same message.
 // Only the notice sent with the final decision names it, not the ones from earlier steps.
+// The member who asked for a correction is only told its decision, and HR only that it was asked for.
 // Cancelled leave keeps its approved document, so the notice of the cancellation names no decision.
 export async function list(ctx: Access, owner = false, id?: string) {
   const { rows } = await ctx.db.query<Row & { category: Schema['NotificationCategory'] }>(
@@ -25,8 +26,9 @@ export async function list(ctx: Access, owner = false, id?: string) {
           'project',CASE WHEN p.id IS NOT NULL AND t.id IS NULL THEN true END,
           'subject',coalesce(t.title,p.name,CASE WHEN cancelled.id IS NOT NULL THEN '취소됨 · ' || e.title ELSE e.title END,team.name,a.title,
              CASE WHEN m.id IS NOT NULL THEN concat_ws(' · ',r.name,person.display_name) END),
-          'result',CASE WHEN decided.display_name IS NOT NULL THEN a.state END,
-          'person',CASE WHEN n.category='approvalRequest' THEN author.display_name ELSE decided.display_name END
+          'result',CASE WHEN decided.display_name IS NOT NULL THEN a.state WHEN c.member_id=n.member_id THEN c.status END,
+          'person',CASE WHEN n.category='approvalRequest' THEN author.display_name
+             ELSE coalesce(decided.display_name,corrected.display_name) END
         )) AS detail
       FROM notices n
       LEFT JOIN messages m ON n.kind='message' AND m.tenant_id=n.tenant_id AND m.id=n.target_id AND m.deleted_at IS NULL
@@ -51,6 +53,9 @@ export async function list(ctx: Access, owner = false, id?: string) {
         ON n.category IS DISTINCT FROM 'approvalRequest' AND a.state IN ('approved','rejected')
           AND n.created_at>=decided.decided_at AND NOT EXISTS(SELECT 1 FROM leave_requests l
             WHERE l.tenant_id=a.tenant_id AND l.approval_id=a.id AND l.cancelled_at<=n.created_at)
+      LEFT JOIN staff_requests c ON n.kind='correction' AND c.tenant_id=n.tenant_id AND c.id=n.target_id
+      LEFT JOIN members corrected ON corrected.tenant_id=c.tenant_id
+        AND corrected.id=CASE WHEN c.member_id=n.member_id THEN c.decided_by ELSE c.member_id END
       WHERE n.tenant_id=$1 AND ($2::text IS NULL OR n.member_id=$2) AND ($3::text IS NULL OR n.id=$3)
         AND ($4::boolean OR n.category IS DISTINCT FROM 'due' OR
           (t.assignee_id=n.member_id AND t.status<>'done' AND t.due_on=n.reminder_date))
