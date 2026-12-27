@@ -42,14 +42,12 @@ import {
   UserRoundMinus,
   UsersRound,
 } from 'lucide-react'
-import { MemberAvatar, PhotoProvider } from './photos'
 import { activeDomain, DomainRow } from './account-policy'
-import { CatalogView, catalogLabels } from './admin-catalog'
+import { type CatalogKind, CatalogView, catalogLabels } from './admin-catalog'
 import { type AdminEdit, Editor, editTitles } from './admin-edit'
 import { GroupsPanel } from './admin-groups'
 import { type Client, live } from './api'
 import { Policies } from './business'
-import { HR } from './staff-hr'
 import { LogoRow, ShellLogo } from './company-logo'
 import { NameRow, ThemeCard } from './company-settings'
 import {
@@ -68,7 +66,9 @@ import { useFieldErrors } from './field-errors'
 import { endAfter, type FieldRule } from './field-rules'
 import { IssuedAccounts } from './issued-accounts'
 import { orgScope } from './org-scope'
+import { MemberAvatar, PhotoProvider } from './photos'
 import { usePreferences } from './preferences'
+import { HR } from './staff-hr'
 import { orderable, TeamOrder } from './team-order'
 import { dayLabel } from './workspace-data'
 
@@ -252,6 +252,7 @@ function CompanyAdmin({
   const [historyRevision, refreshHistory] = useState(0)
   const [policy, setPolicy] = useState<PolicyKind>()
   const [memberView, selectView] = useState('전체 구성원')
+  const [catalogKind, setCatalogKind] = useState<CatalogKind>('titles')
   const [teamId, team] = useState('')
   const [groupId, pickGroup] = useState('')
   const [ordering, setOrdering] = useState(false)
@@ -280,6 +281,7 @@ function CompanyAdmin({
     team('')
     setOrdering(false)
     selectView('전체 구성원')
+    setCatalogKind('titles')
     filterMembers('all')
     navigate(id)
   }
@@ -443,7 +445,16 @@ function CompanyAdmin({
           {(section === 'home' || section === 'members') && data && issue}
         </Header>
         {section === 'hr' ? (
-          <HR client={client} session={session} correctionId={linked} />
+          <HR
+            client={client}
+            session={session}
+            correctionId={linked}
+            addRank={() => {
+              go('members')
+              selectView(catalogTab)
+              setCatalogKind('ranks')
+            }}
+          />
         ) : (
           <div className={policies ? 'msw-section' : 'mx-body'} key={section}>
             {policies && (
@@ -571,6 +582,7 @@ function CompanyAdmin({
                     {memberView === catalogTab ? (
                       <CatalogView
                         catalog={data.catalog}
+                        initialKind={catalogKind}
                         members={members}
                         teams={teams}
                         onEdit={(list) => open({ kind: 'catalog', list })}

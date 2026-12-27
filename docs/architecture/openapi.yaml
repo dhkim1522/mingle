@@ -5063,6 +5063,53 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ContractInput'
+  /hr/contracts/{id}:
+    patch:
+      tags:
+      - 인사
+      operationId: editContract
+      summary: 파일을 올리기 전 계약의 제목·기간·사유 수정
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          $ref: '#/components/responses/ContractWithTagResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '412':
+          $ref: '#/components/responses/Error412'
+        '428':
+          $ref: '#/components/responses/Error428'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: hr
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractInput'
+      description: 최신 버전이 pendingFile일 때만 고친다. 파일이 등록됐으면 409 CONTRACT_CLOSED로 거절하고 새 버전으로 바꾼다. 고친 사람과 시각은 감사 기록에 남긴다.
   /hr/contracts/{id}/versions:
     get:
       tags:
@@ -14692,6 +14739,18 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ContractPage'
+    ContractWithTagResult:
+      description: 조회 또는 처리 결과
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Contract'
+      headers:
+        ETag:
+          required: true
+          description: 단건의 강한 검증자
+          schema:
+            $ref: '#/components/schemas/ETag'
     ContractWithTagCreated:
       description: 생성 완료
       content:

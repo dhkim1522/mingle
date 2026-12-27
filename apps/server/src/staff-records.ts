@@ -1,7 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import { today } from './business-policy'
 import { CompanyCatalog } from './company-catalog'
-import { type Access, audit, check, clean, fail, ok, one, page, type Reply, tag } from './core'
+import { type Access, audit, check, checkTag, clean, fail, ok, one, page, type Reply, tag } from './core'
 import { actor, requireHr, visibleIds } from './staff-scope'
 
 type RecordValue = Schema['HRRecord']
@@ -160,18 +160,19 @@ export async function openRecord(
 }
 
 // Document version numbers advance on a new file candidate. ETags also change
-// when a candidate becomes active, expires, or is superseded by a replacement.
-function revision(contract: Pick<Contract, 'version' | 'status'>) {
-  return (
+// when a candidate becomes active, expires, or is superseded by a replacement,
+// and when its details are corrected before the file arrives.
+function revision(contract: Pick<Contract, 'version' | 'status'>, edits: number) {
+  const step =
     contract.version * 5 +
     { pendingFile: 0, active: 1, ended: 2, superseded: 3, scheduled: 4 }[contract.status]
-  )
+  return edits ? `"v${step}.${edits}"` : tag(step)
 }
 
 export async function versions(ctx: Access, memberId?: string, id?: string, versionId?: string) {
-  const { rows } = await ctx.db.query<Omit<Contract, 'createdAt'> & { createdAt: Date }>(
+  const { rows } = await ctx.db.query<Omit<Contract, 'createdAt'> & { createdAt: Date; edits: number }>(
     `SELECT c.id,c.version_id AS "versionId",c.member_id AS "memberId",
-    c.title,c.valid_from::text AS "validFrom",c.valid_to::text AS "validTo",c.reason,c.version,
+    c.title,c.valid_from::text AS "validFrom",c.valid_to::text AS "validTo",c.reason,c.version,c.edits,
     c.attachment_id AS "attachmentId", c.created_at AS "createdAt",
     CASE WHEN c.actor_type='owner' AND NOT $5::boolean THEN 'platform' ELSE c.actor_id END AS "actorId",
     -- The stored status controls version publication. Applicability follows the tenant's local date.
@@ -191,11 +192,11 @@ export async function versions(ctx: Access, memberId?: string, id?: string, vers
     AND ($4::text IS NULL OR c.version_id=$4) ORDER BY c.created_at DESC,c.version DESC,c.version_id`,
     [ctx.tenant, memberId, id, versionId, ctx.surface === 'platform'],
   )
-  return rows.map((row) => ({
+  return rows.map(({ edits, ...row }) => ({
     ...row,
     attachmentId: row.attachmentId ?? undefined,
     createdAt: row.createdAt.toISOString(),
-    etag: tag(revision(row)),
+    etag: revision(row, edits),
   }))
 }
 
@@ -214,7 +215,7 @@ async function createContract(
 ) {
   const who = actor(ctx)
   if (previous) {
-    check(ctx, revision(previous))
+    checkTag(ctx, previous.etag)
     if (previous.status === 'pendingFile') fail(409, 'CONTRACT_PENDING')
   }
   if (input.validTo && input.validFrom > input.validTo) fail(422, 'INVALID_DATES')
@@ -237,6 +238,35 @@ async function createContract(
   )
   if (ctx.surface === 'app') await audit(ctx, ctx.op, 'contracts', version_id)
   return (await versions(ctx, memberId, undefined, version_id))[0]
+}
+
+// Only a version without its file may change in place. Later ones are evidence and get a new version.
+async function editContract(ctx: Access, id: string, input: Schema['ContractInput']) {
+  // An upload or another edit of this contract finishes first, and the check below sees its result.
+  await ctx.db.query('SELECT 1 FROM hr_contract_versions WHERE tenant_id=$1 AND id=$2 FOR UPDATE', [
+    ctx.tenant,
+    id,
+  ])
+  const [latest] = await existingVersions(ctx, id)
+  if (latest.status !== 'pendingFile') fail(409, 'CONTRACT_CLOSED')
+  checkTag(ctx, latest.etag)
+  if (input.validTo && input.validFrom > input.validTo) fail(422, 'INVALID_DATES')
+  const title = clean(input.title, 200)
+  const reason = clean(input.reason, 1000)
+  if (
+    title === latest.title &&
+    reason === latest.reason &&
+    input.validFrom === latest.validFrom &&
+    input.validTo === latest.validTo
+  )
+    fail(422, 'NO_CHANGES')
+  await ctx.db.query(
+    `UPDATE hr_contract_versions SET title=$3,valid_from=$4,valid_to=$5,reason=$6,edits=edits+1
+    WHERE tenant_id=$1 AND version_id=$2 AND status='pendingFile'`,
+    [ctx.tenant, latest.versionId, title, input.validFrom, input.validTo, reason],
+  )
+  await audit(ctx, ctx.op, 'contracts', latest.versionId)
+  return (await versions(ctx, latest.memberId, undefined, latest.versionId))[0]
 }
 
 export async function contractFile(ctx: Access, versionId: string, attachId?: string): Promise<void> {
@@ -300,6 +330,8 @@ export async function personnel(ctx: Access): Promise<Reply> {
       await record(ctx, memberId)
       return ok(await createContract(ctx, ctx.body as Schema['ContractInput'], memberId), 201)
     }
+    case 'editContract':
+      return ok(await editContract(ctx, id, ctx.body as Schema['ContractInput']))
     case 'listContractVersions': {
       const list = await existingVersions(ctx, id)
       await audit(ctx, ctx.op, 'contracts', id)
@@ -337,11 +369,11 @@ export async function replayPersonnel(ctx: Access, id: string) {
     await audit(ctx, 'replayed', 'records', id)
     return ok(value, ctx.op === 'createHRRecord' ? 201 : 200)
   }
-  if (ctx.op === 'addContract' || ctx.op === 'versionContract') {
+  if (['addContract', 'versionContract', 'editContract'].includes(ctx.op)) {
     const value = (await versions(ctx, undefined, undefined, id))[0] ?? fail(404, 'NOT_FOUND')
     await requireHr(ctx, value.memberId)
     await audit(ctx, 'replayed', 'contracts', id)
-    return ok(value, 201)
+    return ok(value, ctx.op === 'editContract' ? 200 : 201)
   }
   return fail(404, 'NOT_FOUND')
 }

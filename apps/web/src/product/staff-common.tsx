@@ -1,9 +1,9 @@
 import type { Schema } from '@mingle/contracts'
 import { Badge, Button, Input, Textarea } from '@mingle/ui'
 import type { ReactNode } from 'react'
-import { MemberAvatar } from './photos'
 import { ApiError, type Client } from './api'
 import { alertFor, errorMessage, stamp } from './controls'
+import { MemberAvatar } from './photos'
 import { dayAt, dayLabel, wallClock } from './workspace-data'
 
 export type StaffProps = { client: Client; session: Schema['Session'] }
@@ -81,18 +81,27 @@ export function Reason({
   label = '변경 사유',
   optional = false,
   placeholder,
+  value,
   field,
   error,
 }: {
   label?: string
   placeholder?: string
+  value?: string
   optional?: boolean
 } & FieldProps) {
   return (
     <label htmlFor="staff-reason">
       {label}
       {optional ? ' (선택)' : ''}
-      <Textarea id="staff-reason" name="reason" rows={3} placeholder={placeholder} {...field} />
+      <Textarea
+        id="staff-reason"
+        name="reason"
+        rows={3}
+        placeholder={placeholder}
+        defaultValue={value}
+        {...field}
+      />
       {error}
     </label>
   )

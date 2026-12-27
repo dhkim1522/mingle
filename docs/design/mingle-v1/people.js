@@ -642,6 +642,7 @@ function hr(id, empty = false) {
       : id === 'contracts'
         ? stack(
             small('열람과 내려받기는 기록돼요.'),
+            row(small('최신 등록본'), pen('contract-edit')),
             shortcut(
               'file-text',
               '근로계약서',
@@ -979,6 +980,19 @@ function people(id) {
           two(inp('직책', '대표'), inp('근무지', '서울 본사')),
         ),
         footer('hr-empty', '등록', 'hr'),
+      )
+    case 'contract-edit':
+      return modal(
+        hr('contracts'),
+        'contracts',
+        '계약 수정',
+        stack(
+          div('', '<b>김하늘</b> · 1001'),
+          inp('계약 제목', '근로계약서'),
+          two(date('시작일', '2025. 03. 04.'), inp('종료일 (선택)', '연도. 월. 일.', 'hint')),
+          inp('등록 사유', '신규 입사', 'area'),
+        ),
+        footer('contracts', '저장', 'contracts'),
       )
     case 'attendance-request':
       return modal(

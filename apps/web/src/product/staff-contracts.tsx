@@ -4,6 +4,7 @@ import { Files as Copies, FileText, Plus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useWrite } from './business-common'
 import {
+  EditButton,
   Loading,
   read,
   stamp,
@@ -45,7 +46,14 @@ function Editor({
   first,
   close,
   saved,
-}: MemberProps & { previous?: Contract; first: boolean; close: () => void; saved: () => void }) {
+}: MemberProps & {
+  previous?: Contract
+  first: boolean
+  close: () => void
+  saved: (corrected: boolean) => void
+}) {
+  // Until its file arrives a version is corrected in place. After that a change makes a new version.
+  const correcting = previous?.status === 'pendingFile'
   const guard = useDiscardGuard()
   const action = useAction()
   const write = useWrite(client)
@@ -68,12 +76,13 @@ function Editor({
         try {
           await write<Contract>(
             previous
-              ? '/hr/contracts/' + previous.id + '/versions'
+              ? '/hr/contracts/' + previous.id + (correcting ? '' : '/versions')
               : '/hr/records/' + person.id + '/contracts',
             body,
             previous?.etag,
+            correcting ? 'PATCH' : 'POST',
           )
-          saved()
+          saved(correcting)
         } catch (e) {
           if (!fields.fromApi(e, contractCodes)) action.setError(problem(e))
         }
@@ -82,7 +91,7 @@ function Editor({
   return (
     <Modal
       open
-      title={previous ? '새 버전 등록' : '계약 등록'}
+      title={correcting ? '계약 수정' : previous ? '새 버전 등록' : '계약 등록'}
       onOpenChange={(v) => {
         if (!v && !action.busy) guard.request(close)
       }}
@@ -120,10 +129,16 @@ function Editor({
         </div>
         <Reason
           label="등록 사유"
+          value={correcting ? previous.reason : undefined}
           field={fields.field('reason', { limit: 1000 })}
           error={fields.message('reason')}
         />
-        <Submit label="등록" cancel={() => guard.request(close)} refresh={close} {...action} />
+        <Submit
+          label={correcting ? '저장' : '등록'}
+          cancel={() => guard.request(close)}
+          refresh={close}
+          {...action}
+        />
       </form>
     </Modal>
   )
@@ -238,7 +253,10 @@ export function Contracts(props: MemberProps) {
       ) : (
         data.map((row) => (
           <article key={row.versionId} className="staff-stack staff-contract">
-            <small>최신 등록본</small>
+            <div className="staff-row">
+              <small>최신 등록본</small>
+              {row.status === 'pendingFile' && <EditButton label="계약 수정" onClick={() => edit(row)} />}
+            </div>
             <VersionInfo row={row} session={session} actorName={actorName} />
             {row.status === 'pendingFile' && row.version > 1 && (
               <p className="staff-note">새 파일이 검사를 통과하면 계약 기간에 따라 적용돼요.</p>
@@ -290,9 +308,10 @@ export function Contracts(props: MemberProps) {
           previous={editor === 'new' ? undefined : editor}
           first={!data?.length}
           close={refresh}
-          saved={() => {
+          saved={(corrected) => {
             refresh()
-            notify('계약 정보를 등록했어요. 원본 파일을 첨부해 주세요.')
+            if (corrected) toast.success('계약 정보를 저장했어요.')
+            else notify('계약 정보를 등록했어요. 원본 파일을 첨부해 주세요.')
           }}
         />
       )}

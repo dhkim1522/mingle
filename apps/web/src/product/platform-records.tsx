@@ -175,6 +175,7 @@ const events: Record<string, string> = {
   listContractVersions: '계약 버전 조회',
   addContract: '계약 문서 등록',
   versionContract: '계약 새 버전 등록',
+  editContract: '계약 수정',
   clockIn: '출근 기록',
   clockOut: '퇴근 기록',
   requestCorrection: '근태 정정 요청',

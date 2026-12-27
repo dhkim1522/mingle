@@ -224,6 +224,8 @@ const pathways = {
   catalog: ['catalog-edit', 'catalog-members', 'ranks', 'rank-edit', 'types', 'type-edit'],
   theme: ['company-name', 'edit-theme', 'logo-change', 'logo-empty', 'logo-check', 'logo-work'],
   register: ['register-empty'],
+  'register-empty': ['ranks', 'hr-empty'],
+  contracts: ['contract-edit', 'hr'],
   'from-chat': ['from-chat-more', 'chat'],
   board: ['task', 'detail', 'calendar', 'empty-board'],
   approvals: ['approvals-picking', 'approvals-picked', 'compose', 'document', 'sent', 'delegation'],
