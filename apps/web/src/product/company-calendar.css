@@ -162,6 +162,10 @@
   input[type="checkbox"]:not(:checked, :indeterminate) {
   border-color: var(--error-line);
 }
+/* 하루 종일. 다른 칸처럼 왼쪽에서 시작한다 */
+.msw-schedule-editor .msw-fields > .mg-check {
+  justify-content: flex-start;
+}
 .msw-public-summary {
   background: var(--canvas);
   padding: var(--panel-pad);
