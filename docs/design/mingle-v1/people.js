@@ -159,11 +159,32 @@ function preferences(id) {
         ]),
         div(
           '',
-          shortcut('key-round', '비밀번호 변경', '모든 기기에서 다시 로그인해야 해요.', 'password') +
+          shortcut('mail', '복구 이메일', '', 'recovery-email', 'peach', tag('등록 필요', 'peach')) +
+            shortcut('key-round', '비밀번호 변경', '모든 기기에서 다시 로그인해야 해요.', 'password') +
             shortcut('monitor', '다른 기기 로그아웃', '', null, 'blue'),
         ),
       ),
       footer(back, '개인 설정', 'settings', '닫기'),
+    )
+  if (id === 'recovery-email')
+    return modal(
+      base,
+      'account',
+      '복구 이메일',
+      stack(inp('개인 이메일', 'haneul@example.com'), password()),
+      footer('account', '확인 메일 전송', 'recovery-code'),
+    )
+  if (id === 'recovery-code')
+    return modal(
+      base,
+      'account',
+      '복구 이메일',
+      stack(
+        note('haneul@example.com', 'lilac', 'mail'),
+        inp('메일로 받은 6자리 숫자', '482 913'),
+        between(small('9분 41초 남음'), btn('다시 전송', 'recovery-code', '', 'link')),
+      ),
+      footer('account', '등록', 'account'),
     )
   if (pass)
     return modal(
@@ -716,7 +737,6 @@ const passwordStyles = `<style>
 </style>`
 function passwordLink(id) {
   const info = note('garam@sand.mingle.test', 'lilac', 'user-round')
-  const masked = 'ga******@example.com'
   const user = 'garam@sand.mingle.test'
   const back = btn('로그인으로 돌아가기', 'login', 'arrow-left', 'link')
   function show(title, icon, content, foot = '', tone = 'lilac') {
@@ -742,10 +762,10 @@ function passwordLink(id) {
     )
   } else if (id === 'reset-sent' || id === 'resent' || id === 'ready') {
     return show(
-      id === 'resent' ? '재설정 링크를 다시 보냈어요' : '재설정 링크를 보냈어요',
+      '메일을 확인해 주세요',
       'mail-check',
       stack(
-        div('delivery', b(masked) + muted('메일을 열어 30분 안에 비밀번호를 재설정해 주세요.')),
+        muted('등록된 개인 이메일이 있으면 재설정 링크가 도착해요. 30분 안에 열어 주세요.'),
         id === 'ready'
           ? btn('다시 보내기', 'resent', 'refresh-cw')
           : btn(
@@ -910,7 +930,7 @@ function people(id) {
     '<style>.entrycard .between>.link{padding-inline:4px}.entrycard .stack>.between{flex-wrap:wrap}</style>'
   if (['landing', 'first-login', 'expired', 'no-access', 'loading'].includes(id)) return entry(id)
   if (id.startsWith('alerts-')) return notificationSettings(id)
-  if (['ops-settings', 'settings', 'settings-work', 'alerts', 'password', 'account'].includes(id))
+  if (['ops-settings', 'settings', 'settings-work', 'alerts', 'password', 'account', 'recovery-email', 'recovery-code'].includes(id))
     return preferences(id)
   if (approvalTabs.some(([k]) => k === id)) return approvals(id)
   if (id === 'approvals-picking') return approvals('approvals', 0)

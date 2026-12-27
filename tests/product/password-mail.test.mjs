@@ -13,7 +13,7 @@ process.env.MINGLE_WEB = Buffer.from(JSON.stringify({ signing: randomUUID() })).
 delete process.env.RESEND_API_KEY
 delete process.env.MINGLE_MAIL_FROM
 delete process.env.MINGLE_MAIL_TEST_TO
-const { deliverySettings, drainMail } = await import('../../apps/server/dist/password-mail.js')
+const { deliverySettings, drainMail, recoveryCode } = await import('../../apps/server/dist/password-mail.js')
 
 test('시범판은 발신 설정을 모두 갖춘 경우에만 메일을 예약한다', () => {
   const checkDelivery = () => deliverySettings('owner@example.com')
@@ -131,4 +131,56 @@ test('기본 발신 주소를 쓸 때 다른 구성원의 링크를 가입자에
     deliveries[0].html.includes('owner@sand.mingle.test') &&
       !deliveries[0].html.includes('other@sand.mingle.test'),
   )
+})
+
+test('확인 숫자는 새 주소로, 변경 통지는 이전 주소로 한 번씩 보낸다', async (t) => {
+  process.env.RESEND_API_KEY = randomUUID()
+  process.env.MINGLE_MAIL_FROM = 'Mingle <noreply@mail.example.com>'
+  delete process.env.MINGLE_MAIL_TEST_TO
+  const bodies = []
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    bodies.push({ ...JSON.parse(options.body), key: options.headers['Idempotency-Key'] })
+    return Response.json({ id: randomUUID() })
+  })
+  const mails = [
+    ['recoveryCode', 'new@example.com'],
+    ['recoveryChanged', 'old@example.com'],
+    ['passwordChanged', 'new@example.com'],
+  ].map(([kind, recipient]) => ({
+    id: randomUUID(),
+    account_id: 'member',
+    kind,
+    recipient,
+    email: 'member@sand.mingle.test',
+    display_name: '<b>가상</b>',
+  }))
+  const ready = [...mails]
+  const removed = []
+  await drainMail({
+    query: async (sql, params) => {
+      if (params) removed.push(params[0])
+      return { rows: !params && sql.includes('account_mails') ? ready.splice(0, 1) : [] }
+    },
+  })
+  assert.deepEqual(
+    removed,
+    mails.map((mail) => mail.id),
+  )
+  assert.deepEqual(
+    bodies.map((body) => body.key),
+    removed,
+  )
+  assert.deepEqual(
+    bodies.map((body) => body.to),
+    mails.map((mail) => [mail.recipient]),
+  )
+  const digits = recoveryCode(mails[0].id, 'member', 'new@example.com')
+  assert.match(digits, /^\d{6}$/)
+  assert.ok(bodies[0].html.includes('>' + digits + '<') && bodies[0].text.includes(digits))
+  assert.ok(!bodies[0].subject.includes(digits) && !bodies[0].text.includes('member@sand.mingle.test'))
+  for (const body of bodies.slice(1)) {
+    assert.ok(!body.html.includes('<b>가상') && body.text.includes('member@sand.mingle.test'))
+    assert.ok(!body.text.includes('@example.com') && body.text.includes('관리자에게 바로 알려 주세요.'))
+  }
+  assert.notEqual(digits, recoveryCode(mails[0].id, 'other', 'new@example.com'))
 })

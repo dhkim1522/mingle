@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
-import { loginPage } from './managed-login.mjs'
+import { fixture, loginPage } from './managed-login.mjs'
 import { delivery } from './password-links.mjs'
 
 export async function onboarding(browser, origin, keys) {
@@ -131,8 +131,18 @@ export async function onboarding(browser, origin, keys) {
     await expect(field(member, 'email')).toHaveAccessibleDescription('@sand.mingle.test')
     await field(member, 'email').fill(username)
     await button(member, '링크 보내기').click()
-    await expect(member.getByText('on******@example.com')).toBeVisible()
+    await expect(member.getByRole('heading', { name: '메일을 확인해 주세요' })).toBeVisible()
     await expect(member.getByRole('button', { name: /^다시 보내기/ })).toBeDisabled()
+    // The mail follows the reply, and the setup link before it was already spent.
+    await expect
+      .poll(() =>
+        fixture(
+          origin,
+          async (db) =>
+            (await db.query('SELECT link_nonce FROM accounts WHERE email=$1', [email])).rows[0].link_nonce,
+        ),
+      )
+      .toBeTruthy()
     const reset = await delivery(origin, email)
     // A desktop with no access to the requesting phone's storage or cookies
     // must be able to redeem the email. Only the email link crosses devices.

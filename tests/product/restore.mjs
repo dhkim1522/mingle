@@ -23,6 +23,8 @@ const transient = [
   'login_attempts',
   'realtime_events',
   'approval_recoveries',
+  'recovery_requests',
+  'account_mails',
 ]
 const digest = (data) => createHash('sha256').update(data).digest('hex')
 

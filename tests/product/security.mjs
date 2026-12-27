@@ -88,7 +88,11 @@ export async function securityTest(browser, origin, keys) {
   await client.post('/auth/sessions', { membershipId })
   await remoteEvent(origin, client, membershipId)
   const path = '/auth/security'
-  assert.deepEqual(await client.get(path), { email, otherSessions: 0 })
+  assert.deepEqual(await client.get(path), {
+    email,
+    otherSessions: 0,
+    recovery: { maskedEmail: 'my******@example.com' },
+  })
   await client.post(path, { action: 'password', password }, 422)
   await client.post(path, { action: 'password', password: 'wrong', newPassword: randomUUID() }, 401)
   assert.equal(

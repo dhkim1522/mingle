@@ -214,6 +214,11 @@ async function editMember(ctx: Access) {
       `UPDATE accounts a SET ${hasAddress ? 'personal_email=NULL,' : ''}password_hash='!departed',temporary_until=NULL,totp_secret=NULL,totp_last=NULL FROM members m WHERE m.tenant_id=$1 AND m.id=$2 AND a.id=m.account_id`,
       [org, id],
     )
+    for (const table of ['recovery_requests', 'account_mails'])
+      await db.query(
+        `DELETE FROM ${table} WHERE company_id=$1 AND account_id=(SELECT account_id FROM members WHERE tenant_id=$1 AND id=$2)`,
+        [org, id],
+      )
   }
   if (suspended) await revokeApprovals(ctx, id)
   else await validateMembership(ctx, id)

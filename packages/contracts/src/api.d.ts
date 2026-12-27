@@ -152,7 +152,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 등록된 개인 이메일로 재설정 링크 발송 */
+        /**
+         * 재설정 링크 요청 접수
+         * @description 계정이 있는지와 관계없이 같은 응답을 반환한다. 계정은 응답을 보낸 뒤에 찾고, 등록된 개인 이메일이 있을 때만 링크를 보낸다.
+         */
         post: operations["requestPasswordLink"];
         delete?: never;
         options?: never;
@@ -226,6 +229,46 @@ export interface paths {
         put?: never;
         /** 현재 비밀번호 확인 후 비밀번호 변경 또는 다른 기기에서 로그아웃 */
         post: operations["changeMemberSecurity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/recovery-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 복구 이메일 등록·정정용 확인 숫자 발송
+         * @description 현재 비밀번호를 확인하고 새 주소로 6자리 숫자를 보낸다. 숫자를 확인하기 전에는 기존 주소를 유지한다. 최고관리자는 403, 회사 도메인 주소는 COMPANY_EMAIL, 이미 등록한 주소는 SAME_EMAIL로 거절한다. 같은 주소는 60초 뒤에 다시 보낸다(LINK_WAIT). 15분에 6번을 넘으면 MAIL_LIMIT로 거절한다. 이메일 링크 기능을 끄면 404다.
+         */
+        post: operations["requestRecoveryEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/recovery-email/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 확인 숫자로 복구 이메일 변경
+         * @description 숫자를 요청한 세션에서만 쓸 수 있다. 10분이 지났거나 이미 쓴 숫자는 CODE_EXPIRED, 틀린 숫자는 INVALID_CODE, 한 메일에 5번을 넘기면 CODE_LIMIT로 거절한다. 성공하면 이전 주소로 변경을 알린다.
+         */
+        post: operations["confirmRecoveryEmail"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2644,8 +2687,22 @@ export interface components {
             /** Format: email */
             email: string;
         };
-        PasswordDelivery: {
-            maskedEmail: string;
+        PasswordLinkRequested: {
+            /** @description 링크를 받았다면 쓸 수 있는 시간(초). 계정과 관계없이 항상 같은 값이다. */
+            expiresIn: number;
+        };
+        RecoveryEmailInput: {
+            /** Format: email */
+            email: string;
+            /** Format: password */
+            password: string;
+        };
+        RecoveryEmailSent: {
+            /** @description 숫자를 쓸 수 있는 시간(초). */
+            expiresIn: number;
+        };
+        RecoveryEmailConfirm: {
+            code: string;
         };
         PasswordLinkToken: string;
         PasswordLinkCheck: {
@@ -2731,6 +2788,11 @@ export interface components {
             /** Format: email */
             email: string;
             otherSessions: number;
+            /** @description 복구 이메일을 등록할 수 있는 구성원에게만 반환한다. 이메일 링크 기능을 껐거나 최고관리자·플랫폼 운영자이면 없다. */
+            recovery?: {
+                /** @description 등록된 주소를 앞 두 글자까지만 보여 준다. 없으면 등록이 필요하다. */
+                maskedEmail?: string;
+            };
         };
         SecurityAction: {
             /** Format: password */
@@ -6815,19 +6877,18 @@ export interface operations {
             };
         };
         responses: {
-            /** @description 등록된 개인 이메일로 재설정 링크 발송 */
+            /** @description 요청 접수 */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PasswordDelivery"];
+                    "application/json": components["schemas"]["PasswordLinkRequested"];
                 };
             };
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
-            404: components["responses"]["Error404"];
             409: components["responses"]["Error409"];
             415: components["responses"]["Error415"];
             422: components["responses"]["Error422"];
@@ -7008,6 +7069,80 @@ export interface operations {
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];
             409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    requestRecoveryEmail: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecoveryEmailInput"];
+            };
+        };
+        responses: {
+            /** @description 확인 메일 발송 예약 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryEmailSent"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    confirmRecoveryEmail: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecoveryEmailConfirm"];
+            };
+        };
+        responses: {
+            /** @description 복구 이메일 변경 완료 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
             422: components["responses"]["Error422"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];

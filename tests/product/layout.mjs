@@ -2938,9 +2938,27 @@ async function review(owner, large) {
       await expect(dialog).toHaveCount(0)
       await width(1440)
       await click(/내 프로필/)
+      // This account is the top administrator, who has no recovery address. Show a member's window.
+      const recovery = origin + '/v1/auth/recovery-email'
+      const info = origin + '/v1/auth/security'
+      await page.route(info, async (route) => {
+        const response = await route.fetch()
+        await route.fulfill({ response, json: { ...(await response.json()), recovery: {} } })
+      })
+      await page.route(recovery, (route) => route.fulfill({ json: { expiresIn: 600 } }))
       await click('계정 보안', dialog)
       await expect(dialog.getByRole('heading', { name: '계정 보안' })).toBeVisible()
       await inspect('account')
+      await click(/^복구 이메일/, dialog)
+      await dialog.locator('[name=recoveryEmail]').fill('haneul@example.com')
+      await dialog.locator('[name=current]').fill('sample-password')
+      await inspect('recovery-email')
+      await click('확인 메일 전송', dialog)
+      await dialog.locator('[name=code]').fill('482913')
+      await inspect('recovery-code')
+      await click('취소', dialog)
+      await page.unroute(recovery)
+      await page.unroute(info)
       await click(/^비밀번호 변경/, dialog)
       await expect(dialog).toHaveAccessibleName('비밀번호 변경')
       await item('password', undefined, true)
@@ -3385,7 +3403,7 @@ async function review(owner, large) {
       await expect(loginId).toHaveAccessibleDescription('')
       await loginId.fill('yun')
       const delivery = origin + '/v1/auth/password-links/request'
-      await page.route(delivery, (route) => route.fulfill({ json: { maskedEmail: 'yu******@example.com' } }))
+      await page.route(delivery, (route) => route.fulfill({ json: { expiresIn: 1800 } }))
       const checkCard = async () => {
         for (const w of [1440, 390, 320]) {
           await width(w)
@@ -3395,7 +3413,7 @@ async function review(owner, large) {
       }
       await checkCard()
       await click('링크 보내기')
-      await expect(page.getByText('yu******@example.com')).toBeVisible()
+      await expect(page.getByRole('heading', { name: '메일을 확인해 주세요' })).toBeVisible()
       await expect(btn(/^다시 보내기/)).toBeDisabled()
       await checkCard()
       await page.unroute(delivery)

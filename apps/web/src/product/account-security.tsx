@@ -1,13 +1,14 @@
-import { useCallback, useState } from 'react'
+import { type ComponentProps, useCallback, useState } from 'react'
 import type { Schema } from '@mingle/contracts'
-import { Avatar, Button, IconTile, Input, Modal, Notice, toast } from '@mingle/ui'
-import { KeyRound, MonitorSmartphone } from 'lucide-react'
+import { Avatar, Badge, Button, IconTile, Input, Modal, Notice, toast } from '@mingle/ui'
+import { KeyRound, Mail, MonitorSmartphone } from 'lucide-react'
 import { usePhoto } from './photos'
 import { usePreferences } from './preferences'
 import type { Client } from './api'
 import { alertFor, Loading, submitted, useAction, useLoad } from './controls'
 import { useFieldErrors } from './field-errors'
 import { checkNewPassword, passwordCodes, passwordFieldRules } from './password-rules'
+import { RecoveryEmail } from './recovery-email'
 
 type Props = {
   client: Client
@@ -16,6 +17,15 @@ type Props = {
   company?: string
   onClose: () => void
   onChanged: () => void
+}
+
+type Row = {
+  label: string
+  note?: string
+  badge?: string
+  tile: Pick<ComponentProps<typeof IconTile>, 'icon' | 'tone'>
+  disabled?: boolean
+  onOpen: () => void
 }
 
 export function AccountSecurity({ client, company, name, photoId, onClose, onChanged }: Props) {
@@ -28,6 +38,8 @@ export function AccountSecurity({ client, company, name, photoId, onClose, onCha
   )
   const { data, error: loadError, reload } = useLoad(load)
   const [action, choose] = useState<Schema['SecurityAction']['action']>()
+  const [recovering, recover] = useState(false)
+  const [saving, setSaving] = useState(false)
   const { run, busy, error, setError } = useAction()
   const password = action === 'password'
   const fields = useFieldErrors<'current' | 'newPassword' | 'confirm'>('security')
@@ -65,16 +77,52 @@ export function AccountSecurity({ client, company, name, photoId, onClose, onCha
         reload()
       }),
   )
+  const rows: Row[] = [
+    {
+      label: '비밀번호 변경',
+      note: '모든 기기에서 다시 로그인해야 해요.',
+      tile: { icon: KeyRound },
+      onOpen: () => change('password'),
+    },
+    {
+      label: '다른 기기 로그아웃',
+      tile: { icon: MonitorSmartphone, tone: 'blue' },
+      disabled: !data?.otherSessions,
+      onOpen: () => change('signOutOthers'),
+    },
+  ]
+  if (data?.recovery)
+    rows.unshift({
+      label: '복구 이메일',
+      note: data.recovery.maskedEmail,
+      badge: data.recovery.maskedEmail ? undefined : '등록 필요',
+      tile: { icon: Mail, tone: 'peach' },
+      onOpen: () => recover(true),
+    })
   return (
     <Modal
       open
-      title={password ? '비밀번호 변경' : action ? '다른 기기 로그아웃' : '계정 보안'}
+      title={
+        recovering ? '복구 이메일' : password ? '비밀번호 변경' : action ? '다른 기기 로그아웃' : '계정 보안'
+      }
       onOpenChange={(open) => {
-        if (!open && !busy) onClose()
+        if (!open && !busy && !saving) onClose()
       }}
     >
       {!data ? (
         <Loading error={loadError} reload={reload} />
+      ) : recovering ? (
+        <RecoveryEmail
+          client={client}
+          account={data.email}
+          onBusy={setSaving}
+          onClose={() => recover(false)}
+          onSaved={() => {
+            recover(false)
+            toast.success('복구 이메일을 등록했어요.')
+            reload()
+          }}
+        />
       ) : action ? (
         <form className="mx-form" onSubmit={submit} noValidate>
           <input type="hidden" name="username" autoComplete="username" value={data.email} />
@@ -147,19 +195,16 @@ export function AccountSecurity({ client, company, name, photoId, onClose, onCha
             </div>
           </dl>
           <div className="mx-list">
-            <button type="button" onClick={() => change('password')}>
-              <IconTile icon={KeyRound} size="section" />
-              <span className="mx-grow">
-                <strong>비밀번호 변경</strong>
-                <small>모든 기기에서 다시 로그인해야 해요.</small>
-              </span>
-            </button>
-            <button type="button" disabled={!data.otherSessions} onClick={() => change('signOutOthers')}>
-              <IconTile icon={MonitorSmartphone} tone="blue" size="section" />
-              <span className="mx-grow">
-                <strong>다른 기기 로그아웃</strong>
-              </span>
-            </button>
+            {rows.map(({ label, note, badge, tile, disabled, onOpen }) => (
+              <button key={label} type="button" disabled={disabled} onClick={onOpen}>
+                <IconTile {...tile} size="section" />
+                <span className="mx-grow">
+                  <strong>{label}</strong>
+                  {note && <small>{note}</small>}
+                </span>
+                {badge && <Badge tone="warning">{badge}</Badge>}
+              </button>
+            ))}
           </div>
           <div className="mx-actions">
             <Button variant="secondary" onClick={onClose}>

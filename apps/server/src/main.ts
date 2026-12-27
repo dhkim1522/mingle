@@ -84,6 +84,37 @@ async function denied(ctx: Access) {
     await db.query('COMMIT')
   }
 }
+async function followUp(request: Access, job: NonNullable<Access['after']>) {
+  const db = await pool.connect().catch(() => undefined)
+  if (!db) return console.error('Follow-up unavailable', request.op)
+  try {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const ctx: Access = {
+        ...request,
+        db,
+        tenant: '',
+        member: '',
+        events: [],
+        mail: false,
+        after: undefined,
+      }
+      try {
+        await db.query('BEGIN')
+        await job(ctx)
+        await db.query('COMMIT')
+        if (ctx.mail) void drainMail(pool)
+        return
+      } catch (error) {
+        await db.query('ROLLBACK').catch(() => {})
+        const code = (error as { code?: string }).code
+        if (code === '40P01' && attempt < 2) continue
+        return console.error('Follow-up failed', request.op, code ?? 'UNAVAILABLE')
+      }
+    }
+  } finally {
+    db.release()
+  }
+}
 const downloads = new TransferBudget(60 * 1024 * 1024)
 @Controller('v1')
 class ApiController {
@@ -91,7 +122,7 @@ class ApiController {
   async handle(@Req() req: Request, @Res() res: Response) {
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        if (!passwordLinksEnabled && req.path.startsWith('/v1/auth/password-links/'))
+        if (!passwordLinksEnabled && /^\/v1\/auth\/(password-links\/|recovery-email)/.test(req.path))
           throw new ApiFailure(404, 'NOT_FOUND')
         const definition = route(req)
         const runRequest = () => this.execute(req, res, definition)
@@ -191,6 +222,7 @@ class ApiController {
       const etag = (response.body as { etag?: string } | undefined)?.etag
       if (etag) res.setHeader('ETag', etag)
       res.status(response.status).json(response.body)
+      if (ctx.after) void followUp(ctx, ctx.after)
     } catch (error) {
       await db.query('ROLLBACK')
       if (ctx.onRollback)
@@ -243,7 +275,8 @@ async function start() {
         SELECT updated_by,updated_version,updated_at FROM tasks LIMIT 0;
         SELECT updated_by,updated_version,updated_at FROM events LIMIT 0;
         SELECT updated_by,updated_version,updated_at FROM company_events LIMIT 0;
-        SELECT pending_codes FROM operator_otp LIMIT 0`)
+        SELECT pending_codes FROM operator_otp LIMIT 0;
+        SELECT mail_id FROM recovery_requests LIMIT 0; SELECT due FROM account_mails LIMIT 0`)
       res.json({ ready: true, release: revision })
     } catch {
       res.status(503).json({ ready: false })
@@ -359,6 +392,8 @@ async function start() {
         await orm.execute(
           sql`UPDATE accounts SET link_nonce=NULL,mail_due=NULL,link_expires=NULL WHERE link_expires<now()`,
         )
+      await orm.execute(sql`DELETE FROM recovery_requests WHERE expires_at<now()`)
+      await orm.execute(sql`DELETE FROM account_mails WHERE expires_at<now()`)
       await orm.execute(sql`DELETE FROM pilot_mail WHERE expires_at<now()`)
     } catch {
       console.error('Expiry cleanup unavailable')
