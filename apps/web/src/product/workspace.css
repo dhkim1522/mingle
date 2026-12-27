@@ -194,8 +194,7 @@
   gap: var(--form-gap);
   overflow-wrap: anywhere;
 }
-.msw-form > .mg-tabs,
-.msw-fields > .mg-check {
+.msw-form > .mg-tabs {
   align-self: flex-start;
 }
 .msw-fields {
