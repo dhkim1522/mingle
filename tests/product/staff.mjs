@@ -43,6 +43,124 @@ async function submitCorrection(user) {
   return { url, request, finished, decision: '/hr/shift-corrections/' + request.id + '/decisions' }
 }
 
+// While at work only the clock-in is asked for, and the clock-out recorded meanwhile is kept.
+async function startOnly(origin, keys, browser, employee, hr, names) {
+  const { work } = await employee.get('/me/policies')
+  const clock = { mode: 'fixed', location: 'office', workPolicyVersion: work.version }
+  const latest = async () => (await employee.get('/me/shifts/current')).latestCompleted
+  const until = async () => {
+    const last = await latest()
+    return last.effectiveEndedAt ?? last.endedAt
+  }
+  const decide = (id) => '/hr/shift-corrections/' + id + '/decisions'
+  const alerts = async (client, id) =>
+    (await client.get('/notifications')).items
+      .filter((item) => item.targetId === id)
+      .map(({ category, person, result }) => ({ category, person, result }))
+  const asked = { category: 'attendance', person: names.employee, result: undefined }
+
+  const closed = await latest()
+  const from = await until()
+  await delay(20)
+  const shift = await employee.post('/me/shifts', clock)
+  const ask = (id) => '/me/shifts/' + id + '/correction-requests'
+  // A recorded clock-out cannot be left out, and nobody starts in the future.
+  await employee.post(ask(closed.id), { requestedStart: from, reason: '퇴근 생략' }, 422, match(closed))
+  const ahead = new Date(Date.now() + 60_000).toISOString()
+  await employee.post(ask(shift.id), { requestedStart: ahead, reason: '앞선 시각' }, 422, match(shift))
+  assert.equal(
+    await employee.post(
+      ask(shift.id),
+      { requestedStart: shift.startedAt, reason: '그대로' },
+      422,
+      match(shift),
+    ),
+    'NO_CHANGES',
+  )
+  const first = await employee.post(
+    ask(shift.id),
+    { requestedStart: from, reason: '출근을 늦게 눌렀어요' },
+    201,
+    match(shift),
+  )
+  assert.equal(first.requestedEnd, null)
+  assert.deepEqual(await alerts(hr, first.id), [asked])
+  await employee.post('/me/shift-corrections/' + first.id + '/end', undefined, 409, match(first))
+  await hr.post(decide(first.id), { decision: 'approve' }, 200, match(first))
+  assert.deepEqual(await alerts(employee, first.id), [
+    { category: 'attendance', person: names.hr, result: 'approved' },
+  ])
+  // HR still reads its own notice as the request it was.
+  assert.deepEqual(await alerts(hr, first.id), [asked])
+  const { active } = await employee.get('/me/shifts/current')
+  assert.equal(active.id, shift.id)
+  assert.equal(active.effectiveStartedAt, from)
+  assert.equal(active.startedAt, shift.startedAt)
+  assert.equal(active.effectiveEndedAt ?? active.endedAt, null)
+  const ended = await employee.post('/me/shifts/' + shift.id + '/end', undefined, 200, match(active))
+  assert.equal(ended.effectiveStartedAt, from)
+  assert.equal(ended.effectiveEndedAt, ended.endedAt)
+
+  await delay(20)
+  const next = await employee.post('/me/shifts', clock)
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  let second
+  try {
+    page.setDefaultTimeout(8000)
+    await loginPage(page, origin, keys, 'yun')
+    const button = (name) => page.getByRole('button', { name, exact: true })
+    await button('더보기').click()
+    await button('근태').click()
+    await page
+      .locator('.staff-list')
+      .getByRole('button', { name: /근무 중/ })
+      .click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByLabel('출근 시각')).toBeVisible()
+    await expect(dialog.getByLabel('퇴근 시각')).toHaveCount(0)
+    await dialog.getByLabel('정정 사유').fill('출근만 정정')
+    // The screen edits minutes, so the exact time comes from the request it sends.
+    await page.route('**/correction-requests', (route) => {
+      const body = route.request().postDataJSON()
+      assert.ok(!('requestedEnd' in body))
+      return route.continue({ postData: { ...body, requestedStart: ended.endedAt } })
+    })
+    await dialog.getByRole('button', { name: '요청 완료' }).click()
+    await expect(dialog).toHaveCount(0)
+    const card = page.locator('.staff-request').filter({ hasText: '출근만 정정' })
+    await expect(card.locator('.staff-summary').first()).toContainText(/\d\d:\d\d 출근$/)
+    await expect(card.locator('.staff-proposed')).toContainText(/\d\d:\d\d 출근$/)
+    second = (await employee.get('/me/shift-corrections')).items.find((item) => item.reason === '출근만 정정')
+    const left = await employee.post('/me/shifts/' + next.id + '/end', undefined, 200, match(next))
+    await delay(20)
+    // The waiting request stands for a finished shift, so it does not hold back the next clock-in.
+    const third = await employee.post('/me/shifts', clock)
+    await hr.post(decide(second.id), { decision: 'approve' }, 200, match(second))
+    const kept = await employee.get('/me/shifts/' + next.id)
+    assert.equal(kept.effectiveStartedAt, ended.endedAt)
+    assert.equal(kept.effectiveEndedAt, left.endedAt)
+    const refused = await employee.post(
+      ask(third.id),
+      { requestedStart: left.endedAt, reason: '반려할 정정' },
+      201,
+      match(third),
+    )
+    await hr.post(decide(refused.id), { decision: 'reject', reason: '기록 확인' }, 200, match(refused))
+    assert.deepEqual(await alerts(employee, refused.id), [
+      { category: 'attendance', person: names.hr, result: 'rejected' },
+    ])
+    await employee.post('/me/shifts/' + third.id + '/end', undefined, 200, match(third))
+    await button('홈').click()
+    await page.getByRole('button', { name: /^알림/ }).first().click()
+    const panel = page.getByRole('region', { name: '알림 목록' })
+    const row = (title) => panel.locator('.msw-notification').filter({ hasText: title }).first()
+    await expect(row('근태 정정 반려')).toContainText(new RegExp(names.hr + ' · \\d\\d:\\d\\d'))
+    await expect(row('근태 정정 승인')).toContainText(names.hr)
+  } finally {
+    await page.close()
+  }
+}
+
 async function upload(hr, version) {
   const form = new FormData()
   form.set('parentType', 'contractVersion')
@@ -309,6 +427,10 @@ export async function staffTest(origin, keys, browser) {
     )
     assert.equal(rejected.status, 'rejected')
     assert.equal((await hr.get(my.url)).version, my.finished.version)
+    await startOnly(origin, keys, browser, employee, hr, {
+      employee: yun.displayName,
+      hr: people.find((m) => m.email === 'min@sand.mingle.test').displayName,
+    })
 
     const records = '/hr/records'
     const suffix = randomUUID().slice(0, 8)

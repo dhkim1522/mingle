@@ -53,6 +53,7 @@ const descriptions: Record<Schema['NotificationCategory'], string> = {
   policy: '회사 정책 변경',
 }
 const results = { approved: '결재 승인', rejected: '결재 반려' }
+const corrections = { requested: '근태 정정 요청', approved: '근태 정정 승인', rejected: '근태 정정 반려' }
 const tones = {
   message: 'lilac',
   approval: 'mint',
@@ -473,16 +474,20 @@ export function Inbox({
               </div>
               {items.map((item) => {
                 const { icon: Icon, label } = kinds[item.kind]
-                const title = item.subject || label
-                const subtitle = item.project
-                  ? '프로젝트 변경'
-                  : item.mention
-                    ? '회원님을 멘션했어요'
-                    : item.result
-                      ? results[item.result]
-                      : item.category
-                        ? descriptions[item.category]
-                        : label
+                const correction =
+                  item.kind === 'correction' && item.person && corrections[item.result ?? 'requested']
+                const title = item.subject || correction || label
+                const subtitle = correction
+                  ? title
+                  : item.project
+                    ? '프로젝트 변경'
+                    : item.mention
+                      ? '회원님을 멘션했어요'
+                      : item.result
+                        ? results[item.result]
+                        : item.category
+                          ? descriptions[item.category]
+                          : label
                 return (
                   <div className="msw-notice-row" key={item.id} data-read={item.read}>
                     <button

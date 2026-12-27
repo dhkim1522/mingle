@@ -662,6 +662,31 @@ export async function migrateLegacy(origin) {
             await db.query('ROLLBACK TO SAVEPOINT refused')
           }
         }
+        if (version === '043') {
+          // Only a request for a shift in progress may leave the clock-out open, and the other rules stay.
+          const start = (
+            original,
+            target = "'open'",
+          ) => `INSERT INTO staff_requests(tenant_id,member_id,shift_id,
+              shift_version,original_start,original_end,requested_start,reason)
+            VALUES ('sand','staff1',${target},1,'2026-12-15T00:00Z',${original},'2026-12-14T23:50Z','출근 시각')`
+          const checks = await db.query(
+            "SELECT 1 FROM pg_constraint WHERE conrelid='staff_requests'::regclass AND contype='c'",
+          )
+          assert.equal(checks.rowCount, 12)
+          await db.query('SAVEPOINT start_only')
+          await db.query(start('NULL'))
+          for (const text of [
+            start("'2026-12-15T09:00Z'"),
+            start('NULL', 'NULL'),
+            "UPDATE staff_requests SET requested_end=NULL WHERE tenant_id='sand' AND id='before'",
+          ]) {
+            await db.query('SAVEPOINT refused')
+            await assert.rejects(db.query(text), { code: '23514' }, text)
+            await db.query('ROLLBACK TO SAVEPOINT refused')
+          }
+          await db.query('ROLLBACK TO SAVEPOINT start_only')
+        }
         const counts = await db.query(
           'SELECT (SELECT count(*)::int FROM tenants) companies, (SELECT count(*)::int FROM tasks) tasks',
         )
