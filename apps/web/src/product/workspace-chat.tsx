@@ -1108,6 +1108,7 @@ function Conversation({
   const reading = useRef<{ node: HTMLElement; offset: number }>(undefined)
   const viewport = useRef({ width: 0, height: 0 })
   const restored = useRef<number>(undefined)
+  const lastTop = useRef(0)
   const [below, setBelow] = useState(false)
   const newer = useRef(false)
   useLayoutEffect(() => {
@@ -1133,6 +1134,16 @@ function Conversation({
   function settle(resized = false) {
     const box = scroll.current
     if (!box) return
+    // The scroll event comes a frame late. A reader who has just moved up must not be pulled back down.
+    if (
+      pinned.current &&
+      box.clientHeight === viewport.current.height &&
+      box.scrollTop < lastTop.current &&
+      toBottom(box) > 24
+    ) {
+      pinned.current = false
+      remember(box)
+    }
     viewport.current = { width: box.clientWidth, height: box.clientHeight }
     const prior = reading.current
     if (pinned.current) box.scrollTop = box.scrollHeight
@@ -1146,6 +1157,7 @@ function Conversation({
     // An image arriving must not do this: the reader may have scrolled up to look at something.
     if (resized)
       box.querySelector('[data-editing="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    lastTop.current = box.scrollTop
     // position() skips the scroll a resize causes, so recheck 최신 메시지 against the
     // restored position. Reading stays where it was; only the button follows the 24px rule.
     if (!pinned.current) setBelow(newer.current || toBottom(box) > 24)
@@ -1442,6 +1454,7 @@ function Conversation({
   function position(explicit = false) {
     const box = scroll.current
     if (!box) return
+    lastTop.current = box.scrollTop
     const { width, height } = viewport.current
     if (
       !explicit &&
@@ -1490,6 +1503,7 @@ function Conversation({
       box.scrollTop = box.scrollHeight
       setBelow(false)
     } else setBelow(true)
+    lastTop.current = box.scrollTop
     if (pinned.current || prior || !reading.current?.node.isConnected) remember(box)
     mark()
   }, [messages.rows, target, firstUnread, !!messages.newer, mark, outgoing, !!pending[0]?.error])
