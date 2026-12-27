@@ -191,6 +191,50 @@ export async function approveTogether(browser, origin, keys) {
     await page.unroute('**/decisions')
     assert.deepEqual([await state(author, paper), await state(author, ink)], ['approved', 'approved'])
 
+    // The same loss, but the reason is changed before trying again. The first answer stands.
+    const mug = await submit(author, '머그컵 구매')
+    const pen = await submit(author, '볼펜 구매')
+    await expect(rows).toHaveCount(2)
+    lost = 0
+    await page.route('**/decisions', async (route) => {
+      if (lost++) return route.continue()
+      await route.fetch()
+      await route.abort()
+    })
+    await start()
+    await all().check()
+    await button('반려', head).click()
+    await dialog.getByLabel('반려 사유').fill('예산을 다시 확인해 주세요.')
+    await button('반려', dialog).click()
+    await expect(dialog.getByRole('alert')).toBeVisible()
+    await dialog.getByLabel('반려 사유').fill('예산과 수량을 다시 확인해 주세요.')
+    await button('반려', dialog).click()
+    await expect(dialog).toHaveCount(0)
+    await page.unroute('**/decisions')
+    assert.deepEqual([await state(author, mug), await state(author, pen)], ['rejected', 'rejected'])
+
+    // Answering one by one until none is left also ends picking.
+    const cup = await submit(author, '컵 구매')
+    const plate = await submit(author, '접시 구매')
+    await expect(rows).toHaveCount(2)
+    await start()
+    await expect(page.locator('.biz-tick')).toHaveCount(2)
+    for (const id of [cup, plate]) {
+      const doc = await author.get('/approvals/' + id)
+      await author.post(`/approvals/${id}/withdraw`, undefined, 200, match(doc))
+    }
+    await expect(rows).toHaveCount(0)
+    const spoon = await submit(author, '숟가락 구매')
+    await expect(rows).toHaveCount(1)
+    await expect(page.getByRole('checkbox')).toHaveCount(0)
+    await author.post(
+      `/approvals/${spoon}/withdraw`,
+      undefined,
+      200,
+      match(await author.get('/approvals/' + spoon)),
+    )
+    await expect(rows).toHaveCount(0)
+
     // Documents answered for someone away say so and carry the grant.
     await away.post('/me/delegations', {
       delegateId: boss.id,

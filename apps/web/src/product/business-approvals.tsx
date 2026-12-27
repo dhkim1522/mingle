@@ -21,7 +21,7 @@ import {
   UserRoundCheck,
   UserRoundPlus,
 } from 'lucide-react'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
   type Approval,
   type BusinessProps,
@@ -135,6 +135,13 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
   const ready = waiting.filter(({ item }) => list?.includes(item))
   const chosen = ready.filter(({ item }) => picked.includes(item.id))
   const choosing = picking && !!waiting.length
+  // Once nothing is waiting, the next document must not arrive with checkboxes nobody asked for.
+  const cleared = picking && !!documents.data && !!readers.data && !waiting.length
+  useEffect(() => {
+    if (!cleared) return
+    showPicks(false)
+    pick([])
+  }, [cleared])
   return (
     <section className="msw-page biz-body biz-approvals">
       <header className="msw-top">
@@ -195,7 +202,7 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
               <h2 className="biz-heading" aria-live="polite">
                 <Checkbox
                   label={chosen.length ? `${chosen.length}건 선택` : '전체 선택'}
-                  aria-label="전체 선택"
+                  aria-label={chosen.length ? `${chosen.length}건 선택, 전체 선택` : '전체 선택'}
                   checked={!!ready.length && chosen.length === ready.length}
                   disabled={!ready.length}
                   ref={(node) => {

@@ -53,6 +53,7 @@ export function AnswerTogether({
 }) {
   const [left, setLeft] = useState(documents)
   const [refused, setRefused] = useState<Refused[]>([])
+  const [lost, setLost] = useState<string>()
   const action = useAction()
   const guard = useDiscardGuard()
   const send = useWrite(client)
@@ -60,14 +61,16 @@ export function AnswerTogether({
   const word = verdict === 'approve' ? '승인' : '반려'
   const finished = !left.length
 
-  async function explain({ item }: Answerable, error: ApiError) {
+  /** Why a document was refused, or nothing when the answer lost with the connection had been saved. */
+  async function explain({ item, stepId }: Answerable, error: ApiError) {
     if (error.status === 412) {
-      const state = await client
-        .request<Approval>(`/approvals/${item.id}`)
-        .then((latest) => latest.state)
-        .catch(() => undefined)
-      if (state === 'withdrawn') return '기안자가 문서를 회수했어요.'
-      if (state && state !== 'pending') return '이미 처리된 결재예요.'
+      const latest = await client.request<Approval>(`/approvals/${item.id}`).catch(() => undefined)
+      const step = latest?.steps.find(({ id }) => id === stepId)
+      const mine = (step?.actualActorId ?? step?.approverId) === session.membership.membershipId
+      if (lost === item.id && mine && step?.state === (verdict === 'approve' ? 'approved' : 'rejected'))
+        return
+      if (latest?.state === 'withdrawn') return '기안자가 문서를 회수했어요.'
+      if (latest && latest.state !== 'pending') return '이미 처리된 결재예요.'
     }
     return decisionProblem(error)
   }
@@ -86,12 +89,15 @@ export function AnswerTogether({
           done++
         } catch (e) {
           if (e instanceof ApiError && [403, 404, 409, 412, 422].includes(e.status)) {
-            kept.push({ ...entry, why: await explain(entry, e) })
+            const why = await explain(entry, e)
+            if (why) kept.push({ ...entry, why })
+            else done++
             continue
           }
           // The connection failed, not this document. It goes first next time, with the same key, so
           // an answer that did arrive is not refused as a second one.
           rest = left.slice(index)
+          setLost(entry.item.id)
           action.setError(decisionProblem(e))
           break
         }
