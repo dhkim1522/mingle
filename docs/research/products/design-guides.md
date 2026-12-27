@@ -106,6 +106,18 @@
 - **IBM Carbon** 검색 위치는 찾는 범위에 따라 정한다. 전체 검색은 공통 헤더, 표 검색은 표 제목 아래에 둔다. — [Search](https://carbondesignsystem.com/patterns/search-pattern), [Data table](https://carbondesignsystem.com/components/data-table/usage/)
 - **SAP Fiori** 표 도구 모음의 왼쪽에 제목, 오른쪽에 검색을 둔다(검색 요약만 확인). — [Table toolbar](https://www.sap.com/design-system/fiori-design-web/v1-145/ui-elements/table-bar/usage)
 
+## 버튼 위계와 여러 항목 처리
+
+2026-12-27 확인.
+
+- **IBM Carbon** 주 버튼은 화면에 하나만 둔다. 공통 헤더, 창, 옆 패널은 따로 센다. — [Button](https://carbondesignsystem.com/components/button/usage/)
+- **IBM Carbon** 표에서 하나라도 고르면 표 위에 일괄 동작 줄이 나타나고, 취소하거나 선택을 모두 풀면 사라진다. — [Data table](https://carbondesignsystem.com/components/data-table/usage/)
+- **Atlassian** 주 버튼은 화면이나 영역에 하나만 둔다. 여러 개면 서로 눈길을 다툰다. — [Button](https://atlassian.design/components/button/usage)
+- **PatternFly** 전체 선택은 도구 모음의 맨 앞에 두고 필터와 전체 동작은 그 오른쪽에 둔다. — [Toolbar](https://www.patternfly.org/components/toolbar/design-guidelines)
+- **eBay** 하나 이상 고르면 목록 위에 일괄 처리 줄이 나타나고 고른 개수를 숫자로 보여 준다. — [Bulk edit](https://playbook.ebay.com/design-system/patterns/bulk-editing)
+- **SAP Fiori** 화면 전체 동작은 화면 머리나 바닥에, 표의 동작은 표 도구 모음이나 줄에 둔다(검색 요약만 확인). — [Action placement](https://www.sap.com/design-system/fiori-design-web/v1-142/foundations/best-practices/global-patterns/action-placement)
+- 확인하지 못함: KRDS 버튼 문서, Material 3 버튼 개수 규칙.
+
 ## 아바타의 상태 배지
 
 - **Fluent 2** 아바타에 상태 배지를 붙일 수 있다. 32px 이하에서는 아이콘을 알아보기 어려우므로 툴팁처럼 상태를 글자로도 알려 준다. — [Avatar](https://fluent2.microsoft.design/components/web/react/core/avatar/usage)

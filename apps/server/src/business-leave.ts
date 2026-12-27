@@ -1,6 +1,15 @@
 import { isDeepStrictEqual } from 'node:util'
 import type { Schema } from '@mingle/contracts'
-import { addDays, debit, debitCalculation, ledger, type Portion, periodFor } from './business-ledger'
+import {
+  addDays,
+  debit,
+  debitCalculation,
+  type Ledger,
+  ledger,
+  type Portion,
+  periodFor,
+  reserve,
+} from './business-ledger'
 import { scheduleMinutes, workRules } from './business-policy'
 import { type Access, audit, emit, fail, ok, one, tag } from './core'
 import { presenceChanged } from './presence'
@@ -128,6 +137,17 @@ async function scheduledDays(ctx: Access, period: Period, rules: Schema['WorkRul
   return days
 }
 
+// Requests are checked against what is left once every request already submitted is approved.
+async function reservePending(ctx: Access, state: Ledger) {
+  const { rows } = await ctx.db.query<{ portions: Portion[] }>(
+    `SELECT l.portions FROM leave_requests l JOIN approvals a ON a.tenant_id=l.tenant_id AND a.id=l.approval_id
+      WHERE l.tenant_id=$1 AND l.member_id=$2 AND l.cancelled_at IS NULL AND a.state='pending' AND l.minutes>0
+      ORDER BY a.submitted_at,l.id`,
+    [ctx.tenant, state.member],
+  )
+  for (const { portions } of rows) for (const portion of portions) reserve(state, portion)
+}
+
 async function calculate(
   ctx: Access,
   period: Period,
@@ -148,6 +168,7 @@ async function calculate(
   if (!leave.rules.allowOverlap) await noOverlap(ctx, ctx.member, period)
   const grouped = new Map<string, Portion>()
   if (type.usesBalance) {
+    await reservePending(ctx, state)
     for (const day of days) {
       if (type.periodBasis === 'hireDate' && state.joined && day.date < state.joined)
         fail(422, 'INVALID_LEAVE_PERIOD')

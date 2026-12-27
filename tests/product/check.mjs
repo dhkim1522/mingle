@@ -10,6 +10,7 @@ import { account } from './account.mjs'
 import { addressBook } from './address-book.mjs'
 import { approvalFormsTest } from './approval-forms.mjs'
 import { approvalNotices } from './approval-notices.mjs'
+import { approveTogether } from './approve-together.mjs'
 import { attendanceNetworkTest } from './attendance-network.mjs'
 import { board } from './board.mjs'
 import { boundaries } from './boundaries.mjs'
@@ -246,6 +247,8 @@ async function product() {
   )
   await approvalNotices(browser, origin, keys)
   console.log('PASS · approval alerts name the outcome and the person')
+  await approveTogether(browser, origin, keys)
+  console.log('PASS · answering several documents together, refused and lost answers, delegated documents')
   await formerNames(browser, origin, keys)
   console.log('PASS · real names of departed and suspended members on what they left, company isolation')
   await editConflicts(browser, origin, keys)

@@ -158,7 +158,7 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
             ) : (
               <p>이 기간에 부여된 휴가가 없어요.</p>
             )}
-            {!!noDeduction?.length && <small>잔액 차감 없음 · {noDeduction.join(', ')}</small>}
+            {!!noDeduction?.length && <small>차감 없음 · {noDeduction.join(', ')}</small>}
           </section>
           <section className="biz-card">
             <div className="biz-history-filter">
@@ -224,7 +224,7 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
                           {period(item.period.startsAt, item.period.endsAt, session.timeZone)} ·{' '}
                           {item.minutesToDebit
                             ? (item.cancelledAt ? '복원 ' : '차감 기준 ') + minutes(item.minutesToDebit)
-                            : '잔액 차감 없음'}
+                            : '차감 없음'}
                         </small>
                         {item.cancelledAt && (
                           <small>

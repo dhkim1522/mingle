@@ -268,7 +268,33 @@ async function leaveApproval(admin, employee, peer, adminId, employeeId, peerId,
     leavePolicyVersion: estimate.leavePolicyVersion,
   })
   const draft = await employee.get(`/approvals/${leave.approvalId}`)
+  // Two days fit only if the first one is not counted: 720 minutes are left and each day takes 480.
+  assert.equal(before.remainingMinutes, 720)
+  const nextPeriod = {
+    ...period,
+    startsAt: `${end}T00:00:00+09:00`,
+    endsAt: `${date(new Date(+day + 2 * 86400000))}T00:00:00+09:00`,
+  }
+  const nextLeave = await employee.post('/me/leaves', {
+    period: nextPeriod,
+    workPolicyVersion: estimate.workPolicyVersion,
+    leavePolicyVersion: estimate.leavePolicyVersion,
+  })
+  const nextDraft = await employee.get(`/approvals/${nextLeave.approvalId}`)
   const doc = await submit(employee, draft, version, [{ mode: 'parallel', approverIds: [adminId, peerId] }])
+  assert.equal(await employee.post('/me/leave-preview', nextPeriod, 409), 'INSUFFICIENT_BALANCE')
+  const over = await act(
+    employee,
+    nextDraft,
+    'submit',
+    { policyVersion: version, stages: [seq(adminId)], referenceIds: [] },
+    409,
+  )
+  assert.equal(over, 'INSUFFICIENT_BALANCE')
+  assert.equal((await employee.get(path(nextDraft))).state, 'draft')
+  const fits = { ...nextPeriod, unit: 'halfDay', workMode: 'fixed', startsAt: `${end}T14:00:00+09:00` }
+  const rest = await employee.post('/me/leave-preview', { ...fits, endsAt: `${end}T18:00:00+09:00` }, 200)
+  assert.deepEqual([rest.minutesToDebit, rest.remainingAfter], [240, 0])
   const first = await act(admin, doc, 'decisions', {
     stepId: doc.steps.find((s) => s.approverId === adminId).id,
     decision: 'approve',

@@ -2,6 +2,7 @@ import type { Schema } from '@mingle/contracts'
 import {
   Badge,
   Button,
+  Checkbox,
   EmptyState,
   IconTile,
   Input,
@@ -32,12 +33,14 @@ import {
   type Readers,
   RefreshNotice,
   State,
+  toggle,
   useBusinessData,
   useReaders,
   useWrite,
 } from './business-common'
 import { DocumentDialog, grantState, useGrantClock } from './business-document'
 import { useRecovery } from './business-recovery'
+import { type Answerable, AnswerTogether, answerables, type Verdict } from './business-together'
 import { alertFor, Loading, read, submitted, useAction, useDiscardGuard } from './controls'
 import { useFieldErrors } from './field-errors'
 import { endAfter, type FieldRule } from './field-rules'
@@ -87,6 +90,10 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
   const [id, open] = useState(props.initialApprovalId ?? '')
   const newCopy = useRecovery(client, !id ? 'new' : undefined)
   const [delegating, showDelegations] = useState(false)
+  // Checkboxes appear only while several documents are being answered together.
+  const [picking, showPicks] = useState(false)
+  const [picked, pick] = useState<string[]>([])
+  const [asked, ask] = useState<{ verdict: Verdict; documents: Answerable[] }>()
   const documents = useBusinessData(
     useCallback(
       async (signal: AbortSignal) => {
@@ -102,10 +109,15 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
     documents.reload()
     readers.reload()
   }, [documents.reload, readers.reload])
-  useGrantClock(readers.data?.delegations ?? [], update)
+  const now = useGrantClock(readers.data?.delegations ?? [], update)
+  const endPicking = () => {
+    showPicks(false)
+    pick([])
+  }
   const select = (next: Box) => {
     switchBox(next)
     search('')
+    endPicking()
   }
   const list = readers.data
     ? documents.data?.filter((row) =>
@@ -115,6 +127,14 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
           .includes(query.trim().toLowerCase()),
       )
     : undefined
+  const waiting =
+    box === 'inbox' && documents.data && readers.data
+      ? answerables(documents.data, session.membership.membershipId, readers.data.delegations, now)
+      : []
+  // Only what the list shows can be answered together, so a search or a refresh narrows it too.
+  const ready = waiting.filter(({ item }) => list?.includes(item))
+  const chosen = ready.filter(({ item }) => picked.includes(item.id))
+  const choosing = picking && !!waiting.length
   return (
     <section className="msw-page biz-body biz-approvals">
       <header className="msw-top">
@@ -170,17 +190,51 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
         <Loading {...readers} />
       ) : (
         <section className="biz-card">
-          <div className="biz-between biz-search">
-            <h2 className="biz-heading">
-              {boxes[box]}
-              {!!list?.length && <Badge>{list.length}건</Badge>}
-            </h2>
+          <div className="biz-between biz-search" data-picking={choosing || undefined}>
+            {choosing ? (
+              <h2 className="biz-heading" aria-live="polite">
+                <Checkbox
+                  label={chosen.length ? `${chosen.length}건 선택` : '전체 선택'}
+                  aria-label="전체 선택"
+                  checked={!!ready.length && chosen.length === ready.length}
+                  disabled={!ready.length}
+                  ref={(node) => {
+                    if (node) node.indeterminate = !!chosen.length && chosen.length < ready.length
+                  }}
+                  onChange={() =>
+                    pick(chosen.length === ready.length ? [] : ready.map(({ item }) => item.id))
+                  }
+                />
+              </h2>
+            ) : (
+              <h2 className="biz-heading">
+                {boxes[box]}
+                {!!list?.length && <Badge>{list.length}건</Badge>}
+              </h2>
+            )}
+            {choosing && !!chosen.length && (
+              <div className="biz-verdicts">
+                <Button variant="secondary" onClick={() => ask({ verdict: 'reject', documents: chosen })}>
+                  반려
+                </Button>
+                <Button onClick={() => ask({ verdict: 'approve', documents: chosen })}>승인</Button>
+              </div>
+            )}
             <SearchField
               label="제목 또는 기안자 검색"
               placeholder="제목 또는 기안자 검색"
               value={query}
               onChange={(e) => search(e.target.value)}
             />
+            {(choosing || waiting.length > 1) && (
+              <Button
+                variant="secondary"
+                className="biz-together-switch"
+                onClick={() => (choosing ? endPicking() : showPicks(true))}
+              >
+                {choosing ? '취소' : '일괄 처리'}
+              </Button>
+            )}
           </div>
           {!list ? (
             <Loading {...documents} />
@@ -197,31 +251,58 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
             </EmptyState>
           ) : (
             <div className="biz-list">
-              {list.map((item) => (
-                <button
-                  type="button"
-                  key={item.id}
-                  onClick={() => {
-                    open(item.id)
-                  }}
-                >
-                  <IconTile icon={FileText} tone={documentTone(box, item)} />
-                  <span className="biz-grow">
-                    <strong className="biz-list-title">{item.title}</strong>
-                    <small>
-                      {nameOf(readers.data?.names ?? [], item.authorId)} · {documentDescription(box, item)}
-                      {item.amountKrw !== undefined && ` · ${item.amountKrw.toLocaleString('ko-KR')}원`}
-                      {item.leave &&
-                        ` · ${period(item.leave.period.startsAt, item.leave.period.endsAt, session.timeZone)}`}
-                    </small>
-                  </span>
-                  <DocumentStatus item={item} box={box} />
-                  <ChevronRight size={16} />
-                </button>
-              ))}
+              {list.map((item) => {
+                const row = (
+                  <button
+                    type="button"
+                    key={item.id}
+                    onClick={() => {
+                      open(item.id)
+                    }}
+                  >
+                    <IconTile icon={FileText} tone={documentTone(box, item)} />
+                    <span className="biz-grow">
+                      <strong className="biz-list-title">{item.title}</strong>
+                      <small>
+                        {nameOf(readers.data?.names ?? [], item.authorId)} · {documentDescription(box, item)}
+                        {item.amountKrw !== undefined && ` · ${item.amountKrw.toLocaleString('ko-KR')}원`}
+                        {item.leave &&
+                          ` · ${period(item.leave.period.startsAt, item.leave.period.endsAt, session.timeZone)}`}
+                      </small>
+                    </span>
+                    <DocumentStatus item={item} box={box} />
+                    <ChevronRight size={16} />
+                  </button>
+                )
+                if (!choosing) return row
+                return (
+                  <div key={item.id} className="biz-tick">
+                    <Checkbox
+                      label=""
+                      aria-label={`${item.title} 선택`}
+                      checked={chosen.some((entry) => entry.item.id === item.id)}
+                      disabled={!ready.some((entry) => entry.item.id === item.id)}
+                      onChange={() => pick(toggle(picked, item.id))}
+                    />
+                    {row}
+                  </div>
+                )
+              })}
             </div>
           )}
         </section>
+      )}
+      {asked && readers.data && (
+        <AnswerTogether
+          {...props}
+          {...asked}
+          names={readers.data.names}
+          close={() => ask(undefined)}
+          settled={() => {
+            endPicking()
+            update()
+          }}
+        />
       )}
       {delegating && readers.data && (
         <Delegations {...props} readers={readers.data} reload={update} close={() => showDelegations(false)} />
