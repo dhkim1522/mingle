@@ -414,6 +414,26 @@ async function screens(browser, origin, keys) {
     await reads('changed@example.com')
     await button('취소').click()
     await expect(row).toHaveText('복구 이메일sc******@example.com')
+
+    // An administrator's window opened before the member registered an address still says what was issued.
+    const late = await issue(origin, manager, 'late')
+    const admin = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+    try {
+      await loginPage(admin, origin, keys, 'min', '/admin')
+      await admin.getByRole('button', { name: '조직 관리', exact: true }).click()
+      await admin.locator('.ma-members').getByRole('button').filter({ hasText: late.email }).click()
+      const manage = admin.getByRole('dialog')
+      await manage.getByRole('button', { name: /^비밀번호 설정 링크 재발송/ }).click()
+      await fixture(origin, (db) =>
+        db.query('UPDATE accounts SET personal_email_self=true WHERE id=$1', [late.account]),
+      )
+      await manage.locator('input[name=password]').fill(keys.min)
+      await manage.getByRole('button', { name: '비밀번호 설정 링크 재발송', exact: true }).click()
+      await expect(admin.locator('.mg-toast')).toContainText('임시 비밀번호를 재발급했어요.')
+      await expect(manage.locator('[name=temporaryPassword]')).toBeVisible()
+    } finally {
+      await admin.close()
+    }
   } finally {
     await context.close()
   }
