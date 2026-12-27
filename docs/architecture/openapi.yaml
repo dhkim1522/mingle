@@ -13268,6 +13268,7 @@ components:
           - otherSessionsEnded
           - otpRegistered
           - recoveryCodeUsed
+          - otpReset
           - tenantCreated
           - tenantEdited
           - tenantSuspended

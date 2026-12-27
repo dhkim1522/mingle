@@ -16,6 +16,7 @@ const activityLabels = {
   otherSessionsEnded: '다른 기기 로그아웃',
   otpRegistered: '인증 앱 등록',
   recoveryCodeUsed: '복구 코드 사용',
+  otpReset: '인증 앱 초기화',
   tenantCreated: '고객사 등록',
   tenantEdited: '고객사 수정',
   tenantSuspended: '운영 정지',

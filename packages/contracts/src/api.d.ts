@@ -4965,7 +4965,7 @@ export interface components {
             /** Format: date-time */
             at: string;
             /** @enum {string} */
-            action: "login" | "logout" | "passwordChanged" | "otherSessionsEnded" | "otpRegistered" | "recoveryCodeUsed" | "tenantCreated" | "tenantEdited" | "tenantSuspended" | "tenantResumed" | "tenantRecovered" | "tenantSelectionDenied" | "accessStarted" | "modified" | "downloaded";
+            action: "login" | "logout" | "passwordChanged" | "otherSessionsEnded" | "otpRegistered" | "recoveryCodeUsed" | "otpReset" | "tenantCreated" | "tenantEdited" | "tenantSuspended" | "tenantResumed" | "tenantRecovered" | "tenantSelectionDenied" | "accessStarted" | "modified" | "downloaded";
             /** @enum {string} */
             result: "allowed" | "denied" | "failed";
             tenantId?: components["schemas"]["Id"];

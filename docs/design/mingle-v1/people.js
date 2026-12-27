@@ -898,7 +898,7 @@ function operatorSignIn(id) {
     const codes = ['7KQ2-M5XD', 'B4TN-6IHF', 'R3WC-3JLE', 'P5ZG-V2SA', 'QHMD-K7QT', 'C3XF-4NBR', 'L6JA-W4PE', 'T2VS-5GKH']
     return show('key-round', muted('기기를 잃어버렸을 때 한 번씩 쓸 수 있어요.') + div('cc', codes.map((x) => `<span>${x}</span>`).join('')) + div('ct', btn('내려받기', id, 'download') + btn('복사', id, 'copy')) + main('저장했어요', 'ops'))
   }
-  return show('key-round', inp('복구 코드', '7KQ2-M5XD') + main('확인하고 다시 등록', 'operator-enroll') + muted('복구 코드도 없으면 다른 플랫폼 운영자에게 초기화를 요청해 주세요.'), btn('로그인으로 돌아가기', 'login', 'arrow-left', 'link'))
+  return show('key-round', inp('복구 코드', '7KQ2-M5XD') + main('확인하고 다시 등록', 'operator-enroll') + muted('복구 코드도 없으면 서버 관리자에게 초기화를 요청해 주세요.'), btn('로그인으로 돌아가기', 'login', 'arrow-left', 'link'))
 }
 
 function people(id) {

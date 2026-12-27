@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
+import { resetOperator } from '../../infra/operator-otp.mjs'
 import { api } from './access.mjs'
 import { address, appCode, fixture, forgetCode, forgetOperator } from './managed-login.mjs'
 
@@ -85,6 +86,19 @@ async function server(origin, keys) {
   assert.equal((await send({}, 202, second)).step, 'otp')
   assert.equal(await send({ otp: appCode(renewed.secret) }, 429, second), 'RATE_LIMIT')
   await freeAttempts()
+
+  // Both lost: someone with server access removes the app, and the next sign-in registers a new one.
+  await fixture(origin, async (db) => {
+    await db.query('SET ROLE mingle_runtime')
+    await assert.rejects(resetOperator(db, address('yun')), /Unknown operator/)
+    await resetOperator(db, address('owner'))
+    const { rows } = await db.query("SELECT action FROM global_activity WHERE action='otpReset'")
+    assert.equal(rows.length, 1)
+  })
+  await lost.get('/platform/tenants', 401)
+  assert.equal(await send({ recoveryCode: fresh.recoveryCodes[0] }, 422, second), 'INVALID_CODE')
+  await freeAttempts()
+  assert.equal((await send({}, 202, second)).step, 'enroll')
 
   const member = { email: address('yun'), password: keys.yun }
   await api(origin).post('/auth/login', { ...member, otp: '123456' }, 422)
