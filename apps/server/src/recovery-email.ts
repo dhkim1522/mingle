@@ -70,11 +70,10 @@ async function confirm(ctx: Access) {
   if (!same(recoveryCode(pending.mail_id, account.id, pending.personal_email), code))
     fail(422, 'INVALID_CODE')
   // The trigger from 013 also revokes a reset link already sent to the previous address.
-  await ctx.db.query('UPDATE accounts SET personal_email=$3 WHERE company_id=$1 AND id=$2', [
-    ctx.tenant,
-    account.id,
-    pending.personal_email,
-  ])
+  await ctx.db.query(
+    'UPDATE accounts SET personal_email=$3,personal_email_self=true WHERE company_id=$1 AND id=$2',
+    [ctx.tenant, account.id, pending.personal_email],
+  )
   await ctx.db.query('DELETE FROM recovery_requests WHERE account_id=$1', [account.id])
   await ctx.db.query('DELETE FROM account_mails WHERE id=$1', [pending.mail_id])
   await queueNotice(ctx, account.id, 'recoveryChanged', account.personal_email)

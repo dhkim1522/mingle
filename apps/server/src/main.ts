@@ -276,7 +276,7 @@ async function start() {
         SELECT updated_by,updated_version,updated_at FROM events LIMIT 0;
         SELECT updated_by,updated_version,updated_at FROM company_events LIMIT 0;
         SELECT pending_codes FROM operator_otp LIMIT 0;
-        SELECT mail_id FROM recovery_requests LIMIT 0; SELECT due FROM account_mails LIMIT 0`)
+        SELECT mail_id FROM recovery_requests LIMIT 0; SELECT due FROM account_mails LIMIT 0; SELECT personal_email_self FROM accounts LIMIT 0`)
       res.json({ ready: true, release: revision })
     } catch {
       res.status(503).json({ ready: false })

@@ -173,6 +173,28 @@ async function server(origin, keys) {
   assert.ok((await accountMail(account, 'passwordChanged')).includes('비밀번호가 변경됐어요.'))
   await api(origin).post('/auth/login', { email, password: changed }, 401)
 
+  // An administrator's new password never goes to an address the member registered, and removes it.
+  const issued = '/admin/members/' + user.id
+  const own = await manager.get(issued)
+  assert.equal(own.emailDelivery, false)
+  const {
+    accounts: [fresh],
+  } = await manager.post(issued + '/temporary-password', { password: keys.min }, 201, {
+    'If-Match': own.etag,
+  })
+  assert.ok(fresh.temporaryPassword && !fresh.maskedEmail)
+  const cleared = await user.row()
+  assert.deepEqual([cleared.personal_email, cleared.personal_email_self], [null, false])
+  const replaced = randomUUID()
+  await api(origin).post(
+    '/auth/login',
+    { email, password: fresh.temporaryPassword, newPassword: replaced },
+    200,
+  )
+  await request(email)
+  await delay(300)
+  assert.equal((await user.row()).link_nonce, null)
+
   // One account cannot be used to flood addresses, and leaving removes what was waiting.
   for (let i = 0; i < 6; i++)
     await other.post(path, { email: `flood${i}@example.com`, password: outsider.password }, 200)
@@ -288,6 +310,9 @@ async function topAdministrator(origin, keys) {
   const back = api(origin)
   await back.post('/auth/login', { email, password: replaced, newPassword: latest }, 200)
   await back.post('/auth/sessions', { membershipId: id })
+  // Whoever put an address on the account before the recovery gets no link after it either.
+  assert.deepEqual((await back.get('/auth/security')).recovery, {})
+  await unanswered(email)
 
   const successor = '/admin/members/' + second.id
   const before = await back.get(successor)
