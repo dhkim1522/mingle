@@ -76,6 +76,13 @@ export class ApiError extends Error {
   }
 }
 
+/** The connection or the server failed for a moment. Says nothing about the item or my access to it. */
+export function isTransient(error: unknown) {
+  return (
+    error instanceof TypeError || (error instanceof ApiError && (error.status >= 500 || error.status === 429))
+  )
+}
+
 const writes = new Set<Promise<unknown>>()
 // Signing out or changing a password ends this tab's own session, and the
 // revocation can overtake the response. Let that response explain the exit,

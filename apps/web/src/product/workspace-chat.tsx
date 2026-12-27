@@ -1660,6 +1660,9 @@ function Conversation({
               const pendingEdit = edited.get(m.id)
               const shown =
                 pendingEdit?.editedAt && (!m.editedAt || m.editedAt < pendingEdit.editedAt) ? pendingEdit : m
+              // The label a file-only message carries is not something anyone wrote.
+              const automatic = !!m.attachmentIds?.length && shown.body === fileBody(m.attachmentIds)
+              const text = automatic ? '' : shown.body.trim()
               const changeable = mine && Date.now() - Date.parse(m.createdAt) < EDIT_WINDOW
               return (
                 <div
@@ -1676,7 +1679,7 @@ function Conversation({
                   <AttachedMessage
                     client={directory.client}
                     ids={m.attachmentIds}
-                    automatic={!!m.attachmentIds?.length && shown.body === fileBody(m.attachmentIds)}
+                    automatic={automatic}
                     onResize={settle}
                     quote={
                       m.replyTo ? (
@@ -1759,7 +1762,7 @@ function Conversation({
                                   전달
                                 </DropdownMenu.Item>
                               )}
-                              {m.body.trim() !== '' && (
+                              {text !== '' && (
                                 <DropdownMenu.Item onSelect={() => void postNotice(m.id)}>
                                   <Megaphone size={18} />
                                   공지로 등록
@@ -1768,7 +1771,7 @@ function Conversation({
                               {canCreate && (
                                 <DropdownMenu.Item
                                   onSelect={() => {
-                                    const line = m.body.trim().split('\n', 1)[0]
+                                    const line = text.split('\n', 1)[0]
                                     afterMenu.current = () => convert({ id: m.id, line })
                                   }}
                                 >
