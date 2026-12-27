@@ -9,7 +9,7 @@ export const evidenceLabels: Record<Schema['LeaveEvidence'], string> = {
   optional: '선택',
   required: '필수',
 }
-export const grantLabels = { manual: '수동 부여', periodic: '정기 부여', none: '부여 안 함' }
+export const grantLabels = { manual: '직접 부여', periodic: '정기 부여', none: '부여 안 함' }
 export const modeLabels = {
   sequential: '순차 결재',
   parallel: '병렬 합의',

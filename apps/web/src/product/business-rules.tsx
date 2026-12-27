@@ -594,7 +594,7 @@ function LeaveTypeFields({
                   })
                 }
               >
-                <option value="manual">수동 부여</option>
+                <option value="manual">직접 부여</option>
                 <option value="periodic">정기 부여</option>
               </Select>
             </label>
