@@ -19,7 +19,8 @@ export async function records(
   const { rows } = await ctx.db.query<RecordValue>(
     `SELECT r.id,r.member_id AS "memberId",r.version,
     r.employee_number AS "employeeNumber",r.department,r.position,r.joined_on::text AS "joinedOn",
-    r.ended_on::text AS "endedOn" FROM hr_records r WHERE r.tenant_id=$1
+    r.ended_on::text AS "endedOn",m.display_name AS "displayName"
+    FROM hr_records r JOIN members m ON m.tenant_id=r.tenant_id AND m.id=r.member_id WHERE r.tenant_id=$1
     AND ($2::text IS NULL OR r.member_id=$2) AND ($3::text IS NULL OR r.id=$3)
     AND ($4::text IS NULL OR EXISTS(SELECT 1 FROM team_members tm WHERE tm.tenant_id=r.tenant_id
       AND tm.member_id=r.member_id AND tm.team_id=$4))
