@@ -75,7 +75,8 @@ function documentTone(box: Box, item: Approval) {
 }
 
 function DocumentStatus({ box, item }: { box: Box; item: Approval }) {
-  if (item.leave?.cancelledAt) return <Badge tone="neutral">휴가 취소</Badge>
+  if (item.leave?.cancelledAt)
+    return <Badge tone="neutral">{item.leave.moved ? '날짜 변경' : '휴가 취소'}</Badge>
   if (box === 'inbox' && item.state === 'pending') return <Badge>결재 대기</Badge>
   if (box === 'sent' && item.state === 'pending') return <Badge tone="blue">결재 중</Badge>
   if (box === 'reference') return <Badge tone="blue">참조</Badge>

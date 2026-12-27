@@ -43,14 +43,19 @@ export const leaveDurationSql = durationSql('l')
 
 /** The approved leave a change starts from, for whoever may read the change. Its own reason stays out. */
 export const replacedLeaveSql = `(SELECT jsonb_build_object('id',o.id,'duration',${durationSql('o')},'minutesToDebit',o.minutes,
+  'cancelled',CASE WHEN o.cancelled_at IS NOT NULL THEN true END,
   'period',jsonb_build_object('unit',o.unit,'workMode',o.work_mode,'leaveType',o.leave_type,'startsAt',o.starts_at,'endsAt',o.ends_at))
   FROM leave_requests o WHERE o.tenant_id=l.tenant_id AND o.id=l.replaces_id)`
+
+/** Set on a leave that ended because its new dates were approved, not because someone gave it up. */
+export const movedSql = `(SELECT true FROM leave_requests c JOIN approvals ca ON ca.tenant_id=c.tenant_id AND ca.id=c.approval_id
+  WHERE c.tenant_id=l.tenant_id AND c.replaces_id=l.id AND ca.state='approved' LIMIT 1)`
 
 export async function leaveRows(ctx: Access, member?: string, id?: string, approval?: string) {
   const { rows } = await ctx.db.query<LeaveRow>(
     `SELECT a.version,jsonb_strip_nulls(jsonb_build_object('id',l.id,'approvalId',l.approval_id,
         'duration',${leaveDurationSql},'memberId',l.member_id,'state',a.state,'reason',l.reason,'minutesToDebit',l.minutes,
-        'cancelledAt',l.cancelled_at,'cancelledBy',l.cancelled_by,'leaveTypeName',${leaveTypeNameSql},'replaces',${replacedLeaveSql},
+        'cancelledAt',l.cancelled_at,'cancelledBy',l.cancelled_by,'leaveTypeName',${leaveTypeNameSql},'replaces',${replacedLeaveSql},'moved',${movedSql},
         'change',(SELECT jsonb_build_object('approvalId',c.approval_id,'state',ca.state)
           FROM leave_requests c JOIN approvals ca ON ca.tenant_id=c.tenant_id AND ca.id=c.approval_id
           WHERE c.tenant_id=l.tenant_id AND c.replaces_id=l.id AND ca.state IN ('pending','approved') LIMIT 1),
@@ -403,8 +408,10 @@ export async function finalizeLeave(ctx: Access, leave: Leave) {
   const snapshot = await stored(ctx, leave.approvalId)
   const member = snapshot.member_id
   // The approved leave makes room first. If the new dates then fail, the whole decision is undone.
-  if (snapshot.replaces_id)
-    await endLeave(ctx, member, await changeable(ctx, member, snapshot.replaces_id, leave.approvalId), {
+  const original =
+    snapshot.replaces_id && (await changeable(ctx, member, snapshot.replaces_id, leave.approvalId))
+  if (original)
+    await endLeave(ctx, member, original, {
       by: member,
       code: 'LEAVE_NOT_CHANGEABLE',
       reason: '날짜 변경 승인',
@@ -414,6 +421,7 @@ export async function finalizeLeave(ctx: Access, leave: Leave) {
   if (snapshot.minutes)
     await debit(ctx, member, snapshot.id, snapshot.portions, leave.leaveTypeName ?? '기존 휴가')
   await refreshAbsences(ctx, member)
+  return original ? original.approvalId : undefined
 }
 
 export async function refreshAbsences(ctx: Access, member: string) {

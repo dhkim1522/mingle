@@ -3843,6 +3843,8 @@ export interface components {
             duration?: components["schemas"]["LeaveDuration"];
             minutesToDebit: number;
             period: components["schemas"]["LeavePeriod"];
+            /** @description 기존 휴가가 이미 취소됐으면 true. 더는 날짜를 바꿀 수 없어 새 휴가로 신청한다. */
+            cancelled?: boolean;
         };
         /** @description 신청 당시 근무표에서 휴게와 비근무일을 제외한 근무일 수와 시간 */
         LeaveDuration: {
@@ -3907,6 +3909,8 @@ export interface components {
              */
             cancelledAt?: string;
             replaces?: components["schemas"]["ReplacedLeave"];
+            /** @description 날짜 변경이 승인돼 취소된 휴가면 true. 직접 취소한 휴가와 구분해 표시한다. */
+            moved?: boolean;
             /** @description 이 휴가의 날짜를 바꾸는 요청. 결재 중이거나 승인된 요청만 본인의 휴가 조회에 제공한다. */
             change?: {
                 approvalId: components["schemas"]["Id"];

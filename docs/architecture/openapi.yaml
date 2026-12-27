@@ -10387,6 +10387,9 @@ components:
           minimum: 0
         period:
           $ref: '#/components/schemas/LeavePeriod'
+        cancelled:
+          type: boolean
+          description: 기존 휴가가 이미 취소됐으면 true. 더는 날짜를 바꿀 수 없어 새 휴가로 신청한다.
       required: [id, minutesToDebit, period]
     LeaveDuration:
       type: object
@@ -10552,6 +10555,9 @@ components:
           description: 취소 시각. 승인 문서의 state는 approved로 유지한다.
         replaces:
           $ref: '#/components/schemas/ReplacedLeave'
+        moved:
+          type: boolean
+          description: 날짜 변경이 승인돼 취소된 휴가면 true. 직접 취소한 휴가와 구분해 표시한다.
         change:
           type: object
           additionalProperties: false

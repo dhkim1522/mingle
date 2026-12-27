@@ -489,9 +489,9 @@ async function leaveApproval(origin, admin, employee, peer, adminId, employeeId,
         status,
       )
     }
-    const send = async (draft, status) => {
+    const send = async (draft, status, approver = adminId) => {
       const doc = await employee.get('/approvals/' + draft.approvalId)
-      const body = { policyVersion: version, stages: [seq(adminId)] }
+      const body = { policyVersion: version, stages: [seq(approver)] }
       return act(employee, doc, 'submit', body, status)
     }
     const decide = (doc, decision, status, client = admin, extra = {}) =>
@@ -536,10 +536,14 @@ async function leaveApproval(origin, admin, employee, peer, adminId, employeeId,
     await kept(first.id)
 
     // Cancelling the leave ends the change that waits for it.
+    assert.equal((await employee.get(path(doc))).leave.replaces.cancelled, undefined)
     const orphan = await send(await ask(first, half(1)))
     await cancel(first.id)
     const closed = await employee.get(path(orphan))
     assert.deepEqual([closed.state, closed.closedReason], ['systemClosed', 'leaveCancelled'])
+    // The rejected change says so too, so the form offers new leave instead of a change that cannot work.
+    assert.equal((await employee.get(path(doc))).leave.replaces.cancelled, true)
+    assert.equal((await leaveOf(first.id)).moved, undefined)
     await yes(orphan, 412)
     await yes(closed, 409)
     assert.equal((await next()).remainingMinutes, 480)
@@ -590,7 +594,8 @@ async function leaveApproval(origin, admin, employee, peer, adminId, employeeId,
     assert.equal(deputy.state, 'approved')
     await revoke(grant)
     const old = await leaveOf(booked.id)
-    assert.deepEqual([old.change.state, old.cancelledBy], ['approved', employeeId])
+    assert.deepEqual([old.change.state, old.cancelledBy, old.moved], ['approved', employeeId, true])
+    assert.equal((await admin.get('/approvals/' + booked.approvalId)).leave.moved, true)
     const full = await next()
     assert.deepEqual([full.usedMinutes, full.remainingMinutes, full.carryRemainingMinutes], [480, 0, 0])
     assert.ok(await calendarIncludes())
@@ -610,7 +615,14 @@ async function leaveApproval(origin, admin, employee, peer, adminId, employeeId,
     await shift('-400 days')
     assert.equal((await yes(late)).state, 'approved')
     assert.equal((await next()).usedMinutes, 240)
-    await cancel(late.leave.id)
+    // Whoever approved the earlier dates hears that they moved, even outside the new route.
+    const told = async () =>
+      (await admin.get('/notifications?limit=100')).items.filter((n) => n.targetId === late.id).length
+    const before = await told()
+    const last = await send(await ask(late.leave, half(2)), 200, peerId)
+    await decide(last, 'approve', 200, peer)
+    assert.equal(await told(), before + 1)
+    await cancel(last.leave.id)
     assert.equal((await next()).remainingMinutes, 480)
   }
   function revoke(grant) {

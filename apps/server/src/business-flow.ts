@@ -163,7 +163,12 @@ export async function decide(ctx: Access) {
       [ctx.tenant, doc.id, step.order + 1],
     )
     if (!next.rowCount) {
-      if (doc.leave) await finalizeLeave(ctx, doc.leave)
+      const moved = doc.leave && (await finalizeLeave(ctx, doc.leave))
+      if (moved) {
+        // Whoever approved the earlier dates may not be in this route.
+        const told = [doc.authorId, ...doc.referenceIds, ...doc.steps.map((s) => s.approverId)]
+        await notifyApproval(ctx, moved, told)
+      }
       state = 'approved'
     }
   }

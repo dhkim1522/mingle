@@ -260,7 +260,7 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
                         )}
                       </span>
                       {item.cancelledAt ? (
-                        <Badge tone="neutral">{item.change ? '날짜 변경' : '휴가 취소'}</Badge>
+                        <Badge tone="neutral">{item.moved ? '날짜 변경' : '휴가 취소'}</Badge>
                       ) : item.change ? (
                         <Badge tone="accent">변경 요청 중</Badge>
                       ) : (

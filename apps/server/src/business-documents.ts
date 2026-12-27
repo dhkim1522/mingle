@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { leaveDurationSql, replacedLeaveSql } from './business-leave'
+import { leaveDurationSql, movedSql, replacedLeaveSql } from './business-leave'
 import { leaveTypeNameSql } from './business-ledger'
 import { activeMembers, approvalRules, canSeePolicy } from './business-policy'
 import { type Access, audit, check, emit, fail, notify, ok, one, page, tag } from './core'
@@ -52,7 +52,7 @@ async function documentRows(ctx: Access, id?: string, internal = false, memberId
            FROM approval_steps s WHERE s.tenant_id=a.tenant_id AND s.approval_id=a.id),'[]'::jsonb),
        'leave',(SELECT jsonb_build_object('id',l.id,'approvalId',l.approval_id,'memberId',l.member_id,
           'duration',${leaveDurationSql},'minutesToDebit',l.minutes,'state',a.state,'reason',l.reason,'cancelledAt',l.cancelled_at,
-          'leaveTypeName',${leaveTypeNameSql},'replaces',${replacedLeaveSql},
+          'leaveTypeName',${leaveTypeNameSql},'replaces',${replacedLeaveSql},'moved',${movedSql},
           'period',jsonb_build_object('leaveType',l.leave_type,'unit',l.unit,'workMode',l.work_mode,'startsAt',l.starts_at,'endsAt',l.ends_at))
           FROM leave_requests l WHERE l.tenant_id=a.tenant_id AND l.approval_id=a.id))) AS document
       ${accessRows}
@@ -144,7 +144,8 @@ export async function authorizeStep(ctx: Access, doc: Approval, step: Schema['St
   if (!result.rowCount) fail(403, 'DELEGATION_EXPIRED')
 }
 
-export async function notifyApproval(ctx: Access, docId: string) {
+/** `told` are the members another notice of the same decision already reaches. */
+export async function notifyApproval(ctx: Access, docId: string, told: string[] = []) {
   const doc = (await documentRows(ctx, docId, true))[0].item
   const { rows } = await ctx.db.query<{ delegate: string }>(
     `SELECT DISTINCT d.delegate_id AS delegate FROM approvals a
@@ -165,7 +166,7 @@ export async function notifyApproval(ctx: Access, docId: string) {
     ctx,
     'approval',
     docId,
-    Array.from(recipients),
+    Array.from(recipients).filter((member) => !told.includes(member)),
     doc.kind === 'leave' && doc.state !== 'pending' ? 'attendance' : 'approvalResult',
     doc.state === 'pending' ? reviewers : [],
     'approvalRequest',

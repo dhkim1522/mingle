@@ -121,7 +121,7 @@ export function DocumentDialog(props: DocumentProps) {
     (['rejected', 'systemClosed', 'withdrawn'].includes(item.state) ||
       (item.state === 'draft' && !!item.leave))
   // Once the approved leave is gone there is nothing to move, so the dates are asked for as new leave.
-  const moves = !!item?.leave?.replaces && item.closedReason !== 'leaveCancelled'
+  const moves = !!item?.leave?.replaces && !item.leave.replaces.cancelled
   if (copying && canCopy && item?.leave) {
     return (
       <LeaveForm
@@ -410,7 +410,13 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
           {leave.replaces && <p>기존 휴가 · {leaveDates(leave.replaces.period, zone)}</p>}
           <small>{leave.minutesToDebit ? `차감 기준 ${leaveDebit(leave)}` : '차감 없음'}</small>
           {leave.reason && <p className="biz-text">사유 · {leave.reason}</p>}
-          {leave.cancelledAt && <Notice>취소된 휴가예요. 부재 일정과 차감 내역을 되돌렸어요.</Notice>}
+          {leave.cancelledAt && (
+            <Notice>
+              {leave.moved
+                ? '날짜를 바꾼 휴가예요. 부재 일정과 차감 내역을 되돌렸어요.'
+                : '취소된 휴가예요. 부재 일정과 차감 내역을 되돌렸어요.'}
+            </Notice>
+          )}
         </div>
       ) : (
         <>
