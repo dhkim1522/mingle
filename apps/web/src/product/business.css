@@ -189,6 +189,12 @@
   line-height: var(--leading-name);
   font-weight: var(--weight-name);
 }
+.biz-named {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
 .biz-separator {
   border-top: 1px solid var(--line);
   padding-top: 20px;

@@ -400,6 +400,10 @@ async function reviewWithDelegate(author, lead, delegate, suffix) {
   await form.getByLabel('위임 종료').fill(localTime(30))
   await button(form, '등록').click()
   await expect(button(form, '철회')).toBeVisible()
+  // What you read stays beside the name; what you press stays apart at the end of the row.
+  const named = form.locator('.biz-named')
+  await expect(named).toHaveText('박솔위임 중')
+  await expect(named.getByRole('button')).toHaveCount(0)
   await lead.keyboard.press('Escape')
   await expect(form).toHaveCount(0)
   try {
