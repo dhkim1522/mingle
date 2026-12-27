@@ -24,7 +24,7 @@ import {
 import { logoMultipart } from './logo'
 import { route } from './contract'
 import { type Access, ApiFailure, audit, bind, empty, type Login, type Notice } from './core'
-import { expireDrafts, multipart, receiveUpload } from './files'
+import { expireDrafts } from './files'
 import { startNotificationWorker } from './notification-worker'
 import { connectDb, measure, traceLogin } from './login-timing'
 import { drainMail } from './password-mail'
@@ -32,6 +32,7 @@ import { recordDenied } from './platform'
 import { connectSockets, persistEvents } from './realtime'
 import { loginSlot } from './throttle'
 import { DownloadWait, releaseAfter, TransferBudget } from './transfers'
+import { multipart, receiveUpload } from './uploads'
 
 const pool = new Pool({
   ...runtimeDb(),
