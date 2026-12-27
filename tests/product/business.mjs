@@ -102,15 +102,15 @@ async function decisions(admin, employee, peer, adminId, peerId, version, title)
   try {
     const current = await submit(employee, await make(), version, [seq(adminId)])
     assert.ok((await peer.get('/approvals?box=inbox')).items.some((d) => d.id === current.id))
-    const result = await act(peer, current, 'decisions', {
-      stepId: current.steps[0].id,
-      decision: 'approve',
-      delegationId: grant.id,
-    })
+    const choice = { stepId: current.steps[0].id, decision: 'approve', delegationId: grant.id }
+    const once = key()
+    const result = await act(peer, current, 'decisions', choice, 200, once)
     assert.equal(result.state, 'approved')
     assert.equal(result.steps[0].actualActorId, peerId)
     assert.equal(result.steps[0].approverId, adminId)
     await peer.get(path(current), 404)
+    // 응답을 잃고 다시 보내도 처리된 결재라고 알리고, 문서는 보여 주지 않는다.
+    assert.equal(await act(peer, current, 'decisions', choice, 409, once), 'ALREADY_DECIDED')
   } finally {
     await admin.post(`/me/delegations/${grant.id}/revoke`, undefined, 200, match(grant))
   }

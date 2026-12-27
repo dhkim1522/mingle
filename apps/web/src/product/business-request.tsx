@@ -123,6 +123,9 @@ function reopen(old: Schema['LeavePeriod'], zone: string, { work, leave }: Reade
   return { type: old.leaveType, unit, confirm, ...arrange(day, unit, schedule) }
 }
 
+/** While a year is typed over, the field holds 0002, 0020 and 0202 on the way. Those are not dates yet. */
+const dated = (value: string) => /^[12]\d{3}-/.test(value)
+
 const lastDayOrder = '마지막 날을 시작일과 같거나 이후로 선택해 주세요.'
 const sameDates = '기존 휴가와 다른 날짜나 시간을 선택해 주세요.'
 const endOrder = '종료 시간을 시작 시간보다 늦게 입력해 주세요.'
@@ -238,9 +241,9 @@ export function LeaveForm({
   const missing = { type: !!selectedType && !chosen, unit: !!selectedUnit && selectedUnit !== unit }
   const ordered = full ? from.slice(0, 10) <= to.slice(0, 10) : from < to
   const startsAt =
-    from && schedule && instant(full ? `${from.slice(0, 10)}T${schedule.window.start}` : from, zone)
+    dated(from) && schedule && instant(full ? `${from.slice(0, 10)}T${schedule.window.start}` : from, zone)
   const endsAt =
-    to &&
+    dated(to) &&
     schedule &&
     instant(
       full ? `${dayAt(to.slice(0, 10), schedule.window.endsNextDay ? 1 : 0)}T${schedule.window.end}` : to,
@@ -378,7 +381,7 @@ export function LeaveForm({
   }
   function submit(values: FormData) {
     const reason = read(values, 'reason')
-    const noDate = split > 0 && choices.length > 0 && !presetDate
+    const noDate = split > 0 && choices.length > 0 && !dated(presetDate)
     const issue = stageProblem(stages, modes, candidates)
     setRouteIssue(issue)
     const valid = fields.check({
@@ -390,14 +393,18 @@ export function LeaveForm({
       slot: confirmSlot && choices.length > 0 && !missing.unit && '휴가 시간을 다시 선택해 주세요.',
       start:
         !split &&
-        (!from ? (full ? '시작일을 선택해 주세요.' : '시작 시간을 입력해 주세요.') : unmoved && sameDates),
+        (!dated(from)
+          ? full
+            ? '시작일을 선택해 주세요.'
+            : '시작 시간을 입력해 주세요.'
+          : unmoved && sameDates),
       end:
         !split &&
-        (!to
+        (!dated(to)
           ? full
             ? '마지막 날을 선택해 주세요.'
             : '종료 시간을 입력해 주세요.'
-          : from && !ordered && (full ? lastDayOrder : endOrder)),
+          : dated(from) && !ordered && (full ? lastDayOrder : endOrder)),
       reason: !!replaced && !reason && '변경 사유를 입력해 주세요.',
       file: evidence === 'required' && !files.length && !stored.length && evidenceMissing,
       route: issue?.message,
