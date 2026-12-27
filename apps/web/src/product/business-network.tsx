@@ -257,7 +257,7 @@ export function AttendanceNetworks({ client }: { client: Client }) {
             {state.networks.map((item, index) => (
               <Button
                 variant="ghost"
-                className="biz-network-row"
+                className="biz-setting-row"
                 key={item.address}
                 onClick={() => open({ from: state, index })}
               >

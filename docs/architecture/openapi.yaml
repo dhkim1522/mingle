@@ -4254,7 +4254,7 @@ paths:
       tags:
       - 근태와 휴가
       operationId: requestLeave
-      summary: 휴가 신청과 연결된 결재 초안 생성
+      summary: 휴가 신청과 연결된 결재 초안 생성 또는 상신하지 못한 초안의 내용 변경
       security:
       - Session: []
         Csrf: []
@@ -10134,6 +10134,8 @@ components:
                       type: boolean
                     usesBalance:
                       type: boolean
+                    evidence:
+                      $ref: '#/components/schemas/LeaveEvidence'
                   required:
                   - code
                   - name
@@ -10257,7 +10259,7 @@ components:
           type: integer
           minimum: 1
           maximum: 1440
-          description: 오늘 적용되는 근무 정책의 하루 근무 시간(분). 인사 담당자가 구성원 잔액을 볼 때만 있고, 근무 정책이 없으면 없음
+          description: 오늘 적용되는 근무 정책의 하루 근무 시간(분). 남은 휴가를 일 단위로 읽는 기준이며 근무 정책이 없으면 없음
         leaveTypeName:
           type: string
           minLength: 1
@@ -10474,6 +10476,22 @@ components:
         leavePolicyVersion:
           type: integer
           minimum: 1
+        draft:
+          type: object
+          additionalProperties: false
+          description: 앞서 만들었지만 상신하지 못한 본인의 휴가 초안. 새 초안을 만들지 않고 이 초안의 내용을 바꾼다.
+          properties:
+            approvalId:
+              $ref: '#/components/schemas/Id'
+            attachmentIds:
+              type: array
+              description: 초안에 이미 올린 파일 중 남길 것. 목록에 없는 파일은 초안에서 뺀다.
+              items:
+                $ref: '#/components/schemas/Id'
+              uniqueItems: true
+          required:
+          - approvalId
+          - attachmentIds
       required:
       - period
       - workPolicyVersion
@@ -13208,6 +13226,13 @@ components:
       - window
       - breaks
       description: 현지 시각. 근무와 휴게의 종료일이 시작일 다음 날이면 endsNextDay를 사용한다. 유연근무는 출근 가능 구간을 함께 보낸다. 휴게는 근무 안에 있어야 한다.
+    LeaveEvidence:
+      type: string
+      enum:
+      - none
+      - optional
+      - required
+      description: 신청할 때 증빙 파일을 받는지 정한다. 값이 없는 이전 정책은 받지 않음(none)과 같다. required이면 파일이 없는 신청의 상신을 거부한다.
     LeaveType:
       type: object
       additionalProperties: false
@@ -13249,6 +13274,8 @@ components:
         carryValidDays:
           type: integer
           minimum: 1
+        evidence:
+          $ref: '#/components/schemas/LeaveEvidence'
       required:
       - code
       - name

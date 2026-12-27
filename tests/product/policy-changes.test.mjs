@@ -73,7 +73,7 @@ const approval = {
 const read = (lines) =>
   lines.map((line) => line.map(({ text, gone }) => (gone ? `~${text}~` : text)).join('')).join(' / ')
 const compare = (before, after) => {
-  const { changed, same } = comparePolicy(before, after, people)
+  const { changed, same } = comparePolicy(before, after, people, work.dailyMinutes)
   return {
     changed: changed.map((c) => [c.scope ? `${c.name} (${c.scope})` : c.name, read(c.before), read(c.after)]),
     same: same.map((item) => [item.name, read(item.lines)]),
@@ -158,16 +158,33 @@ test('휴가 종류의 바뀐 값만 보여 주고 나머지는 한 항목으로
   assert.deepEqual(compare(leave, next), {
     changed: [
       ['휴가 중복 신청', '허용 안 함', '허용'],
-      ['이월 상한 (연차)', '8시간', '40시간'],
+      ['이월 상한 (연차)', '1일', '5일'],
     ],
     same: [
       ['허용 단위', '하루 · 반차 · 반반차 · 시간 단위'],
-      ['연차 부여', '유급 · 정기 부여 120시간 / 1월 1일 기준'],
+      ['연차 부여', '유급 · 정기 부여 15일 / 1월 1일 기준'],
       ['연차 이월 사용 기한', '90일'],
       ['개인 휴가', '무급 · 부여 안 함 · 차감 없음'],
-      ['보상 휴가', '유급 · 수동 부여 · 이월 8시간, 90일 이내 / 1월 1일 기준'],
+      ['보상 휴가', '유급 · 수동 부여 · 이월 1일, 90일 이내 / 1월 1일 기준'],
     ],
   })
+})
+test('증빙 파일은 받는 종류에서만 보여 주고 값이 없는 이전 정책은 받지 않음으로 본다', () => {
+  const types = (evidence) => ({ ...leave, leaveTypes: [annual, { ...personal, evidence }] })
+  assert.ok(sameRules(types(undefined), types('none')))
+  assert.ok(!sameRules(types(undefined), types('required')))
+  assert.ok(!JSON.stringify(compare(types('none'), types('none'))).includes('증빙'))
+  assert.deepEqual(compare(types(undefined), types('required')).changed, [
+    ['증빙 파일 (개인 휴가)', '받지 않음', '필수'],
+  ])
+  assert.deepEqual(compare(types('optional'), types('optional')).same.at(-1), [
+    '개인 휴가',
+    '무급 · 부여 안 함 · 차감 없음 / 증빙 파일 선택',
+  ])
+  // 하루 기준 근무 시간을 모르면 시간으로 적는다.
+  assert.ok(
+    JSON.stringify(policyItems({ ...leave, leaveTypes: [annual] }, people)).includes('정기 부여 120시간'),
+  )
 })
 test('휴가 코드 대신 새 종류로 바뀐 것만 알린다', () => {
   const types = (...leaveTypes) => ({ ...leave, leaveTypes })
@@ -189,7 +206,7 @@ test('휴가 코드 대신 새 종류로 바뀐 것만 알린다', () => {
 test('휴가 종류의 추가·삭제·순서와 부여 기준 변경을 빠뜨리지 않는다', () => {
   const types = (...leaveTypes) => ({ ...leave, leaveTypes })
   assert.deepEqual(compare(types(annual, personal), types(reward, annual)).changed, [
-    ['보상 휴가 (휴가 종류)', '없음', '유급 · 수동 부여 · 이월 8시간, 90일 이내 / 1월 1일 기준'],
+    ['보상 휴가 (휴가 종류)', '없음', '유급 · 수동 부여 · 이월 1일, 90일 이내 / 1월 1일 기준'],
     ['개인 휴가 (휴가 종류)', '~무급 · 부여 안 함 · 차감 없음~', '없음'],
   ])
   assert.deepEqual(compare(types(annual, personal), types(personal, annual)).changed, [
@@ -209,10 +226,10 @@ test('휴가 종류의 추가·삭제·순서와 부여 기준 변경을 빠뜨�
   const free = { ...personal, code: 'annual', name: '연차', paid: true }
   assert.deepEqual(compare(types(annual), types(free)), {
     changed: [
-      ['부여 방식 (연차)', '정기 부여 120시간', '부여 안 함'],
+      ['부여 방식 (연차)', '정기 부여 15일', '부여 안 함'],
       ['차감 여부 (연차)', '남은 휴가에서 차감', '차감 없음'],
       ['사용 기간 기준 (연차)', '~1월 1일 기준~', '없음'],
-      ['이월 상한 (연차)', '8시간', '이월 불가'],
+      ['이월 상한 (연차)', '1일', '이월 불가'],
       ['이월 사용 기한 (연차)', '~90일~', '없음'],
     ],
     same: [
@@ -369,6 +386,7 @@ test('다시 고른 순서는 변경이 아니고, 줄로 보이는 차이는 �
     [leave, { enabledUnits: ['day'] }],
     [leave, { allowOverlap: true }],
     [leave, type({ paid: false })],
+    [leave, type({ evidence: 'optional' })],
     [leave, type({ periodGrantMinutes: 60 })],
     [leave, type({ carryValidDays: 30 })],
     [leave, type({ fiscalStartDay: 2 })],

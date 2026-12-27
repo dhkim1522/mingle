@@ -11,8 +11,8 @@ import {
   decisionProblem,
   fieldHint,
   kindLabels,
+  leaveDebit,
   leaveDuration,
-  minutes,
   nameOf,
   period,
   problem,
@@ -44,7 +44,7 @@ import {
   uploadNotes,
   useRecovery,
 } from './business-recovery'
-import { LeaveForm } from './business-request'
+import { evidenceMissing, LeaveForm } from './business-request'
 import { alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
 import { useFieldErrors } from './field-errors'
 import { Files } from './files'
@@ -52,7 +52,6 @@ import { Files } from './files'
 type DocumentProps = BusinessProps & {
   readers: Readers
   id: string
-  openLeaveDraft: (id: string) => void
   close: () => void
   saved: (item: Approval, closeAfterSave?: boolean) => void
 }
@@ -122,7 +121,19 @@ export function DocumentDialog(props: DocumentProps) {
       (item.state === 'draft' && !!item.leave))
   if (copying && canCopy && item?.leave) {
     return (
-      <LeaveForm {...props} previous={item.leave} close={() => copy(false)} created={props.openLeaveDraft} />
+      <LeaveForm
+        {...props}
+        previous={item.leave}
+        files={item.state === 'draft' ? item.attachmentIds : undefined}
+        close={() => {
+          copy(false)
+          doc.reload()
+        }}
+        requested={(next) => {
+          guard.reset()
+          props.saved(next)
+        }}
+      />
     )
   }
   const resumedId = fresh.data?.draft ? (fresh.data.draft.formId ?? '') : undefined
@@ -346,6 +357,11 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
   const zone = session.timeZone
   const leave = item.leave
   const recovery = useRecovery(client, draft && !leave ? item.id : undefined)
+  const evidence = props.readers.policies.leave?.leaveTypes.find(
+    (type) => type.code === leave?.period.leaveType,
+  )?.evidence
+  // A leave asks for files only when the company does for its type.
+  const takesFiles = draft && (!leave || (!!evidence && evidence !== 'none'))
   const formRetired =
     !!item.form && !!props.activeForms && !props.activeForms.some((f) => f.id === item.form?.id)
   const directory = useFormDirectory({ client, session }, item.form?.fields)
@@ -382,7 +398,7 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
             {leave.period.workMode && ' · ' + workLabels[leave.period.workMode]}
           </strong>
           <p>{period(leave.period.startsAt, leave.period.endsAt, zone)}</p>
-          <small>{leave.minutesToDebit ? `차감 기준 ${minutes(leave.minutesToDebit)}` : '차감 없음'}</small>
+          <small>{leave.minutesToDebit ? `차감 기준 ${leaveDebit(leave)}` : '차감 없음'}</small>
           {leave.reason && <p className="biz-text">사유 · {leave.reason}</p>}
           {leave.cancelledAt && <Notice>취소된 휴가예요. 부재 일정과 차감 내역을 되돌렸어요.</Notice>}
         </div>
@@ -417,11 +433,11 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
         </>
       )}
       {uploadNote && <Notice tone="warning">{uploadNote}</Notice>}
-      {(draft || item.attachmentIds.length > 0) && (
+      {(takesFiles || item.attachmentIds.length > 0) && (
         <Files
           client={client}
           ids={item.attachmentIds}
-          upload={draft ? { parentType: 'approval', parentId: item.id } : undefined}
+          upload={takesFiles ? { parentType: 'approval', parentId: item.id } : undefined}
           onBusy={(value) => {
             setUploading(value)
             props.lock(value)
@@ -563,7 +579,8 @@ function SubmitRoute({
             return fix()
           }
         }
-        if (!auto && (code === 'INVALID_ROUTE' || code === 'APPROVER_UNAVAILABLE')) {
+        if (item.leave && code === 'REQUIRED_MISSING') flow.setError(evidenceMissing)
+        else if (!auto && (code === 'INVALID_ROUTE' || code === 'APPROVER_UNAVAILABLE')) {
           setPreview(undefined)
           blame({ message: fieldHint[code] })
         } else flow.setError(problem(e))

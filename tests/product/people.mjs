@@ -34,3 +34,20 @@ export async function chooseOne(scope, name, person) {
 
 /** The chosen approval steps, one line each. */
 export const routeSteps = (scope) => scope.locator('.mg-pick-lines > li')
+
+/** Picks one name out of a short list, such as the type of leave. The list closes by itself. */
+export async function chooseFrom(field, name) {
+  await field.click()
+  const list = field.page().locator('.mg-pick-box')
+  await list.getByRole('radio', { name, exact: true }).click()
+  await expect(list).toHaveCount(0)
+}
+
+/** The parts of the leave request dialog. */
+export const leaveForm = (panel) => ({
+  type: panel.getByRole('button', { name: /^휴가 종류/ }),
+  unit: (name) => panel.getByRole('group', { name: '신청 단위' }).getByRole('button', { name, exact: true }),
+  units: panel.getByRole('group', { name: '신청 단위' }),
+  time: (name) => panel.getByRole('group', { name: '시간', exact: true }).getByRole('button', { name }),
+  request: panel.getByRole('button', { name: '결재 요청', exact: true }),
+})

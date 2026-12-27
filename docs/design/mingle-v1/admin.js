@@ -636,6 +636,30 @@ const scopeCard = (open) =>
         ),
       ),
   ).replace('card stack', 'card stack scope-card')
+const leaveTypes = [
+  ['연차', '유급 · 매년 15일', 'calendar-check', 'mint'],
+  ['보상 휴가', '유급 · 직접 부여', 'calendar-check', 'mint'],
+  ['병가', '무급 · 증빙 파일 필수', 'calendar-days', 'gray'],
+  ['경조 휴가', '유급 · 증빙 파일 필수', 'calendar-days', 'gray'],
+  ['예비군 훈련', '유급 · 증빙 파일 선택', 'calendar-days', 'gray'],
+]
+const leaveType = () =>
+  modal(
+    policy('leave-policy'),
+    'leave-policy',
+    '휴가 종류 변경',
+    stack(
+      inp('휴가 이름', '병가'),
+      segment(
+        '증빙 파일',
+        [['받지 않음'], ['선택'], ['필수']],
+        '필수',
+      ),
+      checks(['유급 휴가', '남은 휴가에서 차감'], 0),
+      div('remove-type', '<style>.remove-type{display:grid;justify-items:center}.remove-type .btn{color:#b7304c}</style>' + btn('종류 삭제', 'leave-policy', '', 'link')),
+    ),
+    footer('leave-policy', '적용'),
+  )
 function policy(id, open = false) {
   const k = ['rules', 'leave-policy', 'approval-policy'].indexOf(id)
   const approval = id === 'approval-policy'
@@ -661,15 +685,10 @@ function policy(id, open = false) {
       checks(['하루', '반차', '반반차', '시간 단위']) +
         togg('근무 시간에 따라 휴가 분량 계산', '선택한 근무표에서 휴게 시간을 제외해요.', true),
     ) +
-      block(
-        'calendar-days',
-        '휴가 종류',
-        inp('휴가 이름', '연차') +
-          checks(['유급 휴가', '남은 휴가에서 차감']) +
-          sel('사용 기간 기준', '회계연도') +
-          two(sel('시작 월', '1월'), sel('시작 일', '1일')) +
-          two(inp('기간별 부여 일', '15'), inp('기간별 부여 시간', '0')),
-        'mint',
+      div(
+        'block stack',
+        between(title('calendar-days', '휴가 종류', 'mint'), btn('종류 추가', 'leave-type', 'plus', 'soft')) +
+          div('', leaveTypes.map(([name, text, icon, tone]) => shortcut(icon, name, text, 'leave-type', tone)).join('')),
       ),
     block(
       'workflow',
@@ -767,7 +786,7 @@ function policyReview() {
         '휴가',
         [
           ['휴가 중복 신청', '', '허용 안 함', '허용'],
-          ['이월 상한', '연차', '8시간', '40시간'],
+          ['이월 상한', '연차', '1일', '5일'],
         ],
         5,
       ),
@@ -780,6 +799,7 @@ function admin(id) {
   if (['create-company', 'invalid', 'custom', 'review'].includes(id)) return registration(id)
   if (['issued', 'created'].includes(id)) return issued(id === 'created')
   if (['rules', 'leave-policy', 'approval-policy'].includes(id)) return policy(id)
+  if (id === 'leave-type') return leaveType()
   if (id === 'rules-scope') return policy('rules', true)
   if (['members', 'org', 'org-order', 'permissions'].includes(id)) return members(id)
   if (['company', 'data'].includes(id)) return company(id)

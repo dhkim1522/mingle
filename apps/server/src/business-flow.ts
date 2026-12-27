@@ -77,7 +77,7 @@ async function route(ctx: Access, doc: Approval): Promise<Schema['RoutePreview']
   )
     fail(422, 'INVALID_ROUTE')
   if (!(await activeMembers(ctx, [...approvers, ...referenceIds]))) fail(409, 'APPROVER_UNAVAILABLE')
-  if (doc.leave) await reviewLeave(ctx, doc.leave)
+  if (doc.leave) await reviewLeave(ctx, doc.leave, doc.attachmentIds.length)
   await requireComplete(ctx, doc)
   return { stages, referenceIds, policyVersion: policy.version, source: automatic ? 'policy' : 'author' }
 }

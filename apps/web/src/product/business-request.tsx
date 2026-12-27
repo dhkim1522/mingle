@@ -1,32 +1,48 @@
 import type { Schema } from '@mingle/contracts'
-import { Button, Modal, Input, Notice, Select, Textarea } from '@mingle/ui'
-import { Fragment, useEffect, useRef, useState } from 'react'
-import { ApiError } from './api'
 import {
+  AttachmentRow,
+  Badge,
+  Button,
+  ChoiceTabs,
+  FilePicker,
+  Input,
+  Modal,
+  Notice,
+  Textarea,
+} from '@mingle/ui'
+import { Fragment, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { ApiError, type Client } from './api'
+import {
+  type Approval,
   type BusinessProps,
   fieldHint,
-  minutes,
-  period,
+  leaveAmount,
   problem,
   type Readers,
   RefreshNotice,
-  Route,
+  type Stage,
   scheduleOf,
   unitLabels,
+  useBusinessData,
   useWrite,
   workLabels,
 } from './business-common'
 import { alertFor, read, submitted, useAction, useDiscardGuard } from './controls'
-import { useFieldErrors } from './field-errors'
+import { type FieldControl, useFieldErrors } from './field-errors'
+import { attachmentHint, Files, type RefusedFile, RefusedFiles, sortPicked, uploadAttachment } from './files'
+import { ChoiceField, PeopleField, RouteEditor, type StageIssue, stageProblem } from './people-picker'
 import { dayAt, dayLabel, instant, wallClock } from './workspace-data'
 
 type DetailProps = BusinessProps & {
   readers: Readers
   close: () => void
-  created: (id: string) => void
+  /** The request is with its approvers. */
+  requested: (item: Approval) => void
   previous?: Schema['Leave']
+  /** The files of `previous` when it is a draft, which is then continued instead of copied. */
+  files?: string[]
 }
-const weekdays = ['월', '화', '수', '목', '금', '토', '일']
+type LeaveType = NonNullable<Schema['Policies']['leave']>['leaveTypes'][number]
 function minute(value: string) {
   const [hours, minutes] = value.split(':').map(Number)
   return hours * 60 + minutes
@@ -37,12 +53,6 @@ function clock(offset: number) {
 function localTime(date: string, offset: number) {
   return dayAt(date, Math.floor(offset / 1440)) + 'T' + clock(offset)
 }
-// Rejections that blame the requested period. The start field is where people change it.
-const leaveCodes = {
-  INVALID_LEAVE_PERIOD: ['start', fieldHint.INVALID_LEAVE_PERIOD],
-  INSUFFICIENT_BALANCE: ['start', fieldHint.INSUFFICIENT_BALANCE],
-  LEAVE_OVERLAP: ['start', fieldHint.LEAVE_OVERLAP],
-} as const
 function partsFor(unit: Schema['LeaveUnit']) {
   return unit === 'halfDay' ? 2 : unit === 'quarterDay' ? 4 : 0
 }
@@ -109,60 +119,176 @@ function reopen(old: Schema['LeavePeriod'], zone: string, { work, leave }: Reade
   return { type: old.leaveType, unit, confirm, ...arrange(day, unit, schedule) }
 }
 
-const typeLabel = (type: NonNullable<Schema['Policies']['leave']>['leaveTypes'][number]) =>
-  type.name +
-  (type.paid === undefined ? '' : type.paid ? ' · 유급' : ' · 무급') +
-  (type.usesBalance ? '' : ' · 차감 없음')
-
 const lastDayOrder = '마지막 날을 시작일과 같거나 이후로 선택해 주세요.'
 const endOrder = '종료 시간을 시작 시간보다 늦게 입력해 주세요.'
+export const evidenceMissing = '증빙 파일을 첨부해 주세요.'
+const requestUnits = { ...unitLabels, hour: '시간' }
+
+/** What is left of the chosen leave. This is the only place that decides where it is shown. */
+function TypeLabel({ left }: { left?: string }) {
+  return <>휴가 종류 {left && <Badge>{left}</Badge>}</>
+}
+
+/** Follows the period as it is chosen. The server decides; a failure to reach it stays quiet until sending. */
+function useEstimate(
+  client: Client,
+  period: Schema['LeavePeriod'] | undefined,
+  refused: (e: unknown) => void,
+) {
+  const key = period && JSON.stringify(period)
+  const [result, set] = useState<{ key: string; summary?: Schema['Preview'] }>()
+  const report = useRef(refused)
+  report.current = refused
+  useEffect(() => {
+    if (!key) return
+    const controller = new AbortController()
+    const { signal } = controller
+    const timer = window.setTimeout(() => {
+      void client
+        .request<Schema['Preview']>('/me/leave-preview', { method: 'POST', body: JSON.parse(key), signal })
+        .then((summary) => {
+          if (!signal.aborted) set({ key, summary })
+        })
+        .catch((e) => {
+          if (signal.aborted) return
+          set({ key })
+          if (e instanceof ApiError && e.status < 500 && e.status !== 429) report.current(e)
+        })
+    }, 250)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [client, key])
+  return {
+    current: result && result.key === key ? result : undefined,
+    show: (summary: Schema['Preview']) => key && set({ key, summary }),
+  }
+}
+
+function slotLabel(slot: { start: number; end: number }, half?: string) {
+  const day = (at: number) => (at >= 1440 ? '다음 날 ' : '')
+  const from = day(slot.start)
+  return `${half ? half + ' ' : ''}${from}${clock(slot.start)} ~ ${from ? '' : day(slot.end)}${clock(slot.end)}`
+}
+
 export function LeaveForm({
   client,
   session,
-  readers: { policies, retryRefresh, names },
+  readers: { policies, retryRefresh, people, names, teams },
   close,
-  created,
+  requested,
   previous,
+  files: draftFiles,
 }: DetailProps) {
-  const { work, leave } = policies
+  const { work, leave, approval } = policies
   const old = previous?.period
   const zone = session.timeZone
+  // Those with days to spend come first, then the ones only asked for.
+  const types = leave?.leaveTypes.toSorted((a, b) => Number(b.usesBalance) - Number(a.usesBalance)) ?? []
   const [initial] = useState(() => old && reopen(old, zone, policies))
-  const [selectedType, selectType] = useState(initial?.type ?? leave?.leaveTypes[0]?.code)
+  const [selectedType, selectType] = useState(initial?.type ?? types[0]?.code)
   const [selectedUnit, change] = useState(initial?.unit ?? leave?.enabledUnits[0])
   const [confirmSlot, requireSlot] = useState(initial?.confirm ?? false)
   // A field that was picked from stays a field, so it never turns into text under the person's focus.
   const [picked, pick] = useState({ type: false, unit: false })
-  const clearedSlot = useRef<number | undefined>(undefined)
+  // The part of the day chosen before its date, or kept while the date is empty.
+  const [waitingSlot, keepSlot] = useState(0)
   const unit =
     selectedUnit && leave?.enabledUnits.includes(selectedUnit) ? selectedUnit : leave?.enabledUnits[0]
   const schedule = scheduleOf(work)
   const [from, setFrom] = useState(initial?.from ?? '')
   const [to, setTo] = useState(initial?.to ?? '')
-  const [preview, setPreview] = useState<{ summary: Schema['Preview']; input: Schema['LeaveInput'] }>()
-  const summaryPanel = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!preview) return
-    summaryPanel.current?.focus({ preventScroll: true })
-    summaryPanel.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
-  }, [preview])
+  const [files, setFiles] = useState<{ key: string; file: File }[]>([])
+  const [refused, setRefused] = useState<RefusedFile[]>([])
+  const [stored, setStored] = useState(draftFiles ?? [])
+  const [manual, setStages] = useState<Stage[]>()
+  const [refs, setRefs] = useState<string[]>([])
+  const [routeIssue, setRouteIssue] = useState<StageIssue>()
+  // One request is one document. What was already saved is continued on the next try.
+  const draft = useRef(draftFiles && previous?.approvalId)
+  const unsure = useRef<Schema['LeaveInput']>(undefined)
+  const save = useWrite(client)
   const send = useWrite(client)
   const guard = useDiscardGuard()
   const action = useAction()
-  const fields = useFieldErrors<'type' | 'unit' | 'date' | 'slot' | 'start' | 'end'>('biz-leave')
-  if (!work || !leave || !unit || !schedule)
+  const fields = useFieldErrors<'type' | 'unit' | 'date' | 'slot' | 'start' | 'end' | 'file' | 'route'>(
+    'biz-leave',
+  )
+  const balances = useBusinessData(
+    useCallback(
+      (signal: AbortSignal) => client.list<Schema['Balance']>('/me/leave-balances', { signal }),
+      [client],
+    ),
+  )
+  const split = unit ? partsFor(unit) : 0
+  const choices = split && schedule ? segments(schedule, split) : []
+  const full = unit === 'day'
+  const typeOf = (code?: string) => types.find((type) => type.code === code)
+  const chosen: LeaveType | undefined = typeOf(selectedType)
+  // The policy no longer offers these selections. The person picks again, never the list order.
+  const missing = { type: !!selectedType && !chosen, unit: !!selectedUnit && selectedUnit !== unit }
+  const ordered = full ? from.slice(0, 10) <= to.slice(0, 10) : from < to
+  const startsAt =
+    from && schedule && instant(full ? `${from.slice(0, 10)}T${schedule.window.start}` : from, zone)
+  const endsAt =
+    to &&
+    schedule &&
+    instant(
+      full ? `${dayAt(to.slice(0, 10), schedule.window.endsNextDay ? 1 : 0)}T${schedule.window.end}` : to,
+      zone,
+    )
+  const ready =
+    chosen &&
+    unit &&
+    schedule &&
+    !missing.unit &&
+    !(split && confirmSlot) &&
+    ordered &&
+    (!split || choices.length > 0)
+  const period: Schema['LeavePeriod'] | undefined =
+    ready && startsAt && endsAt
+      ? { leaveType: chosen.code, unit, workMode: schedule.mode, startsAt, endsAt }
+      : undefined
+  const dateField = split ? 'date' : 'start'
+  const leaveCodes = {
+    INVALID_LEAVE_PERIOD: [dateField, fieldHint.INVALID_LEAVE_PERIOD],
+    INSUFFICIENT_BALANCE: [dateField, fieldHint.INSUFFICIENT_BALANCE],
+    LEAVE_OVERLAP: [dateField, fieldHint.LEAVE_OVERLAP],
+  } as const
+  const estimate = useEstimate(client, period, (e) => {
+    const code = e instanceof ApiError ? e.code : ''
+    if (code in leaveCodes) fields.mark(dateField, leaveCodes[code as keyof typeof leaveCodes][1])
+    else action.setError(problem(e))
+  })
+  if (!work || !leave || !unit || !schedule || !approval)
     return (
       <Modal title="휴가 신청" open onOpenChange={close}>
-        <Notice tone="warning">현재 근무·휴가 정책을 확인할 수 없어요. 관리자에게 문의해 주세요.</Notice>
+        {work && leave && unit && schedule ? (
+          <Notice tone="warning">결재 정책이 없어 상신할 수 없어요. 관리자에게 설정을 요청해 주세요.</Notice>
+        ) : (
+          <Notice tone="warning">현재 근무·휴가 정책을 확인할 수 없어요. 관리자에게 문의해 주세요.</Notice>
+        )}
       </Modal>
     )
   const { window: hours, mode } = schedule
-  const typeOf = (code?: string) => leave.leaveTypes.find((type) => type.code === code)
-  // The policy no longer offers these selections. The person picks again, never the list order.
-  const missing = {
-    type: !!selectedType && !typeOf(selectedType),
-    unit: !!selectedUnit && selectedUnit !== unit,
-  }
+  const { enabledModes: modes } = approval
+  const me = session.membership.membershipId
+  const stages = manual ?? approval.leaveDefault?.stages ?? []
+  const candidates = people.filter((person) => person.id !== me)
+  const available = candidates.filter((person) => !stages.some((s) => s.approverIds.includes(person.id)))
+  const references = modes.includes('reference')
+    ? refs.filter((id) => available.some((person) => person.id === id))
+    : []
+  const directory = { people, names, teams, session }
+  const evidence = chosen?.evidence ?? 'none'
+  const today = wallClock(new Date().toISOString(), zone).slice(0, 10)
+  const account = balances.data?.find((row) => {
+    const day = from.slice(0, 10) || today
+    return chosen?.usesBalance && row.leaveType === chosen.code && row.fromDate <= day && day < row.untilDate
+  })
+  const dailyMinutes = account?.dailyMinutes
+  const left = account && `${leaveAmount(account.remainingMinutes, dailyMinutes)} 남음`
   const retired =
     old &&
     [
@@ -170,151 +296,174 @@ export function LeaveForm({
       !leave.enabledUnits.includes(old.unit) && unitLabels[old.unit],
       old.workMode && old.workMode !== mode && workLabels[old.workMode],
     ].filter(Boolean)
-  const split = partsFor(unit)
-  const choices = split ? segments(schedule, split) : []
-  const full = unit === 'day'
   // A single choice reads as text. A retired selection stays a field until the person picks again, and so
   // does a unit this shift cannot use, so its error has a place.
-  const oneType =
-    leave.leaveTypes.length === 1 && !missing.type && !picked.type ? leave.leaveTypes[0] : undefined
+  const oneType = types.length === 1 && !missing.type && !picked.type ? types[0] : undefined
   const oneUnit =
     leave.enabledUnits.length === 1 && !missing.unit && !picked.unit && !(split > 0 && !choices.length)
-  const settled = [
-    ...(oneType ? [['휴가 종류', typeLabel(oneType)]] : []),
-    ...(oneUnit ? [['신청 단위', unitLabels[unit]]] : []),
+  const settled: [ReactNode, string][] = [
+    ...(oneType ? [[<TypeLabel key="type" left={left} />, oneType.name] as [ReactNode, string]] : []),
+    ...(oneUnit ? [['신청 단위', requestUnits[unit]] as [ReactNode, string]] : []),
   ]
-  const notes = [
-    work.workdays && `근무 요일 ${weekdays.filter((_, i) => work.workdays?.includes(i + 1)).join('·')}`,
-    schedule.breaks.length > 0 && `휴게 ${schedule.breaks.map((b) => b.start + ' ~ ' + b.end).join(', ')}`,
-  ].filter(Boolean)
   const wholeDay = (selectedUnit ?? unit) === 'day'
   const presetDate = shiftDay(from, wholeDay, hours)
   const selectedSlot = presetDate
     ? choices.findIndex(
         (slot) => from === localTime(presetDate, slot.start) && to === localTime(presetDate, slot.end),
       )
-    : -1
+    : waitingSlot
+  const halves = split === 2 && choices[0]?.start < 720 && choices[1]?.end > 720 && !hours.endsNextDay
+  /** What the server said about the last period no longer holds for a new one. */
+  function edited() {
+    guard.markEdited()
+    fields.clear(dateField)
+    action.setError('')
+  }
   const changePeriod = (nextUnit: Schema['LeaveUnit']) => {
-    clearedSlot.current = undefined
     // A slot carried over from a retired choice is only a suggestion.
     requireSlot(confirmSlot || missing.unit)
-    setPreview(undefined)
-    action.setError('')
+    const index = selectedSlot < 0 || !split ? 0 : Math.floor((selectedSlot * partsFor(nextUnit)) / split)
+    keepSlot(index)
     if (!presetDate) {
       setTo('')
       return
     }
-    const index = selectedSlot < 0 ? 0 : Math.floor((selectedSlot * partsFor(nextUnit)) / split)
     const lastDay = wholeDay && to ? to.slice(0, 10) : presetDate
     const next = arrange(presetDate, nextUnit, schedule, index, lastDay)
     setFrom(next.from)
     setTo(next.to)
   }
-  const fresh =
-    preview &&
-    preview.summary.leavePolicyVersion === leave.version &&
-    preview.summary.workPolicyVersion === work.version
+  function place(date: string, index: number) {
+    const slot = choices[index] ?? choices[0]
+    keepSlot(index)
+    setFrom(date && slot ? localTime(date, slot.start) : '')
+    setTo(date && slot ? localTime(date, slot.end) : '')
+  }
+  async function attach(chosenFiles: File[]) {
+    const { valid, refused: problems } = await sortPicked(chosenFiles)
+    guard.markEdited()
+    setRefused((now) => [...now, ...problems])
+    if (!valid.length) return
+    fields.clear('file')
+    setFiles((now) => [...now, ...valid.map((file) => ({ key: crypto.randomUUID(), file }))])
+  }
   function submit(values: FormData) {
-    const firstDay = read(values, 'start')
-    const lastDay = read(values, 'end')
-    const startsAt = firstDay && instant(full ? `${firstDay}T${hours.start}` : firstDay, zone)
-    const endsAt =
-      lastDay && instant(full ? `${dayAt(lastDay, hours.endsNextDay ? 1 : 0)}T${hours.end}` : lastDay, zone)
-    // Split units take the date and slot above, which fill the start and end below.
     const noDate = split > 0 && choices.length > 0 && !presetDate
-    if (
-      !fresh &&
-      !fields.check({
-        type: missing.type && '휴가 종류를 선택해 주세요.',
-        unit: missing.unit
-          ? '신청 단위를 선택해 주세요.'
-          : split > 0 && !choices.length && '이 근무표에서 쓸 수 있는 신청 단위를 선택해 주세요.',
-        date: noDate && '근무 시작일을 선택해 주세요.',
-        slot: confirmSlot && choices.length > 0 && !missing.unit && '휴가 구간을 다시 선택해 주세요.',
-        start: !noDate && !firstDay && (full ? '시작일을 선택해 주세요.' : '시작 시간을 입력해 주세요.'),
-        end: noDate
-          ? undefined
-          : !lastDay
-            ? full
-              ? '마지막 날을 선택해 주세요.'
-              : '종료 시간을 입력해 주세요.'
-            : startsAt && endsAt && startsAt >= endsAt && (full ? lastDayOrder : endOrder),
-      })
-    )
-      return
+    const issue = stageProblem(stages, modes, candidates)
+    setRouteIssue(issue)
+    const valid = fields.check({
+      type: missing.type && '휴가 종류를 선택해 주세요.',
+      unit: missing.unit
+        ? '신청 단위를 선택해 주세요.'
+        : split > 0 && !choices.length && '이 근무표에서 쓸 수 있는 신청 단위를 선택해 주세요.',
+      date: noDate && '날짜를 선택해 주세요.',
+      slot: confirmSlot && choices.length > 0 && !missing.unit && '휴가 시간을 다시 선택해 주세요.',
+      start: !split && !from && (full ? '시작일을 선택해 주세요.' : '시작 시간을 입력해 주세요.'),
+      end:
+        !split &&
+        (!to
+          ? full
+            ? '마지막 날을 선택해 주세요.'
+            : '종료 시간을 입력해 주세요.'
+          : from && !ordered && (full ? lastDayOrder : endOrder)),
+      file: evidence === 'required' && !files.length && !stored.length && evidenceMissing,
+      route: issue?.message,
+    })
+    if (!valid || !period) return
+    const reason = read(values, 'reason')
     void action.run(async () => {
       try {
-        if (fresh && preview) {
-          // Use a separate request so an interrupted draft save can still reuse
-          // its original command key after checking the balance a second time.
-          const summary = await client.request<Schema['Preview']>('/me/leave-preview', {
-            method: 'POST',
-            body: preview.input.period,
-          })
-          if (
-            summary.workPolicyVersion !== preview.input.workPolicyVersion ||
-            summary.leavePolicyVersion !== preview.input.leavePolicyVersion
-          ) {
-            setPreview(undefined)
-            action.setError('근무 또는 휴가 정책이 바뀌었어요. 새 기준으로 예상 시간을 다시 확인해 주세요.')
-            window.dispatchEvent(new Event('mingle:business'))
-            return
-          }
-          if (
-            summary.remainingAfter !== preview.summary.remainingAfter ||
-            JSON.stringify(summary.balances) !== JSON.stringify(preview.summary.balances) ||
-            summary.workdays !== preview.summary.workdays ||
-            summary.minutesToDebit !== preview.summary.minutesToDebit ||
-            summary.scheduledMinutes !== preview.summary.scheduledMinutes
-          ) {
-            setPreview({ ...preview, summary })
-            action.setError('휴가 내역이 바뀌었어요. 신청 시간과 남은 휴가를 다시 확인해 주세요.')
-            return
-          }
-          const result = await send<Schema['Leave']>('/me/leaves', preview.input)
-          created(result.approvalId)
-          return
-        }
-        if (!unit || !startsAt || !endsAt) {
-          fields.show('start', '근무 시간 안에서 시작 시간과 종료 시간을 순서대로 입력해 주세요.')
-          return
-        }
-        const period: Schema['LeavePeriod'] = {
-          leaveType: read(values, 'type'),
-          unit,
-          workMode: mode,
-          startsAt,
-          endsAt,
-        }
-        const reason = read(values, 'reason')
-        const summary = await client.request<Schema['Preview']>('/me/leave-preview', {
-          method: 'POST',
-          body: period,
-        })
-        if (summary.workPolicyVersion !== work?.version || summary.leavePolicyVersion !== leave?.version)
-          window.dispatchEvent(new Event('mingle:business'))
-        setPreview({
-          summary,
-          input: {
-            period,
-            ...(reason ? { reason } : {}),
-            workPolicyVersion: summary.workPolicyVersion,
-            leavePolicyVersion: summary.leavePolicyVersion,
-          },
-        })
+        await request(period, reason)
       } catch (e) {
-        if (fields.fromApi(e, leaveCodes)) {
-          setPreview(undefined)
-          return
-        }
-        action.setError(problem(e))
-        if (e instanceof ApiError && [409, 412].includes(e.status)) {
-          setPreview(undefined)
+        const code = e instanceof ApiError ? e.code : ''
+        if (fields.fromApi(e, leaveCodes)) return
+        if (code === 'REQUIRED_MISSING') return fields.show('file', evidenceMissing)
+        if (code === 'INVALID_ROUTE' || code === 'APPROVER_UNAVAILABLE') {
+          setRouteIssue(undefined)
+          fields.show('route', fieldHint[code])
+        } else action.setError(problem(e))
+        if (e instanceof ApiError && [409, 412].includes(e.status))
           window.dispatchEvent(new Event('mingle:business'))
-        }
       }
     })
   }
+  /** Saves the request, adds its files and hands it to the approvers. Each step can be tried again. */
+  async function request(period: Schema['LeavePeriod'], reason: string) {
+    // The answer to an earlier try was lost. The same command tells whether its draft exists.
+    if (unsure.current) {
+      try {
+        draft.current = (await save<Schema['Leave']>('/me/leaves', unsure.current)).approvalId
+      } catch (e) {
+        if (!(e instanceof ApiError) || e.status >= 500) throw e
+      }
+      unsure.current = undefined
+    }
+    if (draft.current) {
+      const item = await client.request<Approval>(`/approvals/${draft.current}`)
+      // The approvers already have it: only the answer was lost.
+      if (item.state !== 'draft') return requested(item)
+    }
+    const summary = await client.request<Schema['Preview']>('/me/leave-preview', {
+      method: 'POST',
+      body: period,
+    })
+    const { workPolicyVersion, leavePolicyVersion } = summary
+    if (workPolicyVersion !== work?.version || leavePolicyVersion !== leave?.version) {
+      window.dispatchEvent(new Event('mingle:business'))
+      action.setError(problem(new ApiError(409, 'POLICY_CHANGED')))
+      return
+    }
+    const seen = estimate.current?.summary
+    estimate.show(summary)
+    if (seen && JSON.stringify(seen) !== JSON.stringify(summary)) {
+      action.setError('휴가 내역이 바뀌었어요. 신청 시간과 남은 휴가를 다시 확인해 주세요.')
+      return
+    }
+    let kept = stored
+    const input: Schema['LeaveInput'] = {
+      period,
+      ...(reason ? { reason } : {}),
+      workPolicyVersion,
+      leavePolicyVersion,
+      ...(draft.current ? { draft: { approvalId: draft.current, attachmentIds: kept } } : {}),
+    }
+    if (!draft.current) unsure.current = input
+    let id: string
+    try {
+      id = (await save<Schema['Leave']>('/me/leaves', input)).approvalId
+      unsure.current = undefined
+    } catch (e) {
+      if (e instanceof ApiError && e.status < 500) unsure.current = undefined
+      throw e
+    }
+    draft.current = id
+    for (const { key, file } of evidence === 'none' ? [] : files) {
+      const { item, error } = await uploadAttachment(client, { parentType: 'approval', parentId: id }, file)
+      if (error !== undefined)
+        return fields.show('file', `첨부하지 못한 파일이 있어요 · ${file.name} (${error})`)
+      kept = [...kept, item.id]
+      setStored(kept)
+      setFiles((now) => now.filter((one) => one.key !== key))
+    }
+    const { etag } = await client.request<Approval>(`/approvals/${id}`)
+    const body: Schema['Submit'] = {
+      policyVersion: approval?.version ?? 0,
+      stages,
+      ...(references.length ? { referenceIds: references } : {}),
+    }
+    requested(await send<Approval>(`/approvals/${id}/submit`, body, etag))
+  }
+  const summary = estimate.current?.summary
+  const counting = period && !estimate.current
+  const facts = (summary?.balances ?? []).map((balance) => {
+    const perDay = full && summary?.scheduledMinutes ? summary.scheduledMinutes / (summary.workdays ?? 1) : 0
+    return {
+      from: balance.fromDate,
+      period: `${dayLabel(balance.fromDate, true)} ~ ${dayLabel(dayAt(balance.untilDate, -1), true)}`,
+      debit: leaveAmount(balance.minutesToDebit, perDay),
+      left: leaveAmount(balance.remainingAfter, dailyMinutes),
+    }
+  })
   return (
     <Modal
       title="휴가 신청"
@@ -326,7 +475,7 @@ export function LeaveForm({
       {guard.dialog}
       <RefreshNotice retry={retryRefresh} />
       <form className="biz-form" onChangeCapture={guard.markEdited} onSubmit={submitted(submit)} noValidate>
-        {previous && (
+        {previous && !draftFiles && (
           <Notice>
             {previous.cancelledAt
               ? '기존 휴가는 취소됐어요. 변경할 날짜와 신청 정보를 확인하고 새 결재를 올려 주세요.'
@@ -338,246 +487,277 @@ export function LeaveForm({
             이전 신청의 {retired.join(', ')} 항목은 이제 쓸 수 없어요. 신청 내용을 다시 확인해 주세요.
           </Notice>
         )}
-        <fieldset disabled={!!fresh || action.busy} className="biz-stack">
+        <fieldset disabled={action.busy} className="biz-stack">
           {settled.length > 0 && (
             <dl className="biz-facts">
-              {settled.map(([label, value]) => (
-                <Fragment key={label}>
+              {settled.map(([label, value], index) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: a fixed pair of lines
+                <Fragment key={index}>
                   <dt>{label}</dt>
                   <dd>{value}</dd>
                 </Fragment>
               ))}
             </dl>
           )}
-          {oneType && <input type="hidden" name="type" value={oneType.code} />}
-          {!(oneType && oneUnit) && (
-            <div className={oneType || oneUnit ? undefined : 'biz-pair'}>
-              {!oneType && (
-                <label htmlFor="biz-leave-type">
-                  휴가 종류
-                  <Select
-                    id="biz-leave-type"
-                    name="type"
-                    value={missing.type ? '' : (selectedType ?? leave.leaveTypes[0]?.code)}
-                    onChange={(e) => {
-                      pick({ ...picked, type: true })
-                      selectType(e.target.value)
-                    }}
-                    {...fields.field('type')}
-                  >
-                    {missing.type && (
-                      <option value="" disabled>
-                        휴가 종류 선택
-                      </option>
-                    )}
-                    {leave.leaveTypes.map((type) => (
-                      <option key={type.code} value={type.code}>
-                        {typeLabel(type)}
-                      </option>
-                    ))}
-                  </Select>
-                  {fields.message('type')}
-                </label>
-              )}
-              {!oneUnit && (
-                <label htmlFor="biz-leave-unit">
-                  신청 단위
-                  <Select
-                    id="biz-leave-unit"
-                    value={missing.unit ? '' : unit}
-                    onChange={(e) => {
-                      const next = e.target.value as Schema['LeaveUnit']
-                      pick({ ...picked, unit: true })
-                      change(next)
-                      changePeriod(next)
-                    }}
-                    {...fields.field('unit')}
-                  >
-                    {missing.unit && (
-                      <option value="" disabled>
-                        신청 단위 선택
-                      </option>
-                    )}
-                    {leave.enabledUnits.map((key) => (
-                      <option key={key} value={key}>
-                        {unitLabels[key]}
-                      </option>
-                    ))}
-                  </Select>
-                  {fields.message('unit')}
-                </label>
-              )}
+          {!oneType && (
+            <div>
+              <ChoiceField
+                label={<TypeLabel left={left} />}
+                name="휴가 종류"
+                placeholder="휴가 종류 선택"
+                options={types.map(({ code, name }) => ({ id: code, name }))}
+                value={chosen?.code}
+                onChange={(code) => {
+                  edited()
+                  pick({ ...picked, type: true })
+                  fields.clear('type')
+                  fields.clear('file')
+                  selectType(code)
+                }}
+                {...markProps(fields.field('type'))}
+              />
+              {fields.message('type')}
             </div>
           )}
-          {notes.length > 0 && <small>{notes.join(' · ')}</small>}
-          {split > 0 &&
-            (choices.length ? (
-              <div className="biz-stack">
-                <small>휴게 시간 제외 · 구간당 {minutes(choices[0].duration)}</small>
-                <label htmlFor="biz-leave-date">
-                  근무 시작일
-                  <Input
-                    id="biz-leave-date"
-                    type="date"
-                    value={presetDate}
-                    {...fields.field('date')}
-                    onChange={(e) => {
-                      const date = e.target.value
-                      if (!date && selectedSlot >= 0) clearedSlot.current = selectedSlot
-                      const slot =
-                        choices[selectedSlot < 0 ? (clearedSlot.current ?? 0) : selectedSlot] ?? choices[0]
-                      if (date) clearedSlot.current = undefined
-                      // Preserve the shift-relative segment even for overnight leave.
-                      if (selectedSlot < 0 && presetDate && date) requireSlot(true)
-                      setFrom(date ? localTime(date, slot.start) : '')
-                      setTo(date ? localTime(date, slot.end) : '')
-                    }}
-                  />
-                  {fields.message('date')}
-                </label>
-                <div className="biz-slots">
-                  {choices.map((slot, i) => (
-                    <Button
-                      {...(i === 0 ? fields.field('slot') : undefined)}
-                      key={slot.start}
-                      aria-pressed={!confirmSlot && selectedSlot === i}
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => {
-                        const date = presetDate
-                        if (missing.unit) return fields.show('unit', '신청 단위를 선택해 주세요.')
-                        if (!date) return fields.show('date', '근무 시작일을 먼저 선택해 주세요.')
-                        fields.clear('slot')
-                        requireSlot(false)
-                        setFrom(localTime(date, slot.start))
-                        setTo(localTime(date, slot.end))
-                      }}
-                    >
-                      <span>{i + 1}구간</span>
-                      <span>
-                        {slot.start >= 1440 ? '다음 날 ' : ''}
-                        {clock(slot.start)} ~ {slot.start < 1440 && slot.end >= 1440 ? '다음 날 ' : ''}
-                        {clock(slot.end)}
-                      </span>
-                    </Button>
-                  ))}
-                </div>
-                {fields.message('slot')}
-              </div>
-            ) : (
-              <small>이 근무표에서는 쓸 수 없는 단위예요. 다른 신청 단위를 선택해 주세요.</small>
-            ))}
-          <div className="biz-pair">
-            <label htmlFor="biz-leave-start">
-              {full ? '시작일' : '시작 시간'}
-              <Input
-                key={`from${full}`}
-                value={full ? from.slice(0, 10) : from}
-                onChange={(e) => {
-                  const date = e.target.value
+          {!oneUnit && (
+            <ChoiceTabs
+              label="신청 단위"
+              items={leave.enabledUnits.map((key) => [key, requestUnits[key]] as const)}
+              value={missing.unit ? undefined : unit}
+              onChange={(next) => {
+                edited()
+                pick({ ...picked, unit: true })
+                fields.clear()
+                change(next)
+                changePeriod(next)
+              }}
+              error={fields.message('unit')}
+              {...markProps(fields.field('unit'))}
+            />
+          )}
+          {split > 0 && !choices.length && (
+            <small>이 근무표에서는 쓸 수 없는 단위예요. 다른 신청 단위를 선택해 주세요.</small>
+          )}
+          {split > 0 && choices.length > 0 && (
+            <>
+              <label htmlFor="biz-leave-date">
+                날짜
+                <Input
+                  id="biz-leave-date"
+                  type="date"
+                  value={presetDate}
+                  {...fields.field('date')}
+                  onChange={(e) => {
+                    edited()
+                    // Preserve the shift-relative segment even for overnight leave.
+                    if (selectedSlot < 0 && presetDate && e.target.value) requireSlot(true)
+                    place(e.target.value, Math.max(0, selectedSlot))
+                  }}
+                />
+                {fields.message('date')}
+              </label>
+              <ChoiceTabs
+                label="시간"
+                long
+                items={choices.map(
+                  (slot, i) =>
+                    [String(i), slotLabel(slot, halves ? ['오전', '오후'][i] : undefined)] as const,
+                )}
+                value={confirmSlot || missing.unit ? undefined : String(selectedSlot)}
+                onChange={(index) => {
+                  edited()
+                  if (missing.unit) return fields.show('unit', '신청 단위를 선택해 주세요.')
+                  fields.clear('slot')
                   requireSlot(false)
-                  setFrom(full && date ? date + 'T' + hours.start : date)
-                  if (full && date && (!to || date > to.slice(0, 10))) setTo(date + 'T' + hours.end)
+                  place(presetDate, Number(index))
                 }}
-                type={full ? 'date' : 'datetime-local'}
-                id="biz-leave-start"
-                name="start"
-                {...fields.field('start')}
+                error={fields.message('slot')}
+                {...markProps(fields.field('slot'))}
               />
-              {fields.message('start')}
-            </label>
-            <label htmlFor="biz-leave-end">
-              {full ? '마지막 날' : '종료 시간'}
-              <Input
-                key={`to${full}`}
-                value={full ? to.slice(0, 10) : to}
-                min={full ? from.slice(0, 10) : undefined}
-                onChange={(e) => {
-                  requireSlot(false)
-                  setTo(full && e.target.value ? e.target.value + 'T' + hours.end : e.target.value)
-                }}
-                type={full ? 'date' : 'datetime-local'}
-                id="biz-leave-end"
-                name="end"
-                {...fields.field('end', {
-                  with: ['start'],
-                  late: (ended, other) => {
-                    const began = other('start')
-                    return !!began && (full ? ended < began && lastDayOrder : ended <= began && endOrder)
-                  },
-                })}
-              />
-              {fields.message('end')}
-            </label>
-          </div>
-          {full && schedule.window.endsNextDay && <small>야간 근무는 출근일을 선택해 주세요.</small>}
+            </>
+          )}
+          {!split && (
+            <div className="biz-pair">
+              <label htmlFor="biz-leave-start">
+                {full ? '시작일' : '시작 시간'}
+                <Input
+                  key={`from${full}`}
+                  value={full ? from.slice(0, 10) : from}
+                  onChange={(e) => {
+                    const date = e.target.value
+                    edited()
+                    requireSlot(false)
+                    setFrom(full && date ? date + 'T' + hours.start : date)
+                    if (full && date && (!to || date > to.slice(0, 10))) setTo(date + 'T' + hours.end)
+                  }}
+                  type={full ? 'date' : 'datetime-local'}
+                  id="biz-leave-start"
+                  {...fields.field('start')}
+                />
+                {fields.message('start')}
+              </label>
+              <label htmlFor="biz-leave-end">
+                {full ? '마지막 날' : '종료 시간'}
+                <Input
+                  key={`to${full}`}
+                  value={full ? to.slice(0, 10) : to}
+                  min={full ? from.slice(0, 10) : undefined}
+                  onChange={(e) => {
+                    edited()
+                    requireSlot(false)
+                    setTo(full && e.target.value ? e.target.value + 'T' + hours.end : e.target.value)
+                  }}
+                  type={full ? 'date' : 'datetime-local'}
+                  id="biz-leave-end"
+                  {...fields.field('end', {
+                    with: ['start'],
+                    late: (ended, other) => {
+                      const began = other('start')
+                      return !!began && (full ? ended < began && lastDayOrder : ended <= began && endOrder)
+                    },
+                  })}
+                />
+                {fields.message('end')}
+              </label>
+            </div>
+          )}
+          {(full || split > 0) && hours.endsNextDay && <small>야간 근무는 출근일을 선택해 주세요.</small>}
+          {chosen?.usesBalance && (counting || facts.length > 0) && (
+            <dl
+              className="mx-facts biz-inset biz-leave-facts"
+              aria-live="polite"
+              aria-busy={counting || undefined}
+            >
+              {facts.length > 1 ? (
+                facts.map((fact) => (
+                  <div key={fact.from}>
+                    <dt>{fact.period}</dt>
+                    <dd>
+                      차감 {fact.debit} · {fact.left} 남음
+                    </dd>
+                  </div>
+                ))
+              ) : (
+                <>
+                  <div>
+                    <dt>차감</dt>
+                    <dd>{facts[0]?.debit ?? '…'}</dd>
+                  </div>
+                  <div>
+                    <dt>승인 후 남는 {chosen.name}</dt>
+                    <dd>{facts[0]?.left ?? '…'}</dd>
+                  </div>
+                </>
+              )}
+            </dl>
+          )}
           <label htmlFor="biz-leave-reason">
             신청 사유 (선택)
-            <Textarea id="biz-leave-reason" name="reason" defaultValue={previous?.reason} rows={3} />
+            <Textarea
+              id="biz-leave-reason"
+              className="biz-leave-reason"
+              name="reason"
+              defaultValue={previous?.reason}
+              rows={1}
+            />
           </label>
-        </fieldset>
-        {fresh && preview && (
-          <div className="biz-inset" tabIndex={-1} ref={summaryPanel}>
-            <p>{period(preview.input.period.startsAt, preview.input.period.endsAt, zone)}</p>
-            {full && preview.summary.workdays && (
-              <strong>신청 일수 · {preview.summary.workdays}근무일</strong>
-            )}
-            {preview.summary.scheduledMinutes !== undefined && (
-              <strong>휴게 제외 신청 시간 · {minutes(preview.summary.scheduledMinutes)}</strong>
-            )}
-            <strong>예상 차감 시간 · {minutes(preview.summary.minutesToDebit)}</strong>
-            {preview.summary.balances && preview.summary.balances.length > 1 ? (
-              preview.summary.balances.map((balance) => (
-                <p key={balance.fromDate}>
-                  {dayLabel(balance.fromDate, true)} ~ {dayLabel(dayAt(balance.untilDate, -1), true)}
-                  <br />
-                  차감 {minutes(balance.minutesToDebit)} · 승인 후 남은 휴가 {minutes(balance.remainingAfter)}
-                </p>
-              ))
-            ) : (
-              <p>
-                {preview.summary.remainingAfter === null
-                  ? '남은 휴가에서 빼지 않는 휴가예요.'
-                  : `승인 후 남은 휴가 · ${minutes(preview.summary.remainingAfter)}`}
-              </p>
-            )}
-            {policies.approval?.leaveDefault ? (
-              <>
-                <b>예정 결재선</b>
-                <Route stages={policies.approval.leaveDefault.stages} names={names} />
-              </>
-            ) : (
-              <p>결재자는 초안에서 선택해요.</p>
-            )}
-          </div>
-        )}
-        {preview && !fresh && (
-          <Notice tone="warning">기준이 바뀌었어요. 예상 시간을 다시 확인해 주세요.</Notice>
-        )}
-        {alertFor(action.error)}
-        <div className="mx-actions">
-          {!fresh && (
-            <Button variant="secondary" disabled={action.busy} onClick={() => guard.request(close)}>
-              취소
-            </Button>
+          {(evidence !== 'none' || stored.length > 0) && (
+            <div className="mg-pick-field">
+              <span className="mg-pick-label">증빙 파일{evidence === 'optional' && ' (선택)'}</span>
+              {evidence !== 'none' && (
+                <FilePicker
+                  hint={attachmentHint}
+                  multiple
+                  disabled={action.busy}
+                  invalid={fields.has('file')}
+                  describedBy={fields.field('file')['aria-describedby']}
+                  onFiles={(chosenFiles) => void attach(chosenFiles)}
+                />
+              )}
+              <Files
+                client={client}
+                ids={stored}
+                block
+                onRemove={(id) => {
+                  guard.markEdited()
+                  setStored(stored.filter((one) => one !== id))
+                }}
+              />
+              {evidence !== 'none' && files.length + refused.length > 0 && (
+                <div className="mg-attachment-list">
+                  {files.map(({ key, file }) => (
+                    <AttachmentRow
+                      key={key}
+                      name={file.name}
+                      sizeBytes={file.size}
+                      onRemove={() => setFiles(files.filter((one) => one.key !== key))}
+                    />
+                  ))}
+                  <RefusedFiles
+                    files={refused}
+                    onRemove={(key) => setRefused(refused.filter((one) => one.key !== key))}
+                  />
+                </div>
+              )}
+              {fields.message('file')}
+            </div>
           )}
-          {fresh && (
+          <RouteEditor
+            directory={directory}
+            enabled={modes}
+            people={candidates}
+            stages={stages}
+            onChange={(next) => {
+              guard.markEdited()
+              fields.clear('route')
+              setStages(next)
+            }}
+            invalid={
+              fields.has('route')
+                ? { field: fields.field('route'), message: fields.message('route'), issue: routeIssue }
+                : undefined
+            }
+          />
+          {manual && !!approval.leaveDefault?.stages.length && (
             <Button
+              size="sm"
               variant="secondary"
-              disabled={action.busy}
               onClick={() => {
-                setPreview(undefined)
-                action.setError('')
+                fields.clear('route')
+                setStages(undefined)
               }}
             >
-              입력 수정
+              추천 결재선 복원
             </Button>
           )}
+          {modes.includes('reference') && (
+            <PeopleField
+              label="참조자 (선택)"
+              name="참조자"
+              multiple
+              directory={directory}
+              candidates={available}
+              value={references}
+              onChange={setRefs}
+            />
+          )}
+        </fieldset>
+        {alertFor(action.error)}
+        <div className="mx-actions">
+          <Button variant="secondary" disabled={action.busy} onClick={() => guard.request(close)}>
+            취소
+          </Button>
           <Button type="submit" loading={action.busy}>
-            {fresh ? '초안 만들기' : '예상 시간 확인'}
+            결재 요청
           </Button>
         </div>
       </form>
     </Modal>
   )
 }
+/** The error state only: these controls report a choice, not typing. */
+const markProps = (field: FieldControl) => ({
+  'data-field': field['data-field'],
+  'aria-invalid': field['aria-invalid'],
+  'aria-describedby': field['aria-describedby'],
+})

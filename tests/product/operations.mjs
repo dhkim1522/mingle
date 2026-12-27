@@ -1,6 +1,6 @@
 import { recoveryTest, defaultRouteTest } from './recovery.mjs'
 import { dayText, loginPage, returnToTab } from './managed-login.mjs'
-import { chooseOne, choosePeople, peopleField, routeSteps } from './people.mjs'
+import { chooseFrom, chooseOne, choosePeople, leaveForm, peopleField, routeSteps } from './people.mjs'
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 
@@ -139,8 +139,10 @@ async function checkAutomaticRules(page) {
     await expect(fixed.getByText('다음 날 06:00에 끝나요.', { exact: true })).toBeVisible()
     await expect(fixed.getByText('하루 8시간 · 휴게 제외', { exact: true })).toBeVisible()
     await button(page, '휴가').click()
-    await button(page, '휴가 종류 추가').click()
-    const added = page.locator('.biz-inset').last()
+    await button(page, '종류 추가').click()
+    const added = doc(page)
+    await button(added, '적용').click()
+    await expect(added.getByText('휴가 이름을 입력해 주세요.')).toBeVisible()
     await added.getByLabel('휴가 이름').fill('자동 설정 확인')
     await added.getByLabel('남은 휴가에서 차감').check()
     await expect(added.getByLabel('시작 월')).toHaveValue('1')
@@ -168,6 +170,18 @@ async function checkAutomaticRules(page) {
     await added.getByLabel('이월 상한 일').fill('5')
     await expect(added.getByText('숫자로 입력해 주세요. 예) 4')).toHaveCount(0)
     await added.getByLabel('이월 사용 기한 (일)').fill('90')
+    await button(added, '필수').click()
+    await button(added, '적용').click()
+    await expect(added).toHaveCount(0)
+    const listed = page.locator('.biz-list button').filter({ hasText: '자동 설정 확인' })
+    await expect(listed).toContainText('무급 · 매년 15일 4시간 · 증빙 파일 필수')
+    // Leaving the dialog without applying asks first and changes nothing.
+    await listed.click()
+    await expect(button(added, '필수')).toHaveAttribute('aria-pressed', 'true')
+    await added.getByLabel('휴가 이름').fill('바꾸지 않을 이름')
+    await button(added, '취소').click()
+    await button(page, '나가기').click()
+    await expect(listed).toHaveCount(1)
     await page.getByLabel('적용 시작일').fill(localTime(0).slice(0, 10))
     await page.getByLabel('변경 사유').fill('자동으로 채운 값 확인')
     await button(page, '변경 검토').click()
@@ -186,6 +200,7 @@ async function checkAutomaticRules(page) {
       periodGrantMinutes: 15 * 480 + 240,
       carryLimitMinutes: 5 * 480,
       carryValidDays: 90,
+      evidence: 'required',
     })
     await button(page, '변경 취소').click()
     // Going back to the first work type is no edit, even after the hidden daily time was changed in between.
@@ -280,8 +295,9 @@ async function checkFirstPolicy(page) {
     await page.keyboard.press('Escape')
     await expect(scopeField(page)).not.toHaveText('회사 전체')
     await button(page, '휴가').click()
-    await button(page, '휴가 종류 추가').click()
-    await page.getByLabel('휴가 이름').last().fill('회사 연차')
+    await button(page, '종류 추가').click()
+    await doc(page).getByLabel('휴가 이름').fill('회사 연차')
+    await button(doc(page), '적용').click()
     await publish()
     expect(sent.rules.leaveTypes.at(-1)).toMatchObject({ code: 'company-annual', name: '회사 연차' })
   } finally {
@@ -417,15 +433,12 @@ async function checkLeave(author, lead, suffix) {
   // An empty list repeats the action in its empty state. Use the header button.
   await button(author, '휴가 신청').first().click()
   const panel = doc(author)
-  await panel.getByLabel('휴가 종류').selectOption('personal')
-  await panel.getByLabel('신청 단위').selectOption('halfDay')
-  await panel.getByLabel('시작 시간').fill(`${date}T09:00`)
-  await panel.getByLabel('종료 시간').fill(`${date}T14:00`)
+  const form = leaveForm(panel)
+  await chooseFrom(form.type, '개인 휴가')
+  await form.unit('반차').click()
+  await panel.getByLabel('날짜', { exact: true }).fill(date)
+  await expect(form.time('오전 09:00 ~ 14:00')).toHaveAttribute('aria-pressed', 'true')
   await panel.getByLabel('신청 사유').fill(`반차 검토 ${suffix}`)
-  await button(panel, '예상 시간 확인').click()
-  await expect(panel.getByText('남은 휴가에서 빼지 않는 휴가예요.')).toBeVisible()
-  await expect(panel.getByText('예정 결재선')).toBeVisible()
-  await button(panel, '초안 만들기').click()
   const steps = routeSteps(panel)
   await expect(steps).toHaveText([/김하늘/])
   // The order of checking is the order of approval, and the lines on top change it.
@@ -437,7 +450,8 @@ async function checkLeave(author, lead, suffix) {
   await expect(steps).toHaveText([/박솔/])
   await button(panel, '추천 결재선 복원').click()
   await expect(steps).toHaveText([/김하늘/])
-  await submit(author)
+  await form.request.click()
+  await expect(panel).toHaveCount(0)
   await button(lead, '결재 대기').click()
   await row(lead, listed).filter({ hasText: '개인 휴가 신청' }).first().click()
   await expect(doc(lead).getByText(`사유 · 반차 검토 ${suffix}`)).toBeVisible()
@@ -459,9 +473,9 @@ async function checkLeave(author, lead, suffix) {
   await button(author, '계속 작성').click()
   await expect(panel.getByLabel('취소 사유')).toHaveValue('회의 일정 변경')
   await button(panel, '휴가 취소').click()
-  await expect(panel.getByLabel('휴가 종류')).toHaveValue('personal')
-  await expect(panel.getByLabel('신청 단위')).toHaveValue('halfDay')
-  await expect(panel.getByLabel('시작 시간')).toHaveValue(date + 'T09:00')
+  await expect(form.type).toHaveAccessibleName('휴가 종류 개인 휴가')
+  await expect(form.unit('반차')).toHaveAttribute('aria-pressed', 'true')
+  await expect(panel.getByLabel('날짜', { exact: true })).toHaveValue(date)
   await expect(panel.getByLabel('신청 사유')).toHaveValue('반차 검토 ' + suffix)
   await button(panel, '닫기').click()
   await filter.selectOption('cancelled')

@@ -472,8 +472,8 @@ function attendance(id = 'attendance') {
   const balance = card(
     title('calendar-check', '휴가 잔여량', 'mint'),
     two(
-      div('balance lilac', b('연차') + '<h2>120시간</h2>' + div('', '부여 120시간 · 사용 0시간')),
-      div('balance mint', b('보상 휴가') + '<h2>0분</h2>' + div('', '부여 0분 · 사용 0분')),
+      div('balance lilac', b('연차') + '<h2>15일</h2>' + div('', '부여 15일 · 사용 0일')),
+      div('balance mint', b('보상 휴가') + '<h2>4시간</h2>' + div('', '부여 4시간 · 사용 0일')),
     ),
     small('2026년 1월 1일 ~ 12월 31일 · 1일 8시간 기준'),
   )
@@ -505,6 +505,70 @@ function attendance(id = 'attendance') {
         leave ? 'leave' : 'attendance',
       ) +
       (leave ? leavePanel : two(timeBox, waiting ? stack(records, mine) : records)),
+  )
+}
+// 남은 휴가를 보여 주는 자리는 leaveKind 한 곳에서만 정한다.
+const leaveKind = (name, left, open) =>
+  (open
+    ? '<style>.modal{overflow:visible!important}.modal .cap{border-radius:28px 28px 0 0}</style>'
+    : '<style>.pk-field>.field .input>svg{transform:none!important}</style>') +
+  go(
+    open ? 'request' : 'request-types',
+    pickField(
+      left ? counted('휴가 종류', left) : '휴가 종류',
+      name,
+      open
+        ? div(
+            'pk-box pk-float',
+            ['연차', '보상 휴가', '병가', '경조 휴가', '예비군 훈련']
+              .map((one) => pickRow(one, '', one === name, one === '병가' ? 'request-evidence' : 'request'))
+              .join(''),
+          )
+        : '',
+    ),
+  )
+function leaveRequest(id) {
+  const half = id === 'request-half'
+  const evidence = id === 'request-evidence'
+  const units = segment(
+    '신청 단위',
+    [
+      ['하루', 'request'],
+      ['반차', 'request-half'],
+      ['반반차'],
+      ['시간'],
+    ],
+    half ? '반차' : '하루',
+  )
+  return modal(
+    attendance('leave'),
+    'leave',
+    '휴가 신청',
+    stack(
+      leaveKind(evidence ? '병가' : '연차', evidence ? '' : '15일 남음', id === 'request-types'),
+      units,
+      half
+        ? date('날짜', '2026. 12. 29.') +
+            segment(
+              '시간',
+              [['오전 09:00 ~ 14:00'], ['오후 14:00 ~ 18:00']],
+              '오후 14:00 ~ 18:00',
+            )
+        : two(date('시작일', '2026. 12. 29.'), date('마지막 날', '2026. 12. 29.')),
+      evidence
+        ? ''
+        : div(
+            'panel',
+            facts([
+              ['차감', half ? '4시간' : '1일'],
+              ['승인 후 남는 연차', half ? '14일 4시간' : '14일'],
+            ]),
+          ),
+      inp('신청 사유 (선택)', evidence ? '' : '개인 일정'),
+      evidence ? div('field', '<strong>증빙 파일</strong>' + fileAttachment('진료확인서.pdf')) : '',
+      sel(counted('결재자', 1), '이윤서'),
+    ),
+    footer('leave', '결재 요청', 'sent'),
   )
 }
 function hr(id, empty = false) {
@@ -561,12 +625,12 @@ function hr(id, empty = false) {
           )
         : stack(
             sel('휴가 종류와 사용 기간', '연차 · 2026년 1월 1일 ~ 2026년 12월 31일'),
-            div('balance lilac', b('남은 연차') + '<h2>120시간</h2>'),
+            div('balance lilac', b('남은 연차') + '<h2>15일</h2>'),
             facts([
-              ['부여', '120시간'],
-              ['사용', '0시간'],
-              ['조정', '0시간'],
-              ['이월', '0시간'],
+              ['부여', '15일'],
+              ['사용', '0일'],
+              ['조정', '0일'],
+              ['이월', '0일'],
             ]),
           )
   const missed = id === 'correction-blocked'
@@ -846,7 +910,7 @@ function people(id) {
             'panel',
             facts([
               ['기간', '12월 22일'],
-              ['차감 예정', '8시간'],
+              ['차감 예정', '1일'],
               ['결재선', '이윤서 → 김하늘'],
             ]),
           ),
@@ -868,27 +932,10 @@ function people(id) {
         footer('delegation', '등록'),
       )
     case 'request':
-      return modal(
-        attendance('leave'),
-        'leave',
-        '휴가 신청',
-        stack(
-          two(sel('휴가 종류', '연차 · 잔여 120시간'), sel('신청 단위', '하루')),
-          small('근무 요일 월·화·수·목·금 · 휴게 12:00 ~ 13:00'),
-          two(date('시작일', '2026. 12. 22.'), date('마지막 날', '2026. 12. 22.')),
-          inp('신청 사유 (선택)', '개인 일정'),
-          div(
-            'panel',
-            facts([
-              ['휴게 시간 제외', '8시간'],
-              ['예상 차감', '8시간'],
-              ['승인 후 남은 휴가', '112시간'],
-            ]),
-          ),
-          note('최종 승인 후에 남은 휴가가 바뀌어요.', 'mint'),
-        ),
-        footer('leave', '초안 만들기', 'sent'),
-      )
+    case 'request-types':
+    case 'request-half':
+    case 'request-evidence':
+      return leaveRequest(id)
     case 'register':
       return modal(
         hr('hr', true),

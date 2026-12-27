@@ -1,10 +1,19 @@
 import type { Schema } from '@mingle/contracts'
-import { IconTile, Badge, Button, Checkbox, Input, Radio, Select } from '@mingle/ui'
-import { CalendarDays, Clock3, ClipboardCheck, Plus, type LucideIcon } from 'lucide-react'
-import { Fragment, useRef } from 'react'
+import { IconTile, Badge, Button, Checkbox, ChoiceTabs, Input, Modal, Radio, Select } from '@mingle/ui'
+import {
+  CalendarCheck,
+  CalendarDays,
+  ChevronRight,
+  Clock3,
+  ClipboardCheck,
+  Plus,
+  type LucideIcon,
+} from 'lucide-react'
+import { Fragment, useRef, useState } from 'react'
 import {
   type FieldErrors,
   type FieldMark,
+  leaveAmount,
   markOf,
   minutes,
   modeLabels,
@@ -15,8 +24,10 @@ import {
   unitLabels,
   workLabels,
 } from './business-common'
-import { dayNames } from './business-labels'
+import { dayNames, evidenceLabels } from './business-labels'
+import { submitted, useDiscardGuard } from './controls'
 import { lengthRule, MinutesInput } from './duration-input'
+import { useFieldErrors } from './field-errors'
 import type { FieldRule } from './field-rules'
 import { type PeopleDirectory, RouteEditor, stageProblem } from './people-picker'
 
@@ -133,6 +144,19 @@ function scheduleIssue(schedule: Schedule) {
 /** Whether the leave year starts on a month and day that exist. */
 const datedYear = ({ fiscalStartMonth: month, fiscalStartDay: day }: LeaveType) =>
   valid(month, 1, 12) && !!day && new Date(Date.UTC(2001, (month ?? 0) - 1, day)).getUTCDate() === day
+/** What is wrong with one leave type, keyed by the field to mark. */
+function typeIssues(t: LeaveType) {
+  const found: Record<string, string> = {}
+  if (!t.name.trim()) found.name = '휴가 이름을 입력해 주세요.'
+  if (t.periodBasis === 'fiscalYear' && !datedYear(t))
+    found.fiscal = '회계연도가 시작하는 월과 일을 선택해 주세요.'
+  if (t.grantMode === 'periodic' && !valid(t.periodGrantMinutes))
+    found.grant = '기간마다 부여할 시간을 숫자로 입력해 주세요. 예) 15'
+  if (!valid(t.carryLimitMinutes)) found.carry = '이월 상한을 숫자로 입력해 주세요. 예) 5'
+  else if (t.carryLimitMinutes > 0 && !valid(t.carryValidDays, 1))
+    found.carryDays = '이월 사용 기한을 1일 이상으로 입력해 주세요.'
+  return found
+}
 /** Every problem in one policy, keyed by the field to mark. Keys start with the policy kind. */
 export function validation(rules: Rules[keyof Rules], people: Person[]) {
   const found: Record<string, string> = {}
@@ -153,15 +177,10 @@ export function validation(rules: Rules[keyof Rules], people: Person[]) {
   } else if ('leaveTypes' in rules) {
     if (!rules.enabledUnits.length) found['leave.units'] = '허용 단위를 하나 이상 선택해 주세요.'
     if (!rules.leaveTypes.length) found['leave.types'] = '휴가 종류를 하나 이상 추가해 주세요.'
-    rules.leaveTypes.forEach((t, i) => {
-      if (!t.name.trim()) found[`leave.${i}.name`] = '휴가 이름을 입력해 주세요.'
-      if (t.periodBasis === 'fiscalYear' && !datedYear(t))
-        found[`leave.${i}.fiscal`] = '회계연도가 시작하는 월과 일을 선택해 주세요.'
-      if (t.grantMode === 'periodic' && !valid(t.periodGrantMinutes))
-        found[`leave.${i}.grant`] = '기간마다 부여할 시간을 숫자로 입력해 주세요. 예) 15'
-      if (!valid(t.carryLimitMinutes)) found[`leave.${i}.carry`] = '이월 상한을 숫자로 입력해 주세요. 예) 5'
-      else if (t.carryLimitMinutes > 0 && !valid(t.carryValidDays, 1))
-        found[`leave.${i}.carryDays`] = '이월 사용 기한을 1일 이상으로 입력해 주세요.'
+    rules.leaveTypes.forEach((type, i) => {
+      // Each type is edited in its own dialog, so the list only points at the one to open.
+      const [issue] = Object.values(typeIssues(type))
+      if (issue) found[`leave.type.${i}`] = issue
     })
   } else {
     if (!rules.enabledModes.some((mode) => mode === 'sequential' || mode === 'parallel'))
@@ -485,6 +504,12 @@ function LeaveTypeFields({
         <Input value={type.name} onChange={(e) => update({ name: e.target.value })} {...name.field} />
         {name.message}
       </label>
+      <ChoiceTabs
+        label="증빙 파일"
+        items={keys(evidenceLabels).map((key) => [key, evidenceLabels[key]] as const)}
+        value={type.evidence ?? 'none'}
+        onChange={(evidence) => update({ evidence })}
+      />
       <div className="biz-inline">
         <Checkbox label="유급 휴가" checked={type.paid} onChange={() => update({ paid: !type.paid })} />
         <Checkbox
@@ -613,6 +638,91 @@ function LeaveTypeFields({
   )
 }
 
+/** The line under a leave type in the list: what a member gets, and whether a file is asked for. */
+function typeSummary(type: LeaveType, dailyMinutes?: number) {
+  const evidence = type.evidence ?? 'none'
+  const grant =
+    type.grantMode === 'periodic'
+      ? `매년 ${leaveAmount(type.periodGrantMinutes ?? 0, dailyMinutes)}`
+      : type.usesBalance && '직접 부여'
+  return [type.paid ? '유급' : '무급', grant, evidence !== 'none' && `증빙 파일 ${evidenceLabels[evidence]}`]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+/** Edits a copy, so the policy only changes once the type is complete. */
+function LeaveTypeDialog({
+  saved,
+  dailyMinutes,
+  apply,
+  remove,
+  close,
+}: {
+  saved?: LeaveType
+  dailyMinutes?: number
+  apply: (type: LeaveType) => void
+  remove: () => void
+  close: () => void
+}) {
+  const [type, setType] = useState<LeaveType>(
+    () =>
+      saved ?? {
+        name: '',
+        // Balances are tied to this code. It is never shown and stays the same when the name changes.
+        code: crypto.randomUUID(),
+        periodBasis: 'fiscalYear',
+        fiscalStartMonth: 1,
+        fiscalStartDay: 1,
+        usesBalance: false,
+        paid: false,
+        grantMode: 'none',
+        carryLimitMinutes: 0,
+      },
+  )
+  const fields = useFieldErrors<string>('biz-leave-type')
+  const guard = useDiscardGuard()
+  return (
+    <Modal
+      open
+      title={saved ? '휴가 종류 변경' : '휴가 종류 추가'}
+      onOpenChange={(open) => {
+        if (!open) guard.request(close)
+      }}
+    >
+      {guard.dialog}
+      <form
+        className="biz-form"
+        noValidate
+        onSubmit={submitted(() => {
+          if (fields.check(typeIssues(type))) apply(type)
+        })}
+      >
+        <LeaveTypeFields
+          type={type}
+          dailyMinutes={dailyMinutes}
+          mark={(part, rule) => markOf(fields, part, rule)}
+          update={(patch) => {
+            guard.markEdited()
+            for (const part of Object.keys(patch)) fields.clear(leaveParts[part] ?? part)
+            setType({ ...type, ...patch })
+          }}
+        />
+        {saved && (
+          <Button variant="ghost" className="biz-type-remove" onClick={remove}>
+            종류 삭제
+          </Button>
+        )}
+        <div className="mx-actions">
+          <Button variant="secondary" onClick={() => guard.request(close)}>
+            취소
+          </Button>
+          <Button type="submit">적용</Button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+
 export function LeaveFields({
   rules,
   dailyMinutes,
@@ -622,6 +732,15 @@ export function LeaveFields({
   /** Length of a working day in the work policy beside this one. */
   dailyMinutes?: number
 }) {
+  // The place in the list being edited; one past the end adds a type.
+  const [editing, edit] = useState<number>()
+  const types = rules.leaveTypes
+  const daily = valid(dailyMinutes, 1) ? dailyMinutes : undefined
+  function put(leaveTypes: LeaveType[]) {
+    clearNumbered(fields, 'leave.type')
+    change({ ...rules, leaveTypes })
+    edit(undefined)
+  }
   return (
     <div className="biz-stack">
       <Options
@@ -640,64 +759,50 @@ export function LeaveFields({
         checked={rules.allowOverlap}
         onChange={() => change({ ...rules, allowOverlap: !rules.allowOverlap })}
       />
-      {rules.leaveTypes.map((type, i) => {
-        const title = `휴가 종류 ${i + 1}`
-        return (
-          <section key={type.code} className="biz-inset">
-            <div className="biz-between">
-              <h3>{title}</h3>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  clearNumbered(fields, 'leave.')
-                  change({ ...rules, leaveTypes: rules.leaveTypes.filter((t) => t !== type) })
-                }}
-              >
-                종류 삭제
-              </Button>
-            </div>
-            <LeaveTypeFields
-              type={type}
-              dailyMinutes={valid(dailyMinutes, 1) ? dailyMinutes : undefined}
-              mark={(part, rule) => markOf(fields, `leave.${i}.${part}`, rule)}
-              update={(patch) => {
-                for (const part of Object.keys(patch)) fields.clear(`leave.${i}.${leaveParts[part] ?? part}`)
-                change({ ...rules, leaveTypes: swap(rules.leaveTypes, i, { ...type, ...patch }) })
-              }}
-            />
-          </section>
-        )
-      })}
-      <Button
-        variant="secondary"
-        {...fields.field('leave.types')}
-        onClick={() => {
-          fields.clear('leave.types')
-          change({
-            ...rules,
-            leaveTypes: [
-              ...rules.leaveTypes,
-              {
-                name: '',
-                // Balances are tied to this code. It is never shown and stays the same when the name changes.
-                code: crypto.randomUUID(),
-                periodBasis: 'fiscalYear',
-                fiscalStartMonth: 1,
-                fiscalStartDay: 1,
-                usesBalance: false,
-                paid: false,
-                grantMode: 'none',
-                carryLimitMinutes: 0,
-              },
-            ],
-          })
-        }}
-      >
-        <Plus size={16} />
-        휴가 종류 추가
-      </Button>
+      <div className="biz-between">
+        <h3 className="ma-title">
+          <IconTile icon={CalendarDays} size="section" tone="mint" />
+          휴가 종류
+        </h3>
+        <Button variant="secondary" {...fields.field('leave.types')} onClick={() => edit(types.length)}>
+          <Plus size={16} />
+          종류 추가
+        </Button>
+      </div>
       {fields.message('leave.types')}
+      {types.length > 0 && (
+        <div className="biz-list">
+          {types.map((type, i) => (
+            <Button
+              key={type.code}
+              variant="ghost"
+              className="biz-setting-row"
+              {...fields.field(`leave.type.${i}`)}
+              onClick={() => edit(i)}
+            >
+              <IconTile
+                icon={type.usesBalance ? CalendarCheck : CalendarDays}
+                tone={type.usesBalance ? 'mint' : 'gray'}
+              />
+              <span className="biz-grow">
+                <strong className="biz-list-title">{type.name}</strong>
+                <small>{typeSummary(type, daily)}</small>
+                {fields.message(`leave.type.${i}`)}
+              </span>
+              <ChevronRight size={16} />
+            </Button>
+          ))}
+        </div>
+      )}
+      {editing !== undefined && (
+        <LeaveTypeDialog
+          saved={types[editing]}
+          dailyMinutes={daily}
+          apply={(type) => put(types[editing] ? swap(types, editing, type) : [...types, type])}
+          remove={() => put(types.filter((_, i) => i !== editing))}
+          close={() => edit(undefined)}
+        />
+      )}
     </div>
   )
 }

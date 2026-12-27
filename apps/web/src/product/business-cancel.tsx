@@ -1,7 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import { Button, Modal, Notice, Textarea } from '@mingle/ui'
 import { ApiError } from './api'
-import { type BusinessProps, leaveDuration, minutes, period, problem, useWrite } from './business-common'
+import { type BusinessProps, leaveDebit, leaveDuration, period, problem, useWrite } from './business-common'
 import { alertFor, read, submitted, useAction, useDiscardGuard } from './controls'
 import { useFieldErrors } from './field-errors'
 
@@ -58,7 +58,7 @@ export function LeaveCancellation({ client, session, leave, managed, change, clo
         </div>
         <Notice tone="warning">
           {leave.minutesToDebit
-            ? '부재 일정이 삭제되고 ' + minutes(leave.minutesToDebit) + '을 원래 사용 기간에 돌려줘요.'
+            ? '부재 일정이 삭제되고 ' + leaveDebit(leave) + '을 원래 사용 기간에 돌려줘요.'
             : '부재 일정이 삭제돼요. 남은 휴가는 그대로예요.'}
           {change &&
             ' 새 신청서를 제출하지 않아도 기존 휴가는 취소돼요. 변경한 일정은 다시 승인을 받아야 해요.'}

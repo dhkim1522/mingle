@@ -235,6 +235,59 @@ export function Floating({
   )
 }
 
+/** One thing out of a short list of names, in the same floating list people are chosen from. */
+export function ChoiceField({
+  label,
+  name,
+  options,
+  value,
+  placeholder,
+  onChange,
+  ...mark
+}: {
+  label: ReactNode
+  name: string
+  options: { id: string; name: string }[]
+  value?: string
+  placeholder: string
+  onChange: (id: string) => void
+} & Pick<FieldControl, 'data-field' | 'aria-invalid' | 'aria-describedby'>) {
+  const [open, setOpen] = useState(false)
+  return (
+    <Floating
+      name={name}
+      open={open}
+      onOpenChange={setOpen}
+      trigger={
+        <PickField
+          label={label}
+          value={options.find((option) => option.id === value)?.name}
+          placeholder={placeholder}
+          open={open}
+          {...mark}
+        />
+      }
+    >
+      <div className="mg-pick-box">
+        <ul className="mg-pick-scroll">
+          {options.map((option) => (
+            <PickPerson
+              key={option.id}
+              name={option.name}
+              kind="one"
+              checked={option.id === value}
+              onPick={() => {
+                onChange(option.id)
+                setOpen(false)
+              }}
+            />
+          ))}
+        </ul>
+      </div>
+    </Floating>
+  )
+}
+
 type ChoiceProps = Omit<ListProps, 'kind' | 'stepOf' | 'onPick' | 'onNone' | 'directory'> & {
   /** Missing while it is still loading. */
   directory?: PeopleDirectory

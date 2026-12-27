@@ -136,6 +136,11 @@ export function useFieldErrors<K extends string>(scope: string) {
     },
     /** Marks one field, typically after the server rejected its value. */
     show: reject,
+    /** The same mark for a check that ran by itself, so focus stays where the person is working. */
+    mark(key: K, message: string) {
+      put(key, message)
+      rejected.current.add(key)
+    },
     fromApi,
     /**
      * Runs a save. A rejection blamed on one field is shown under it and rethrown as FieldRejected, which

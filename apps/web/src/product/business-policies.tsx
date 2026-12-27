@@ -559,6 +559,7 @@ function Editor({
             {!dirty.length && <Notice>현재 정책과 달라진 내용이 없어요.</Notice>}
             {dirty.map((key) => (
               <PolicyReview
+                dailyMinutes={next.work.dailyMinutes}
                 key={key}
                 title={`${labels[key]} · ${key === 'approval' ? '회사 전체' : label}`}
                 original={base[key][0]}

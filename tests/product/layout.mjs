@@ -14,7 +14,7 @@ import { homeLayout } from './home.mjs'
 import { checkLanding } from './landing.mjs'
 import { address, localDirectory, testSite } from './managed-login.mjs'
 import { seedNotifications, simulatePush } from './notifications.mjs'
-import { choosePeople, peopleField, peopleList } from './people.mjs'
+import { choosePeople, peopleField, peopleList, leaveForm } from './people.mjs'
 import { fixDisplayTime, visualInstant } from './visual-fixture.mjs'
 
 const logoFixture = (() => {
@@ -479,10 +479,10 @@ async function review(owner, large) {
     await back()
     await page.getByLabel('가장 이른 출근').fill('07:00')
     await click('휴가')
-    await page
-      .getByLabel(/이월 상한/)
-      .first()
-      .fill('5')
+    await page.locator('.biz-list button').first().click()
+    await inspect('leave-type')
+    await dialog.getByLabel('이월 상한 일').fill('5')
+    await click('적용', dialog)
     await box('휴가 중복 신청 허용').click()
     await open()
     await expect(dialog.getByText('2개 변경', { exact: true })).toHaveCount(2)
@@ -543,7 +543,8 @@ async function review(owner, large) {
     })
     for (const name of ['토요일', '일요일']) await box(name).click()
     await click('휴가')
-    await page.getByRole('button', { name: '종류 삭제', exact: true }).last().click()
+    await page.locator('.biz-list button').last().click()
+    await click('종류 삭제', dialog)
     await open()
     const days = await dialog.locator('.biz-diff-old s').allInnerTexts()
     assert.ok(days.includes('토') && days.includes('일'), '빠진 요일의 취소선')
@@ -2630,7 +2631,73 @@ async function review(owner, large) {
       }
       await item('request', '휴가 신청', true)
       if (!visual) {
+        const policies = origin + '/v1/me/policies'
+        await page.route(policies, async (route) => {
+          const response = await route.fetch()
+          const json = await response.json()
+          for (const type of json.leave.leaveTypes) if (!type.usesBalance) type.evidence = 'required'
+          await route.fulfill({ response, json }).catch(() => {})
+        })
+        // The balance of a real account runs out at the end of the year, so the amounts are fixed here.
+        const balances = /\/v1\/me\/leave-balances(\?.*)?$/
+        await page.route(balances, async (route) => {
+          const response = await route.fetch()
+          const json = await response.json()
+          for (const row of json.items) row.remainingMinutes = 15 * row.dailyMinutes
+          await route.fulfill({ response, json }).catch(() => {})
+        })
+        const preview = origin + '/v1/me/leave-preview'
+        await page.route(preview, (route) => {
+          const { unit } = route.request().postDataJSON()
+          const minutesToDebit = { day: 480, halfDay: 240, quarterDay: 120, hour: 60 }[unit]
+          const remainingAfter = 15 * 480 - minutesToDebit
+          const period = { fromDate: '2027-01-01', untilDate: '2028-01-01' }
+          return route.fulfill({
+            json: {
+              workPolicyVersion: 1,
+              leavePolicyVersion: 1,
+              workdays: 1,
+              scheduledMinutes: minutesToDebit,
+              minutesToDebit,
+              remainingAfter,
+              balances: [{ ...period, minutesToDebit, remainingAfter }],
+            },
+          })
+        })
+        const refreshed = page.waitForResponse(policies)
+        await page.evaluate(() => window.dispatchEvent(new Event('mingle:business')))
+        await refreshed
         await click('휴가 신청')
+        const form = leaveForm(dialog)
+        const soon = new Date(Date.now() + 14 * 86400000)
+        while (soon.getUTCDay() !== 2) soon.setUTCDate(soon.getUTCDate() + 1)
+        const day = soon.toISOString().slice(0, 10)
+        await dialog.locator('#biz-leave-start').fill(day)
+        await expect(dialog.locator('.mx-facts dd')).toHaveText(['1일', '14일'])
+        await inspect('request-day')
+        await form.type.click()
+        await inspect('request-types')
+        await page.keyboard.press('Escape')
+        for (const [unit, name, amounts] of [
+          ['반차', 'request-half', ['4시간', '14일 4시간']],
+          ['반반차', 'request-quarter', ['2시간', '14일 6시간']],
+          ['시간', 'request-hour', []],
+        ]) {
+          await form.unit(unit).click()
+          await expect(dialog.locator('.mx-facts dd')).toHaveText(amounts)
+          await inspect(name)
+        }
+        await form.unit('하루').click()
+        await form.type.click()
+        await page.locator('.mg-pick-box').getByRole('radio').last().click()
+        await dialog.locator('input[type=file]').setInputFiles({
+          name: '진료확인서.txt',
+          mimeType: 'text/plain',
+          buffer: Buffer.from('synthetic'),
+        })
+        await expect(dialog.getByText('진료확인서.txt')).toBeVisible()
+        await inspect('request-evidence')
+        for (const url of [policies, balances, preview]) await page.unroute(url)
         const last = dialog.locator('#biz-leave-end')
         // The first day fills the last one, so clearing it leaves a single wrong field.
         await dialog.locator('#biz-leave-start').fill('2026-12-28')
@@ -2853,23 +2920,35 @@ async function review(owner, large) {
         await click('근태 설정')
         for (const tab of ['근무 시간', '휴가']) {
           await click(tab)
-          // Not by label: an error joins the label text, and the next leave type would match instead.
-          const field = page.locator('.ma-policy-editor .biz-columns input').first()
+          // A leave type is edited in its own dialog and checked when it is applied.
+          const own = tab === '휴가'
+          if (own) await page.locator('.biz-list button').first().click()
+          const root = own ? dialog : page.locator('main')
+          const area = own ? dialog : page.locator('.ma-policy-editor')
+          const field = own
+            ? area.locator('.biz-columns .mx-units').first().locator('input').first()
+            : area.locator('.biz-columns input').first()
           // Days and hours make one length, so it is only empty once both are.
-          const parts = page.locator('.ma-policy-editor .biz-columns .mx-units').first().locator('input')
-          for (const part of tab === '휴가' ? await parts.all() : [field]) await part.fill('')
+          const emptied = own
+            ? await area.locator('.biz-columns .mx-units').first().locator('input').all()
+            : [field]
+          for (const part of emptied) await part.fill('')
           await fieldsHold({
             page,
-            root: page.locator('main'),
+            root,
             label: tab,
             widths: [1440, 430, 390],
             resize: width,
             provoke: async () => {
-              await click('변경 검토')
+              await click(own ? '적용' : '변경 검토', root)
               await expect(field).toHaveAttribute('aria-invalid', 'true')
             },
           })
-          await click('변경 취소')
+          if (own) {
+            await click('취소', dialog)
+            await click('나가기')
+            await expect(dialog).toHaveCount(0)
+          } else await click('변경 취소')
         }
         // A set logo must keep the brand row and the card stable at every width.
         // Removed again so later screens and the image baselines stay unchanged.

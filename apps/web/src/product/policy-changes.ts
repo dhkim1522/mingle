@@ -1,7 +1,9 @@
 import type { Schema } from '@mingle/contracts'
 import {
   dayNames,
+  evidenceLabels,
   grantLabels,
+  leaveAmount,
   minutes,
   modeLabels,
   nameOf,
@@ -50,6 +52,8 @@ function canonical(value: unknown, key = ''): unknown {
     return Object.fromEntries(
       Object.entries(value)
         .filter(([name]) => name !== 'enabledLocations' && (!unused || !leaveYear.has(name)))
+        // A policy published before files were asked for asks for none.
+        .filter(([name, item]) => name !== 'evidence' || item !== 'none')
         .sort(([a], [b]) => (a < b ? -1 : 1))
         .map(([name, item]) => [name, canonical(item, name)]),
     )
@@ -157,23 +161,31 @@ function compareWork(before: Work, after: Work) {
 }
 
 const paid = (t: LeaveType) => (t.paid ? '유급' : '무급')
-const grant = (t: LeaveType) =>
-  grantLabels[t.grantMode] + (t.grantMode === 'periodic' ? ` ${minutes(t.periodGrantMinutes ?? 0)}` : '')
+const grant = (t: LeaveType, daily?: number) =>
+  grantLabels[t.grantMode] +
+  (t.grantMode === 'periodic' ? ` ${leaveAmount(t.periodGrantMinutes ?? 0, daily)}` : '')
 /** Only a balance has a leave year. */
 const basis = (t: LeaveType) => {
   if (!t.usesBalance) return []
   return [t.periodBasis === 'hireDate' ? '입사일 기준' : `${t.fiscalStartMonth}월 ${t.fiscalStartDay}일 기준`]
 }
 const balance = (t: LeaveType) => (t.usesBalance ? '남은 휴가에서 차감' : '차감 없음')
-const carry = (t: LeaveType) => (t.carryLimitMinutes ? minutes(t.carryLimitMinutes) : '이월 불가')
+const carry = (t: LeaveType, daily?: number) =>
+  t.carryLimitMinutes ? leaveAmount(t.carryLimitMinutes, daily) : '이월 불가'
+const evidence = (t: LeaveType) => evidenceLabels[t.evidence ?? 'none']
+const asksFiles = (t: LeaveType) => (t.evidence ?? 'none') !== 'none'
 const carryDays = (t: LeaveType) => (t.carryValidDays ? [`${t.carryValidDays}일`] : undefined)
-function wholeLeave(t: LeaveType) {
+function wholeLeave(t: LeaveType, daily?: number) {
   const kept = !t.usesBalance
     ? balance(t)
     : t.carryLimitMinutes
-      ? `이월 ${carry(t)}, ${t.carryValidDays}일 이내`
+      ? `이월 ${carry(t, daily)}, ${t.carryValidDays}일 이내`
       : carry(t)
-  return [[paid(t), grant(t), kept].join(' · '), ...basis(t)]
+  return [
+    [paid(t), grant(t, daily), kept].join(' · '),
+    ...basis(t),
+    ...(asksFiles(t) ? [`증빙 파일 ${evidence(t)}`] : []),
+  ]
 }
 /** Pairs leave types by code, then by name, so that a changed code reads as a change and not as a new type. */
 function pairLeaves(before: LeaveType[], after: LeaveType[]) {
@@ -187,7 +199,7 @@ function pairLeaves(before: LeaveType[], after: LeaveType[]) {
     }
   return pairs
 }
-function compareLeave(before: Leave, after: Leave) {
+function compareLeave(before: Leave, after: Leave, daily?: number) {
   const { result, add, choices } = collector()
   choices(
     '허용 단위',
@@ -202,11 +214,11 @@ function compareLeave(before: Leave, after: Leave) {
   for (const next of after.leaveTypes) {
     const old = pairs.get(next)
     if (!old) {
-      add(next.name, undefined, wholeLeave(next), '휴가 종류')
+      add(next.name, undefined, wholeLeave(next, daily), '휴가 종류')
       continue
     }
     if (sameLeave(old, next)) {
-      add(next.name, wholeLeave(old), wholeLeave(next))
+      add(next.name, wholeLeave(old, daily), wholeLeave(next, daily))
       continue
     }
     if (old.name !== next.name) add('휴가 이름', [old.name], [next.name])
@@ -221,7 +233,7 @@ function compareLeave(before: Leave, after: Leave) {
     // What stays the same reads as one item, as in the summary of an untouched type.
     const facts: [string, (t: LeaveType) => string][] = [
       ['유급 여부', paid],
-      ['부여 방식', grant],
+      ['부여 방식', (t) => grant(t, daily)],
       ['차감 여부', balance],
     ]
     const kept: string[] = []
@@ -240,15 +252,17 @@ function compareLeave(before: Leave, after: Leave) {
       )
     const rest = [kept.join(' · '), ...(samePeriod ? nextPeriod : [])].filter(Boolean)
     if (rest.length) add(`${next.name} 부여`, rest, rest)
+    if (asksFiles(old) || asksFiles(next))
+      add('증빙 파일', [evidence(old)], [evidence(next)], next.name, `${next.name} 증빙 파일`)
     if (!old.usesBalance && !next.usesBalance) continue
-    add('이월 상한', [carry(old)], [carry(next)], next.name, `${next.name} 이월 상한`)
+    add('이월 상한', [carry(old, daily)], [carry(next, daily)], next.name, `${next.name} 이월 상한`)
     if (old.carryLimitMinutes || next.carryLimitMinutes)
       add('이월 사용 기한', carryDays(old), carryDays(next), next.name, `${next.name} 이월 사용 기한`)
   }
   // In the order of the new list. The pairs themselves are in the order they were found.
   const matched = after.leaveTypes.flatMap((t) => pairs.get(t) ?? [])
   for (const old of before.leaveTypes)
-    if (!matched.includes(old)) add(old.name, wholeLeave(old), undefined, '휴가 종류')
+    if (!matched.includes(old)) add(old.name, wholeLeave(old, daily), undefined, '휴가 종류')
   const order = (types: LeaveType[]) => [types.map((t) => t.name).join(' · ')]
   const remaining = before.leaveTypes.filter((t) => matched.includes(t))
   if (remaining.some((t, i) => t !== matched[i]))
@@ -369,12 +383,21 @@ function compareApproval(before: Approval, after: Approval, people: People) {
   return result
 }
 
-/** Splits a policy into the items that change and the ones that stay, in the words the review shows. */
-export function comparePolicy(before: PolicyRules, after: PolicyRules, people: People): Comparison {
+/**
+ * Splits a policy into the items that change and the ones that stay, in the words the review shows.
+ * With the length of a working day, amounts of leave read in days.
+ */
+export function comparePolicy(
+  before: PolicyRules,
+  after: PolicyRules,
+  people: People,
+  dailyMinutes?: number,
+): Comparison {
   if ('schedules' in before && 'schedules' in after) return compareWork(before, after)
-  if ('leaveTypes' in before && 'leaveTypes' in after) return compareLeave(before, after)
+  if ('leaveTypes' in before && 'leaveTypes' in after) return compareLeave(before, after, dailyMinutes)
   if ('amountRoutes' in before && 'amountRoutes' in after) return compareApproval(before, after, people)
   throw new Error('Cannot compare two kinds of policy')
 }
 /** Every item of a policy, for the first time it is published. */
-export const policyItems = (rules: PolicyRules, people: People) => comparePolicy(rules, rules, people).same
+export const policyItems = (rules: PolicyRules, people: People, dailyMinutes?: number) =>
+  comparePolicy(rules, rules, people, dailyMinutes).same

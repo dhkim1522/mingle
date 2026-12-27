@@ -64,7 +64,7 @@ const inp = (label, v = '', kind = '', hint = '', suffix = '') =>
 const sel = (label, v) => inp(label, v, 'select')
 // The label of a field that takes several people, with how many are chosen.
 const counted = (label, count) =>
-  `${label} <span class="tag lilac" style="margin-block:-4px;margin-inline-start:2px;vertical-align:top">${count}명</span>`
+  `${label} <span class="tag lilac" style="margin-block:-4px;margin-inline-start:2px;vertical-align:top">${typeof count === 'number' ? count + '명' : count}</span>`
 const filterSelect = (value) => div('input select filter-select', div('fieldval', value) + i('chevron-down', 16))
 const date = (label, v) => inp(label, v, 'date')
 const password = (txt = '현재 비밀번호') => inp(txt, '••••••••••', 'pass')
@@ -79,6 +79,17 @@ const tabs = (arr, active) =>
         go(key, (icon ? i(icon, 16) : '') + label, key === active ? 'selected' : ''),
       )
       .join(''),
+  )
+// 칸 너비를 똑같이 나눠 채우는 한 줄 선택. 제품의 ChoiceTabs와 같다.
+// arr: [이름, 이동할 화면]
+const segment = (label, arr, active) =>
+  div(
+    'field',
+    `<strong>${label}</strong><style>.segment .tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;width:100%;box-sizing:border-box;margin:0}.segment .tabs>div{justify-content:center;white-space:nowrap}</style>` +
+      div(
+        'segment',
+        div('tabs', arr.map(([name, to]) => go(to, name, name === active ? 'selected' : '')).join('')),
+      ),
   )
 const facts = (pairs) => div('facts', pairs.map(([q, a]) => between(muted(q), b(a))).join(''))
 const metric = (label, value, icon, c, to) =>

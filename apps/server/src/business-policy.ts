@@ -105,11 +105,12 @@ export async function effectivePolicies(ctx: Access): Promise<Schema['Policies']
     leave: leave && {
       version: leave.version,
       enabledUnits: leave.rules.enabledUnits,
-      leaveTypes: leave.rules.leaveTypes.map(({ code, name, usesBalance, paid }) => ({
+      leaveTypes: leave.rules.leaveTypes.map(({ code, name, usesBalance, paid, evidence }) => ({
         code,
         name,
         usesBalance,
         paid,
+        evidence: evidence ?? 'none',
       })),
     },
     approval: approval && {

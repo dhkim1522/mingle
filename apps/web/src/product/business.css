@@ -220,22 +220,6 @@
 .biz-choices legend {
   margin-bottom: 10px;
 }
-.biz-slots {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-.biz-form .biz-slots button.mg-btn {
-  flex-direction: column;
-  padding: 10px 5px;
-  gap: 2px;
-  line-height: 1.4;
-}
-.biz-slots button[aria-pressed="true"] {
-  background: var(--accent-soft);
-  border-color: var(--accent-ink);
-  color: var(--accent-ink);
-}
 .biz-tabs {
   width: fit-content;
   flex-wrap: wrap;
@@ -683,13 +667,28 @@
 .biz-networks .mx-facts dd {
   font-variant-numeric: tabular-nums;
 }
-.biz-list > .biz-network-row {
+.biz-list > .biz-setting-row {
   justify-content: flex-start;
   height: auto;
   padding-inline: 0;
   border-radius: 0;
   color: inherit;
   font-weight: inherit;
+}
+.biz-type-remove.mg-btn {
+  justify-self: center;
+  min-height: 44px;
+  color: var(--danger);
+}
+/* Names of leave are longer than the usual names in a list of facts. */
+.biz-leave-facts.biz-leave-facts > div {
+  grid-template-columns: fit-content(60%) minmax(0, 1fr);
+}
+/* One line like the fields around it, growing with what is written. */
+.biz-form .biz-leave-reason {
+  min-height: 46px;
+  resize: none;
+  field-sizing: content;
 }
 .biz-network-remove.mg-btn {
   justify-self: start;
