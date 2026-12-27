@@ -81,7 +81,7 @@ export function OperatorOtp({ step, answer, back }: Props) {
       }
     })
   const home = (
-    <Button variant="ghost" className="mx-account-path mx-second-link" disabled={busy} onClick={() => back()}>
+    <Button variant="ghost" className="mx-second-link" disabled={busy} onClick={() => back()}>
       <ArrowLeft size={16} />
       로그인으로 돌아가기
     </Button>
@@ -217,7 +217,7 @@ export function OperatorOtp({ step, answer, back }: Props) {
       </form>
       <Button
         variant="ghost"
-        className="mx-account-path mx-second-link"
+        className="mx-second-link"
         disabled={busy}
         onClick={() => (enroll ? setTyped(!typed) : setLost(true))}
       >

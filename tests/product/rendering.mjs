@@ -53,7 +53,9 @@ function observePaint() {
     const login = document.querySelector('.mx-card input[name=email]')
     const rail = document.querySelector('.msw-rail')
     const management = document.querySelector('.mg-management')
-    if (!bounds(login) && !bounds(rail) && !bounds(management)) {
+    // An operator also passes the authenticator step.
+    const digits = document.querySelector('.mx-card .mx-digits')
+    if (!bounds(login) && !bounds(digits) && !bounds(rail) && !bounds(management)) {
       issue('blank or unexpected intermediate screen')
       return
     }

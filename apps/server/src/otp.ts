@@ -125,7 +125,7 @@ export async function secondStep(
     // Saving the recovery codes finishes the registration and replaces the previous app and codes.
     if (!passed('finish', account, row.pending_secret, given)) fail(409, 'OTP_EXPIRED')
     await db.query(
-      `UPDATE operator_otp SET secret=pending_secret,codes=pending_codes,last_step=0,confirmed_at=clock_timestamp(),
+      `UPDATE operator_otp SET secret=pending_secret,codes=pending_codes,confirmed_at=clock_timestamp(),
          pending_secret=NULL,pending_codes='{}' WHERE account_id=$1`,
       [account],
     )
@@ -152,12 +152,14 @@ export async function secondStep(
   }
   if (given) {
     if (!row.pending_secret || !passed('enroll', account, row.pending_secret, given)) fail(409, 'OTP_EXPIRED')
-    if (!stepOf(decrypt(account, row.pending_secret), otp ?? '')) fail(422, 'INVALID_CODE')
+    // A new key has no used codes yet, but the one entered here must not sign in as well.
+    const step = stepOf(decrypt(account, row.pending_secret), otp ?? '')
+    if (!step) fail(422, 'INVALID_CODE')
     const codes = newCodes()
-    await db.query('UPDATE operator_otp SET pending_codes=$2 WHERE account_id=$1', [
-      account,
-      codes.map((value) => digestOf(account, value)),
-    ])
+    await db.query(
+      'UPDATE operator_otp SET pending_codes=$2,last_step=greatest(last_step,$3) WHERE account_id=$1',
+      [account, codes.map((value) => digestOf(account, value)), step],
+    )
     await clear()
     return ok(
       {

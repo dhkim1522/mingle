@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { api } from './access.mjs'
 import { openLive } from './capacity.mjs'
 import { draft } from './boundaries.mjs'
+import { address } from './managed-login.mjs'
 import { pilotTarget } from './pilot-target.mjs'
 
 if (import.meta.main) await runPilot(process.argv[2], process.argv[3])
@@ -64,39 +65,32 @@ export async function runPilot(expected, name, read) {
     await member.get('/platform/tenants', 401)
     await member.get('/teams/product/tasks', 404)
     console.log('PASS · member, team and administrator boundaries')
-    for (const [alias, surface] of [
-      ['min', 'app'],
-      ['owner', 'platform'],
-    ]) {
-      const admin = api(origin, surface)
-      const consoleSession = surface === 'platform'
-      await admin.login(alias, keys[alias])
-      try {
-        if (consoleSession) {
-          const tenants = await admin.get('/platform/tenants')
-          assert.ok(tenants.items.length >= 2)
-          await admin.get('/platform/data/messages', 403)
-        } else {
-          const { items } = await admin.get('/auth/memberships')
-          assert.deepEqual(
-            items.map((m) => m.tenantId),
-            ['sand'],
-          )
-          const session = await admin.post('/auth/sessions', { membershipId: items[0].membershipId })
-          assert.ok(session.owner && session.menus.includes('admin') && session.menus.includes('hr'))
-          await admin.get('/admin/overview')
-          await admin.get('/hr/records')
-        }
-        console.log('PASS · password-only ' + surface + ' administration')
-      } finally {
-        await admin.request(
-          'DELETE',
-          consoleSession ? '/platform/sessions/current' : '/auth/sessions/current',
-          undefined,
-          204,
-        )
-      }
+    const admin = api(origin)
+    await admin.login('min', keys.min)
+    try {
+      const { items } = await admin.get('/auth/memberships')
+      assert.deepEqual(
+        items.map((m) => m.tenantId),
+        ['sand'],
+      )
+      const session = await admin.post('/auth/sessions', { membershipId: items[0].membershipId })
+      assert.ok(session.owner && session.menus.includes('admin') && session.menus.includes('hr'))
+      await admin.get('/admin/overview')
+      await admin.get('/hr/records')
+      console.log('PASS · company administration')
+    } finally {
+      await admin.request('DELETE', '/auth/sessions/current', undefined, 204)
     }
+    // The app belongs to the real operator, so this never registers one: that would lock them out.
+    const operator = api(origin, 'platform')
+    const next = await operator.post(
+      '/platform/sessions',
+      { email: address('owner'), password: keys.owner },
+      202,
+    )
+    assert.ok(['otp', 'enroll'].includes(next.step))
+    await operator.get('/platform/tenants', 401)
+    console.log('PASS · the operator password alone opens nothing')
     const bytes = randomUUID()
     const file = await user.post('/attachments', draft('launch', randomUUID(), bytes))
     assert.equal(file.state, 'clean')
