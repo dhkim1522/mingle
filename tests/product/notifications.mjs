@@ -400,10 +400,21 @@ export async function notificationPreferences(browser, origin, keys) {
     await button('알림').click()
     await open()
     await push.click()
-    await expect(dialog).toContainText('차단')
+    // The page cannot ask again, so it says where to allow it. The browser may allow it meanwhile.
+    const blocked = dialog.getByText('알림이 막혀 있어요. 주소창 왼쪽의 아이콘을 눌러')
+    await expect(blocked).toBeVisible()
+    await expect(push).toHaveAttribute('aria-checked', 'false')
     await expect(preview).toHaveCount(0)
     await expect(types).toHaveCount(0)
-    await expect(dialog.getByRole('switch')).toHaveCount(0)
+    await push.click()
+    await expect(blocked).toBeVisible()
+    await expect(push).toHaveAttribute('aria-checked', 'false')
+    await page.evaluate(async () => {
+      window.testPush.decision = 'default'
+      await Notification.requestPermission()
+      window.dispatchEvent(new Event('focus'))
+    })
+    await expect(blocked).toHaveCount(0)
     await button('취소', dialog).click()
     await expect(page.getByLabel('알림 종류')).toBeVisible()
     assert.equal((await state()).subscribed, false)
