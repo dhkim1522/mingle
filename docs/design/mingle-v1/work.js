@@ -1310,47 +1310,51 @@ function work(id) {
     case 'inbox-unread-read':
     case 'inbox-read':
       return approvals()
-    case 'task':
     case 'detail':
-    case 'from-chat': {
-      const src = id === 'from-chat',
-        detail = id === 'detail',
+      return modal(
+        boards(),
+        'board',
+        pages[id].name,
+        div(
+          'stack task-fields',
+          go('chat', note('연결된 대화 · 신규 서비스 출시 준비', 'lilac', 'messages-square')),
+          small('제품팀 구성원 2명에게 공개'),
+          inp('업무 제목', '자주 묻는 질문 업데이트'),
+          inp('설명', '확인 메일과 받은편지함 안내 문구를 추가해요.', 'area'),
+          div('two task-pair', sel('상태', '할 일'), sel('담당자', '김하늘')),
+          sel('프로젝트', '홈페이지 개편'),
+          two(date('시작일', '2026. 12. 15.'), date('마감일', '2026. 12. 17.')),
+          updateInfo('김하늘', '이윤서 (2026. 12. 14. 오전 11:07)'),
+        ),
+        footer('board', '저장'),
+      )
+    case 'task':
+    case 'from-chat':
+    case 'from-chat-more': {
+      const src = id !== 'task',
+        more = id === 'from-chat-more',
         back = src ? 'chat' : 'board'
       return modal(
         src ? chats('chat') : boards(),
         back,
-        src ? '새 업무' : pages[id].name,
+        '새 업무',
         div(
           'stack task-fields',
-          src
-            ? sel('공개할 팀', '제품팀')
-            : detail
-              ? go('chat', note('연결된 대화 · 신규 서비스 출시 준비', 'lilac', 'messages-square'))
-              : '',
-          small(
-            src
-              ? '제품팀에 공유 · 제목과 설명에 적은 내용만 제품팀에 보여요.'
-              : '제품팀 구성원 2명에게 공개',
+          inp('업무 제목', src ? '' : '모바일 체험 신청 흐름 점검'),
+          src ? div('quickpick', QUICK_CSS + btn('메시지 첫 줄 사용 · 모바일 체험 신청 흐름 점검', null, '', 'soft')) : '',
+          div('two task-pair', sel('담당자', '이윤서'), date('마감일', '2026. 12. 28.')),
+          src ? sel('공개할 팀', '제품팀') : '',
+          small('제품팀 구성원 2명에게 공개'),
+          `<style>.more-fields .btn{ justify-self: center; color: #5742bd;}</style>`,
+          div(
+            'stack more-fields',
+            btn('상세 설정', more ? 'from-chat' : src ? 'from-chat-more' : '', more ? 'chevron-up' : 'chevron-down', 'ghost'),
           ),
-          inp('업무 제목', detail ? '자주 묻는 질문 업데이트' : src ? '' : '모바일 체험 신청 흐름 점검'),
-          src ? div('quickpick', QUICK_CSS + btn('메시지 첫 줄 넣기 · 모바일 체험 신청 흐름 점검', null, '', 'soft')) : '',
-          inp(
-            '설명',
-            detail
-              ? '확인 메일과 받은편지함 안내 문구를 추가해요.'
-              : '안드로이드와 iOS에서 신청 절차를 확인해요.',
-            'area',
-          ),
-          div('two task-pair', sel('상태', '할 일'), sel('담당자', detail ? '김하늘' : '이윤서')),
-          sel('프로젝트', '홈페이지 개편'),
-          two(date('시작일', '2026. 12. 15.'), date('마감일', detail ? '2026. 12. 17.' : '2026. 12. 16.')),
-          detail ? updateInfo('김하늘', '이윤서 (2026. 12. 14. 오전 11:07)') : '',
+          more ? inp('설명', '안드로이드와 iOS에서 신청 절차를 확인해요.', 'area') : '',
+          more ? sel('프로젝트', '홈페이지 개편') : '',
+          more ? div('two task-pair', sel('상태', '할 일'), date('시작일', '2026. 12. 15.')) : '',
         ),
-        footer(
-          back,
-          src ? '팀에 공유' : detail ? '저장' : '만들기',
-          src ? 'chat' : 'board',
-        ),
+        footer(back, src ? '팀에 공유' : '만들기'),
       )
     }
     case 'project':
