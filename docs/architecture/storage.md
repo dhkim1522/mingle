@@ -127,6 +127,12 @@
 - `members.contact_version`은 본인이 연락처를 바꾼 횟수다. 구성원 ETag에 함께 넣어, 먼저 열어 둔 관리자 편집이 새 연락처를 예전 값으로 되돌리지 못하게 한다.
 - 039 서버로 되돌려도 표와 열은 그대로 둔다. [전환 절차](../../infra/pilot.md#039에서-040으로-전환)
 
+## [042](../../apps/server/sql/042-leave-change.sql) 휴가 날짜 변경
+
+- `leave_requests.replaces_id`는 날짜를 바꿀 기존 휴가를 같은 회사 안에서만 가리킨다. 자기 자신은 가리킬 수 없다. 기존 행은 비어 있고 취소 후 다시 신청한 이전 기록을 연결하지 않는다.
+- `approvals.closed_reason`은 시스템 종료 이유(`approverSuspended`, `leaveCancelled`)다. 비어 있는 이전 문서는 결재자 정지로 읽는다.
+- 041 서버로 되돌리기 전에 결재 중인 변경 요청을 모두 끝낸다. 이전 서버가 승인하면 기존 휴가를 취소하지 않고 새 휴가도 차감한다. 열과 값은 보존한다. [전환 절차](../../infra/pilot.md#041에서-042로-전환)
+
 ## [041](../../apps/server/sql/041-attachment-size.sql) 첨부 크기
 
 - `attachments.bytes`의 상한을 5MB에서 20MB(20,971,520바이트)로 늘린다. 기존 행은 고치지 않는다.
@@ -187,7 +193,7 @@
 | delegation · approval_reader | 위임자·대결자·문서 범위·유효 기간을 둔다. 참조·열람은 U(approval_id, member_id)로 판단 대상과 분리한다. |
 | shift | 적용 중인 종료 시각이 없는 행만 U(member_id), 이력 I(member_id, work_date, id). 근무 정책 버전과 근무일·시간대·시작·종료 원본을 보존한다. |
 | shift_correction · correction_decision | 대기 중인 요청만 U(shift_id). 근무 기준 버전·요청자·사유·변경 전후 시각을 기록한다. 판단은 U(correction_id), 담당자·결과·사유·시각을 보존한다. 승인 시 근무 버전과 적용 시각을 함께 갱신한다. |
-| leave_request · leave_segment | U(approval_id). 휴가 정책·근무 기준·신청자·합계 분을 고정한다. 일별 실제 사용 구간은 U(request_id, starts_at), 종료는 시작 이후다. 신청자 잠금 후 기간 중복을 확인한다. |
+| leave_request · leave_segment | U(approval_id). 날짜 변경은 `replaces_id`로 기존 휴가를 가리킨다. 휴가 정책·근무 기준·신청자·합계 분을 고정한다. 일별 실제 사용 구간은 U(request_id, starts_at), 종료는 시작 이후다. 신청자 잠금 후 기간 중복을 확인한다. |
 | leave_account · leave_entry | 계정 U(member_id, leave_kind, period_start). 원장은 I(account_id, created_at, id), 승인 차감 행에만 U(request_id). 정기 부여는 계정당 한 번으로 제한한다. 부여·정정은 처리자와 사유가 포함된 새 증감 행으로 남긴다. |
 | leave_transfer | U(member_id, leave_kind, from_period, to_period). 동일인·동일 종류의 연속된 두 기간과 이월분 사용 기한을 기록한다. 원장 U(transfer_id, direction)로 출발 차감과 도착 가산을 각 한 번씩 기록하고 합계가 0인지 확인한다. |
 

@@ -2410,7 +2410,7 @@ export interface paths {
         put?: never;
         /**
          * 본인의 시작 전 승인 휴가 취소
-         * @description 원 결재와 차감 이력은 보존하고, 차감했던 기간별로 취소 분과 이월 사용량을 복원한다. 일정 변경은 새로운 결재가 필요하다.
+         * @description 원 결재와 차감 이력은 보존하고, 차감했던 기간별로 취소 분과 이월 사용량을 복원한다. 결재 중인 날짜 변경 요청이 있으면 함께 종료한다.
          */
         post: operations["cancelLeave"];
         delete?: never;
@@ -3826,6 +3826,26 @@ export interface components {
             /** Format: date-time */
             endsAt: string;
         };
+        LeaveEstimate: {
+            workMode?: components["schemas"]["WorkMode"];
+            leaveType: components["schemas"]["Id"];
+            unit: components["schemas"]["LeaveUnit"];
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** @description 날짜를 바꿀 본인의 승인된 휴가. 그 휴가의 차감과 기간을 비운 것으로 보고 계산한다. */
+            replacesId?: components["schemas"]["Id"];
+        };
+        /** @description 날짜 변경 요청이 승인되면 취소할 기존 휴가. 기존 신청 사유는 제공하지 않는다. */
+        ReplacedLeave: {
+            id: components["schemas"]["Id"];
+            duration?: components["schemas"]["LeaveDuration"];
+            minutesToDebit: number;
+            period: components["schemas"]["LeavePeriod"];
+            /** @description 기존 휴가가 이미 취소됐으면 true. 더는 날짜를 바꿀 수 없어 새 휴가로 신청한다. */
+            cancelled?: boolean;
+        };
         /** @description 신청 당시 근무표에서 휴게와 비근무일을 제외한 근무일 수와 시간 */
         LeaveDuration: {
             days: number;
@@ -3877,6 +3897,8 @@ export interface components {
                 /** @description 초안에 이미 올린 파일 중 남길 것. 목록에 없는 파일은 초안에서 뺀다. */
                 attachmentIds: components["schemas"]["Id"][];
             };
+            /** @description 날짜를 바꿀 본인의 승인된 휴가. 시작 전이어야 하고 휴가 종류는 같아야 한다. 이때 reason은 필수다. */
+            replacesId?: components["schemas"]["Id"];
         };
         Leave: {
             duration?: components["schemas"]["LeaveDuration"];
@@ -3886,6 +3908,15 @@ export interface components {
              * @description 취소 시각. 승인 문서의 state는 approved로 유지한다.
              */
             cancelledAt?: string;
+            replaces?: components["schemas"]["ReplacedLeave"];
+            /** @description 날짜 변경이 승인돼 취소된 휴가면 true. 직접 취소한 휴가와 구분해 표시한다. */
+            moved?: boolean;
+            /** @description 이 휴가의 날짜를 바꾸는 요청. 결재 중이거나 승인된 요청만 본인의 휴가 조회에 제공한다. */
+            change?: {
+                approvalId: components["schemas"]["Id"];
+                /** @enum {string} */
+                state: "pending" | "approved";
+            };
             cancelledBy?: components["schemas"]["Id"];
             leaveTypeName?: string;
             id: components["schemas"]["Id"];
@@ -4076,7 +4107,7 @@ export interface components {
             state: components["schemas"]["ApprovalState"];
             attachmentIds: components["schemas"]["Id"][];
             /** @enum {string} */
-            closedReason?: "approverSuspended";
+            closedReason?: "approverSuspended" | "leaveCancelled";
             form?: components["schemas"]["FormSnapshot"];
             values?: components["schemas"]["FormValues"];
         } & (unknown & unknown);
@@ -9901,7 +9932,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["LeavePeriod"];
+                "application/json": components["schemas"]["LeaveEstimate"];
             };
         };
         responses: {

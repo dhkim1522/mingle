@@ -1,5 +1,6 @@
 import type { Schema } from '@mingle/contracts'
-import { leaveDurationSql } from './business-leave'
+import { leaveDurationSql, movedSql, replacedLeaveSql } from './business-leave'
+import { leaveTypeNameSql } from './business-ledger'
 import { activeMembers, approvalRules, canSeePolicy } from './business-policy'
 import { type Access, audit, check, emit, fail, notify, ok, one, page, tag } from './core'
 
@@ -44,14 +45,14 @@ async function documentRows(ctx: Access, id?: string, internal = false, memberId
        'id',a.id,'title',a.title,'authorId',a.author_id,'version',a.version,'kind',a.kind,'body',a.body,
        'amountKrw',a.amount_krw,'policyVersion',a.policy_version,'referenceIds',a.reference_ids,
        'attachmentIds',a.attachment_ids,'state',a.state,'form',a.form,'values',a.form_values,
-       'closedReason',CASE WHEN a.state='systemClosed' THEN 'approverSuspended' END,
+       'closedReason',CASE WHEN a.state='systemClosed' THEN coalesce(a.closed_reason,'approverSuspended') END,
        'steps',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',s.id,'order',s.position,'mode',s.mode,
              'approverId',s.approver_id,'actualActorId',s.actual_actor_id,'delegationId',s.delegation_id,
              'state',s.state,'reason',s.reason,'decidedAt',s.decided_at) ORDER BY s.position,s.id)
            FROM approval_steps s WHERE s.tenant_id=a.tenant_id AND s.approval_id=a.id),'[]'::jsonb),
        'leave',(SELECT jsonb_build_object('id',l.id,'approvalId',l.approval_id,'memberId',l.member_id,
           'duration',${leaveDurationSql},'minutesToDebit',l.minutes,'state',a.state,'reason',l.reason,'cancelledAt',l.cancelled_at,
-          'leaveTypeName',regexp_replace(a.title,' 신청$',''),
+          'leaveTypeName',${leaveTypeNameSql},'replaces',${replacedLeaveSql},'moved',${movedSql},
           'period',jsonb_build_object('leaveType',l.leave_type,'unit',l.unit,'workMode',l.work_mode,'startsAt',l.starts_at,'endsAt',l.ends_at))
           FROM leave_requests l WHERE l.tenant_id=a.tenant_id AND l.approval_id=a.id))) AS document
       ${accessRows}
@@ -143,7 +144,8 @@ export async function authorizeStep(ctx: Access, doc: Approval, step: Schema['St
   if (!result.rowCount) fail(403, 'DELEGATION_EXPIRED')
 }
 
-export async function notifyApproval(ctx: Access, docId: string) {
+/** `told` are the members another notice of the same decision already reaches. */
+export async function notifyApproval(ctx: Access, docId: string, told: string[] = []) {
   const doc = (await documentRows(ctx, docId, true))[0].item
   const { rows } = await ctx.db.query<{ delegate: string }>(
     `SELECT DISTINCT d.delegate_id AS delegate FROM approvals a
@@ -164,7 +166,7 @@ export async function notifyApproval(ctx: Access, docId: string) {
     ctx,
     'approval',
     docId,
-    Array.from(recipients),
+    Array.from(recipients).filter((member) => !told.includes(member)),
     doc.kind === 'leave' && doc.state !== 'pending' ? 'attendance' : 'approvalResult',
     doc.state === 'pending' ? reviewers : [],
     'approvalRequest',

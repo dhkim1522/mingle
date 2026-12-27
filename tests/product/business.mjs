@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { api } from './access.mjs'
+import { fixture } from './managed-login.mjs'
 
 const key = () => ({ 'Idempotency-Key': randomUUID() })
 const match = (item) => ({ 'If-Match': item.etag })
@@ -132,7 +133,7 @@ async function decisions(admin, employee, peer, adminId, peerId, version, title)
   }
 }
 
-async function leaveApproval(admin, employee, peer, adminId, employeeId, peerId, version) {
+async function leaveApproval(origin, admin, employee, peer, adminId, employeeId, peerId, version) {
   const base = `/hr/records/${employeeId}`
   const now = new Date(`${new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })}T00:00:00Z`)
   const day = new Date(+now + 14 * 86400000)
@@ -447,6 +448,7 @@ async function leaveApproval(admin, employee, peer, adminId, employeeId, peerId,
   assert.notEqual(replacement.approvalId, booked.approvalId)
   await admin.post(scheduledPath + '/' + replacement.id + '/cancel', cancelBody, 204, match(replacement))
   assert.equal((await next()).carryRemainingMinutes, 480)
+  await leaveChanges()
   const old = await apply({
     ...time,
     leaveType: 'personal',
@@ -456,6 +458,176 @@ async function leaveApproval(admin, employee, peer, adminId, employeeId, peerId,
   assert.deepEqual(old.duration, { days: 1, minutes: 240 })
   assert.equal(old.minutesToDebit, 0)
   await employee.post('/me/leaves/' + old.id + '/cancel', cancelBody, 409, match(old))
+  const past = { ...time, leaveType: 'personal', replacesId: old.id }
+  assert.equal(await employee.post('/me/leave-preview', past, 409), 'LEAVE_NOT_CHANGEABLE')
+
+  // An approved leave moves only when its new dates are approved.
+  async function leaveChanges() {
+    const day = (offset) => date(new Date(+future + offset * 86400000))
+    const half = (offset) => ({
+      ...time,
+      startsAt: day(offset) + 'T09:00:00+09:00',
+      endsAt: day(offset) + 'T14:00:00+09:00',
+    })
+    const whole = { ...time, unit: 'day', workMode: 'fixed', endsAt: scheduled + 'T18:00:00+09:00' }
+    const leaveOf = (id) => employee.get('/me/leaves/' + id)
+    const ask = async (from, wanted, extra = {}, status = 201) => {
+      const { workPolicyVersion, leavePolicyVersion } = await employee.get('/me/policies').then((now) => ({
+        workPolicyVersion: now.work.version,
+        leavePolicyVersion: now.leave.version,
+      }))
+      return employee.post(
+        '/me/leaves',
+        {
+          period: wanted,
+          replacesId: from.id,
+          reason: '회의 일정',
+          workPolicyVersion,
+          leavePolicyVersion,
+          ...extra,
+        },
+        status,
+      )
+    }
+    const send = async (draft, status, approver = adminId) => {
+      const doc = await employee.get('/approvals/' + draft.approvalId)
+      const body = { policyVersion: version, stages: [seq(approver)] }
+      return act(employee, doc, 'submit', body, status)
+    }
+    const decide = (doc, decision, status, client = admin, extra = {}) =>
+      act(client, doc, 'decisions', { stepId: doc.steps[0].id, decision, ...extra }, status)
+    const yes = (doc, status) => decide(doc, 'approve', status)
+    const cancel = async (id, status = 204) =>
+      employee.post('/me/leaves/' + id + '/cancel', cancelBody, status, match(await leaveOf(id)))
+    const kept = async (id) => {
+      assert.equal((await leaveOf(id)).cancelledAt, undefined)
+      assert.equal((await next()).usedMinutes, 240)
+      assert.ok(await calendarIncludes())
+    }
+
+    const first = await apply(time)
+    // Overlapping dates are free for the change alone, and what the leave took counts as returned.
+    assert.equal(await employee.post('/me/leave-preview', whole, 409), 'LEAVE_OVERLAP')
+    const seen = await employee.post('/me/leave-preview', { ...whole, replacesId: first.id }, 200)
+    assert.deepEqual([seen.minutesToDebit, seen.remainingAfter], [480, 0])
+    await peer.post('/me/leave-preview', { ...whole, replacesId: first.id }, 404)
+    await ask(first, time, {}, 422)
+    await ask(first, { ...whole, leaveType: 'personal' }, {}, 422)
+    await ask(first, whole, { reason: ' ' }, 422)
+    const draft = await ask(first, whole)
+    const spare = await ask(first, half(1))
+    assert.deepEqual([draft.leaveTypeName, draft.replaces.id], ['보상 휴가', first.id])
+    const doc = await send(draft)
+    assert.equal(doc.title, '보상 휴가 변경 신청')
+    const read = await admin.get(path(doc))
+    assert.equal(read.leave.replaces.period.startsAt, first.period.startsAt)
+    assert.equal(read.leave.replaces.reason, undefined)
+    assert.deepEqual((await leaveOf(first.id)).change, { approvalId: doc.id, state: 'pending' })
+    await kept(first.id)
+    // One change at a time. Only what goes beyond the approved leave is set aside.
+    assert.equal(await send(spare, 409), 'LEAVE_CHANGE_PENDING')
+    assert.equal(await employee.post('/me/leave-preview', half(1), 409), 'INSUFFICIENT_BALANCE')
+    await decide(doc, 'reject', 200, admin, { reason: '날짜 확인' })
+    assert.equal((await employee.post('/me/leave-preview', half(1), 200)).remainingAfter, 0)
+    const recalled = await send(spare)
+    // A change of the same length holds nothing more.
+    assert.equal((await employee.post('/me/leave-preview', half(2), 200)).remainingAfter, 0)
+    await act(employee, recalled, 'withdraw')
+    await kept(first.id)
+
+    // Cancelling the leave ends the change that waits for it.
+    assert.equal((await employee.get(path(doc))).leave.replaces.cancelled, undefined)
+    const orphan = await send(await ask(first, half(1)))
+    await cancel(first.id)
+    const closed = await employee.get(path(orphan))
+    assert.deepEqual([closed.state, closed.closedReason], ['systemClosed', 'leaveCancelled'])
+    // The rejected change says so too, so the form offers new leave instead of a change that cannot work.
+    assert.equal((await employee.get(path(doc))).leave.replaces.cancelled, true)
+    assert.equal((await leaveOf(first.id)).moved, undefined)
+    await yes(orphan, 412)
+    await yes(closed, 409)
+    assert.equal((await next()).remainingMinutes, 480)
+
+    // Approval and cancellation at once: exactly one leave remains, or none.
+    const raced = await apply(time)
+    const rival = await send(await ask(raced, half(1)))
+    const target = match(await leaveOf(raced.id))
+    await Promise.all([
+      yes(rival, [200, 409, 412]),
+      employee.post('/me/leaves/' + raced.id + '/cancel', cancelBody, [204, 409, 412], target),
+    ])
+    const moved = (await employee.get(path(rival))).state === 'approved'
+    assert.ok((await leaveOf(raced.id)).cancelledAt)
+    assert.equal((await next()).usedMinutes, moved ? 240 : 0)
+    if (moved) await cancel(rival.leave.id)
+
+    // A balance that shrank keeps both the leave and the waiting change. A deputy may then approve once.
+    const booked = await apply(time)
+    const grown = await send(await ask(booked, whole))
+    const adjust = async (minutes) => {
+      const now = await next()
+      const { leaveType, fromDate, untilDate } = now
+      await admin.post(
+        base + '/leave-entries',
+        { kind: 'adjustment', reason: '검사', leaveType, fromDate, untilDate, minutes },
+        201,
+        match(now),
+      )
+    }
+    await adjust(-240)
+    assert.equal(await yes(grown, 409), 'INSUFFICIENT_BALANCE')
+    assert.equal((await employee.get(path(grown))).state, 'pending')
+    await kept(booked.id)
+    await adjust(240)
+    const lend = () =>
+      admin.post('/me/delegations', {
+        delegateId: peerId,
+        scope: 'leave',
+        fromTime: new Date(Date.now() - 60000).toISOString(),
+        toTime: new Date(Date.now() + 3600000).toISOString(),
+      })
+    const revoked = await lend()
+    await revoke(revoked)
+    await decide(grown, 'approve', [403, 404], peer, { delegationId: revoked.id })
+    const grant = await lend()
+    const deputy = await decide(grown, 'approve', 200, peer, { delegationId: grant.id })
+    assert.equal(deputy.state, 'approved')
+    await revoke(grant)
+    const old = await leaveOf(booked.id)
+    assert.deepEqual([old.change.state, old.cancelledBy, old.moved], ['approved', employeeId, true])
+    assert.equal((await admin.get('/approvals/' + booked.approvalId)).leave.moved, true)
+    const full = await next()
+    assert.deepEqual([full.usedMinutes, full.remainingMinutes, full.carryRemainingMinutes], [480, 0, 0])
+    assert.ok(await calendarIncludes())
+    await ask(booked, half(1), {}, 409)
+
+    // The moved leave is an ordinary one: it can move again, unless it began before the decision.
+    const late = await send(await ask({ id: grown.leave.id }, half(1)))
+    const shift = (interval) =>
+      fixture(origin, (db) =>
+        db.query(
+          `UPDATE leave_requests SET starts_at=starts_at-$2::interval,ends_at=ends_at-$2::interval WHERE id=$1`,
+          [grown.leave.id, interval],
+        ),
+      )
+    await shift('400 days')
+    assert.equal(await yes(late, 409), 'LEAVE_NOT_CHANGEABLE')
+    await shift('-400 days')
+    assert.equal((await yes(late)).state, 'approved')
+    assert.equal((await next()).usedMinutes, 240)
+    // Whoever approved the earlier dates hears that they moved, even outside the new route.
+    const told = async () =>
+      (await admin.get('/notifications?limit=100')).items.filter((n) => n.targetId === late.id).length
+    const before = await told()
+    const last = await send(await ask(late.leave, half(2)), 200, peerId)
+    await decide(last, 'approve', 200, peer)
+    assert.equal(await told(), before + 1)
+    await cancel(last.leave.id)
+    assert.equal((await next()).remainingMinutes, 480)
+  }
+  function revoke(grant) {
+    return admin.post('/me/delegations/' + grant.id + '/revoke', undefined, 200, match(grant))
+  }
 }
 
 async function amountBoundaries(admin, employee, adminId, peerId) {
@@ -590,7 +762,7 @@ export async function businessTest(origin, keys) {
   const token = randomUUID().slice(0, 8)
   await leaveEvidence(admin, employee, peer, adminId)
   const version = await publication(admin, employee, adminId, token)
-  await leaveApproval(admin, employee, peer, adminId, employeeId, peerId, version)
+  await leaveApproval(origin, admin, employee, peer, adminId, employeeId, peerId, version)
   await decisions(admin, employee, peer, adminId, peerId, version, `결재 확인 ${token}`)
   await amountBoundaries(admin, employee, adminId, peerId)
 }

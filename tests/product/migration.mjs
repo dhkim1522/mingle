@@ -137,6 +137,17 @@ export async function migrateLegacy(origin) {
               ('moon','member','staff2','submitted','approvals','decided','allowed','r','2026-12-14T02:00Z'),
               ('sand','member','staff1','submitted','approvals','waiting','allowed','r','2026-12-14T03:00Z')`)
         }
+        if (version === '042') {
+          // An approved leave, and a document that an earlier version closed, in each company.
+          await db.query(`INSERT INTO approvals(tenant_id,id,author_id,kind,title,body,state,policy_version) VALUES
+              ('moon','leave','staff3','leave','연차 신청',NULL,'approved',1),
+              ('sand','leave','staff1','leave','연차 신청',NULL,'approved',1),
+              ('moon','closed','staff3','general','끝난 문서','본문','systemClosed',1);
+            INSERT INTO leave_requests(tenant_id,id,approval_id,member_id,leave_type,unit,starts_at,ends_at,
+                work_version,leave_version,minutes,portions,allow_overlap)
+              SELECT tenant_id,'booked-'||tenant_id,id,author_id,'annual','day','2027-03-02T00:00Z','2027-03-02T09:00Z',1,1,0,'[]',false
+                FROM approvals WHERE id='leave'`)
+        }
         if (version === '038') {
           await db.query(`INSERT INTO audit(tenant_id,actor_type,actor_id,action,target_type,target_id,result,request_id)
             VALUES ('moon','member','staff2','archiveProject','project','old','allowed','r'),
@@ -631,6 +642,25 @@ export async function migrateLegacy(origin) {
             await db.query('ROLLBACK TO SAVEPOINT refused')
           }
           await db.query('ROLLBACK TO SAVEPOINT file_size')
+        }
+        if (version === '042') {
+          const { rows } = await db.query(
+            `SELECT (SELECT count(*)::int FROM leave_requests WHERE replaces_id IS NULL AND cancelled_at IS NULL) AS leaves,
+              (SELECT count(*)::int FROM approvals WHERE closed_reason IS NOT NULL) AS reasons`,
+          )
+          assert.deepEqual(rows, [{ leaves: 2, reasons: 0 }])
+          // A change can only point at another leave of the same company.
+          for (const [target, code] of [
+            ['booked-sand', '23503'],
+            ['booked-moon', '23514'],
+          ]) {
+            await db.query('SAVEPOINT refused')
+            await assert.rejects(
+              db.query(`UPDATE leave_requests SET replaces_id=$1 WHERE tenant_id='moon'`, [target]),
+              { code },
+            )
+            await db.query('ROLLBACK TO SAVEPOINT refused')
+          }
         }
         const counts = await db.query(
           'SELECT (SELECT count(*)::int FROM tenants) companies, (SELECT count(*)::int FROM tasks) tasks',

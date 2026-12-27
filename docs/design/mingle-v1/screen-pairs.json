@@ -266,6 +266,8 @@
   "screens/profile-phone-1440.png": "d50990abf7d3567f0f1f7afa88eea66316853ee93a615dcec357eed45d8b2069",
   "screens/more-1440.png": "625b607baa8b236d1f14a16531ddf164cae2c46cc1add44f9146e51a6fffcf9f",
   "screens/from-chat-more-1440.png": "182bc75a2498febe1102179ecc3dd4e68556fcb217ccda4a1e7b04a8de3fe6bb",
+  "screens/leave-change-1440.png": "e72c139019d9d3852ccbb5ce165d1b4e7feb197dc0029305e567494a923b9c8d",
+  "screens/leave-changing-1440.png": "842319e0e0f31e3fdc8dab77cb4f877efc2bff6988f26f48e54ba23140cf17d5",
   "screens/landing-1440.png": "1db1edd254d87cf2f67b1be57e089b17250b6c8790d9f134b573e816db137a69",
   "screens/ops-390.png": "2c5f652bc1375e829c7b96a7401fe7df3cbe80d0b28c28bbf26469225161b7db",
   "screens/create-company-390.png": "51636c6da4b6f24204a83757ec3d3fb7f826b1b830b6098d0e62b0d1f032464d",
@@ -533,5 +535,7 @@
   "screens/profile-phone-390.png": "94a99bc50ceb6fa050074bb7ca443c4ab589255b8cd883dae03aa16c9aedf562",
   "screens/more-390.png": "3519711221883c9b5458fc0061051fdae7587836f3eaef8a4e08987740a1e587",
   "screens/from-chat-more-390.png": "6a232253f68ed467576f1ad1c8beaec5ffae5d661dbfedd2e3444ca156932d75",
+  "screens/leave-change-390.png": "c648d778813ad584aa15de6d7ed6bb2f4b207e116740d6ab0e5e0906a19aa259",
+  "screens/leave-changing-390.png": "d6fcdfc266640d99a043f6747dc7c449d9f06ffe83078bf69288e8998b8bbb60",
   "screens/landing-390.png": "9db43d7136f372490c9eb1d9077948e94fb2a20b5ea3edc06e13c5d7b858fcad"
 }
