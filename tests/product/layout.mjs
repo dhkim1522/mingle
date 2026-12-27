@@ -12,7 +12,7 @@ import { fieldsHold } from './field-alignment.mjs'
 import { formOwnerLayout } from './form-owner.mjs'
 import { homeLayout } from './home.mjs'
 import { checkLanding } from './landing.mjs'
-import { address, appCode, localDirectory, testSite } from './managed-login.mjs'
+import { address, appCode, forgetOperator, localDirectory, testSite } from './managed-login.mjs'
 import { seedNotifications, simulatePush } from './notifications.mjs'
 import { choosePeople, leaveForm, peopleField, peopleList } from './people.mjs'
 import { fixDisplayTime, visualInstant } from './visual-fixture.mjs'
@@ -2938,13 +2938,7 @@ async function review(owner, large) {
       await expect(dialog).toHaveCount(0)
       await width(1440)
       await click(/내 프로필/)
-      // This account is the top administrator, who has no recovery address. Show a member's window.
       const recovery = origin + '/v1/auth/recovery-email'
-      const info = origin + '/v1/auth/security'
-      await page.route(info, async (route) => {
-        const response = await route.fetch()
-        await route.fulfill({ response, json: { ...(await response.json()), recovery: {} } })
-      })
       await page.route(recovery, (route) => route.fulfill({ json: { expiresIn: 600 } }))
       await click('계정 보안', dialog)
       await expect(dialog.getByRole('heading', { name: '계정 보안' })).toBeVisible()
@@ -2958,7 +2952,6 @@ async function review(owner, large) {
       await inspect('recovery-code')
       await click('취소', dialog)
       await page.unroute(recovery)
-      await page.unroute(info)
       await click(/^비밀번호 변경/, dialog)
       await expect(dialog).toHaveAccessibleName('비밀번호 변경')
       await item('password', undefined, true)
@@ -3437,6 +3430,8 @@ async function review(owner, large) {
 try {
   for (const profile of profiles) {
     const large = profile === 'dark-large'
+    // The run before may have registered the operator's app, and each one shows the registration.
+    if (instance === 'test') await forgetOperator(origin)
     await Promise.all([review(true, large), review(false, large)])
   }
   for (const profile of profiles) {

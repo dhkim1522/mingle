@@ -77,8 +77,7 @@ async function server(origin, keys) {
   const masked = (value) => value.slice(0, 2) + '******@example.com'
   const security = (who = client) => who.get('/auth/security')
   assert.deepEqual((await security()).recovery, { maskedEmail: masked(user.personalEmail) })
-  assert.ok(!('recovery' in (await security(manager))))
-  assert.equal(await manager.post(path, { email: 'min@example.com', password: keys.min }, 403), 'FORBIDDEN')
+  assert.deepEqual((await security(manager)).recovery, {})
 
   const next = 'next-' + user.personalEmail
   const send = (address, status = 200, who = client) => who.post(path, { email: address, password }, status)
@@ -122,7 +121,7 @@ async function server(origin, keys) {
   for (const who of [elsewhere, colleague, other]) assert.equal(await confirm(code, 409, who), 'CODE_EXPIRED')
   const moon = api(origin)
   await moon.login('jin', keys.jin, 'moon')
-  assert.equal(await confirm(code, 403, moon), 'FORBIDDEN')
+  assert.equal(await confirm(code, 409, moon), 'CODE_EXPIRED')
   assert.equal((await outsider.row()).personal_email, outsider.personalEmail)
 
   // Five attempts for one mail, also when the last one is right.
@@ -190,6 +189,114 @@ async function server(origin, keys) {
   )
   assert.deepEqual(remains, [{ requests: 0, mails: 0 }])
   await freeAttempts()
+}
+
+// The top administrator registers an address and resets a password alone. No other administrator can put
+// an address on that account, and one that came with an issued account does not survive a transfer.
+async function topAdministrator(origin, keys) {
+  const anonymous = api(origin)
+  const nonce = (email) =>
+    fixture(
+      origin,
+      async (db) => (await db.query('SELECT link_nonce FROM accounts WHERE email=$1', [email])).rows[0],
+    )
+  const unanswered = async (email) => {
+    await anonymous.post(links + 'request', { email }, 200)
+    await delay(300)
+    assert.equal((await nonce(email)).link_nonce, null)
+  }
+  const operator = api(origin, 'platform')
+  await operator.login('owner', keys.owner)
+  const company = await operator.post('/platform/tenants', {
+    slug: 'qa-' + randomUUID().slice(0, 8),
+    username: 'top',
+    displayName: '가상 대표',
+    name: '복구 검증 ' + randomUUID().slice(0, 8),
+    theme: 'forest',
+    timeZone: 'Asia/Seoul',
+    password: keys.owner,
+    reason: '최고관리자 복구 확인',
+  })
+  const [{ id, email, temporaryPassword }] = company.issued.accounts
+  const password = randomUUID()
+  const top = api(origin)
+  await top.post('/auth/login', { email, password: temporaryPassword, newPassword: password }, 200)
+  await top.post('/auth/sessions', { membershipId: id })
+  assert.deepEqual((await top.get('/auth/security')).recovery, {})
+  await unanswered(email)
+
+  const own = 'top-' + randomUUID().slice(0, 8) + '@example.com'
+  await top.post(path, { email: own, password }, 200)
+  const { rows } = await fixture(origin, (db) => db.query('SELECT id FROM accounts WHERE email=$1', [email]))
+  const account = rows[0].id
+  await top.post(path + '/confirm', { code: await mailedCode(account) }, 204)
+
+  // Another administrator, whose address was typed by whoever issued the account.
+  const team = await top.post('/admin/teams', { name: '운영실' })
+  const username = 'second' + randomUUID().slice(0, 8)
+  const {
+    accounts: [second],
+  } = await top.post('/admin/accounts', {
+    accounts: [
+      {
+        username,
+        personalEmail: username + '@example.com',
+        displayName: '가상 관리자',
+        teamIds: [team.id],
+        roles: { ...roles, admin: true },
+      },
+    ],
+  })
+  const admin = api(origin)
+  const adminPassword = randomUUID()
+  await activateLink(origin, admin, second, adminPassword)
+  await admin.post('/auth/sessions', { membershipId: second.id })
+  const target = '/admin/members/' + id
+  const { etag } = await admin.get(target)
+  await admin.patch(target, { personalEmail: 'taken@example.com' }, etag, 422)
+  await admin.patch(target, { displayName: '바꾼 이름' }, etag, 403)
+  await admin.post(target + '/temporary-password', { password: adminPassword }, 403, { 'If-Match': etag })
+  await admin.post(path, { email: 'taken@example.com', password: adminPassword, accountId: account }, 422)
+  await admin.post(path, { email: 'taken@example.com', password: adminPassword }, 409, {
+    'X-Membership-Id': id,
+  })
+  const owned = await fixture(origin, (db) =>
+    db.query('SELECT personal_email FROM accounts WHERE id=$1', [account]),
+  )
+  assert.equal(owned.rows[0].personal_email, own)
+
+  const { token } = await requestLink(origin, anonymous, email)
+  const changed = randomUUID()
+  await anonymous.post(links + 'complete', { token, newPassword: changed }, 204)
+  await accountMail(account, 'passwordChanged')
+  await top.get('/me', 401)
+  await api(origin).post('/auth/login', { email, password: changed }, 200)
+
+  // A temporary password from the platform operator closes the reset link until it is replaced.
+  const waiting = await requestLink(origin, anonymous, email)
+  const current = (await operator.get('/platform/tenants')).items.find((item) => item.id === company.id)
+  const recovered = await operator.post(
+    `/platform/tenants/${company.id}/recover`,
+    { password: keys.owner, reason: '최고관리자 복구 확인' },
+    201,
+    { 'If-Match': current.etag },
+  )
+  await anonymous.post(links + 'check', { token: waiting.token }, 404)
+  await unanswered(email)
+  const latest = randomUUID()
+  const [{ temporaryPassword: replaced }] = recovered.accounts
+  const back = api(origin)
+  await back.post('/auth/login', { email, password: replaced, newPassword: latest }, 200)
+  await back.post('/auth/sessions', { membershipId: id })
+
+  const successor = '/admin/members/' + second.id
+  const before = await back.get(successor)
+  await back.post(successor + '/transfer', { password: latest }, 204, { 'If-Match': before.etag })
+  await unanswered(second.email)
+  const promoted = api(origin)
+  await promoted.post('/auth/login', { email: second.email, password: adminPassword }, 200)
+  await promoted.post('/auth/sessions', { membershipId: second.id })
+  assert.deepEqual((await promoted.get('/auth/security')).recovery, {})
 }
 
 async function screens(browser, origin, keys) {
@@ -289,5 +396,6 @@ async function screens(browser, origin, keys) {
 
 export async function accountRecovery(browser, origin, keys) {
   await server(origin, keys)
+  await topAdministrator(origin, keys)
   await screens(browser, origin, keys)
 }

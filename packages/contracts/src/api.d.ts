@@ -246,7 +246,7 @@ export interface paths {
         put?: never;
         /**
          * 복구 이메일 등록·정정용 확인 숫자 발송
-         * @description 현재 비밀번호를 확인하고 새 주소로 6자리 숫자를 보낸다. 숫자를 확인하기 전에는 기존 주소를 유지한다. 최고관리자는 403, 회사 도메인 주소는 COMPANY_EMAIL, 이미 등록한 주소는 SAME_EMAIL로 거절한다. 같은 주소는 60초 뒤에 다시 보낸다(LINK_WAIT). 15분에 6번을 넘으면 MAIL_LIMIT로 거절한다. 이메일 링크 기능을 끄면 404다.
+         * @description 현재 비밀번호를 확인하고 새 주소로 6자리 숫자를 보낸다. 숫자를 확인하기 전에는 기존 주소를 유지한다. 회사 도메인 주소는 COMPANY_EMAIL, 이미 등록한 주소는 SAME_EMAIL로 거절한다. 같은 주소는 60초 뒤에 다시 보낸다(LINK_WAIT). 15분에 6번을 넘으면 MAIL_LIMIT로 거절한다. 이메일 링크 기능을 끄면 404다.
          */
         post: operations["requestRecoveryEmail"];
         delete?: never;
@@ -2788,7 +2788,7 @@ export interface components {
             /** Format: email */
             email: string;
             otherSessions: number;
-            /** @description 복구 이메일을 등록할 수 있는 구성원에게만 반환한다. 이메일 링크 기능을 껐거나 최고관리자·플랫폼 운영자이면 없다. */
+            /** @description 복구 이메일을 등록할 수 있는 구성원에게만 반환한다. 이메일 링크 기능을 껐거나 플랫폼 운영자이면 없다. */
             recovery?: {
                 /** @description 등록된 주소를 앞 두 글자까지만 보여 준다. 없으면 등록이 필요하다. */
                 maskedEmail?: string;

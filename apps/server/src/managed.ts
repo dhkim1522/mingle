@@ -271,6 +271,13 @@ export async function manageCredentials(ctx: Access, member: Member) {
     await invalidate(ctx, id)
     await change(ctx, 'role', 'updated', updated.version, id)
   }
+  // The administrator who issued the account chose this address. It must not receive the top administrator's
+  // reset links, so the new one registers an address again after signing in.
+  await ctx.db.query(
+    `UPDATE accounts a SET personal_email=NULL FROM members m
+     WHERE m.tenant_id=$1 AND m.id=$2 AND a.company_id=$1 AND a.id=m.account_id`,
+    [ctx.tenant, member.id],
+  )
   await ctx.db.query('UPDATE tenants SET version=version+1 WHERE id=$1', [ctx.tenant])
   ctx.cookie = ''
   return empty

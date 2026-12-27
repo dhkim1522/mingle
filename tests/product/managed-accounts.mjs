@@ -305,7 +305,7 @@ export async function legacyLogin(origin, keys) {
         await session.post('/auth/sessions', { membershipId: membership.membershipId })
       }
       const info = await session.get(platform ? '/platform/security' : '/auth/security')
-      assert.deepEqual(info, { email, otherSessions: 0, ...(alias === 'yun' ? { recovery: {} } : {}) })
+      assert.deepEqual(info, { email, otherSessions: 0, ...(platform ? {} : { recovery: {} }) })
       await session.request(
         'DELETE',
         platform ? '/platform/sessions/current' : '/auth/sessions/current',
@@ -348,12 +348,14 @@ async function ownership(origin, keys) {
   await first.post(transfer, { password: keys.jin }, 204, match(eligible))
   await first.get('/me', 401)
   await after.get('/me', 401)
-  // The new top administrator is recovered by the platform operator, so the usual reply sends nothing.
+  // Whoever issued the account chose its address, so it must not open the top administrator's account.
   await api(origin).post(links + 'request', { email: issued.email }, 200)
   await delay(300)
   await fixture(origin, async (db) => {
-    const { rows } = await db.query('SELECT link_nonce FROM accounts WHERE email=$1', [issued.email])
-    assert.equal(rows[0].link_nonce, null)
+    const { rows } = await db.query('SELECT link_nonce,personal_email FROM accounts WHERE email=$1', [
+      issued.email,
+    ])
+    assert.deepEqual(rows, [{ link_nonce: null, personal_email: null }])
   })
   const successor = api(origin)
   await successor.post(signIn, { email: issued.email, password }, 200)

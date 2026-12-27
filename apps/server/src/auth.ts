@@ -367,8 +367,7 @@ export async function logout(ctx: Access) {
 export async function security(ctx: MemberContext) {
   const { db, sid, surface, auth } = ctx
   if (!auth.account_id) fail(401, 'UNAUTHENTICATED')
-  // Password links must be on, and the top administrator recovers through the platform operator.
-  const recoverable = passwordLinksEnabled && surface === 'app' && !ctx.isOwner
+  const recoverable = passwordLinksEnabled && surface === 'app'
   const { personalEmail, ...info } = await one<Schema['AccountSecurity'] & { personalEmail: string | null }>(
     db,
     `SELECT email,${passwordLinksEnabled ? 'personal_email' : 'NULL'} AS "personalEmail",

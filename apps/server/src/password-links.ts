@@ -7,6 +7,7 @@ import { deliverySettings, type LinkRow, mask, queueNotice, signature } from './
 
 // The screen offers another mail after 60 seconds. The link is written just after the reply that starts
 // that wait, so a slightly shorter one here never drops the second request.
+// The top administrator can reset a password here, but the first one always comes from the platform operator.
 async function queueLink(ctx: Access, account: string, first: boolean) {
   const {
     rows: [row],
@@ -16,7 +17,7 @@ async function queueLink(ctx: Access, account: string, first: boolean) {
   link_expires=CASE WHEN $3 THEN temporary_until ELSE clock_timestamp()+interval '30 minutes' END
   FROM members m JOIN tenants t ON t.id=m.tenant_id
   WHERE a.company_id=$1 AND a.id=$2 AND a.surface='app' AND NOT a.archived AND a.personal_email IS NOT NULL
-  AND a.company_id=m.tenant_id AND m.account_id=a.id AND t.state='active' AND m.status='active' AND NOT m.is_owner
+  AND a.company_id=m.tenant_id AND m.account_id=a.id AND t.state='active' AND m.status='active' AND NOT ($3 AND m.is_owner)
   AND (a.temporary_until IS NOT NULL)=$3
   AND ($3 OR link_nonce IS NULL OR link_requested IS NULL OR link_requested<=clock_timestamp()-interval '55 seconds')
   RETURNING personal_email,link_expires`,
@@ -54,7 +55,7 @@ async function sendReset(ctx: Access, email: string) {
   } = await ctx.db.query(
     `SELECT m.id FROM members m JOIN tenants t ON m.tenant_id=t.id
  JOIN accounts a ON a.id=m.account_id AND a.company_id=t.id WHERE m.tenant_id=$1 AND a.id=$2 AND a.email=$3
- AND m.status='active' AND NOT m.is_owner AND t.state='active' AND a.temporary_until IS NULL FOR UPDATE OF a`,
+ AND m.status='active' AND t.state='active' AND a.temporary_until IS NULL FOR UPDATE OF a`,
     [ctx.tenant, a.id, email],
   )
   if (member) await queueLink(ctx, a.id, false)
@@ -79,7 +80,7 @@ export async function passwordLink(ctx: Access) {
  a.temporary_until IS NOT NULL AS first FROM accounts a
  JOIN members m ON m.account_id=a.id AND m.tenant_id=a.company_id JOIN tenants t ON t.id=a.company_id
  WHERE a.link_nonce=$1 AND a.company_id=$2 AND a.link_expires>clock_timestamp()
- AND NOT a.archived AND a.surface='app' AND m.status='active' AND NOT m.is_owner AND t.state='active'
+ AND NOT a.archived AND a.surface='app' AND m.status='active' AND NOT (m.is_owner AND a.temporary_until IS NOT NULL) AND t.state='active'
  FOR UPDATE OF a`,
     [nonce, ctx.tenant],
   )

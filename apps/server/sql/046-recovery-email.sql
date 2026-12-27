@@ -23,4 +23,11 @@ CREATE INDEX account_mails_account ON account_mails(company_id,account_id);
 -- request names both the company and the account of its own session.
 REVOKE ALL ON recovery_requests,account_mails FROM PUBLIC;
 GRANT SELECT,INSERT,UPDATE,DELETE ON recovery_requests,account_mails TO mingle_runtime;
+-- From here the top administrator can reset a password by mail. Addresses they have now were typed by the
+-- administrator who issued the account and never confirmed, so they register one again.
+-- FORCE is lifted for this statement only: the migration role owns the table but has no tenant setting.
+ALTER TABLE members NO FORCE ROW LEVEL SECURITY;
+UPDATE accounts a SET personal_email=NULL FROM members m
+  WHERE m.is_owner AND m.tenant_id=a.company_id AND m.account_id=a.id AND a.personal_email IS NOT NULL;
+ALTER TABLE members FORCE ROW LEVEL SECURITY;
 -- Rollback: keep both tables. A server from 045 ignores them; unsent mail in them is never delivered.

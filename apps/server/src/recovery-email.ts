@@ -13,11 +13,10 @@ async function target(ctx: Access) {
   } = await ctx.db.query<{ id: string; email: string; personal_email: string | null }>(
     `SELECT a.id,a.email,a.personal_email FROM accounts a
      JOIN members m ON m.tenant_id=a.company_id AND m.account_id=a.id
-     WHERE a.company_id=$1 AND a.id=$2 AND m.id=$3 AND m.status='active' AND NOT m.is_owner
+     WHERE a.company_id=$1 AND a.id=$2 AND m.id=$3 AND m.status='active'
        AND a.surface='app' AND NOT a.archived AND a.temporary_until IS NULL FOR UPDATE OF a`,
     [ctx.tenant, ctx.auth.account_id, ctx.member],
   )
-  // The top administrator recovers through the platform operator, so an address here would do nothing.
   return row ?? fail(403, 'FORBIDDEN')
 }
 const domain = (address: string) => address.slice(address.lastIndexOf('@') + 1)
