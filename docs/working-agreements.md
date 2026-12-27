@@ -94,6 +94,7 @@
 
 | 버전 | 확정일 | 변경 내용 | 관련 PR |
 | --- | --- | --- | --- |
+| v1.75 | 2026-12-27 | 파일을 올리기 전인 [계약](design/mingle-v1/index.html#contracts)은 ‘최신 등록본’ 줄의 연필로 [고칩니다](design/mingle-v1/index.html#contract-edit). [등록된 직급이 없으면](design/mingle-v1/index.html#register-empty) 관리자에게 직급 등록 버튼을 보여 주고, 휴대폰의 인사 구성원 목록은 네 명 반이 보이게 했습니다. 상태 라벨처럼 읽는 정보와 누르는 동작은 나란히 붙이지 않는 기준을 [디자인 시스템](design/design-system.md)에 추가했습니다. | [#248](https://github.com/dhkim1522/mingle/pull/248) |
 | v1.74 | 2026-12-27 | 근무 중인 기록의 [정정 요청](design/mingle-v1/index.html#correct-start)은 출근 시각과 사유만 받습니다. 요청한 뒤 퇴근해도 승인할 수 있고 퇴근 시각은 그대로 남습니다. 근태 [알림](design/mingle-v1/index.html#inbox)은 담당자에게 정정 요청과 신청자를, 신청자에게 승인·반려와 처리자를 보여 줍니다. | [#247](https://github.com/dhkim1522/mingle/pull/247) |
 | v1.73 | 2026-12-27 | 승인된 휴가의 [날짜 변경](design/mingle-v1/index.html#leave-change)은 기존 휴가를 유지한 채 결재받고, 승인되면 한 번에 바꿉니다. 반려하거나 회수하면 기존 휴가가 그대로 남습니다. 결재 중인 휴가는 [변경 요청 중](design/mingle-v1/index.html#leave-changing)으로 표시하고, 기존 휴가를 취소하면 변경 요청도 함께 끝납니다. 이미 시작한 휴가는 바꿀 수 없습니다. | [#245](https://github.com/dhkim1522/mingle/pull/245) |
 | v1.72 | 2026-12-27 | [휴가](design/mingle-v1/index.html#request)를 한 창에서 신청하고 바로 결재를 요청합니다. 남은 일수는 ‘휴가 종류’ 옆 라벨로 보여 주고 목록에는 이름만 둡니다. [반차](design/mingle-v1/index.html#request-half)는 오전·오후만 고릅니다. [증빙 파일](design/mingle-v1/index.html#request-evidence)은 휴가 종류마다 받지 않음(기본)·선택·필수로 정하고, 필수인 종류는 파일이 없으면 상신할 수 없습니다. 근태 설정의 [휴가 종류](design/mingle-v1/index.html#leave-type)는 한 줄 목록과 변경 창으로 바꾸고, 휴가의 양은 ‘14일 4시간’처럼 일 단위로 표시합니다. | [#243](https://github.com/dhkim1522/mingle/pull/243) |
