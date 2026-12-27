@@ -7,7 +7,7 @@ import {
   ownerApprovals,
   revokeDelegation,
 } from './business-documents'
-import { decide, draft, submit, withdraw } from './business-flow'
+import { decide, draft, replayDecision, submit, withdraw } from './business-flow'
 import { approvalForms, replayForms } from './business-forms'
 import { cancelLeave, scheduledLeaves, replayCancel } from './business-cancel'
 import { leaveRows, ownLeave, previewLeave, requestLeave } from './business-leave'
@@ -125,8 +125,9 @@ export async function replayBusiness(ctx: Access, id: string): Promise<Reply> {
     case 'editDraft':
     case 'submitApproval':
     case 'withdrawApproval':
-    case 'decideApproval':
       return ok(await getApproval(ctx, id), ctx.op === 'createDraft' ? 201 : 200)
+    case 'decideApproval':
+      return replayDecision(ctx, id)
     case 'previewLeave':
     case 'previewApprovalRoute':
       return business(ctx)
