@@ -592,8 +592,11 @@ export async function editConflicts(browser, origin, keys) {
     // Putting off the joining day takes the effective date along.
     const later = day('Pacific/Pago_Pago', 9)
     await openRecord()
+    await field('발령 적용일').fill('')
+    await expect(field('발령 적용일')).toHaveAttribute('data-placeholder', '날짜 선택')
     await field('입사일').fill(later)
     await expect(field('발령 적용일')).toHaveValue(later)
+    await expect(field('발령 적용일')).not.toHaveAttribute('data-placeholder')
     await saved()
     ;[mine] = await history()
     assert.equal(mine.effectiveFrom, later)

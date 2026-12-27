@@ -181,8 +181,11 @@ function Editor({
             target.name === 'joinedOn' &&
             target.value > todayIn(session.timeZone) &&
             from instanceof HTMLInputElement
-          )
+          ) {
             from.value = target.value
+            // The empty hint of a date field listens to this.
+            from.dispatchEvent(new Event('input', { bubbles: true }))
+          }
         }}
         onSubmit={submit}
       >
