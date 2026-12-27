@@ -38,7 +38,8 @@ function read(req: Request, size: number) {
         headers: req.headers,
         defParamCharset: 'utf8',
         preservePath: true,
-        limits: { fileSize: maxFileBytes, files: 1, fields: 4, fieldSize: 1024 },
+        // The parser reports a file as cut off when it reaches the limit, not when it passes it.
+        limits: { fileSize: maxFileBytes + 1, files: 1, fields: 4, fieldSize: 1024 },
       })
     } catch {
       return resolve(undefined)
