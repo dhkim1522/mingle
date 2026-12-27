@@ -355,13 +355,13 @@ function CompanyAdmin({
     refreshHistory((n) => n + 1)
     reload()
   }
-  const save = (job: () => Promise<unknown>, message: string, again?: AdminEdit) =>
+  const save = <T,>(job: () => Promise<T>, message: string | ((result: T) => string), again?: AdminEdit) =>
     void run(async () => {
       const result = await job()
       close()
       if (result && typeof result === 'object' && 'accounts' in result)
-        share({ batch: result as Schema['IssuedBatch'], again })
-      toast.success(message)
+        share({ batch: result as unknown as Schema['IssuedBatch'], again })
+      toast.success(typeof message === 'function' ? message(result) : message)
       reload()
     })
   const name = session.membership.tenantName

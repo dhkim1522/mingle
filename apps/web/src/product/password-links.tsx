@@ -42,7 +42,8 @@ export function FindPassword({
   suffix: string
 }) {
   const { busy, run, error } = useAction()
-  const [result, setResult] = useState<{ address: string; resent: boolean }>()
+  // A new object starts the wait again. The server never says whether a mail was sent.
+  const [result, setResult] = useState<object>()
   const [seconds, setSeconds] = useState(0)
   const fields = useFieldErrors<'email'>('mx-find')
   useEffect(() => {
@@ -63,26 +64,21 @@ export function FindPassword({
     })
     if (!ready) return
     void run(async () => {
-      const delivery = await client.request<Schema['PasswordDelivery']>('/auth/password-links/request', {
+      await client.request<Schema['PasswordLinkRequested']>('/auth/password-links/request', {
         method: 'POST',
         body: { email },
       })
       setSeconds(60)
-      setResult({ address: delivery.maskedEmail, resent: !!result })
+      setResult({})
     })
   }
   if (result)
     return (
-      <Gate
-        title={result.resent ? '재설정 링크를 다시 보냈어요' : '재설정 링크를 보냈어요'}
-        icon={MailCheck}
-        tone="mint"
-      >
+      <Gate title="메일을 확인해 주세요" icon={MailCheck} tone="mint">
         <div className="mx-form">
-          <div className="mx-delivery" role="status">
-            <strong>{result.address}</strong>
-            <p className="mx-gate-copy mx-link-copy">메일을 열어 30분 안에 비밀번호를 재설정해 주세요.</p>
-          </div>
+          <p className="mx-sent-copy" role="status">
+            등록된 개인 이메일이 있으면 재설정 링크가 도착해요. 30분 안에 열어 주세요.
+          </p>
           <Button variant="secondary" disabled={seconds > 0} loading={busy} onClick={send}>
             <RefreshCw size={17} aria-hidden />
             다시 보내기{seconds > 0 ? ' (' + seconds + '초)' : ''}
@@ -112,14 +108,18 @@ export function FindPassword({
   )
 }
 
-function NewPassword({
+export function PasswordInput({
   name,
   label,
+  placeholder,
+  autoComplete,
   state,
   error,
 }: {
-  name: PasswordField
+  name: string
   label: string
+  placeholder?: string
+  autoComplete: 'new-password' | 'current-password'
   state: FieldControl
   error: ReactNode
 }) {
@@ -132,8 +132,8 @@ function NewPassword({
           id={name}
           name={name}
           type={visible ? 'text' : 'password'}
-          placeholder={name === 'confirm' ? '새 비밀번호 다시 입력' : '새 비밀번호 입력'}
-          autoComplete="new-password"
+          placeholder={placeholder}
+          autoComplete={autoComplete}
           {...state}
         />
         <button
@@ -260,10 +260,12 @@ export function SetPassword({
             ['confirm', '새 비밀번호 확인'],
           ] as const
         ).map(([name, label]) => (
-          <NewPassword
+          <PasswordInput
             key={name}
             name={name}
             label={label}
+            placeholder={name === 'confirm' ? '새 비밀번호 다시 입력' : '새 비밀번호 입력'}
+            autoComplete="new-password"
             state={fields.field(name, passwordFieldRules[name])}
             error={fields.message(name)}
           />

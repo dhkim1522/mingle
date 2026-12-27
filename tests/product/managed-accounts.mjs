@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
 import { api } from './access.mjs'
 import { openLive } from './capacity.mjs'
 import { address, fixture } from './managed-login.mjs'
-import { activateLink, delivery, links } from './password-links.mjs'
+import { activateLink, delivery, links, requestLink } from './password-links.mjs'
 
 const member = { admin: false, hrAll: false, hrTeamIds: [], leadTeamIds: [] }
 const make = (username, roles = member) => ({
@@ -113,11 +114,12 @@ async function issueAndRevoke(origin, admin, keys, ownerId) {
   assert.equal(initial.temporaryExpired, false)
   const newcomer = api(origin)
   const anon = api(origin)
-  await anon.post(links + 'request', { email: address('yun') }, 404)
-  await anon.post(links + 'request', { email: user.username + '@moon.mingle.test' }, 404)
+  // No address of its own, another company and an account not set up yet all get the usual reply.
+  const accepted = { expiresIn: 1800 }
+  for (const who of [address('yun'), user.username + '@moon.mingle.test', issued.email])
+    assert.deepEqual(await anon.post(links + 'request', { email: who }, 200), accepted)
   await anon.post(links + 'request', { email: issued.email, personalEmail: next.personalEmail }, 422)
   const { email } = issued
-  await anon.post(links + 'request', { email }, 404)
   await newcomer.get('/auth/memberships', 401)
   await newcomer.post('/auth/sessions', { membershipId: issued.id }, 401)
   const newPassword = randomUUID()
@@ -130,10 +132,8 @@ async function issueAndRevoke(origin, admin, keys, ownerId) {
   await newcomer.post('/realtime/tickets', undefined, 409, { 'X-Membership-Id': ownerId })
   const session = await newcomer.post('/auth/sessions', { membershipId: issued.id })
   assert.ok(!session.owner && !session.menus.includes('admin'))
-  const reset = await anon.post(links + 'request', { email }, 200)
-  assert.deepEqual(reset, { maskedEmail: issued.maskedEmail })
-  await anon.post(links + 'request', { email }, 429)
-  const { token } = await delivery(origin, email)
+  const { token } = await requestLink(origin, anon, email)
+  assert.deepEqual(await anon.post(links + 'request', { email }, 200), accepted)
   await anon.post(links + 'check', { token }, 200)
   await anon.post(links + 'complete', { token, newPassword }, 422)
   await newcomer.get('/me')
@@ -142,8 +142,7 @@ async function issueAndRevoke(origin, admin, keys, ownerId) {
   await fixture(origin, (db) =>
     db.query("UPDATE accounts SET link_requested=now()-interval '61 seconds' WHERE email=$1", [email]),
   )
-  await anon.post(links + 'request', { email }, 200)
-  const replacement = await delivery(origin, email)
+  const replacement = await requestLink(origin, anon, email)
   await anon.post(links + 'check', { token }, 404)
   assert.deepEqual(await anon.post(links + 'check', { token: replacement.token }, 200), {
     email,
@@ -157,8 +156,7 @@ async function issueAndRevoke(origin, admin, keys, ownerId) {
   await newcomer.get('/me', 401)
   const loggedIn = api(origin)
   await loggedIn.login(email, renewed, 'sand')
-  await anon.post(links + 'request', { email }, 200)
-  const beforeReissue = await delivery(origin, email)
+  const beforeReissue = await requestLink(origin, anon, email)
   const current = await admin.get(path(issued.id))
   assert.ok(!current.firstLogin)
   const temporary = path(issued.id) + '/temporary-password'
@@ -182,8 +180,7 @@ async function issueAndRevoke(origin, admin, keys, ownerId) {
   )
   await anon.post(links + 'complete', { token: old.token, newPassword }, 404)
   assert.ok((await admin.get(path(second.id))).firstLogin)
-  await anon.post(links + 'request', { email }, 200)
-  const beforeSuspension = await delivery(origin, email)
+  const beforeSuspension = await requestLink(origin, anon, email)
   const info = await admin.get(path(issued.id))
   const held = await admin.patch(path(issued.id), { status: 'suspended' }, info.etag)
   assert.ok((await admin.get('/admin/overview')).suspendedMembers >= 1)
@@ -308,7 +305,7 @@ export async function legacyLogin(origin, keys) {
         await session.post('/auth/sessions', { membershipId: membership.membershipId })
       }
       const info = await session.get(platform ? '/platform/security' : '/auth/security')
-      assert.deepEqual(info, { email, otherSessions: 0 })
+      assert.deepEqual(info, { email, otherSessions: 0, ...(platform ? {} : { recovery: {} }) })
       await session.request(
         'DELETE',
         platform ? '/platform/sessions/current' : '/auth/sessions/current',
@@ -351,7 +348,15 @@ async function ownership(origin, keys) {
   await first.post(transfer, { password: keys.jin }, 204, match(eligible))
   await first.get('/me', 401)
   await after.get('/me', 401)
-  await api(origin).post(links + 'request', { email: issued.email }, 404)
+  // Whoever issued the account chose its address, so it must not open the top administrator's account.
+  await api(origin).post(links + 'request', { email: issued.email }, 200)
+  await delay(300)
+  await fixture(origin, async (db) => {
+    const { rows } = await db.query('SELECT link_nonce,personal_email FROM accounts WHERE email=$1', [
+      issued.email,
+    ])
+    assert.deepEqual(rows, [{ link_nonce: null, personal_email: null }])
+  })
   const successor = api(origin)
   await successor.post(signIn, { email: issued.email, password }, 200)
   assert.ok((await successor.post('/auth/sessions', { membershipId: issued.id })).owner)

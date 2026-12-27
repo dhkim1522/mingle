@@ -9,6 +9,7 @@ import { files } from './files'
 import { notices } from './notices'
 import { passwordLink } from './password-links'
 import { platform } from './platform'
+import { recoveryEmail } from './recovery-email'
 import { myPresence } from './presence'
 import { replayStaff, staff } from './staff'
 import { teams } from './team-order'
@@ -25,6 +26,7 @@ function service(path: string) {
 }
 async function dispatch(ctx: Access, path: string): Promise<Reply> {
   if (path.startsWith('/v1/auth/password-links/')) return passwordLink(ctx)
+  if (path.startsWith('/v1/auth/recovery-email')) return recoveryEmail(ctx)
   if (path === '/v1/auth/security' || path === '/v1/platform/security') return security(ctx)
   const handler = service(path)
   if (handler) return handler(ctx)
@@ -82,6 +84,7 @@ async function replay(ctx: Access, id: string, status: number) {
     case 'setMyPhone':
       return directory({ ...ctx, op: 'getMember', params: { id: ctx.member } })
     case 'requestPasswordLink':
+    case 'requestRecoveryEmail':
     case 'completePasswordLink':
     case 'issueAccounts':
     case 'resetManagedPassword':

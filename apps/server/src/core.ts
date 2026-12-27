@@ -45,6 +45,8 @@ export interface Access extends Context {
   cookieUntil?: Date
   nativeApp?: boolean
   mail?: boolean
+  /** Runs in its own transaction once the reply is sent, so its work cannot be timed. */
+  after?: (ctx: Access) => Promise<void>
   onRollback?: () => Promise<void>
   /** Counts a file that is about to be held in memory; throws when it has to wait. */
   hold?: (bytes: number) => void

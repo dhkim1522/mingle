@@ -3,12 +3,11 @@ import { type Access, audit, bind, empty, fail, notifyAdmins, ok, same, seal } f
 import { hashPassword, matches, passwordProblem } from './password'
 import { sortMemberTeams, teamRanks } from './team-order'
 import { reserve } from './throttle'
-import { deliverySettings, type LinkRow, signature } from './password-mail'
+import { deliverySettings, type LinkRow, mask, queueNotice, signature } from './password-mail'
 
-function mask(address: string) {
-  const [name, domain] = address.split('@')
-  return name.slice(0, Math.min(2, name.length - 1)) + '******@' + domain
-}
+// The screen offers another mail after 60 seconds. The link is written just after the reply that starts
+// that wait, so a slightly shorter one here never drops the second request.
+// The top administrator can reset a password here, but the first one always comes from the platform operator.
 async function queueLink(ctx: Access, account: string, first: boolean) {
   const {
     rows: [row],
@@ -18,23 +17,30 @@ async function queueLink(ctx: Access, account: string, first: boolean) {
   link_expires=CASE WHEN $3 THEN temporary_until ELSE clock_timestamp()+interval '30 minutes' END
   FROM members m JOIN tenants t ON t.id=m.tenant_id
   WHERE a.company_id=$1 AND a.id=$2 AND a.surface='app' AND NOT a.archived AND a.personal_email IS NOT NULL
-  AND a.company_id=m.tenant_id AND m.account_id=a.id AND t.state='active' AND m.status='active' AND NOT m.is_owner
+  AND a.company_id=m.tenant_id AND m.account_id=a.id AND t.state='active' AND m.status='active' AND NOT ($3 AND m.is_owner)
   AND (a.temporary_until IS NOT NULL)=$3
-  AND ($3 OR link_nonce IS NULL OR link_requested IS NULL OR link_requested<=clock_timestamp()-interval '60 seconds')
+  AND ($3 OR link_nonce IS NULL OR link_requested IS NULL OR link_requested<=clock_timestamp()-interval '55 seconds')
   RETURNING personal_email,link_expires`,
     [ctx.tenant, account, first],
   )
-  if (!row) fail(429, 'LINK_WAIT')
+  if (!row) return
   // Reject unsupported recipients inside the transaction, before replacing any live link.
   deliverySettings(row.personal_email)
   ctx.mail = true
   return { maskedEmail: mask(row.personal_email), expiresAt: row.link_expires.toISOString() }
 }
 const unavailable = () => fail(404, 'LINK_INVALID')
+// Every address gets the same reply after the same work. Whether an account exists is looked up only
+// after the reply is sent, and nothing about the result is returned.
 async function request(ctx: Access) {
   const email = (ctx.body as Schema['PasswordLinkRequest']).email.toLowerCase()
   await reserve('password-request:' + ctx.source, 40)
   await reserve(seal('password-request', email), 8)
+  deliverySettings()
+  ctx.after = (later) => sendReset(later, email)
+  return ok({ expiresIn: 1800 } satisfies Schema['PasswordLinkRequested'])
+}
+async function sendReset(ctx: Access, email: string) {
   const {
     rows: [a],
   } = await ctx.db.query<{ id: string; company_id: string }>(
@@ -42,19 +48,17 @@ async function request(ctx: Access) {
  WHERE email=$1 AND NOT archived AND surface='app' AND personal_email IS NOT NULL AND temporary_until IS NULL`,
     [email],
   )
-  if (!a) fail(404, 'NO_RECOVERY')
+  if (!a) return
   await bind(ctx, a.company_id, false)
   const {
     rows: [member],
   } = await ctx.db.query(
     `SELECT m.id FROM members m JOIN tenants t ON m.tenant_id=t.id
  JOIN accounts a ON a.id=m.account_id AND a.company_id=t.id WHERE m.tenant_id=$1 AND a.id=$2 AND a.email=$3
- AND m.status='active' AND NOT m.is_owner AND t.state='active' AND a.temporary_until IS NULL FOR UPDATE OF a`,
+ AND m.status='active' AND t.state='active' AND a.temporary_until IS NULL FOR UPDATE OF a`,
     [ctx.tenant, a.id, email],
   )
-  if (!member) fail(404, 'NO_RECOVERY')
-  const { maskedEmail } = await queueLink(ctx, a.id, false)
-  return ok({ maskedEmail })
+  if (member) await queueLink(ctx, a.id, false)
 }
 export async function passwordLink(ctx: Access) {
   if (ctx.op === 'requestPasswordLink') return request(ctx)
@@ -76,7 +80,7 @@ export async function passwordLink(ctx: Access) {
  a.temporary_until IS NOT NULL AS first FROM accounts a
  JOIN members m ON m.account_id=a.id AND m.tenant_id=a.company_id JOIN tenants t ON t.id=a.company_id
  WHERE a.link_nonce=$1 AND a.company_id=$2 AND a.link_expires>clock_timestamp()
- AND NOT a.archived AND a.surface='app' AND m.status='active' AND NOT m.is_owner AND t.state='active'
+ AND NOT a.archived AND a.surface='app' AND m.status='active' AND NOT (m.is_owner AND a.temporary_until IS NOT NULL) AND t.state='active'
  FOR UPDATE OF a`,
     [nonce, ctx.tenant],
   )
@@ -96,6 +100,7 @@ export async function passwordLink(ctx: Access) {
   ctx.member = row.member
   await audit(ctx, 'passwordChanged', 'membership', ctx.member)
   if (row.first) await notifyAdmins(ctx)
+  else await queueNotice(ctx, row.id, 'passwordChanged', row.personal_email)
   return empty
 }
 
@@ -107,7 +112,7 @@ export async function mailReceipt(
   displayName: string,
   roles: Schema['Roles'],
 ): Promise<Schema['IssuedAccount']> {
-  const delivery = await queueLink(ctx, account, true)
+  const delivery = (await queueLink(ctx, account, true)) ?? fail(429, 'LINK_WAIT')
   const { rows } = await ctx.db.query<{ id: string; name: string }>(
     `SELECT t.id,t.name FROM teams t JOIN team_members tm ON t.tenant_id=tm.tenant_id AND t.id=tm.team_id
   WHERE t.tenant_id=$1 AND tm.member_id=$2 ORDER BY tm.is_primary DESC,t.id`,

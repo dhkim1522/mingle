@@ -1,6 +1,6 @@
 # 밍글 웹 API 계약
 
-직원 발급의 `personalEmail`은 이메일 링크 기능을 켰을 때 필수이고 끄면 선택이다. 꺼진 상태에서는 받은 주소를 저장만 하고 최초 응답에서만 임시 비밀번호를 제공한다. 이메일 링크를 켠 상태에서 주소 없이 발급을 요청하면 422로 거부한다. 비밀번호 거절은 `PASSWORD_TOO_SHORT`(8자 미만), `PASSWORD_COMMON`(흔한·유출·아이디와 같은 값), `PASSWORD_REUSED`(임시·현재 비밀번호와 같은 값)로 나눈다. 링크 요청·검사·완료 API는 기능을 끄면 404를 반환한다.
+직원 발급의 `personalEmail`은 이메일 링크 기능을 켰을 때 필수이고 끄면 선택이다. 꺼진 상태에서는 받은 주소를 저장만 하고 최초 응답에서만 임시 비밀번호를 제공한다. 이메일 링크를 켠 상태에서 주소 없이 발급을 요청하면 422로 거부한다. 비밀번호 거절은 `PASSWORD_TOO_SHORT`(8자 미만), `PASSWORD_COMMON`(흔한·유출·아이디와 같은 값), `PASSWORD_REUSED`(임시·현재 비밀번호와 같은 값)로 나눈다. 링크 요청·검사·완료와 복구 이메일 API는 기능을 끄면 404를 반환한다.
 
 [OpenAPI 3.1 원본](openapi.yaml) · [계정 발급과 복구](provisioning.md) · [접근 권한](access.md) · [업무 정책](../product/policies.md) · [도메인 모델](domain-model.md) · [처리 순서](sequences.md)
 
@@ -25,7 +25,7 @@
 3. 웹은 `startSession: true`를 보낸다. 서버에서 회사 계정의 유일한 활성 소속을 확인한 뒤 회사·소속·권한 버전을 대조하고 200 응답에 `Session`을 반환한다. 임시 비밀번호 교체가 필요한 동안에는 소속 세션을 만들지 않는다. 기존 클라이언트는 이 옵션을 생략해 `Account`를 받은 후 `GET /auth/memberships`와 `POST /auth/sessions`로 소속을 선택할 수 있다. `GET /me`부터 소속이 필요한 모든 요청에 `X-Membership-Id`를 보낸다. 다른 탭에서 계정을 바꿨다면 이전 화면·소켓·대기 요청을 비운다.
 4. `DELETE /auth/sessions/current`로 현재 세션을 종료한다. 암호 분실 시 [개인 이메일 재설정 또는 관리자 복구](provisioning.md)를 따른다. 기존 자유 가입·초대·메일 복구 API는 폐쇄했다.
 
-[계정 보안](../design/mingle-v1/index.html#account)은 직원의 `/auth/security`와 운영자의 `/platform/security`로 구분한다. GET은 `email`과 `otherSessions`만 반환한다. POST는 현재 비밀번호를 확인한 뒤 다른 세션을 종료하거나 비밀번호를 변경하고 전체 세션을 종료한다.
+[계정 보안](../design/mingle-v1/index.html#account)은 직원의 `/auth/security`와 운영자의 `/platform/security`로 구분한다. GET은 `email`과 `otherSessions`를 반환하고, 직원이 [복구 이메일](provisioning.md#복구-이메일-등록과-정정)을 쓸 수 있으면 `recovery`에 가린 주소를 더한다. POST는 현재 비밀번호를 확인한 뒤 다른 세션을 종료하거나 비밀번호를 변경하고 전체 세션을 종료한다.
 
 서버 세션 쿠키는 Secure, HttpOnly, SameSite, Path=/를 사용하며 Domain을 생략한다. 인증 값·임시 비밀번호·파일 본문을 운영 로그에 남기지 않는다. 인증 및 회사 자료 응답에는 `Cache-Control: no-store`를 적용한다.
 

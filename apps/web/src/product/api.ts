@@ -17,8 +17,8 @@ export interface Client {
 const hints: Record<string, string> = {
   CSRF: '로그인 상태가 바뀌었어요. 새로고침 후 다시 시도해 주세요.',
   INVALID_CREDENTIALS: '아이디와 비밀번호를 확인해 주세요.',
-  NO_RECOVERY: '아이디를 확인해 주세요. 개인 이메일이 없거나 최초 설정 전이라면 관리자에게 문의해 주세요.',
   LINK_WAIT: '이메일은 60초 후에 다시 보낼 수 있어요.',
+  MAIL_LIMIT: '확인 메일을 여러 번 보냈어요. 15분 후 다시 시도해 주세요.',
   MAIL_UNAVAILABLE: '이메일을 보낼 수 없어요. 관리자에게 문의해 주세요.',
   TEMP_EXPIRED: '임시 비밀번호가 만료됐어요. 관리자에게 재발급을 요청해 주세요.',
   RESERVED_SLUG: '서비스 주소로 사용하는 코드예요. 다른 회사 코드를 입력해 주세요.',

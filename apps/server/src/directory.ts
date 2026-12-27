@@ -84,7 +84,7 @@ async function editTeam(ctx: Access) {
 export async function members(ctx: Access, id?: string): Promise<Schema['AdminMember'][]> {
   const { teamId, q } = ctx.query
   const { rows } = await ctx.db.query(
-    `SELECT m.id,m.display_name AS "displayName",m.roles,m.status,m.version,m.contact_version AS "contactVersion",a.email,m.contact,p.id AS "photoId",m.is_owner AS owner,a.temporary_until IS NOT NULL AS "firstLogin",${passwordLinksEnabled ? 'a.personal_email IS NOT NULL' : 'false'} AS "emailDelivery",m.user_type AS "userType",
+    `SELECT m.id,m.display_name AS "displayName",m.roles,m.status,m.version,m.contact_version AS "contactVersion",a.email,m.contact,p.id AS "photoId",m.is_owner AS owner,a.temporary_until IS NOT NULL AS "firstLogin",${passwordLinksEnabled ? 'a.personal_email IS NOT NULL AND NOT a.personal_email_self' : 'false'} AS "emailDelivery",m.user_type AS "userType",
  COALESCE(a.temporary_until<=statement_timestamp(),false) AS "temporaryExpired",
  ARRAY(SELECT team_id FROM team_members tm WHERE tm.tenant_id=m.tenant_id AND tm.member_id=m.id ORDER BY tm.is_primary DESC,team_id) AS "teamIds"
  FROM members m JOIN accounts a ON a.id=m.account_id
@@ -214,6 +214,11 @@ async function editMember(ctx: Access) {
       `UPDATE accounts a SET ${hasAddress ? 'personal_email=NULL,' : ''}password_hash='!departed',temporary_until=NULL,totp_secret=NULL,totp_last=NULL FROM members m WHERE m.tenant_id=$1 AND m.id=$2 AND a.id=m.account_id`,
       [org, id],
     )
+    for (const table of ['recovery_requests', 'account_mails'])
+      await db.query(
+        `DELETE FROM ${table} WHERE company_id=$1 AND account_id=(SELECT account_id FROM members WHERE tenant_id=$1 AND id=$2)`,
+        [org, id],
+      )
   }
   if (suspended) await revokeApprovals(ctx, id)
   else await validateMembership(ctx, id)

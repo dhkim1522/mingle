@@ -28,6 +28,23 @@ export async function delivery(origin, email) {
   }
   assert.fail('메일 수신 대기 시간 초과')
 }
+/** Asks for a reset link and returns the new one. The reply comes before the server looks for the account. */
+export async function requestLink(origin, client, email) {
+  const nonce = () =>
+    fixture(
+      origin,
+      async (db) =>
+        (await db.query('SELECT link_nonce FROM accounts WHERE email=$1', [email])).rows[0].link_nonce,
+    )
+  const before = await nonce()
+  await client.post(links + 'request', { email }, 200)
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const now = await nonce()
+    if (now && now !== before) return delivery(origin, email)
+    await delay(50)
+  }
+  assert.fail('재설정 링크 발급 대기 시간 초과')
+}
 export async function activateLink(origin, client, { email }, newPassword) {
   const { token } = await delivery(origin, email)
   assert.deepEqual(await client.post(links + 'check', { token }, 200), { email, first: true })
