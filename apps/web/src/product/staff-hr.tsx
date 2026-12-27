@@ -663,7 +663,7 @@ export function HR(props: StaffProps & { correctionId?: string }) {
             rows.push({
               id: record.memberId,
               // First-login accounts are also absent from the public directory.
-              name: record.employeeNumber,
+              name: record.displayName,
               teams: record.department,
               record,
             })

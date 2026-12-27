@@ -396,6 +396,7 @@ async function review(owner, large) {
       memberId: 'sample',
       version: 1,
       etag: '"v1"',
+      displayName: '예시 구성원',
       employeeNumber: '9001',
       department: '제품팀',
       position: '팀장',
@@ -411,7 +412,7 @@ async function review(owner, large) {
     })
     await click('관리 홈')
     await click('인사 관리')
-    await click(/9001/)
+    await click(/예시 구성원/)
     await click('재직 정보 변경')
     await dialog.getByLabel('발령 적용일').fill('2099-01-01')
     await dialog.getByLabel('변경 사유').focus()

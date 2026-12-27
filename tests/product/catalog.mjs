@@ -160,7 +160,7 @@ export async function catalogChecks(browser, origin, keys) {
     await loginPage(page, origin, { [hrAccount.email]: hrPassword }, hrAccount.email)
     await page.goto(origin + '/admin')
     await page.getByRole('button', { name: '인사 관리', exact: true }).click()
-    const row = page.locator('.staff-person-list button').filter({ hasText: record.employeeNumber })
+    const row = page.locator('.staff-person-list button').filter({ hasText: '새 구성원' }).first()
     await expect(row).toContainText('제품팀')
     await expect(row).not.toContainText('이전 구성원')
     const original = await hr.get('/catalog')

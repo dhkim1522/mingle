@@ -92,6 +92,7 @@ import type { WorkDestination } from './workspace-tasks'
 type Draft = { id: string; body: string; ids: string[]; scanning?: boolean; replyToSeq?: number }
 // 캡처 첨부의 축소 이미지. 서버 파일은 다른 첨부와 같고, 미리보기만 이 탭에 둔다.
 const captureThumbs = new Map<string, string>()
+type EditSession = { id: string; seq: number; original: string; source: string; key: string }
 type Pending = {
   roomId: string
   attachmentIds?: string[]
@@ -117,6 +118,8 @@ export function useOutbox(client: Client, refresh: (type: string) => void, conne
       return next
     })
   }
+  // What was typed over a message and not saved, by message. Editing that message again brings it back.
+  const [edits] = useState(() => new Map<string, { source: string; text: string }>())
   const running = useRef(new Set<string>())
   const resumed = useRef(0)
   const discard = (id: string) => update((queue) => queue.filter((m) => m.clientMessageId !== id))
@@ -217,7 +220,7 @@ export function useOutbox(client: Client, refresh: (type: string) => void, conne
       void process(item)
     }
   }, [pending, client, refresh])
-  return { pending, send, retry, discard, drafts, save }
+  return { pending, send, retry, discard, drafts, save, edits }
 }
 
 type RoomSignals = RefObject<Set<(roomId: string) => void>>
@@ -972,13 +975,13 @@ function PendingMessage({
 
 const fileBody = (ids: string[] = []) => `첨부파일 ${ids.length}개`
 
-type EditSession = { id: string; seq: number; original: string; source: string; key: string }
-
 function MessageEditor({
   directory,
   room,
   original,
   source,
+  typed,
+  keep,
   requireModifier,
   cancel,
   save,
@@ -987,12 +990,18 @@ function MessageEditor({
   room: Room
   original: string
   source: string
+  typed?: string
+  keep: (text: string) => void
   requireModifier: boolean
   cancel: () => void
   save: (body: string, key: string) => Promise<void>
 }) {
   const action = useAction()
-  const [text, setText] = useState(original)
+  const [text, change] = useState(typed ?? original)
+  function setText(next: string) {
+    change(next)
+    keep(next)
+  }
   const attempt = useRef<{ body: string; key: string } | undefined>(undefined)
   function close() {
     if (!action.busy) cancel()
@@ -1179,6 +1188,7 @@ function Conversation({
   const deletion = useAction()
   const afterMenu = useRef<(() => void) | undefined>(undefined)
   // Editing reuses the composer. The unsent draft stays in the outbox and returns on cancel.
+  const { edits: typedEdits } = outbox
   const [editing, setEditing] = useState<EditSession>()
   const activeEdit = useRef<EditSession | undefined>(undefined)
   const [messageError, setMessageError] = useState('')
@@ -1241,11 +1251,22 @@ function Conversation({
   }
   function reply(seq?: number) {
     setOutside(undefined)
+    // The reply takes the composer. What was typed stays with the message and returns on the next edit.
+    if (activeEdit.current) flushSync(leaveEdit)
     outbox.save(room.id, draft, (current) => ({ ...current, replyToSeq: seq }))
     requestAnimationFrame(() => footer.current?.querySelector('textarea')?.focus({ preventScroll: true }))
   }
   function focusComposer() {
     requestAnimationFrame(() => footer.current?.querySelector('textarea')?.focus({ preventScroll: true }))
+  }
+  /** Text typed before the message changed elsewhere would undo that change, so it is not offered again. */
+  function typedFor(target: EditSession) {
+    const kept = typedEdits.get(target.id)
+    return kept?.source === target.source ? kept.text : undefined
+  }
+  function leaveEdit() {
+    activeEdit.current = undefined
+    setEditing(undefined)
   }
   function startEdit(message: Extract<Message, { deleted: false }>) {
     setMessageError('')
@@ -1274,15 +1295,16 @@ function Conversation({
   const editedRow = editing && messages.rows?.find((row) => row.seq === editing.seq)
   useEffect(() => {
     if (!editedRow?.deleted) return
+    if (activeEdit.current) typedEdits.delete(activeEdit.current.id)
     activeEdit.current = undefined
     setEditing(undefined)
     setMessageError('삭제된 메시지는 수정할 수 없어요.')
-  }, [editedRow?.deleted])
+  }, [editedRow?.deleted, typedEdits])
   function closeEdit(target: EditSession, error = '') {
+    typedEdits.delete(target.id)
     if (activeEdit.current !== target) return
-    activeEdit.current = undefined
     flushSync(() => {
-      setEditing(undefined)
+      leaveEdit()
       setMessageError(error)
     })
     focusComposer()
@@ -1528,10 +1550,15 @@ function Conversation({
   const canCreate = session.menus.includes('tasks') && directory.myTeams.length > 0
   // Someone who left has no profile to open.
   const counterpart = room.kind === 'direct' ? partnerOf(directory, room) : undefined
-  const dated = messages.rows?.map((message) => ({
-    message,
-    local: message.deleted ? '' : wallClock(message.createdAt, session.timeZone),
-  }))
+  let lastDay = ''
+  const dated = messages.rows?.map((message) => {
+    const local = message.deleted ? '' : wallClock(message.createdAt, session.timeZone)
+    const day = local.slice(0, 10)
+    // A deleted message has no date, so it neither starts a day nor ends one.
+    const opensDay = !!day && day !== lastDay
+    if (day) lastDay = day
+    return { message, local, opensDay }
+  })
   return (
     <main className="msw-main msw-conversation">
       <header className="msw-top">
@@ -1634,14 +1661,14 @@ function Conversation({
           ) : !dated.length && !outgoing ? (
             <EmptyState icon={MessagesSquare} title="메시지가 없어요" />
           ) : (
-            dated.map(({ message: m, local }, i) => {
+            dated.map(({ message: m, local, opensDay }) => {
               if (m.deleted)
                 return (
                   <p key={m.seq} data-seq={m.seq} tabIndex={-1} className="msw-removed">
                     삭제된 메시지예요.
                   </p>
                 )
-              const day = local.slice(0, 10) !== dated[i - 1]?.local.slice(0, 10) && (
+              const day = opensDay && (
                 <div className="msw-day">
                   <time dateTime={local.slice(0, 10)}>
                     {calendarDay.format(new Date(local.slice(0, 10)))}
@@ -1984,6 +2011,8 @@ function Conversation({
             key={editing.key}
             original={editing.original}
             source={editing.source}
+            typed={typedFor(editing)}
+            keep={(text) => typedEdits.set(editing.id, { source: editing.source, text })}
             requireModifier={options.modifier}
             cancel={() => closeEdit(editing)}
             save={(body, key) => saveEdit(editing, body, key)}

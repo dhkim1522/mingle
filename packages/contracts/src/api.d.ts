@@ -4171,6 +4171,8 @@ export interface components {
             version: number;
             etag: components["schemas"]["ETag"];
             memberId: components["schemas"]["Id"];
+            /** @description 첫 로그인 전이거나 퇴사한 사람도 이름으로 찾을 수 있게 함께 준다. */
+            displayName: string;
             employeeNumber: string;
             position: string;
             /** Format: date */
