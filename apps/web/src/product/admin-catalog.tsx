@@ -32,12 +32,14 @@ export function CatalogView({
   members,
   teams,
   onEdit,
+  editable,
   onMember,
 }: {
   catalog: Schema['Catalog']
   members: Member[]
   teams: Team[]
   onEdit: (list: CatalogKind) => void
+  editable: (member: Member) => boolean
   onMember: (member: Member) => void
 }) {
   const [kind, setKind] = useState<CatalogKind>('titles')
@@ -153,16 +155,18 @@ export function CatalogView({
                       )}
                       <small>{names(m.teamIds)}</small>
                     </div>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        close()
-                        onMember(m)
-                      }}
-                    >
-                      계정 관리
-                    </Button>
+                    {editable(m) && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          close()
+                          onMember(m)
+                        }}
+                      >
+                        계정 관리
+                      </Button>
+                    )}
                   </div>
                 ))}
               </div>

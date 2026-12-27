@@ -77,6 +77,13 @@ export async function adminUpdates(browser, origin, keys) {
     const deputy = await issueAdmin('deputy')
     const second = await issueAdmin('second')
     const { client: helper, newPassword: password } = await activate(deputy)
+    // The owner and an ordinary member share a title, for the list of people under it.
+    const { etag: listTag } = await client.get('/catalog')
+    await client.patch('/admin/catalog', { titles: ['팀원'] }, listTag)
+    for (const id of [leader.id, account.id]) {
+      const { etag } = await client.get('/admin/members/' + id)
+      await client.patch('/admin/members/' + id, { contact: { title: '팀원' } }, etag)
+    }
     for (const id of [leader.id, second.id]) {
       const { etag, ...before } = await helper.get('/admin/members/' + id)
       await helper.patch('/admin/members/' + id, { status: 'suspended' }, etag, [403, 409])
@@ -101,6 +108,14 @@ export async function adminUpdates(browser, origin, keys) {
       await expect(button(dialog, /^소속·역할/)).toBeVisible()
       await expect(button(dialog, /^퇴사 처리/)).toBeVisible()
       await expect(button(dialog, /^최고관리자 이관/)).toHaveCount(0)
+      await page.keyboard.press('Escape')
+      // The same people are out of reach from the list under a title.
+      await button(page, '직책·직급·유형').click()
+      await button(page, /^팀원 구성원 2명/).click()
+      const person = (name) => dialog.locator('.ma-members > div').filter({ hasText: name })
+      await expect(person('회사 관리자')).toBeVisible()
+      await expect(button(person('회사 관리자'), '계정 관리')).toHaveCount(0)
+      await expect(button(person('신규 구성원'), '계정 관리')).toBeVisible()
     } finally {
       await context.close()
     }

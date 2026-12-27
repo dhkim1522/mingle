@@ -574,6 +574,7 @@ function CompanyAdmin({
                         members={members}
                         teams={teams}
                         onEdit={(list) => open({ kind: 'catalog', list })}
+                        editable={editable}
                         onMember={(member) => open({ kind: 'access', member })}
                       />
                     ) : memberView === '그룹' ? (
