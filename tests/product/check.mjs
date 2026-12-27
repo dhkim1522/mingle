@@ -39,6 +39,7 @@ import { office } from './office.mjs'
 import { passwordLinksOff } from './password-links-off.mjs'
 import { onboarding } from './onboarding.mjs'
 import { operations } from './operations.mjs'
+import { operatorOtp } from './operator-otp.mjs'
 import { measurePerformance } from './performance.mjs'
 import { phoneApp } from './phone-app.mjs'
 import { measurePilot } from './pilot-performance.mjs'
@@ -149,6 +150,8 @@ async function product() {
   const keys = JSON.parse(readFileSync(localDirectory('test') + '/accounts.json', 'utf8'))
   await legacyLogin(origin, keys)
   console.log('PASS · password-only sign-in for previously enrolled platform, admin and member accounts')
+  await operatorOtp(browser, origin, keys)
+  console.log('PASS · operator second step: registration, single use, recovery codes, limits and screens')
   await access(origin, keys)
   console.log('PASS · sessions, company provisioning and recovery, tenant isolation and audit')
   await realtime(origin, keys)

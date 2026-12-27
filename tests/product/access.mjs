@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { isDeepStrictEqual } from 'node:util'
 import { addedForms, starterForms, transferForm, writerItems } from './approval-forms.mjs'
-import { address, fixture, localDirectory, testPort } from './managed-login.mjs'
+import { address, fixture, localDirectory, operatorLogin, testPort } from './managed-login.mjs'
 import { readFileSync } from 'node:fs'
 
 const server = createRequire(new URL('../../apps/server/package.json', import.meta.url))
@@ -120,7 +120,10 @@ export function api(origin, surface = 'app') {
     request('PATCH', path, body, status, { 'If-Match': etag, ...headers })
   async function login(alias, password, company) {
     const email = address(alias)
-    if (surface === 'platform') return post('/platform/sessions', { email, password }, 201)
+    if (surface === 'platform')
+      return operatorLogin(origin, { email, password }, (body, status) =>
+        post('/platform/sessions', body, status),
+      )
     await post('/auth/login', { email, password }, 200)
     const { items } = await get('/auth/memberships')
     assert.equal(items.length, 1)
@@ -136,7 +139,8 @@ export function api(origin, surface = 'app') {
 async function sharedLogin(origin, keys) {
   const browser = api(origin)
   await browser.get('/auth/session', 204)
-  await browser.post('/auth/login', { email: 'owner', password: keys.owner }, 201)
+  const operatorPassword = { email: 'owner', password: keys.owner }
+  await operatorLogin(origin, operatorPassword, (body, status) => browser.post('/auth/login', body, status))
   const operator = await browser.get('/auth/session')
   assert.equal(operator.surface, 'platform')
   assert.equal(operator.membershipId, undefined)

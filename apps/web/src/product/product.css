@@ -113,6 +113,94 @@
   justify-content: center;
   text-align: center;
 }
+.mg-btn.mx-second-link,
+.mg-btn.mx-second-link:hover:enabled {
+  width: auto;
+  /* Reads as a text link but keeps the full touch height. */
+  margin-block: -9px;
+  padding: 0;
+  justify-self: center;
+  font-size: var(--font-body);
+  color: var(--accent-ink);
+  background: none;
+}
+.mg-btn.mx-second-link:hover:enabled {
+  text-decoration: underline;
+}
+.mx-digits {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+.mx-digits > .mg-field {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  height: 100%;
+  opacity: 0;
+  /* Safari zooms into a focused field with smaller text. */
+  font-size: 16px;
+}
+.mx-digits > span {
+  display: grid;
+  height: 52px;
+  place-items: center;
+  border: 1px solid var(--field-line);
+  border-radius: var(--item-radius);
+  font-size: var(--font-intro);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.mx-digits > input:focus ~ [data-now] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.mx-digits > input[aria-invalid] ~ span {
+  border-color: var(--error-line);
+}
+.mx-digits-label {
+  font-size: var(--font-label);
+}
+.mx-qr {
+  width: 172px;
+  height: 172px;
+  align-self: center;
+  border-radius: var(--item-radius);
+}
+.mx-setup-key {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.mx-codes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 20px;
+  padding: 16px;
+  border-radius: var(--item-radius);
+  background: var(--rail);
+  text-align: center;
+  user-select: text;
+  list-style: none;
+}
+.mx-codes li,
+.mx-setup-key code {
+  font-family: ui-monospace, monospace;
+  font-weight: 600;
+}
+.mx-code-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--field-gap);
+}
+@media (max-width: 700px) {
+  .mx-code-actions {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--stack-gap);
+  }
+}
 .mx-gate-copy {
   text-align: center;
   color: var(--muted);

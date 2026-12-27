@@ -2626,8 +2626,19 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         LoginStep: {
-            /** @enum {string} */
-            step: "change";
+            /**
+             * @description change는 임시 비밀번호 변경, otp는 인증 앱 숫자 입력, enroll은 인증 앱 등록, codes는 복구 코드 저장. 뒤 세 단계는 플랫폼 운영자에게만 쓴다.
+             * @enum {string}
+             */
+            step: "change" | "otp" | "enroll" | "codes";
+            /** @description enroll과 codes에서 다음 요청에 그대로 보낼 값. */
+            ticket?: string;
+            /** @description enroll에서 인증 앱에 직접 입력할 설정 키. */
+            secret?: string;
+            /** @description enroll에서 QR로 보여 줄 otpauth 주소. */
+            uri?: string;
+            /** @description codes에서 한 번만 보여 주는 복구 코드 8개. */
+            recoveryCodes?: string[];
         };
         PasswordLinkRequest: {
             /** Format: email */
@@ -2752,6 +2763,12 @@ export interface components {
              * @description 8자 미만은 PASSWORD_TOO_SHORT, 흔하거나 유출된 값은 PASSWORD_COMMON, 이전 값과 같으면 PASSWORD_REUSED로 거절한다.
              */
             newPassword?: string;
+            /** @description 플랫폼 운영자 인증 앱의 6자리 숫자. 틀리거나 이미 쓴 숫자는 INVALID_CODE로 거절한다. */
+            otp?: string;
+            /** @description 인증 앱을 쓸 수 없을 때의 일회용 복구 코드. 맞으면 폐기하고 인증 앱을 다시 등록한다. */
+            recoveryCode?: string;
+            /** @description 앞 단계의 LoginStep에서 받은 값. 등록 단계에서는 otp와 함께, 복구 코드를 저장한 뒤에는 단독으로 보낸다. 10분이 지나거나 등록을 새로 시작하면 OTP_EXPIRED로 거절한다. */
+            ticket?: string;
         };
         CsrfToken: {
             token: string;
@@ -4948,7 +4965,7 @@ export interface components {
             /** Format: date-time */
             at: string;
             /** @enum {string} */
-            action: "login" | "logout" | "passwordChanged" | "otherSessionsEnded" | "tenantCreated" | "tenantEdited" | "tenantSuspended" | "tenantResumed" | "tenantRecovered" | "tenantSelectionDenied" | "accessStarted" | "modified" | "downloaded";
+            action: "login" | "logout" | "passwordChanged" | "otherSessionsEnded" | "otpRegistered" | "recoveryCodeUsed" | "otpReset" | "tenantCreated" | "tenantEdited" | "tenantSuspended" | "tenantResumed" | "tenantRecovered" | "tenantSelectionDenied" | "accessStarted" | "modified" | "downloaded";
             /** @enum {string} */
             result: "allowed" | "denied" | "failed";
             tenantId?: components["schemas"]["Id"];
@@ -6914,7 +6931,7 @@ export interface operations {
                 };
             };
             201: components["responses"]["OwnerSessionCreated"];
-            /** @description 임시 비밀번호를 변경해야 한다. 변경 전에는 세션 권한을 부여하지 않는다. */
+            /** @description 임시 비밀번호 변경이나 플랫폼 운영자의 인증 앱 확인이 남았다. 모두 마치기 전에는 세션 권한을 부여하지 않는다. */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -10977,7 +10994,7 @@ export interface operations {
         };
         responses: {
             201: components["responses"]["OwnerSessionCreated"];
-            /** @description 임시 비밀번호를 변경해야 한다. 변경 전에는 세션 권한을 부여하지 않는다. */
+            /** @description 임시 비밀번호 변경이나 플랫폼 운영자의 인증 앱 확인이 남았다. 모두 마치기 전에는 세션 권한을 부여하지 않는다. */
             202: {
                 headers: {
                     [name: string]: unknown;

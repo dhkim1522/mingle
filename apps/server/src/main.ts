@@ -242,7 +242,8 @@ async function start() {
         SELECT blocked_at FROM staff_blocks LIMIT 0; SELECT blocked_shift FROM staff_requests LIMIT 0;
         SELECT updated_by,updated_version,updated_at FROM tasks LIMIT 0;
         SELECT updated_by,updated_version,updated_at FROM events LIMIT 0;
-        SELECT updated_by,updated_version,updated_at FROM company_events LIMIT 0`)
+        SELECT updated_by,updated_version,updated_at FROM company_events LIMIT 0;
+        SELECT pending_codes FROM operator_otp LIMIT 0`)
       res.json({ ready: true, release: revision })
     } catch {
       res.status(503).json({ ready: false })

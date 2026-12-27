@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { resolve } from 'node:path'
+import { resetOperator } from './operator-otp.mjs'
 
 const root = fileURLToPath(new URL('../apps/server/', import.meta.url))
 const target = resolve(root, '.local/pilot')
@@ -133,7 +134,7 @@ async function prepare() {
 function load() {
   return JSON.parse(Buffer.from(read('web.env').slice('MINGLE_WEB='.length), 'base64url').toString())
 }
-async function inspect() {
+async function connect() {
   const cfg = load()
   const client = new Client({
     user: 'mingle_runtime.' + cfg.project,
@@ -148,8 +149,23 @@ async function inspect() {
     connectionTimeoutMillis: 10000,
   })
   await client.connect()
+  await client.query('SET search_path=mingle_release,pg_temp')
+  return client
+}
+async function resetOtp() {
+  const email = process.argv[3]
+  if (!email) throw Error('Operator email required')
+  const client = await connect()
   try {
-    await client.query('SET search_path=mingle_release,pg_temp')
+    await resetOperator(client, email)
+    console.log('Authenticator app removed and sessions ended. Register a new app at the next sign-in.')
+  } finally {
+    await client.end()
+  }
+}
+async function inspect() {
+  const client = await connect()
+  try {
     const {
       rows: [row],
     } = await client.query(`SELECT current_user='mingle_runtime' AS restricted,
@@ -329,6 +345,7 @@ try {
   if (command === 'prepare') await prepare()
   else if (command === 'upgrade') upgrade()
   else if (command === 'verify') await inspect()
+  else if (command === 'reset-otp') await resetOtp()
   else throw Error('Unknown action')
 } catch (error) {
   console.error('Pilot action failed', error.code ?? error.name)

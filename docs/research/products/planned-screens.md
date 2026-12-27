@@ -74,6 +74,10 @@
 - **GitHub** 인증 앱을 먼저 등록하고 보안 키는 추가 수단. — [설정](https://docs.github.com/en/authentication/securing-your-account-with-two-factor-authentication-2fa/configuring-two-factor-authentication)
 - **AWS** 패스키·보안 키를 먼저 권함. — [IAM MFA](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_mfa.html)
 - **Microsoft Entra** 관리자에게 피싱을 막는 수단을 권함. — [관리자 정책](https://learn.microsoft.com/en-us/entra/identity/conditional-access/policy-admin-phish-resistant-mfa)
+- 복구 코드까지 잃었을 때(2026-12-28 확인)
+  - **GitLab** 자체 설치판의 관리자 계정은 API로 해제할 수 없어 서버 콘솔에서 처리. — [Users API](https://docs.gitlab.com/api/users/)
+  - **AWS** IAM 사용자는 관리자가 기기를 해제하고, 루트는 이메일·전화 확인이나 고객 지원으로 복구. — [MFA 복구](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_mfa_lost-or-broken.html)
+  - **Google Workspace** 다른 최고 관리자가 먼저 도움. 관리자를 둘 이상 두도록 권함. — [로그인 문제](https://support.google.com/a/answer/10710447)
 
 ## 문서 첨부
 

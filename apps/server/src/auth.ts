@@ -16,6 +16,7 @@ import {
   seal,
 } from './core'
 import { groupsChanged } from './groups'
+import { secondStep } from './otp'
 import { hashPassword, matches, passwordProblem, secret } from './password'
 import { reserve, reserveLogin } from './throttle'
 
@@ -102,6 +103,8 @@ async function login(ctx: Access, input: Schema['Credentials']) {
   const { db } = ctx
   const { accountId, email } = row
   const { newPassword } = input
+  if (ctx.surface === 'app' && (input.otp ?? input.recoveryCode ?? input.ticket) !== undefined)
+    fail(422, 'INVALID_INPUT')
   if (row.temporary_until) {
     if (!newPassword) {
       if (ctx.auth.account_id) await rotate(ctx)
@@ -123,6 +126,13 @@ async function login(ctx: Access, input: Schema['Credentials']) {
     if (ctx.surface === 'app') {
       await notifyAdmins(ctx)
       await groupsChanged(ctx)
+    }
+  }
+  if (ctx.surface === 'platform') {
+    const next = await secondStep(ctx, accountId, email, input)
+    if (next) {
+      if (ctx.auth.account_id) await rotate(ctx)
+      return next
     }
   }
   // Only the server-selected, active membership can enter directly. Rotate once,
