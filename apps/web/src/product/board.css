@@ -356,6 +356,12 @@
 .msw-grid [data-faded="true"] .msw-pick-day {
   color: var(--muted);
 }
+.msw-grid [data-holiday] .msw-pick-day {
+  color: var(--danger);
+}
+.msw-grid [data-holiday][data-faded="true"] .msw-pick-day {
+  color: var(--muted);
+}
 .msw-grid .msw-pick-day[aria-current] {
   color: var(--accent-ink);
   box-shadow: inset 0 0 0 1px currentColor;
@@ -609,6 +615,9 @@
   }
   .msw-event-dots [data-kind="absence"] {
     background: var(--peach);
+  }
+  .msw-event-dots [data-kind="holiday"] {
+    background: var(--danger);
   }
   .msw-event-dots [data-kind="team"] {
     background: var(--lilac);

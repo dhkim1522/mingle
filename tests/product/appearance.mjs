@@ -111,13 +111,17 @@ export function appearanceIssues(landing = false) {
     if (row.querySelector('input').checked !== !!shown?.width) issues.add('사람 목록 · 선택 표시 오류')
     if (shown && (shown.right > box.right || shown.left < box.left)) issues.add('사람 목록 · 선택 표시 잘림')
   })
-  inspect('input[type="checkbox"]:not(.mg-pick-row > input)', (style, match, check, box) => {
-    match('width', box.width, 17)
-    match('height', box.height, 17)
-    if (matchMedia('(forced-colors: active)').matches) return
-    match('radius', style.borderRadius, 5)
-    if (check.checked && style.backgroundImage === 'none') issues.add('체크박스 선택 표시 누락')
-  })
+  // A switch in a form keeps a hidden checkbox for the browser. The switch itself is checked below.
+  inspect(
+    'input[type="checkbox"]:not(.mg-pick-row > input, [aria-hidden="true"])',
+    (style, match, check, box) => {
+      match('width', box.width, 17)
+      match('height', box.height, 17)
+      if (matchMedia('(forced-colors: active)').matches) return
+      match('radius', style.borderRadius, 5)
+      if (check.checked && style.backgroundImage === 'none') issues.add('체크박스 선택 표시 누락')
+    },
+  )
   inspect('.mg-switch', (style, match, control, box) => {
     match('width', box.width, 43)
     match('height', box.height, 24)

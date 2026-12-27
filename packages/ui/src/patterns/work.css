@@ -304,6 +304,10 @@ button.mg-task-title::after {
 button.mg-schedule-item:hover {
   text-decoration: underline;
 }
+.mg-schedule-item[data-kind="holiday"] {
+  background: var(--rose-bg);
+  color: var(--danger);
+}
 .mg-schedule-item[data-kind="team"] {
   background: var(--lilac-bg);
   color: var(--lilac);

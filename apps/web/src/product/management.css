@@ -132,6 +132,53 @@
 .ma-company-settings {
   align-items: start;
 }
+.ma-holidays {
+  max-width: 680px;
+}
+.ma-holiday-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--inline-gap);
+}
+.ma-holiday-head > h2 {
+  font-variant-numeric: tabular-nums;
+}
+.ma-holiday-head > .mg-btn {
+  margin-left: auto;
+}
+.ma-holidays > ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* The date and weekday keep their columns, so the names line up down the year. */
+.ma-holidays li {
+  display: grid;
+  grid-template-columns: 76px 20px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0 10px;
+  min-height: 57px;
+  font-variant-numeric: tabular-nums;
+}
+.ma-holidays li + li {
+  border-top: 1px solid var(--divider);
+}
+.ma-holidays li small {
+  color: var(--muted);
+}
+.ma-holidays li > span > small {
+  display: block;
+}
+.ma-holidays li > .mg-switch {
+  grid-column: 4 / -1;
+  justify-self: end;
+}
+.ma-closure-yearly {
+  flex-wrap: nowrap;
+}
 .ma-rows {
   display: grid;
   margin: 0 -12px -10px 0;
@@ -1056,6 +1103,16 @@ section > .ma-company-name {
   }
 }
 @media (max-width: 365px) {
+  .ma-holidays li {
+    padding-block: 8px;
+  }
+  .ma-holidays li > .mg-badge {
+    grid-area: 2 / 3;
+    justify-self: start;
+  }
+  .ma-holidays li > .mg-icon {
+    grid-column: 5;
+  }
   .ma-members .mx-inline {
     margin-inline-start: 0;
   }
