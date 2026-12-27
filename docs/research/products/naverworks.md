@@ -15,6 +15,9 @@
 ## 근태
 
 - 휴가 승인 후 부재 일정이 캘린더에 반영된다(도입 사례). — [제품 소개](https://naver.worksmobile.com/products/works-support/attendance/)
+- 부재 일정 서식의 ‘부재 항목’은 연차, 외근, 보건 휴가 등을 담은 한 단계 선택 칸이다. 경조 휴가를 고르면 경조 구분과 관계 칸이 더 나온다(2026-12-27, 글과 그림). — [서식 안내](https://naver.worksmobile.com/blog/hr_master_approval_form_3/), [결재 문서 작성](https://help.worksmobile.com/ko/use-guides/approval/write-approval-document/)
+- 반일과 시간은 종류가 아니라 단위다. 연차를 고르면 달력 위에 남은 연차와 이번에 쓰는 일수를 보여 준다(2026-12-27). — [서식 안내](https://naver.worksmobile.com/blog/hr_master_approval_form_3/)
+- 관리자는 부재 항목을 표로 보고 추가와 수정은 작은 창에서 한다. 항목은 이름, 설명 문구, 사용 여부, 휴가 구분, 시간 단위 등이다(그림). 항목별 증빙 설정은 확인 못 함(2026-12-27). — [부재](https://help.worksmobile.com/ko/admin-guides/manage-service/attendance/manage-absence/), [특별 휴가](https://naver.worksmobile.com/blog/hr_master_reward/)
 - 출퇴근할 수 있는 IP를 제한하며 기본은 모두 허용한다. 바뀌는 IP는 등록에 주의하라고 안내한다. — [도움말](https://help.worksmobile.com/ko/admin-guides/manage-service/attendance/work-method/)
 
 ## 화면 모드
