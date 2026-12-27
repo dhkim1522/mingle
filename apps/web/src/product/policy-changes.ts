@@ -164,7 +164,7 @@ const basis = (t: LeaveType) => {
   if (!t.usesBalance) return []
   return [t.periodBasis === 'hireDate' ? '입사일 기준' : `${t.fiscalStartMonth}월 ${t.fiscalStartDay}일 기준`]
 }
-const balance = (t: LeaveType) => (t.usesBalance ? '잔액 차감' : '잔액 차감 없음')
+const balance = (t: LeaveType) => (t.usesBalance ? '남은 휴가에서 차감' : '차감 없음')
 const carry = (t: LeaveType) => (t.carryLimitMinutes ? minutes(t.carryLimitMinutes) : '이월 불가')
 const carryDays = (t: LeaveType) => (t.carryValidDays ? [`${t.carryValidDays}일`] : undefined)
 function wholeLeave(t: LeaveType) {
@@ -215,14 +215,14 @@ function compareLeave(before: Leave, after: Leave) {
       add(
         '휴가 종류',
         ['기존 종류'],
-        [old.usesBalance && next.usesBalance ? '새 종류 · 잔액 새로 시작' : '새 종류'],
+        [old.usesBalance && next.usesBalance ? '새 종류 · 남은 휴가 새로 시작' : '새 종류'],
         next.name,
       )
     // What stays the same reads as one item, as in the summary of an untouched type.
     const facts: [string, (t: LeaveType) => string][] = [
       ['유급 여부', paid],
       ['부여 방식', grant],
-      ['잔액 차감', balance],
+      ['차감 여부', balance],
     ]
     const kept: string[] = []
     for (const [name, read] of facts) {

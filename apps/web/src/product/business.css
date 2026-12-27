@@ -309,6 +309,104 @@
 .biz-list > button {
   flex-wrap: nowrap;
 }
+.biz-list > .biz-tick {
+  flex-wrap: nowrap;
+  gap: 0;
+  padding: 0;
+}
+/* Doubled class: outranks the stacked label layout of business forms. */
+.biz-tick.biz-tick > label {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  padding: 14px 11px 14px 2px;
+  cursor: pointer;
+}
+.biz-tick > button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--list-gap);
+  padding: 14px 0;
+  min-width: 0;
+  min-height: 60px;
+  text-align: left;
+}
+.biz-tick > button > svg {
+  color: var(--muted);
+}
+.biz-list > .biz-tick:hover {
+  background: var(--canvas);
+}
+/* The box keeps the padding of the row beside it, so both stay on one line. */
+.biz-list > .biz-tick:first-child > :is(label, button) {
+  padding-top: 5px;
+}
+.biz-list > .biz-tick:last-child > :is(label, button) {
+  padding-bottom: 5px;
+}
+/* Doubled class: outranks the heading layout shared with other business screens. */
+.biz-search > .biz-heading.biz-heading:not(:has(+ .biz-verdicts)),
+.biz-verdicts {
+  margin-right: auto;
+}
+.biz-verdicts {
+  display: flex;
+  gap: 8px;
+}
+.biz-verdicts > .mg-btn {
+  min-width: 64px;
+}
+/* Wide enough for both labels at any text size, so the search beside it stays put. */
+.biz-together-switch.mg-btn {
+  min-width: 7em;
+}
+/* The answers stay in reach while a long list scrolls under them. */
+.biz-search[data-picking] {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin-block: -10px;
+  padding-block: 10px;
+  background: var(--surface);
+}
+.biz-search[data-picking] > .biz-heading {
+  padding-left: 2px;
+}
+.biz-search[data-picking] .mg-check.mg-check {
+  gap: 11px;
+}
+.biz-together {
+  display: grid;
+  gap: 16px;
+  max-height: 45vh;
+  margin: 0;
+  padding: 17px;
+  overflow-y: auto;
+  border-radius: 14px;
+  background: var(--canvas);
+  list-style: none;
+}
+.biz-together > li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.biz-together > li > div {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.biz-together .mg-icon {
+  flex: none;
+  margin-block: -4px;
+}
+.biz-together .biz-refused {
+  margin-top: 6px;
+  color: var(--danger);
+}
 .biz-list > button:hover {
   background: var(--canvas);
 }
@@ -369,6 +467,23 @@
   }
   .biz-body .mg-search {
     width: 100%;
+  }
+  .biz-approvals .biz-search {
+    column-gap: 8px;
+  }
+  .biz-approvals .biz-search .mg-search {
+    order: 1;
+  }
+  .biz-verdicts {
+    margin-right: 0;
+  }
+  .biz-approvals .biz-search > .biz-heading.biz-heading {
+    margin-right: auto;
+  }
+  .biz-verdicts > .mg-btn,
+  .biz-search[data-picking] > .biz-together-switch {
+    min-width: 58px;
+    padding-inline: 14px;
   }
 }
 

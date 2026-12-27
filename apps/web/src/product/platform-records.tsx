@@ -107,7 +107,7 @@ const targets: Record<string, string> = {
   membership: '구성원',
   approvalSteps: '결재',
   approvalForms: '결재 양식',
-  leaveBalances: '휴가 잔액',
+  leaveBalances: '남은 휴가',
   scheduledLeaves: '예정 휴가',
   event: '일정',
   project: '프로젝트',

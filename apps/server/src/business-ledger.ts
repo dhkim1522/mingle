@@ -173,12 +173,36 @@ function account(state: Ledger, period: Period, asOf = state.date) {
   return { value, unspent: unspent - expired, expiry }
 }
 
-export function debitCalculation(state: Ledger, portion: Portion) {
-  const { value, unspent, expiry } = account(state, portion, portion.days[0].date)
+function carryShare(portion: Portion, unspent: number, expiry?: string) {
   const eligible = expiry
     ? portion.days.filter((d) => d.date < expiry).reduce((sum, d) => sum + d.minutes, 0)
     : 0
-  const carrySpent = Math.min(eligible, unspent)
+  return Math.min(eligible, unspent)
+}
+
+/** Sets leave that still waits for approval aside, as if it were already used. Nothing is stored. */
+export function reserve(state: Ledger, portion: Portion) {
+  if (!portion.minutes) return
+  const { leaveType, fromDate, untilDate } = portion
+  const { unspent, expiry } = account(state, portion, portion.days[0].date)
+  state.entries.push({
+    leaveType,
+    fromDate,
+    untilDate,
+    id: 'pending',
+    memberId: state.member,
+    kind: 'debit',
+    minutes: -portion.minutes,
+    actorId: state.member,
+    at: state.date,
+    carrySpent: carryShare(portion, unspent, expiry),
+    periodic: false,
+  })
+}
+
+export function debitCalculation(state: Ledger, portion: Portion) {
+  const { value, unspent, expiry } = account(state, portion, portion.days[0].date)
+  const carrySpent = carryShare(portion, unspent, expiry)
   const usable = value.remainingMinutes - (expiry && portion.days[0].date < expiry ? unspent - carrySpent : 0)
   if (usable < portion.minutes) fail(409, 'INSUFFICIENT_BALANCE')
   return { carrySpent, remaining: value.remainingMinutes - portion.minutes }

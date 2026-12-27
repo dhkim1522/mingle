@@ -470,7 +470,7 @@ export async function access(origin, keys) {
     .map((f) => ({ ...f, fields: [...writerItems, ...f.fields], active: false }))
   const byName = (list) => Object.fromEntries(list.map((f) => [f.name, f]))
   assert.deepEqual(byName(starter), byName([...addedForms.map(stored), ...revised]))
-  assert.equal((await lead.get('/admin/approval-forms')).items.length, 8)
+  assert.equal((await lead.get('/admin/approval-forms')).items.length, 7)
   assert.deepEqual((await lead.get('/approval-forms')).items, [])
   const active = (await owner.get('/platform/tenants')).items.find((t) => t.id === company.id)
   assert.ok(!active.issued)

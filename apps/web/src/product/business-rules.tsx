@@ -488,7 +488,7 @@ function LeaveTypeFields({
       <div className="biz-inline">
         <Checkbox label="유급 휴가" checked={type.paid} onChange={() => update({ paid: !type.paid })} />
         <Checkbox
-          label="잔액 차감"
+          label="남은 휴가에서 차감"
           checked={type.usesBalance}
           onChange={() =>
             update({

@@ -75,6 +75,7 @@ export const fieldHint = {
   INVALID_ROUTE: '결재 순서와 대상자를 확인해 주세요. 작성자·참조자는 결재할 수 없어요.',
   INVALID_LEAVE_PERIOD: '근무일과 휴게 시간을 확인해 주세요. 선택한 휴가 단위에 맞는 근무 시간이어야 해요.',
   APPROVER_UNAVAILABLE: '결재자 또는 참조자의 소속이 바뀌었어요. 구성원을 다시 선택해 주세요.',
+  INSUFFICIENT_BALANCE: '남은 휴가가 부족해요. 승인 대기 중인 휴가도 포함해 계산해요.',
   LEAVE_OVERLAP: '다른 휴가와 기간이 겹쳐요. 기존 신청과 날짜를 확인해 주세요.',
   POLICY_CONFLICT: '적용일이나 대상 조직이 다른 정책과 겹쳐요. 겸임 구성원과 예약 발행을 확인해 주세요.',
 }
@@ -90,12 +91,16 @@ const hints: Record<string, string> = {
   REQUIRED_MISSING: '초안에서 필수 항목을 입력해 주세요.',
   POLICY_REQUIRED: '적용 중인 정책이 없어요. 관리자에게 설정을 요청해 주세요.',
   POLICY_CHANGED: '적용 정책이 바뀌었어요. 입력을 확인하고 다시 검토해 주세요.',
-  INSUFFICIENT_BALANCE: '해당 기간의 휴가 잔액이 부족해요. 사용 기간과 잔액을 확인해 주세요.',
   ALREADY_DECIDED: '이미 처리된 결재예요. 최신 결재선을 확인해 주세요.',
   ...fieldHint,
 }
 export function problem(e: unknown) {
   return e instanceof ApiError ? (hints[e.code] ?? errorMessage(e)) : errorMessage(e)
+}
+/** Whoever approves reads about the applicant's leave, not their own. */
+export function decisionProblem(e: unknown) {
+  if (e instanceof ApiError && e.code === 'INSUFFICIENT_BALANCE') return '신청자의 남은 휴가가 부족해요.'
+  return problem(e)
 }
 /** A field error to show inside a shared control: the props for the blamed element and the reason. */
 export type FieldMark = { field: FieldControl; message: ReactNode }

@@ -56,6 +56,7 @@
 
 ## 일괄 승인
 
+- PC는 목록 왼쪽 위 ‘승인’이 처음에는 꺼져 있고 표 머리에 전체 선택, 줄마다 체크박스가 있다(그림). 줄마다 승인 버튼은 없고 한 건은 제목을 눌러 상세에서 결재한다. 모바일은 제목을 길게 눌러 고른다. — [문서함](https://help.worksmobile.com/ko/use-guides/approval/pc-web/view-document/)
 - 관리자가 켜면 결재 대기 목록에서 여러 문서를 골라 한 번에 승인한다. — [관리자 도움말](https://help.worksmobile.com/ko/admin-guides/manage-service/manage-approval/settings/)
 
 ## 주소록

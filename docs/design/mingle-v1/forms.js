@@ -4,7 +4,6 @@ const formRows = [
   ['calendar-off', '부재 일정 신청서', 6],
   ['message-square-text', '사유서', 7],
   ['user-round-minus', '사직서', 5],
-  ['file-check-2', '서약서', 6],
   ['sheet', '지출결의서', 13],
   ['briefcase-business', '출장 신청서', 8],
   ['file-text', '품의서', 6],
@@ -43,7 +42,7 @@ function formList(state = '') {
             title('info', '양식 안내'),
             facts([
               ['사용 중', '0개'],
-              ['사용 안 함', '8개'],
+              ['사용 안 함', '7개'],
             ]),
             go(
               state === 'owner' ? null : 'approval-form-owner',
@@ -388,7 +387,6 @@ function formPick(only = false, chosen = only ? 0 : 2) {
           ['calendar-off', '부재 일정 신청서', '휴가가 아닌 교육·훈련 부재를 알려요.', 'pink'],
           ['message-square-text', '사유서', '지각·결근이나 업무 문제의 경위를 설명해요.', 'lilac'],
           ['user-round-minus', '사직서', '퇴직 의사와 예정일을 알려요.', 'mint'],
-          ['file-check-2', '서약서', '회사가 정한 내용을 지키겠다고 확인해요.', 'blue'],
         ]),
   ]
   return modal(
@@ -567,20 +565,6 @@ const composeResign = () =>
     inp(required('사직 사유'), '개인 사정', 'area'),
     inp('인수인계 계획 (선택)', '', 'area'),
   ])
-const composePledge = () =>
-  composeDefault('file-check-2', 'mint', '서약서', '입사 서약', [
-    formRow(sel(required('서약 구분'), '입사')),
-    div('fx-divider', '서약 내용'),
-    div(
-      'fx-notice',
-      i('info', 17) +
-        div(
-          '',
-          '업무를 하며 알게 된 회사와 고객의 비공개 정보를 외부에 알리지 않습니다.<br>회사 자료와 계정은 업무에만 사용합니다.<br>퇴사할 때 회사 자료를 돌려주거나 삭제합니다.',
-        ),
-    ),
-    stack(b(required('확인')), div('fx-checks', tick('위 내용을 모두 읽고 지키겠습니다.'))),
-  ])
 function formComposeTransfer() {
   return modal(
     approvals(),
@@ -667,7 +651,6 @@ function forms(id) {
     'compose-form-absence': () => composeAbsence(),
     'compose-form-reason': () => composeReason(),
     'compose-form-resign': () => composeResign(),
-    'compose-form-pledge': () => composePledge(),
     'compose-form-transfer': () => formComposeTransfer(),
     'compose-form-missing': () => formCompose('missing'),
     'compose-form-inactive': () => formCompose('inactive'),

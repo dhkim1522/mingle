@@ -26,6 +26,19 @@
 
 양식을 고르는 목록의 순서를 설명한 서비스는 찾지 못했다. flex는 [검색해서 고르게](https://guide.flex.team/en/articles/10304951-creating-editing-and-deleting-workflow-approval-documents) 한다. 밍글은 자주 쓰는 기본 양식을 먼저 두기로 했다.
 
+## 서약서와 동의서를 받는 방식
+
+조사일 2026-12-27 · 네이버웍스 제품 소개만 원문을 읽었고, 도움말과 나머지 서비스는 요약만 봤다. flex·시프티의 서명 기능은 찾지 못했다. 기본 양식에서 빼는 것만 확정했고 나머지 판단은 검토 중이다.
+
+| 항목 | 확인한 내용 | 판단 |
+| --- | --- | --- |
+| 받는 곳 | 네이버웍스는 결재와 [다른 기능](https://naver.worksmobile.com/products/works-support/pledge/)으로 둠 | 확정(2026-12-27): 기본 결재 양식에서 서약서를 뺌 |
+| 네이버웍스 서약서 | 근로계약서·연봉계약서·개인정보 수집 동의서 서식을 주고, 구성원은 클릭 한 번으로 동의하며, 진행 현황을 보고 다시 보냄 — [제품 소개](https://naver.worksmobile.com/products/works-support/pledge/). 옵션 상품이고 회사·구성원 정보가 자동으로 채워지며 서명 전에만 회수할 수 있음 — [발송](https://help.worksmobile.com/ko/admin-guides/manage-service/peladge/send-pleadge/), [서비스 개요](https://help.worksmobile.com/ko/admin-guides/manage-service/peladge/service-summary/) | 검토 중: 서식을 주되 회사가 확인하고 켬 |
+| 네이버웍스 결재 서명 | 미리 등록한 결재자의 서명을 결재선 요약·인쇄·PDF에 표시 — [결재 설정](https://help.worksmobile.com/ko/admin-guides/manage-service/manage-approval/settings/) | 검토 중: 요청이 있을 때 다시 판단 |
+| 직원이 하는 일 | ServiceNow는 문서에 확인란을 붙여 받음 — [서명 확인](https://www.servicenow.com/docs/r/zurich/employee-service-management/hr-service-delivery/signature-acknowledgment-hr.html). Patriot는 관리자가 올린 문서에 서명을 요청하고 반복 문서는 서식으로 저장 — [서명 요청](https://help.patriotsoftware.com/en/articles/16311043-how-to-request-an-employee-e-signature-on-a-document) | 검토 중: 완성된 글을 읽고 서명만 함 |
+| 개인정보 동의서 | 근로계약 이행에 필요한 최소 정보는 동의가 필요 없다고 정리한 기사가 있음 — [보안뉴스](https://m.boannews.com/html/detail.html?idx=118661). 가이드라인 원문은 확인하지 못함 | 검토 중: 회사마다 항목과 보유 기간이 달라 채워야 할 자리를 남김 |
+| 서약서에 넣지 않을 내용 | 근로계약 불이행의 위약금이나 손해배상액을 미리 정하는 조항은 근로기준법 제20조가 금지 — [판결문](https://www.scourt.go.kr/sjudge/1753232019300_095339.pdf) | 검토 중: 예시 문구에 금액을 넣지 않음 |
+
 ## 기본 양식의 처음 상태
 
 조사일 2026-12-26 · 하이웍스는 안내 본문을 찾지 못했다.
@@ -40,7 +53,7 @@
 
 ## 승인된 출장의 캘린더 표시
 
-조사일 2026-12-26 · 판단은 검토 중이다.
+조사일 2026-12-26 · 기본 양식에서 빼는 것만 확정했고 나머지 판단은 검토 중이다.
 
 | 항목 | 네이버웍스 | flex | U+웍스 | GPRO | 밍글 현재 | 판단 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -48,7 +61,7 @@
 
 ## 출장·외근을 담는 메뉴 이름
 
-조사일 2026-12-26 · 판단은 검토 중이다.
+조사일 2026-12-26 · 기본 양식에서 빼는 것만 확정했고 나머지 판단은 검토 중이다.
 
 | 항목 | 네이버웍스 | 하이웍스 | flex | 밍글 현재 | 판단 |
 | --- | --- | --- | --- | --- | --- |
@@ -56,7 +69,7 @@
 
 ## 출장·외근 장소의 주소 검색
 
-조사일 2026-12-26 · 판단은 검토 중이다.
+조사일 2026-12-26 · 기본 양식에서 빼는 것만 확정했고 나머지 판단은 검토 중이다.
 
 | 항목 | 네이버웍스 캘린더 | Google 캘린더 | 카카오 우편번호 서비스 | 밍글 현재 | 판단 |
 | --- | --- | --- | --- | --- | --- |
@@ -65,8 +78,21 @@
 
 ## 결재 문서의 작성자 부서
 
-조사일 2026-12-26 · 판단은 검토 중이다.
+조사일 2026-12-26 · 기본 양식에서 빼는 것만 확정했고 나머지 판단은 검토 중이다.
 
 | 항목 | 네이버웍스 | 밍글 현재 | 판단 |
 | --- | --- | --- | --- |
 | 기안 부서 | 문서를 기안한 시점의 소속 부서로 검색. 문서 상단 표시는 확인 못 함 — [문서 조회](https://help.worksmobile.com/ko/use-guides/approval/view-document/) | 문서 상단에 작성자 이름과 양식 이름만 표시 | 검토 중: 신청할 때의 부서를 이름 아래에 표시 |
+
+## 여러 건 승인·반려 (2026-12-27)
+
+- **위하고** 결재 목록에서 고르면 화면 아래에 일괄승인, 일괄반려, 일괄검토가 나타난다(검색 요약만 확인, 원문은 열리지 않음). — [결재요청](https://wehagothelp.zendesk.com/hc/ko/articles/900001288403)
+- **네이버웍스**와 **flex** 도움말에는 여러 건 승인만 있고 반려는 없다. — [네이버웍스](https://help.worksmobile.com/ko/use-guides/approval/pc-web/view-document/), [flex](https://guide.flex.team/ko/articles/10304943)
+- **Lark** 목록 위의 일괄 처리 아이콘을 눌러야 체크박스와 아래쪽 전체 선택·승인·취소가 나타난다. 관리자가 켜야 하고 같은 양식끼리만 된다. 일괄 반려는 안 된다고 명시한다. — [Lark](https://www.larksuite.com/hc/en-US/articles/100888990871-admin-set-approvers-for-batch-approvals)
+- **시프티** 고르면 목록 위에 모두 승인·모두 거절이 나온다. 회사 설정에서 켜야 한다. — [시프티](https://shiftee.io/ko/help/article/manageRequests)
+- **Zoho Expense** 고르면 표 위에 승인·반려가 나온다. — [Zoho](https://www.zoho.com/expense/help/reports/approving-reports/)
+- **Ramp** 고르면 아래 막대에 고른 수, 반려, 승인이 나오고 승인 전에 확인 창을 거친다. — [Ramp](https://support.ramp.com/hc/en-us/articles/360059886634-Reviewing-reimbursements)
+- **비즈메카 이지포탈** 목록 아래 일괄결재 버튼이 늘 보이고, 누르면 결재 처리 화면이 나온다. — [비즈메카](https://ezportal.bizmeka.com/help/ko/gw-docs/PRO_000147.html)
+- **Workday** 별도의 일괄 승인 화면에서 한 번에 100건까지 처리한다. — [Workday](https://doc.workday.com/admin-guide/en-us/manage-workday/business-processes/manage-business-processes/mcc1590008202670.html)
+- 여러 건을 반려할 때의 사유: Zoho Spend는 사유를 적고 확정한다(검색 요약만 확인). 나머지는 확인하지 못함.
+- 밍글(2026-12-27 확정): Lark처럼 ‘일괄 처리’를 눌러야 체크박스가 나타난다. 반려와 승인은 목록 위 ‘N건 선택’ 옆에 두고 확인 창을 거친다. 반려 사유는 고른 문서에 모두 같게 남긴다.

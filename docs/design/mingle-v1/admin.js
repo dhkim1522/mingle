@@ -665,7 +665,7 @@ function policy(id, open = false) {
         'calendar-days',
         '휴가 종류',
         inp('휴가 이름', '연차') +
-          checks(['유급 휴가', '잔여량 차감']) +
+          checks(['유급 휴가', '남은 휴가에서 차감']) +
           sel('사용 기간 기준', '회계연도') +
           two(sel('시작 월', '1월'), sel('시작 일', '1일')) +
           two(inp('기간별 부여 일', '15'), inp('기간별 부여 시간', '0')),

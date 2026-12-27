@@ -54,7 +54,7 @@ function EditBalance({
   const amountLabel = kind === 'grant' ? '부여할 시간' : '정정할 시간'
   // Server rejections that blame the length field.
   const balanceCodes = {
-    INSUFFICIENT_BALANCE: ['minutes', '남은 휴가보다 많이 차감할 수 없어요. 최신 잔액을 확인해 주세요.'],
+    INSUFFICIENT_BALANCE: ['minutes', '남은 휴가보다 많이 차감할 수 없어요. 최신 내용을 확인해 주세요.'],
   } as const
   function minutesIssue(sign: number) {
     if (carrying) return false
@@ -137,13 +137,13 @@ function EditBalance({
       <form className="staff-form" noValidate onChangeCapture={guard.markEdited} onSubmit={submit}>
         {carrying && source ? (
           <div className="staff-balance-move">
-            {card(source, '이월 전 잔액', true)}
+            {card(source, '이월 전 남은 휴가', true)}
             <ArrowDown size={18} aria-hidden />
-            {card(target, '이월할 기간 잔액', false)}
+            {card(target, '이월할 기간의 남은 휴가', false)}
             <small>회사 한도까지만 이월돼요.</small>
           </div>
         ) : (
-          card(target, '지금 잔액', true)
+          card(target, '지금 남은 휴가', true)
         )}
         {!carrying && (
           <LengthInput
@@ -379,13 +379,13 @@ export function Ledger(props: MemberProps) {
               </small>
             )}
             {own ? (
-              <Notice>본인의 잔액 변경은 다른 인사 담당자에게 요청해 주세요.</Notice>
+              <Notice>본인의 남은 휴가 변경은 다른 인사 담당자에게 요청해 주세요.</Notice>
             ) : (
               <>
                 <div className="staff-inline">
                   <Button onClick={() => edit('grant')}>휴가 부여</Button>
                   <Button variant="secondary" onClick={() => edit('adjustment')}>
-                    잔액 정정
+                    남은 휴가 정정
                   </Button>
                   {source && source.remainingMinutes > 0 && !target.carriedMinutes && (
                     <Button variant="secondary" onClick={() => edit('carry')}>

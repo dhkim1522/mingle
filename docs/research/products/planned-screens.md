@@ -98,6 +98,10 @@
 
 - **SAP Fiori** 처리한 뒤 다음 문서를 자동으로 선택(요약만 봄). — [승인 앱](https://experience.sap.com/fiori-design-web/v1-32/approval-app)
 - **네이버웍스** 관리자가 켜면 일괄 승인. — [결재 설정](https://help.worksmobile.com/ko/admin-guides/manage-service/manage-approval/settings/)
+- **SAP Fiori** 여러 건 중 일부만 처리되면 창에 처리한 건수를 먼저 쓰고, 처리하지 못한 항목마다 이유를 나열함(2026-12-27, 요약만 봄). — [여러 항목 처리](https://www.sap.com/design-system/fiori-design-web/v1-154/foundations/best-practices/global-patterns/messaging/processing-multiple-items)
+- **Workday** 위임받은 문서는 일괄 승인 목록에 나오지 않고, 위임한 사람의 계정으로 바꿔야 보임. 한 번에 100건까지(2026-12-27, 요약만 봄). — [일괄 승인](https://doc.workday.com/admin-guide/en-us/manage-workday/business-processes/manage-business-processes/mcc1590008202670.html)
+- **하이웍스** 문서 상태별 일괄 결재와 대결을 지원함. 대결 문서를 목록에서 어떻게 구분하는지는 확인하지 못함(2026-12-27, 요약만 봄). — [전자결재 소개](https://www.hiworks.com/hiworks_beta)
+- **Jotform** 양식의 고정 문구를 제출본 PDF에 넣을지 설정으로 고름(2026-12-27, 요약만 봄). — [제목과 문구 표시](https://www.jotform.com/help/305-how-to-show-headers-and-text-in-the-pdf)
 
 ## 휴가
 

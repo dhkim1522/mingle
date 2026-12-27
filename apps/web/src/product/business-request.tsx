@@ -40,6 +40,7 @@ function localTime(date: string, offset: number) {
 // Rejections that blame the requested period. The start field is where people change it.
 const leaveCodes = {
   INVALID_LEAVE_PERIOD: ['start', fieldHint.INVALID_LEAVE_PERIOD],
+  INSUFFICIENT_BALANCE: ['start', fieldHint.INSUFFICIENT_BALANCE],
   LEAVE_OVERLAP: ['start', fieldHint.LEAVE_OVERLAP],
 } as const
 function partsFor(unit: Schema['LeaveUnit']) {
@@ -111,7 +112,7 @@ function reopen(old: Schema['LeavePeriod'], zone: string, { work, leave }: Reade
 const typeLabel = (type: NonNullable<Schema['Policies']['leave']>['leaveTypes'][number]) =>
   type.name +
   (type.paid === undefined ? '' : type.paid ? ' · 유급' : ' · 무급') +
-  (type.usesBalance ? ' · 잔액 차감' : ' · 차감 없음')
+  (type.usesBalance ? '' : ' · 차감 없음')
 
 const lastDayOrder = '마지막 날을 시작일과 같거나 이후로 선택해 주세요.'
 const endOrder = '종료 시간을 시작 시간보다 늦게 입력해 주세요.'
@@ -530,14 +531,14 @@ export function LeaveForm({
                 <p key={balance.fromDate}>
                   {dayLabel(balance.fromDate, true)} ~ {dayLabel(dayAt(balance.untilDate, -1), true)}
                   <br />
-                  차감 {minutes(balance.minutesToDebit)} · 승인 후 잔액 {minutes(balance.remainingAfter)}
+                  차감 {minutes(balance.minutesToDebit)} · 승인 후 남은 휴가 {minutes(balance.remainingAfter)}
                 </p>
               ))
             ) : (
               <p>
                 {preview.summary.remainingAfter === null
-                  ? '잔액을 차감하지 않는 휴가예요.'
-                  : `승인 후 예상 잔액 · ${minutes(preview.summary.remainingAfter)}`}
+                  ? '남은 휴가에서 빼지 않는 휴가예요.'
+                  : `승인 후 남은 휴가 · ${minutes(preview.summary.remainingAfter)}`}
               </p>
             )}
             {policies.approval?.leaveDefault ? (
