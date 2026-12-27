@@ -339,14 +339,15 @@ function TeamPanel({
         <header className="msw-top">
           <h1 title={team.name}>{team.name}</h1>
           <div className="msw-row">
-            {!board && (
+            {board ? (
+              <Button onClick={() => add()}>
+                <Plus size={18} />새 업무
+              </Button>
+            ) : (
               <Button onClick={() => schedule('new')}>
                 <Plus size={18} />새 일정
               </Button>
             )}
-            <Button variant={board ? 'primary' : 'secondary'} onClick={() => add()}>
-              <Plus size={18} />새 업무
-            </Button>
           </div>
         </header>
         <div
@@ -472,6 +473,7 @@ function TeamPanel({
           ) : (
             <TaskBoard
               directory={directory}
+              today={today}
               results={results}
               projects={projects.rows ?? []}
               changes={changes}
@@ -531,15 +533,10 @@ function TeamPanel({
             initialStatus={initialStatus}
             projectId={selectedProject?.archived ? undefined : project}
             assigneeId={assignee}
-            dueOn={!board && task === 'new' ? selected : undefined}
             close={() => edit(undefined)}
             openSource={openSource}
-            saved={(item) => {
-              if ((assignee && assignee !== item.assigneeId) || (project && project !== item.projectId))
-                clear()
-              if (!match(item)) search('')
-              if (!board && item.dueOn) move(item.dueOn)
-              if (!board && !item.dueOn) show('보드')
+            saved={() => {
+              // The filters and the date stay as they were, even when the task no longer fits them.
               edit(undefined)
               refresh('task.changed')
               toast.success('업무를 저장했어요.')

@@ -535,10 +535,7 @@ function CompanyEventEditor({
   const tree = useMemo(() => new AudienceTree(directory.teams), [directory.teams])
   const quick = useMemo(() => quickAudiences(directory, tree), [directory, tree])
   const [targets, setTargets] = useState(event?.audienceTeamIds ?? [])
-  const [pending, setPending] = useState<string[] | undefined>(() =>
-    !event && window.matchMedia('(max-width: 900px)').matches ? [] : undefined,
-  )
-  const [initial, setInitial] = useState(pending !== undefined)
+  const [pending, setPending] = useState<string[]>()
   const selection = useMemo(() => tree.describe(targets), [tree, targets])
   const { valid, summary } = selection
   const draft = useMemo(() => pending && tree.describe(pending), [tree, pending])
@@ -588,6 +585,14 @@ function CompanyEventEditor({
     setAllDay(next)
   }
   const people = directory.members.filter((member) => member.id !== (event?.createdBy ?? me))
+  // Being invited does not open the event. Its creator always sees it.
+  const unseen =
+    editable && valid
+      ? attendees.flatMap((id) => {
+          const member = people.find((one) => one.id === id)
+          return member && !tree.reaches(targets, member.teamIds) ? [`${memberLabel(directory, id)}님`] : []
+        })
+      : []
   /** The event can disappear for me at any step: while saving, cancelling or reading the newest version. */
   async function reachable(job: () => Promise<void>) {
     try {
@@ -722,15 +727,7 @@ function CompanyEventEditor({
   }
   const title = event ? (editable ? '일정 수정' : '일정 상세') : '새 일정'
   const audiencePicker = pending && draft && (
-    <Modal
-      title="일정 공개 대상"
-      open
-      width="narrow"
-      onOpenChange={() => {
-        if (initial) close()
-        else setPending(undefined)
-      }}
-    >
+    <Modal title="일정 공개 대상" open width="narrow" onOpenChange={() => setPending(undefined)}>
       <div className="msw-form">
         <AudienceList tree={tree} selection={draft} value={pending} change={setPending} quick={quick} />
         <div className="mx-actions">
@@ -742,7 +739,6 @@ function CompanyEventEditor({
             onClick={() => {
               choose(pending)
               setPending(undefined)
-              setInitial(false)
               guard.markEdited()
             }}
           >
@@ -752,7 +748,6 @@ function CompanyEventEditor({
       </div>
     </Modal>
   )
-  if (initial) return audiencePicker
   return (
     <Modal
       title={title}
@@ -768,7 +763,7 @@ function CompanyEventEditor({
         <Modal
           open
           title="일정을 취소할까요?"
-          description="일정에서 사라지고 취소 이력은 보관돼요."
+          description="일정에서 사라지고 되돌릴 수 없어요."
           onOpenChange={() => {
             if (!action.busy) confirmCancel(false)
           }}
@@ -944,6 +939,9 @@ function CompanyEventEditor({
               max={100}
               onChange={setAttendees}
             />
+            <small className="msw-unseen" role="status">
+              {unseen.length > 0 && `${unseen.join(', ')}은 공개 대상이 아니어서 이 일정을 볼 수 없어요.`}
+            </small>
           </fieldset>
           <div
             className="msw-public-summary"

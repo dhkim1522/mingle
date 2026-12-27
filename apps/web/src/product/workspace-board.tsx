@@ -5,10 +5,13 @@ import { type KeyboardEvent, useLayoutEffect, useRef, useState } from 'react'
 import { MemberAvatar } from './photos'
 import { useBoardDrag } from './board-drag'
 import { columns, type Target, type useBoardMoves } from './board-moves'
+import { daysBetween } from './home-day'
 import { avatarTone, canEdit, type Directory, memberLabel, type Project, type Task } from './workspace-data'
 
 type BoardProps = {
   directory: Directory
+  /** The company's date, for tasks past their due date. */
+  today: string
   projects: Project[]
   results: Task[]
   changes: ReturnType<typeof useBoardMoves>
@@ -21,7 +24,7 @@ const stages = {
   done: { icon: CircleCheck, tone: 'success' },
 } as const
 
-export function TaskBoard({ directory, projects, results, changes, create, edit }: BoardProps) {
+export function TaskBoard({ directory, today, projects, results, changes, create, edit }: BoardProps) {
   const groups = columns.map((status) => results.filter((item) => item.status === status))
   const focus = useRef<{ id: string; select: boolean }>(undefined)
   function move(item: Task, target: Target, select = false) {
@@ -121,6 +124,9 @@ export function TaskBoard({ directory, projects, results, changes, create, edit 
                       title={item.title}
                       status={item.status}
                       dueDate={item.dueOn ?? undefined}
+                      daysLate={
+                        item.dueOn && item.status !== 'done' ? daysBetween(item.dueOn, today) : undefined
+                      }
                       project={projects[project]?.name}
                       projectTone={status === 'done' ? 'mint' : 'lilac'}
                       assignee={item.assigneeId ? memberLabel(directory, item.assigneeId) : undefined}
@@ -151,15 +157,12 @@ export function TaskBoard({ directory, projects, results, changes, create, edit 
                   </fieldset>
                 )
               })}
-              <button
-                className="msw-add-card"
-                type="button"
-                onClick={() => create(status)}
+              {/* The bottom of the column, where a card dropped below the others goes. */}
+              <span
+                aria-hidden
+                className="msw-column-end"
                 data-before={(destination && drag?.target?.beforeTaskId === null) || undefined}
-              >
-                <Plus size={16} />
-                업무 추가
-              </button>
+              />
             </section>
           )
         })}
