@@ -6,7 +6,7 @@ import { minutes, modeLabels, nameOf, type PersonLabel, unitLabels } from './bus
 import { errorMessage } from './controls'
 import type { FieldControl, useFieldErrors } from './field-errors'
 import type { FieldRule } from './field-rules'
-import { dayLabel, periodLabel, wallClock } from './workspace-data'
+import { dayAt, dayLabel, periodLabel, wallClock } from './workspace-data'
 
 export {
   leaveAmount,
@@ -70,6 +70,15 @@ export function period(start: string, end: string, zone: string) {
   const times = periodLabel(from, to)
   return from.slice(0, 10) === to.slice(0, 10) ? `${dayLabel(from)} ${times}` : times
 }
+/** The days of a whole-day leave without its hours. Shorter leave keeps them. */
+export function leaveDates({ unit, startsAt, endsAt }: Schema['LeavePeriod'], zone: string) {
+  if (unit !== 'day') return period(startsAt, endsAt, zone)
+  const from = wallClock(startsAt, zone)
+  const to = wallClock(endsAt, zone)
+  // A shift past midnight ends on the day after the last one asked for.
+  const last = to.slice(11) <= from.slice(11) ? dayAt(to.slice(0, 10), -1) : to.slice(0, 10)
+  return from.slice(0, 10) === last ? dayLabel(from) : `${dayLabel(from)} ~ ${dayLabel(last)}`
+}
 export function swap<T>(values: T[], i: number, value: T) {
   return values.map((v, j) => (i === j ? value : v))
 }
@@ -90,6 +99,8 @@ export const fieldHint = {
 const hints: Record<string, string> = {
   HIRE_DATE_REQUIRED: '입사일을 기준으로 계산하는 휴가예요. 인사 담당자에게 입사일 등록을 요청해 주세요.',
   DRAFT_RECOVERY_PENDING: '자동 저장된 수정 내용이 있어요. 초안 편집에서 확인하고 저장하거나 버려 주세요.',
+  LEAVE_NOT_CHANGEABLE: '기존 휴가가 이미 시작됐거나 취소돼 날짜를 바꿀 수 없어요.',
+  LEAVE_CHANGE_PENDING: '이미 날짜 변경을 요청한 휴가예요. 결재 결과를 확인해 주세요.',
   DELEGATION_OVERLAP: '이미 같은 기간에 적용되는 위임이 있어요. 범위나 날짜를 변경해 주세요.',
   NO_CHANGES: '최신 기준과 같아 발행할 내용이 없어요.',
   FORM_CHANGED: '양식이 변경됐어요. 초안을 열어 최신 양식을 확인해 주세요.',

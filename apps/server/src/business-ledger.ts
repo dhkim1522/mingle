@@ -17,6 +17,9 @@ export type Ledger = {
   entries: Internal[]
 }
 
+// A document is titled after its leave type. `l` is the request and `a` its document.
+export const leaveTypeNameSql = `regexp_replace(a.title,CASE WHEN l.replaces_id IS NULL THEN ' 신청$' ELSE ' 변경 신청$' END,'')`
+
 export const isoDay = (date: Date) => date.toISOString().slice(0, 10)
 export function addDays(date: string, days: number) {
   const value = new Date(`${date}T00:00:00Z`)
@@ -39,7 +42,7 @@ export function periodFor(type: LeaveType, date: string, joined?: string): Perio
   return { leaveType: type.code, fromDate: anniversary(start), untilDate: anniversary(start + 1) }
 }
 
-function samePeriod(a: Period, b: Period) {
+export function samePeriod(a: Period, b: Period) {
   return a.leaveType === b.leaveType && a.fromDate === b.fromDate && a.untilDate === b.untilDate
 }
 
@@ -47,7 +50,7 @@ export async function entries(ctx: Access, member?: string, id?: string) {
   const { rows } = await ctx.db.query<{ value: Internal }>(
     `SELECT jsonb_strip_nulls(jsonb_build_object(
        'id',id,'memberId',member_id,'leaveType',leave_type,'fromDate',from_date,'untilDate',until_date,
-       'leaveTypeName',coalesce(leave_type_name, (SELECT regexp_replace(a.title,' 신청$','')
+       'leaveTypeName',coalesce(leave_type_name, (SELECT ${leaveTypeNameSql}
           FROM leave_requests l JOIN approvals a ON a.tenant_id=l.tenant_id AND a.id=l.approval_id
           WHERE l.tenant_id=e.tenant_id AND l.id=e.request_id)),
        'kind',CASE WHEN reversal_of IS NULL THEN kind ELSE 'refund' END,'minutes',minutes,'actorId',actor_id,'at',at,'reason',reason,'transferId',transfer_id,
@@ -200,6 +203,26 @@ export function reserve(state: Ledger, portion: Portion) {
   })
 }
 
+/** Gives back what an approved leave took, for this calculation only. Nothing is stored. */
+export async function release(ctx: Access, state: Ledger, requestId: string) {
+  const { rows } = await ctx.db.query<Period & { minutes: number; carrySpent: number }>(
+    `SELECT leave_type AS "leaveType",from_date::text AS "fromDate",until_date::text AS "untilDate",
+            -minutes AS minutes,carry_spent AS "carrySpent"
+       FROM leave_entries WHERE tenant_id=$1 AND member_id=$2 AND request_id=$3 AND kind='debit'`,
+    [ctx.tenant, state.member, requestId],
+  )
+  for (const row of rows)
+    state.entries.push({
+      ...row,
+      id: 'released',
+      memberId: state.member,
+      kind: 'refund',
+      actorId: state.member,
+      at: state.date,
+      periodic: false,
+    })
+}
+
 export function debitCalculation(state: Ledger, portion: Portion) {
   const { value, unspent, expiry } = account(state, portion, portion.days[0].date)
   const carrySpent = carryShare(portion, unspent, expiry)
@@ -248,16 +271,17 @@ export async function reverseDebits(
   requestId: string,
   minutes: number,
   typeName: string,
+  reason: string,
 ) {
   const { rows } = await ctx.db.query<{ minutes: number }>(
     `INSERT INTO leave_entries (tenant_id,member_id,leave_type,from_date,until_date,kind,minutes,actor_id,
        reason,carry_spent,leave_type_name,reversal_of)
      SELECT tenant_id,member_id,leave_type,from_date,until_date,'adjustment',-minutes,$4,
-       '휴가 취소',carry_spent,coalesce(leave_type_name,$5),id
+       $6,carry_spent,coalesce(leave_type_name,$5),id
        FROM leave_entries
        WHERE tenant_id=$1 AND member_id=$2 AND request_id=$3 AND kind='debit'
      RETURNING minutes`,
-    [ctx.tenant, member, requestId, ctx.member, typeName],
+    [ctx.tenant, member, requestId, ctx.member, typeName, reason],
   )
   if (rows.reduce((total, row) => total + row.minutes, 0) !== minutes) fail(409, 'LEDGER_CONFLICT')
   if (rows.length) await audit(ctx, 'reversed', 'leaveEntries', requestId)

@@ -1,5 +1,6 @@
 import type { Schema } from '@mingle/contracts'
-import { leaveDurationSql } from './business-leave'
+import { leaveDurationSql, replacedLeaveSql } from './business-leave'
+import { leaveTypeNameSql } from './business-ledger'
 import { activeMembers, approvalRules, canSeePolicy } from './business-policy'
 import { type Access, audit, check, emit, fail, notify, ok, one, page, tag } from './core'
 
@@ -44,14 +45,14 @@ async function documentRows(ctx: Access, id?: string, internal = false, memberId
        'id',a.id,'title',a.title,'authorId',a.author_id,'version',a.version,'kind',a.kind,'body',a.body,
        'amountKrw',a.amount_krw,'policyVersion',a.policy_version,'referenceIds',a.reference_ids,
        'attachmentIds',a.attachment_ids,'state',a.state,'form',a.form,'values',a.form_values,
-       'closedReason',CASE WHEN a.state='systemClosed' THEN 'approverSuspended' END,
+       'closedReason',CASE WHEN a.state='systemClosed' THEN coalesce(a.closed_reason,'approverSuspended') END,
        'steps',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',s.id,'order',s.position,'mode',s.mode,
              'approverId',s.approver_id,'actualActorId',s.actual_actor_id,'delegationId',s.delegation_id,
              'state',s.state,'reason',s.reason,'decidedAt',s.decided_at) ORDER BY s.position,s.id)
            FROM approval_steps s WHERE s.tenant_id=a.tenant_id AND s.approval_id=a.id),'[]'::jsonb),
        'leave',(SELECT jsonb_build_object('id',l.id,'approvalId',l.approval_id,'memberId',l.member_id,
           'duration',${leaveDurationSql},'minutesToDebit',l.minutes,'state',a.state,'reason',l.reason,'cancelledAt',l.cancelled_at,
-          'leaveTypeName',regexp_replace(a.title,' 신청$',''),
+          'leaveTypeName',${leaveTypeNameSql},'replaces',${replacedLeaveSql},
           'period',jsonb_build_object('leaveType',l.leave_type,'unit',l.unit,'workMode',l.work_mode,'startsAt',l.starts_at,'endsAt',l.ends_at))
           FROM leave_requests l WHERE l.tenant_id=a.tenant_id AND l.approval_id=a.id))) AS document
       ${accessRows}

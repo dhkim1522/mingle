@@ -6,13 +6,17 @@ import {
   debitCalculation,
   type Ledger,
   ledger,
+  leaveTypeNameSql,
   type Portion,
   periodFor,
+  release,
   reserve,
+  reverseDebits,
+  samePeriod,
 } from './business-ledger'
 import { scheduleMinutes, workRules } from './business-policy'
 import { editable, getApproval } from './business-documents'
-import { type Access, audit, emit, fail, ok, one, tag } from './core'
+import { type Access, audit, clean, emit, fail, ok, one, tag } from './core'
 import { presenceChanged } from './presence'
 
 type Period = Schema['LeavePeriod']
@@ -26,20 +30,30 @@ type StoredRequest = {
   minutes: number
   portions: Portion[]
   allow_overlap: boolean
+  replaces_id: string | null
 }
 
 // Read the original working days, never a recalculation under a newer policy.
 // Older non-deducting requests have no snapshot and intentionally return no duration.
-export const leaveDurationSql = `(SELECT CASE WHEN count(*)>0 THEN
+const durationSql = (request: string) => `(SELECT CASE WHEN count(*)>0 THEN
   jsonb_build_object('days',count(*),'minutes',sum((slot->>'minutes')::int)) END
-  FROM jsonb_array_elements(l.portions) AS part
+  FROM jsonb_array_elements(${request}.portions) AS part
   CROSS JOIN LATERAL jsonb_array_elements(part->'days') AS slot)`
+export const leaveDurationSql = durationSql('l')
+
+/** The approved leave a change starts from, for whoever may read the change. Its own reason stays out. */
+export const replacedLeaveSql = `(SELECT jsonb_build_object('id',o.id,'duration',${durationSql('o')},'minutesToDebit',o.minutes,
+  'period',jsonb_build_object('unit',o.unit,'workMode',o.work_mode,'leaveType',o.leave_type,'startsAt',o.starts_at,'endsAt',o.ends_at))
+  FROM leave_requests o WHERE o.tenant_id=l.tenant_id AND o.id=l.replaces_id)`
 
 export async function leaveRows(ctx: Access, member?: string, id?: string, approval?: string) {
   const { rows } = await ctx.db.query<LeaveRow>(
     `SELECT a.version,jsonb_strip_nulls(jsonb_build_object('id',l.id,'approvalId',l.approval_id,
         'duration',${leaveDurationSql},'memberId',l.member_id,'state',a.state,'reason',l.reason,'minutesToDebit',l.minutes,
-        'cancelledAt',l.cancelled_at,'cancelledBy',l.cancelled_by,'leaveTypeName',regexp_replace(a.title,' 신청$',''),
+        'cancelledAt',l.cancelled_at,'cancelledBy',l.cancelled_by,'leaveTypeName',${leaveTypeNameSql},'replaces',${replacedLeaveSql},
+        'change',(SELECT jsonb_build_object('approvalId',c.approval_id,'state',ca.state)
+          FROM leave_requests c JOIN approvals ca ON ca.tenant_id=c.tenant_id AND ca.id=c.approval_id
+          WHERE c.tenant_id=l.tenant_id AND c.replaces_id=l.id AND ca.state IN ('pending','approved') LIMIT 1),
         'period',jsonb_build_object('unit',l.unit,'workMode',l.work_mode,'leaveType',l.leave_type,'startsAt',l.starts_at,'endsAt',l.ends_at))) AS value
        FROM leave_requests l JOIN approvals a ON a.tenant_id=l.tenant_id AND a.id=l.approval_id
       WHERE l.tenant_id=$1 AND ($2::text IS NULL OR l.member_id=$2)
@@ -54,12 +68,13 @@ export async function ownLeave(ctx: Access, id: string) {
   return (await leaveRows(ctx, ctx.member, id))[0]?.value ?? fail(404, 'NOT_FOUND')
 }
 
-async function noOverlap(ctx: Access, member: string, period: Period, except?: string) {
+async function noOverlap(ctx: Access, member: string, period: Period, approval?: string, replaced?: string) {
   const result = await ctx.db.query(
     `SELECT 1 FROM leave_requests l JOIN approvals a ON a.tenant_id=l.tenant_id AND a.id=l.approval_id
       WHERE l.tenant_id=$1 AND l.member_id=$2 AND l.cancelled_at IS NULL AND a.state IN ('approved','pending')
-        AND l.starts_at<$4 AND l.ends_at>$3 AND l.approval_id IS DISTINCT FROM $5 LIMIT 1`,
-    [ctx.tenant, member, period.startsAt, period.endsAt, except],
+        AND l.starts_at<$4 AND l.ends_at>$3 AND l.approval_id IS DISTINCT FROM $5
+        AND l.id IS DISTINCT FROM $6 LIMIT 1`,
+    [ctx.tenant, member, period.startsAt, period.endsAt, approval, replaced],
   )
   if (result.rowCount) fail(409, 'LEAVE_OVERLAP')
 }
@@ -138,22 +153,61 @@ async function scheduledDays(ctx: Access, period: Period, rules: Schema['WorkRul
   return days
 }
 
+/**
+ * The approved leave a change starts from. It has to be the member's own and still ahead, and only one
+ * change may wait for a decision. Every write holds the company's lock, so two requests cannot both pass.
+ */
+async function changeable(ctx: Access, member: string, id: string, approval?: string) {
+  const { open, waiting, ...original } = await one<
+    Approved & { leaveType: string; unit: string; starts: Date; ends: Date; open: boolean; waiting: boolean }
+  >(
+    ctx.db,
+    `SELECT l.id,l.approval_id AS "approvalId",a.version,l.minutes,${leaveTypeNameSql} AS "typeName",
+            l.leave_type AS "leaveType",l.unit,l.starts_at AS starts,l.ends_at AS ends,
+            (a.state='approved' AND l.cancelled_at IS NULL AND l.starts_at>statement_timestamp()) AS open,
+            EXISTS(SELECT 1 FROM leave_requests c JOIN approvals ca ON ca.tenant_id=c.tenant_id AND ca.id=c.approval_id
+              WHERE c.tenant_id=l.tenant_id AND c.replaces_id=l.id AND ca.state='pending'
+                AND c.approval_id IS DISTINCT FROM $4) AS waiting
+       FROM leave_requests l JOIN approvals a ON a.tenant_id=l.tenant_id AND a.id=l.approval_id
+      WHERE l.tenant_id=$1 AND l.member_id=$2 AND l.id=$3`,
+    [ctx.tenant, member, id, approval],
+  )
+  if (!open) fail(409, 'LEAVE_NOT_CHANGEABLE')
+  if (waiting) fail(409, 'LEAVE_CHANGE_PENDING')
+  return original
+}
+
+/** The part of a waiting change that its approved leave does not already hold. */
+function beyond(portion: Portion, held: Portion[]): Portion {
+  let spare = held.find((other) => samePeriod(other, portion))?.minutes ?? 0
+  const days = portion.days.flatMap((day) => {
+    const kept = Math.min(spare, day.minutes)
+    spare -= kept
+    return day.minutes > kept ? [{ ...day, minutes: day.minutes - kept }] : []
+  })
+  return { ...portion, days, minutes: days.reduce((sum, day) => sum + day.minutes, 0) }
+}
+
 // Requests are checked against what is left once every request already submitted is approved.
 async function reservePending(ctx: Access, state: Ledger) {
-  const { rows } = await ctx.db.query<{ portions: Portion[] }>(
-    `SELECT l.portions FROM leave_requests l JOIN approvals a ON a.tenant_id=l.tenant_id AND a.id=l.approval_id
+  const { rows } = await ctx.db.query<{ portions: Portion[]; held: Portion[] }>(
+    `SELECT l.portions,coalesce(o.portions,'[]'::jsonb) AS held
+       FROM leave_requests l JOIN approvals a ON a.tenant_id=l.tenant_id AND a.id=l.approval_id
+       LEFT JOIN leave_requests o ON o.tenant_id=l.tenant_id AND o.id=l.replaces_id
       WHERE l.tenant_id=$1 AND l.member_id=$2 AND l.cancelled_at IS NULL AND a.state='pending' AND l.minutes>0
       ORDER BY a.submitted_at,l.id`,
     [ctx.tenant, state.member],
   )
-  for (const { portions } of rows) for (const portion of portions) reserve(state, portion)
+  for (const { portions, held } of rows) for (const portion of portions) reserve(state, beyond(portion, held))
 }
 
 async function calculate(
   ctx: Access,
   period: Period,
   expected?: { workPolicyVersion: number; leavePolicyVersion: number },
+  replaces?: string | null,
 ) {
+  const original = replaces ? await changeable(ctx, ctx.member, replaces) : undefined
   const state = await ledger(ctx, ctx.member, false)
   const work = await workRules(ctx, ctx.member, state.date)
   const leave = state.policy
@@ -165,10 +219,20 @@ async function calculate(
     fail(409, 'POLICY_CHANGED')
   const type = leave.rules.leaveTypes.find((t) => t.code === period.leaveType)
   if (!type || !leave.rules.enabledUnits.includes(period.unit)) fail(422, 'INVALID_LEAVE_PERIOD')
+  // A change moves the same leave to another time.
+  if (
+    original &&
+    (original.leaveType !== period.leaveType ||
+      (original.unit === period.unit &&
+        +original.starts === Date.parse(period.startsAt) &&
+        +original.ends === Date.parse(period.endsAt)))
+  )
+    fail(422, 'INVALID_LEAVE_PERIOD')
   const days = await scheduledDays(ctx, period, work.rules)
-  if (!leave.rules.allowOverlap) await noOverlap(ctx, ctx.member, period)
+  if (!leave.rules.allowOverlap) await noOverlap(ctx, ctx.member, period, undefined, original?.id)
   const grouped = new Map<string, Portion>()
   if (type.usesBalance) {
+    if (original) await release(ctx, state, original.id)
     await reservePending(ctx, state)
     for (const day of days) {
       if (type.periodBasis === 'hireDate' && state.joined && day.date < state.joined)
@@ -216,14 +280,16 @@ async function calculate(
 }
 
 export async function previewLeave(ctx: Access) {
-  return ok((await calculate(ctx, ctx.body as Period)).preview)
+  const { replacesId, ...period } = ctx.body as Schema['LeaveEstimate']
+  return ok((await calculate(ctx, period, undefined, replacesId)).preview)
 }
 
 export async function requestLeave(ctx: Access) {
   const input = ctx.body as Schema['LeaveInput']
-  const { period, reason } = input
-  const { preview, portions, name, allowOverlap } = await calculate(ctx, period, input)
-  const title = `${name} 신청`
+  const { period, replacesId } = input
+  const reason = replacesId ? clean(input.reason ?? '', 500) : input.reason?.trim() || null
+  const { preview, portions, name, allowOverlap } = await calculate(ctx, period, input, replacesId)
+  const title = replacesId ? `${name} 변경 신청` : `${name} 신청`
   const approval = input.draft
     ? await rewriteDraft(ctx, title, input.draft)
     : (
@@ -237,12 +303,13 @@ export async function requestLeave(ctx: Access) {
   const { id } = await one<{ id: string }>(
     ctx.db,
     `INSERT INTO leave_requests (tenant_id,member_id,approval_id,leave_type,unit,starts_at,ends_at,reason,
-          minutes,work_version,leave_version,portions,allow_overlap,work_mode)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+          minutes,work_version,leave_version,portions,allow_overlap,work_mode,replaces_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
      ON CONFLICT (tenant_id,approval_id) DO UPDATE SET leave_type=excluded.leave_type,unit=excluded.unit,
        starts_at=excluded.starts_at,ends_at=excluded.ends_at,reason=excluded.reason,minutes=excluded.minutes,
        work_version=excluded.work_version,leave_version=excluded.leave_version,portions=excluded.portions,
-       allow_overlap=excluded.allow_overlap,work_mode=excluded.work_mode
+       allow_overlap=excluded.allow_overlap,work_mode=excluded.work_mode,
+       replaces_id=excluded.replaces_id
      RETURNING id`,
     [
       ctx.tenant,
@@ -252,13 +319,14 @@ export async function requestLeave(ctx: Access) {
       period.unit,
       period.startsAt,
       period.endsAt,
-      reason?.trim() || null,
+      reason,
       preview.minutesToDebit,
       preview.workPolicyVersion,
       preview.leavePolicyVersion,
       JSON.stringify(portions),
       allowOverlap,
       period.workMode,
+      replacesId,
     ],
   )
   await audit(ctx, 'requested', 'leaves', id)
@@ -284,7 +352,7 @@ async function rewriteDraft(ctx: Access, title: string, draft: NonNullable<Schem
 async function stored(ctx: Access, approval: string) {
   return one<StoredRequest>(
     ctx.db,
-    `SELECT id,member_id,minutes,work_version,leave_version,portions,allow_overlap
+    `SELECT id,member_id,minutes,work_version,leave_version,portions,allow_overlap,replaces_id
        FROM leave_requests WHERE tenant_id=$1 AND approval_id=$2`,
     [ctx.tenant, approval],
   )
@@ -292,10 +360,8 @@ async function stored(ctx: Access, approval: string) {
 
 export async function reviewLeave(ctx: Access, leave: Leave, files: number) {
   const snapshot = await stored(ctx, leave.approvalId)
-  const next = await calculate(ctx, leave.period, {
-    workPolicyVersion: snapshot.work_version,
-    leavePolicyVersion: snapshot.leave_version,
-  })
+  const versions = { workPolicyVersion: snapshot.work_version, leavePolicyVersion: snapshot.leave_version }
+  const next = await calculate(ctx, leave.period, versions, snapshot.replaces_id)
   if (
     snapshot.minutes !== next.preview.minutesToDebit ||
     // Non-deducting drafts created before duration tracking stored an empty array.
@@ -306,13 +372,48 @@ export async function reviewLeave(ctx: Access, leave: Leave, files: number) {
   if (next.evidence === 'required' && !files) fail(422, 'REQUIRED_MISSING')
 }
 
+type Approved = { id: string; approvalId: string; version: number; minutes: number; typeName: string }
+/** Ends an approved leave that has not started and returns what it took, in the caller's transaction. */
+export async function endLeave(
+  ctx: Access,
+  member: string,
+  leave: Approved,
+  { by, code, reason, entry }: { by: string; code: string; reason: string; entry: string },
+) {
+  // The original decision remains approved. Change the document version so another
+  // browser cannot apply an operation against the pre-cancellation view.
+  const changed = await ctx.db.query(
+    `UPDATE leave_requests SET cancelled_at=statement_timestamp(),cancelled_by=$4
+      WHERE tenant_id=$1 AND member_id=$2 AND id=$3
+        AND cancelled_at IS NULL AND starts_at>statement_timestamp()`,
+    [ctx.tenant, member, leave.id, by],
+  )
+  if (!changed.rowCount) fail(409, code)
+  await reverseDebits(ctx, member, leave.id, leave.minutes, leave.typeName, entry)
+  await ctx.db.query(
+    'UPDATE approvals SET version=version+1,updated_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2',
+    [ctx.tenant, leave.approvalId],
+  )
+  await audit(ctx, 'cancelled', 'leaves', leave.id, 'allowed', reason)
+  await emit(ctx, 'leave.changed', leave.id, leave.version + 1, { memberId: member })
+}
+
 // Called in the final decision's own transaction. Never recompute minutes from a later policy.
 export async function finalizeLeave(ctx: Access, leave: Leave) {
   const snapshot = await stored(ctx, leave.approvalId)
-  if (!snapshot.allow_overlap) await noOverlap(ctx, snapshot.member_id, leave.period, leave.approvalId)
+  const member = snapshot.member_id
+  // The approved leave makes room first. If the new dates then fail, the whole decision is undone.
+  if (snapshot.replaces_id)
+    await endLeave(ctx, member, await changeable(ctx, member, snapshot.replaces_id, leave.approvalId), {
+      by: member,
+      code: 'LEAVE_NOT_CHANGEABLE',
+      reason: '날짜 변경 승인',
+      entry: '휴가 변경',
+    })
+  if (!snapshot.allow_overlap) await noOverlap(ctx, member, leave.period, leave.approvalId)
   if (snapshot.minutes)
-    await debit(ctx, snapshot.member_id, snapshot.id, snapshot.portions, leave.leaveTypeName ?? '기존 휴가')
-  await refreshAbsences(ctx, snapshot.member_id)
+    await debit(ctx, member, snapshot.id, snapshot.portions, leave.leaveTypeName ?? '기존 휴가')
+  await refreshAbsences(ctx, member)
 }
 
 export async function refreshAbsences(ctx: Access, member: string) {

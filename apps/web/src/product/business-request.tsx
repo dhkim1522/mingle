@@ -17,6 +17,8 @@ import {
   type BusinessProps,
   fieldHint,
   leaveAmount,
+  leaveDates,
+  leaveDuration,
   problem,
   type Readers,
   RefreshNotice,
@@ -39,6 +41,8 @@ type DetailProps = BusinessProps & {
   /** The request is with its approvers. */
   requested: (item: Approval) => void
   previous?: Schema['Leave']
+  /** Move the approved `previous` to other dates instead of asking for leave like it. */
+  change?: boolean
   /** The files of `previous` when it is a draft, which is then continued instead of copied. */
   files?: string[]
 }
@@ -120,6 +124,7 @@ function reopen(old: Schema['LeavePeriod'], zone: string, { work, leave }: Reade
 }
 
 const lastDayOrder = '마지막 날을 시작일과 같거나 이후로 선택해 주세요.'
+const sameDates = '기존 휴가와 다른 날짜나 시간을 선택해 주세요.'
 const endOrder = '종료 시간을 시작 시간보다 늦게 입력해 주세요.'
 export const evidenceMissing = '증빙 파일을 첨부해 주세요.'
 const requestUnits = { ...unitLabels, hour: '시간' }
@@ -132,7 +137,7 @@ function TypeLabel({ left }: { left?: string }) {
 /** Follows the period as it is chosen. The server decides; a failure to reach it stays quiet until sending. */
 function useEstimate(
   client: Client,
-  period: Schema['LeavePeriod'] | undefined,
+  period: Schema['LeaveEstimate'] | undefined,
   refused: (e: unknown) => void,
 ) {
   const key = period && JSON.stringify(period)
@@ -179,11 +184,14 @@ export function LeaveForm({
   close,
   requested,
   previous,
+  change: moving,
   files: draftFiles,
 }: DetailProps) {
   const { work, leave, approval } = policies
   const old = previous?.period
   const zone = session.timeZone
+  // A change that never went through is continued as a change. An approved one is a leave of its own.
+  const replaced = moving ? previous : previous?.state === 'approved' ? undefined : previous?.replaces
   // Those with days to spend come first, then the ones only asked for.
   const types = leave?.leaveTypes.toSorted((a, b) => Number(b.usesBalance) - Number(a.usesBalance)) ?? []
   const [initial] = useState(() => old && reopen(old, zone, policies))
@@ -212,9 +220,9 @@ export function LeaveForm({
   const send = useWrite(client)
   const guard = useDiscardGuard()
   const action = useAction()
-  const fields = useFieldErrors<'type' | 'unit' | 'date' | 'slot' | 'start' | 'end' | 'file' | 'route'>(
-    'biz-leave',
-  )
+  const fields = useFieldErrors<
+    'type' | 'unit' | 'date' | 'slot' | 'start' | 'end' | 'reason' | 'file' | 'route'
+  >('biz-leave')
   const balances = useBusinessData(
     useCallback(
       (signal: AbortSignal) => client.list<Schema['Balance']>('/me/leave-balances', { signal }),
@@ -250,25 +258,42 @@ export function LeaveForm({
     ready && startsAt && endsAt
       ? { leaveType: chosen.code, unit, workMode: schedule.mode, startsAt, endsAt }
       : undefined
+  const unmoved =
+    !!replaced &&
+    !!period &&
+    period.unit === replaced.period.unit &&
+    Date.parse(period.startsAt) === Date.parse(replaced.period.startsAt) &&
+    Date.parse(period.endsAt) === Date.parse(replaced.period.endsAt)
+  const asked = period && !unmoved ? { ...period, ...(replaced && { replacesId: replaced.id }) } : undefined
   const dateField = split ? 'date' : 'start'
   const leaveCodes = {
     INVALID_LEAVE_PERIOD: [dateField, fieldHint.INVALID_LEAVE_PERIOD],
     INSUFFICIENT_BALANCE: [dateField, fieldHint.INSUFFICIENT_BALANCE],
     LEAVE_OVERLAP: [dateField, fieldHint.LEAVE_OVERLAP],
   } as const
-  const estimate = useEstimate(client, period, (e) => {
+  const estimate = useEstimate(client, asked, (e) => {
     const code = e instanceof ApiError ? e.code : ''
     if (code in leaveCodes) fields.mark(dateField, leaveCodes[code as keyof typeof leaveCodes][1])
     else action.setError(problem(e))
   })
+  const title = replaced ? '휴가 날짜 변경' : '휴가 신청'
   if (!work || !leave || !unit || !schedule || !approval)
     return (
-      <Modal title="휴가 신청" open onOpenChange={close}>
+      <Modal title={title} open onOpenChange={close}>
         {work && leave && unit && schedule ? (
           <Notice tone="warning">결재 정책이 없어 상신할 수 없어요. 관리자에게 설정을 요청해 주세요.</Notice>
         ) : (
           <Notice tone="warning">현재 근무·휴가 정책을 확인할 수 없어요. 관리자에게 문의해 주세요.</Notice>
         )}
+      </Modal>
+    )
+  // A change keeps the type it was approved for.
+  if (replaced && !chosen)
+    return (
+      <Modal title={title} open onOpenChange={close}>
+        <Notice tone="warning">
+          이제 쓰지 않는 휴가 종류예요. 날짜를 바꾸려면 휴가를 취소하고 다시 신청해 주세요.
+        </Notice>
       </Modal>
     )
   const { window: hours, mode } = schedule
@@ -302,9 +327,13 @@ export function LeaveForm({
   const oneUnit =
     leave.enabledUnits.length === 1 && !missing.unit && !picked.unit && !(split > 0 && !choices.length)
   const settled: [ReactNode, string][] = [
-    ...(oneType ? [[<TypeLabel key="type" left={left} />, oneType.name] as [ReactNode, string]] : []),
-    ...(oneUnit ? [['신청 단위', requestUnits[unit]] as [ReactNode, string]] : []),
+    ...(oneType && !replaced
+      ? [[<TypeLabel key="type" left={left} />, oneType.name] as [ReactNode, string]]
+      : []),
+    ...(oneUnit && !replaced ? [['신청 단위', requestUnits[unit]] as [ReactNode, string]] : []),
   ]
+  // Moving whole days asks for days only.
+  const unitKept = replaced?.period.unit === 'day' && !missing.unit && !picked.unit
   const wholeDay = (selectedUnit ?? unit) === 'day'
   const presetDate = shiftDay(from, wholeDay, hours)
   const selectedSlot = presetDate
@@ -348,6 +377,7 @@ export function LeaveForm({
     setFiles((now) => [...now, ...valid.map((file) => ({ key: crypto.randomUUID(), file }))])
   }
   function submit(values: FormData) {
+    const reason = read(values, 'reason')
     const noDate = split > 0 && choices.length > 0 && !presetDate
     const issue = stageProblem(stages, modes, candidates)
     setRouteIssue(issue)
@@ -356,9 +386,11 @@ export function LeaveForm({
       unit: missing.unit
         ? '신청 단위를 선택해 주세요.'
         : split > 0 && !choices.length && '이 근무표에서 쓸 수 있는 신청 단위를 선택해 주세요.',
-      date: noDate && '날짜를 선택해 주세요.',
+      date: noDate ? '날짜를 선택해 주세요.' : split > 0 && unmoved && sameDates,
       slot: confirmSlot && choices.length > 0 && !missing.unit && '휴가 시간을 다시 선택해 주세요.',
-      start: !split && !from && (full ? '시작일을 선택해 주세요.' : '시작 시간을 입력해 주세요.'),
+      start:
+        !split &&
+        (!from ? (full ? '시작일을 선택해 주세요.' : '시작 시간을 입력해 주세요.') : unmoved && sameDates),
       end:
         !split &&
         (!to
@@ -366,14 +398,14 @@ export function LeaveForm({
             ? '마지막 날을 선택해 주세요.'
             : '종료 시간을 입력해 주세요.'
           : from && !ordered && (full ? lastDayOrder : endOrder)),
+      reason: !!replaced && !reason && '변경 사유를 입력해 주세요.',
       file: evidence === 'required' && !files.length && !stored.length && evidenceMissing,
       route: issue?.message,
     })
-    if (!valid || !period) return
-    const reason = read(values, 'reason')
+    if (!valid || !asked) return
     void action.run(async () => {
       try {
-        await request(period, reason)
+        await request(asked, reason)
       } catch (e) {
         const code = e instanceof ApiError ? e.code : ''
         if (fields.fromApi(e, leaveCodes)) return
@@ -388,7 +420,8 @@ export function LeaveForm({
     })
   }
   /** Saves the request, adds its files and hands it to the approvers. Each step can be tried again. */
-  async function request(period: Schema['LeavePeriod'], reason: string) {
+  async function request(asked: Schema['LeaveEstimate'], reason: string) {
+    const { replacesId, ...period } = asked
     // The answer to an earlier try was lost. The same command tells whether its draft exists.
     if (unsure.current) {
       try {
@@ -405,7 +438,7 @@ export function LeaveForm({
     }
     const summary = await client.request<Schema['Preview']>('/me/leave-preview', {
       method: 'POST',
-      body: period,
+      body: asked,
     })
     const { workPolicyVersion, leavePolicyVersion } = summary
     if (workPolicyVersion !== work?.version || leavePolicyVersion !== leave?.version) {
@@ -423,6 +456,7 @@ export function LeaveForm({
     const input: Schema['LeaveInput'] = {
       period,
       ...(reason ? { reason } : {}),
+      ...(replacesId ? { replacesId } : {}),
       workPolicyVersion,
       leavePolicyVersion,
       ...(draft.current ? { draft: { approvalId: draft.current, attachmentIds: kept } } : {}),
@@ -454,7 +488,9 @@ export function LeaveForm({
     requested(await send<Approval>(`/approvals/${id}/submit`, body, etag))
   }
   const summary = estimate.current?.summary
-  const counting = period && !estimate.current
+  // A move that takes the same leave has nothing new to say.
+  const counting = !replaced && period && !estimate.current
+  const debitShown = !replaced || summary?.minutesToDebit !== replaced.minutesToDebit
   const facts = (summary?.balances ?? []).map((balance) => {
     const perDay = full && summary?.scheduledMinutes ? summary.scheduledMinutes / (summary.workdays ?? 1) : 0
     return {
@@ -466,7 +502,7 @@ export function LeaveForm({
   })
   return (
     <Modal
-      title="휴가 신청"
+      title={title}
       open
       onOpenChange={() => {
         if (!action.busy) guard.request(close)
@@ -475,7 +511,7 @@ export function LeaveForm({
       {guard.dialog}
       <RefreshNotice retry={retryRefresh} />
       <form className="biz-form" onChangeCapture={guard.markEdited} onSubmit={submitted(submit)} noValidate>
-        {previous && !draftFiles && (
+        {previous && !draftFiles && !replaced && (
           <Notice>
             {previous.cancelledAt
               ? '기존 휴가는 취소됐어요. 변경할 날짜와 신청 정보를 확인하고 새 결재를 올려 주세요.'
@@ -499,7 +535,17 @@ export function LeaveForm({
               ))}
             </dl>
           )}
-          {!oneType && (
+          {replaced && (
+            <dl className="mx-facts biz-inset">
+              <div>
+                <dt>기존 휴가</dt>
+                <dd>
+                  {leaveDates(replaced.period, zone)} · {chosen?.name} {leaveDuration(replaced)}
+                </dd>
+              </div>
+            </dl>
+          )}
+          {!oneType && !replaced && (
             <div>
               <ChoiceField
                 label={<TypeLabel left={left} />}
@@ -519,7 +565,7 @@ export function LeaveForm({
               {fields.message('type')}
             </div>
           )}
-          {!oneUnit && (
+          {!oneUnit && !unitKept && (
             <ChoiceTabs
               label="신청 단위"
               items={leave.enabledUnits.map((key) => [key, requestUnits[key]] as const)}
@@ -622,7 +668,7 @@ export function LeaveForm({
             </div>
           )}
           {(full || split > 0) && hours.endsNextDay && <small>야간 근무는 출근일을 선택해 주세요.</small>}
-          {chosen?.usesBalance && (counting || facts.length > 0) && (
+          {chosen?.usesBalance && debitShown && (counting || facts.length > 0) && (
             <dl
               className="mx-facts biz-inset biz-leave-facts"
               aria-live="polite"
@@ -652,14 +698,16 @@ export function LeaveForm({
             </dl>
           )}
           <label htmlFor="biz-leave-reason">
-            신청 사유 (선택)
+            {replaced ? '변경 사유' : '신청 사유 (선택)'}
             <Textarea
               id="biz-leave-reason"
               className="biz-leave-reason"
               name="reason"
-              defaultValue={previous?.reason}
+              defaultValue={moving ? undefined : previous?.reason}
               rows={1}
+              {...(replaced && fields.field('reason', { limit: 500 }))}
             />
+            {fields.message('reason')}
           </label>
           {(evidence !== 'none' || stored.length > 0) && (
             <div className="mg-pick-field">
@@ -742,13 +790,14 @@ export function LeaveForm({
             />
           )}
         </fieldset>
+        {replaced && <small>승인 전까지 기존 휴가가 유지돼요.</small>}
         {alertFor(action.error)}
         <div className="mx-actions">
           <Button variant="secondary" disabled={action.busy} onClick={() => guard.request(close)}>
             취소
           </Button>
           <Button type="submit" loading={action.busy}>
-            결재 요청
+            {replaced ? '변경 요청' : '결재 요청'}
           </Button>
         </div>
       </form>

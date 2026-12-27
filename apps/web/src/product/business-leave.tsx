@@ -7,6 +7,7 @@ import { LeaveCancellation } from './business-cancel'
 import {
   type BusinessProps,
   leaveAmount,
+  leaveDates,
   leaveDebit,
   leaveDuration,
   period,
@@ -42,8 +43,8 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
       [client],
     ),
   )
-  const [apply, start] = useState<true | Schema['Leave']>()
-  const [cancellation, selectCancellation] = useState<{ item: Schema['Leave']; change: boolean }>()
+  const [apply, start] = useState<true | { item: Schema['Leave']; change: boolean }>()
+  const [cancellation, selectCancellation] = useState<Schema['Leave']>()
   const [approvalId, show] = useState('')
   const [status, filter] = useState('')
   const history = ledger.data?.leaves ?? []
@@ -72,7 +73,11 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
   }
   function finished(item: Schema['Approval']) {
     show('')
-    if (item.state === 'withdrawn') toast.success('휴가 신청을 회수했어요.')
+    if (item.leave?.replaces)
+      toast.success(
+        item.state === 'withdrawn' ? '날짜 변경 요청을 회수했어요.' : '휴가 날짜 변경을 요청했어요.',
+      )
+    else if (item.state === 'withdrawn') toast.success('휴가 신청을 회수했어요.')
     else
       toast.success('휴가를 신청했어요.', {
         description: '최종 승인 후 캘린더에 부재로 표시돼요.',
@@ -242,27 +247,35 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
                             ? (item.cancelledAt ? '복원 ' : '차감 기준 ') + leaveDebit(item)
                             : '차감 없음'}
                         </small>
+                        {item.replaces && item.state !== 'approved' && (
+                          <small>기존 휴가 {leaveDates(item.replaces.period, session.timeZone)}</small>
+                        )}
                         {item.cancelledAt && (
                           <small>
                             {stamp(item.cancelledAt, session.timeZone)} ·{' '}
-                            {item.cancelledBy === item.memberId ? '본인' : '휴가 담당자'} 취소
+                            {item.change
+                              ? '날짜 변경 승인'
+                              : `${item.cancelledBy === item.memberId ? '본인' : '휴가 담당자'} 취소`}
                           </small>
                         )}
                       </span>
                       {item.cancelledAt ? (
-                        <Badge tone="neutral">휴가 취소</Badge>
+                        <Badge tone="neutral">{item.change ? '날짜 변경' : '휴가 취소'}</Badge>
+                      ) : item.change ? (
+                        <Badge tone="accent">변경 요청 중</Badge>
                       ) : (
                         <State state={item.state} />
                       )}
                       <ChevronRight size={16} />
                     </button>
                     {item.cancelledAt
-                      ? canApply && (
+                      ? canApply &&
+                        !item.change && (
                           <Button
                             size="sm"
                             variant="secondary"
                             onClick={() => {
-                              start(item)
+                              start({ item, change: false })
                             }}
                           >
                             다시 신청
@@ -272,20 +285,16 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
                         item.etag &&
                         Date.parse(item.period.startsAt) > Date.now() && (
                           <div className="biz-actions">
-                            {canApply && (
+                            {canApply && !item.change && (
                               <Button
                                 size="sm"
                                 variant="secondary"
-                                onClick={() => selectCancellation({ item, change: true })}
+                                onClick={() => start({ item, change: true })}
                               >
-                                일정 변경
+                                날짜 변경
                               </Button>
                             )}
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => selectCancellation({ item, change: false })}
-                            >
+                            <Button size="sm" variant="ghost" onClick={() => selectCancellation(item)}>
                               휴가 취소
                             </Button>
                           </div>
@@ -297,33 +306,34 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
           </section>
         </>
       )}
-      {cancellation && cancellation.item.etag && (
+      {cancellation?.etag && (
         <LeaveCancellation
           {...props}
           leave={{
-            ...cancellation.item,
-            etag: cancellation.item.etag,
-            leaveTypeName: cancellation.item.leaveTypeName ?? label(cancellation.item.period.leaveType),
+            ...cancellation,
+            etag: cancellation.etag,
+            leaveTypeName: cancellation.leaveTypeName ?? label(cancellation.period.leaveType),
           }}
-          change={cancellation.change}
+          changing={!!cancellation.change}
           close={() => {
             selectCancellation(undefined)
             ledger.reload()
           }}
           done={() => {
-            const { item, change } = cancellation
             selectCancellation(undefined)
             toast.success('승인된 휴가를 취소했어요.')
             filter('')
             reload()
-            if (change) start(item)
           }}
         />
       )}
       {apply && readers.data && canApply && (
         <LeaveForm
           {...props}
-          previous={apply === true ? undefined : (history.find((item) => item.id === apply.id) ?? apply)}
+          previous={
+            apply === true ? undefined : (history.find(({ id }) => id === apply.item.id) ?? apply.item)
+          }
+          change={apply !== true && apply.change}
           readers={readers.data}
           close={() => {
             start(undefined)

@@ -11,6 +11,7 @@ import {
   decisionProblem,
   fieldHint,
   kindLabels,
+  leaveDates,
   leaveDebit,
   leaveDuration,
   nameOf,
@@ -119,11 +120,13 @@ export function DocumentDialog(props: DocumentProps) {
     item?.authorId === props.session.membership.membershipId &&
     (['rejected', 'systemClosed', 'withdrawn'].includes(item.state) ||
       (item.state === 'draft' && !!item.leave))
+  // Once the approved leave is gone there is nothing to move, so the dates are asked for as new leave.
+  const moves = !!item?.leave?.replaces && item.closedReason !== 'leaveCancelled'
   if (copying && canCopy && item?.leave) {
     return (
       <LeaveForm
         {...props}
-        previous={item.leave}
+        previous={moves ? item.leave : { ...item.leave, replaces: undefined }}
         files={item.state === 'draft' ? item.attachmentIds : undefined}
         close={() => {
           copy(false)
@@ -327,7 +330,13 @@ export function DocumentDialog(props: DocumentProps) {
                         onClick={() => copy(true)}
                       >
                         <RotateCcw size={16} />
-                        {item.state === 'draft' ? '다시 계산' : item.leave ? '휴가 다시 신청' : '다시 기안'}
+                        {item.state === 'draft'
+                          ? '다시 계산'
+                          : moves
+                            ? '날짜 변경 다시 요청'
+                            : item.leave
+                              ? '휴가 다시 신청'
+                              : '다시 기안'}
                       </Button>
                     )}
                   </>
@@ -398,6 +407,7 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
             {leave.period.workMode && ' · ' + workLabels[leave.period.workMode]}
           </strong>
           <p>{period(leave.period.startsAt, leave.period.endsAt, zone)}</p>
+          {leave.replaces && <p>기존 휴가 · {leaveDates(leave.replaces.period, zone)}</p>}
           <small>{leave.minutesToDebit ? `차감 기준 ${leaveDebit(leave)}` : '차감 없음'}</small>
           {leave.reason && <p className="biz-text">사유 · {leave.reason}</p>}
           {leave.cancelledAt && <Notice>취소된 휴가예요. 부재 일정과 차감 내역을 되돌렸어요.</Notice>}
@@ -900,6 +910,9 @@ function DecisionPanel({
         <Notice tone="warning">
           결재자의 계정이 정지돼 결재가 종료됐어요.{author && ' 결재자를 변경해 다시 기안해 주세요.'}
         </Notice>
+      )}
+      {item.closedReason === 'leaveCancelled' && (
+        <Notice tone="warning">기존 휴가가 취소돼 날짜 변경 요청이 종료됐어요.</Notice>
       )}
       {item.steps.map((step) => {
         const actor = currentActor(step)
