@@ -15,6 +15,10 @@ async function server(origin, keys) {
     )
   const freeAttempts = () => fixture(origin, (db) => db.query('DELETE FROM login_attempts'))
   await forgetOperator(origin)
+  // Earlier checks already registered this operator.
+  await fixture(origin, (db) =>
+    db.query("DELETE FROM global_activity WHERE action IN ('otpRegistered','recoveryCodeUsed')"),
+  )
   const first = api(origin, 'platform')
   const send = (body, status, client = first) => client.post(path, { ...credentials, ...body }, status)
 
@@ -40,6 +44,7 @@ async function server(origin, keys) {
   assert.equal(new Set(recoveryCodes).size, 8)
   await send({ ticket }, 201)
   await first.get('/platform/tenants')
+  assert.equal(await send({ otp: appCode(again.secret) }, 422, api(origin, 'platform')), 'INVALID_CODE')
   assert.equal(await send({ ticket }, 409, api(origin, 'platform')), 'OTP_EXPIRED')
   const stored = JSON.stringify(await row())
   for (const value of [again.secret, ...recoveryCodes]) assert.ok(!stored.includes(value), 'stored in plain')

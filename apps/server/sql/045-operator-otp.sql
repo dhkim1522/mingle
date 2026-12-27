@@ -13,4 +13,5 @@ REVOKE ALL ON operator_otp FROM PUBLIC;
 GRANT SELECT,INSERT,UPDATE ON operator_otp TO mingle_runtime;
 -- Sessions opened with a password alone end here.
 DELETE FROM sessions WHERE surface='platform';
--- Rollback: keep the table. A server from 044 ignores it and signs operators in with the password alone.
+-- Rollback: delete otpRegistered, recoveryCodeUsed and otpReset from global_activity, which a server from
+-- 044 cannot list, and keep the table. That server signs operators in with the password alone.

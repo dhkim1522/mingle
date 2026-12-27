@@ -340,7 +340,29 @@ const delegationList = () =>
     approvals(),
     'approvals',
     '위임 관리',
-    shortcut('user-round-check', '박솔 · 디자인팀', '12월 21일 ~ 12월 23일', null, 'peach', tag('위임 예정', 'peach')),
+    '<style>.grants>div{display:flex;align-items:center;gap:12px;padding:14px 0}.grants>div+div{border-top:1px solid var(--stroke)}.grants .copy{flex:1;min-width:0}.grants .nm{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.grants .btn,.grants .tag{flex:none;white-space:nowrap}</style>' +
+      div(
+        'grants',
+        [
+          ['박솔', true, ['위임 중', 'mint'], '전체 문서', '12월 14일 09:00 ~ 12월 18일 18:00'],
+          ['이윤서', true, ['위임 예정', 'peach'], '휴가', '12월 21일 09:00 ~ 12월 23일 09:00'],
+          ['정다은', false, ['위임 중', 'mint'], '일반 기안', '12월 15일 09:00 ~ 12월 16일 18:00'],
+        ]
+          .map(([name, own, state, scope, when]) =>
+            div(
+              '',
+              box('user-round-check', state[1]) +
+                div(
+                  'copy',
+                  `<span class="nm">${b(name)}${tag(...state)}</span>` +
+                    small((own ? '내가 지정한 대결자' : '내게 위임한 결재자') + ' · ' + scope) +
+                    small(when),
+                ) +
+                (own ? btn('철회', null, '', 'soft') : ''),
+            ),
+          )
+          .join(''),
+      ),
     div('actions', btn('닫기', 'approvals', '', 'soft') + main('위임 등록', 'delegate', 'user-round-plus')),
   )
 const TODAY_CSS = `.home{gap:20px}.home .pagehead{margin:0}

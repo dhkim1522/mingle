@@ -119,8 +119,13 @@
   /* Reads as a text link but keeps the full touch height. */
   margin-block: -9px;
   padding: 0;
+  justify-self: center;
+  font-size: var(--font-body);
   color: var(--accent-ink);
   background: none;
+}
+.mg-btn.mx-second-link:hover:enabled {
+  text-decoration: underline;
 }
 .mx-digits {
   position: relative;
