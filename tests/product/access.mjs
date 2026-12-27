@@ -438,6 +438,16 @@ export async function access(origin, keys) {
   assert.ok((await lead.post('/auth/sessions', { membershipId: initial.membershipId })).owner)
   assert.equal((await lead.get('/admin/overview')).domain, company.domain)
   await lead.get('/admin/members/' + sand, 404)
+  // Knowing the id and version of someone in another company changes nothing there.
+  const outside = await admin.get('/admin/members/' + sand)
+  await lead.patch('/admin/members/' + sand, { status: 'suspended' }, outside.etag, 404)
+  await lead.patch(
+    '/hr/records/' + sand,
+    { position: '사원', effectiveFrom: '2025-01-01', reason: '다른 회사' },
+    outside.etag,
+    [403, 404],
+  )
+  assert.equal((await admin.get('/admin/members/' + sand)).etag, outside.etag)
   // A new company starts with the current forms, all switched off. Companies created earlier keep what 030 and
   // 039 gave them: the older expense form and the transfer form, switched off.
   const definitions = async (tenant) =>

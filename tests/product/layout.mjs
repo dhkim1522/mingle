@@ -389,6 +389,39 @@ async function review(owner, large) {
       await expect(dialog).toHaveCount(0)
     }
   }
+  // 오늘 뒤의 발령 적용일. 시험 회사에는 인사 기록이 없어 응답만 채우고 저장하지 않는다.
+  async function futureChange() {
+    const sample = {
+      id: 'sample',
+      memberId: 'sample',
+      version: 1,
+      etag: '"v1"',
+      employeeNumber: '9001',
+      department: '제품팀',
+      position: '팀장',
+      joinedOn: '2025-03-04',
+      endedOn: null,
+    }
+    const records = /\/v1\/hr\/records(\/sample(\/history)?)?(\?.*)?$/
+    await page.route(records, (route) => {
+      const { pathname } = new URL(route.request().url())
+      if (pathname.endsWith('/sample')) return route.fulfill({ json: sample })
+      const items = pathname.endsWith('/history') ? [] : [sample]
+      return route.fulfill({ json: { items, nextCursor: null } })
+    })
+    await click('관리 홈')
+    await click('인사 관리')
+    await click(/9001/)
+    await click('재직 정보 변경')
+    await dialog.getByLabel('발령 적용일').fill('2099-01-01')
+    await dialog.getByLabel('변경 사유').focus()
+    await expect(dialog.getByText('오늘까지의 날짜를 선택해 주세요.')).toBeVisible()
+    await inspect('hr-future')
+    await page.keyboard.press('Escape')
+    await click('나가기')
+    await expect(dialog).toHaveCount(0)
+    await page.unroute(records)
+  }
   // 고객사 상세와 처리 창, 회사 자료, 정지된 회사. 회사 상태는 실제로 바꾸지 않는다.
   async function companyDetails() {
     await item('company', /모래상자/)
@@ -1381,6 +1414,32 @@ async function review(owner, large) {
     await expect(editor).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(editor).toHaveCount(0)
+    // 편집 창이 보이기 전에 초점을 옮겨야 뜨자마자 누른 Esc가 사라지지 않는다.
+    // 늦게 옮겨도 대부분은 티가 나지 않으므로, 화면을 처음 그리는 순간에 이미 옮겼는지 확인한다.
+    for (const size of [390, 1440]) {
+      await width(size)
+      await page.evaluate(() => {
+        const getContext = HTMLCanvasElement.prototype.getContext
+        window.__captureFocused = undefined
+        HTMLCanvasElement.prototype.getContext = function (...args) {
+          const dialog = this.closest('[role="dialog"]')
+          if (dialog) {
+            HTMLCanvasElement.prototype.getContext = getContext
+            window.__captureFocused = dialog.contains(document.activeElement)
+          }
+          return getContext.apply(this, args)
+        }
+      })
+      await click('영역 캡처')
+      await expect(editor).toBeVisible()
+      assert.equal(
+        await page.evaluate(() => window.__captureFocused),
+        true,
+        `${size}px: 캡처 편집 창을 그릴 때 초점이 창 밖에 있습니다`,
+      )
+      await page.keyboard.press('Escape')
+      await expect(editor).toHaveCount(0)
+    }
     // 캡처할 때마다 한글 글꼴 120여 조각을 모두 받으면 느려진다. 화면에 쓰인 조각만 받고 다시 쓴다.
     const fonts = []
     const onFont = (request) => request.url().includes('.woff2') && fonts.push(request.url())
@@ -2823,6 +2882,7 @@ async function review(owner, large) {
       await item('contracts', '계약 문서')
       await item('ledger', '휴가 원장')
       await item('correction', '근태 정정')
+      if (!visual) await futureChange()
       await click('관리 홈')
       await item('members-suspended', /^이용 정지/)
       await item('members', '조직 관리')
@@ -2835,6 +2895,8 @@ async function review(owner, large) {
       await item('org-order', '순서 바꾸기')
       await click('취소')
       await click('전체 구성원')
+      // The list above was opened from 이용 정지 and is empty. This one has people in it.
+      if (!visual) await inspect('members-rows')
       await item('permissions', '권한')
       await item('catalog', '직책·직급·유형')
       await item('catalog-edit', '목록 변경', true)
@@ -2884,12 +2946,14 @@ async function review(owner, large) {
       await click('나가기')
       await expect(dialog).toHaveCount(0)
       for (const [key, n] of [
-        ['roles', '역할 관리'],
-        ['manage', '계정 관리'],
+        ['manage', /sol@sand/],
         ['team', '새 조직'],
         ['import', '일괄 발급'],
       ])
         await item(key, n, true)
+      await click(/sol@sand/)
+      await click(/^소속·역할/, dialog)
+      await item('roles', null, true)
       await item('theme', '회사 설정')
       await item('company-name', '회사 이름 변경')
       await page.keyboard.press('Escape')

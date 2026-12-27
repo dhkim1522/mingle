@@ -720,18 +720,24 @@ export function CaptureEditor({ base, scale, initial, onCancel, onConfirm, retur
   useEffect(() => {
     Object.assign(remembered, style)
   }, [style])
-  useEffect(() => {
+  const previous = useRef<Element | null>(null)
+  // 화면에 보이기 전에 초점을 옮긴다. 늦으면 뜨자마자 누른 Esc나 Enter를 받지 못한다.
+  useLayoutEffect(() => {
     // 편집 화면 뒤의 밍글 화면은 화면 읽기와 Tab 이동에서 제외한다.
     const others = [...document.body.children].filter(
       (node): node is HTMLElement => node instanceof HTMLElement && node !== root.current && !node.inert,
     )
     for (const node of others) node.inert = true
-    const previous = document.activeElement
+    previous.current = document.activeElement
     ;(area.current ?? root.current)?.focus()
-    const back = returnFocus
     return () => {
       for (const node of others) node.inert = false
-      const target = back?.() ?? previous
+    }
+  }, [])
+  useEffect(() => {
+    const back = returnFocus
+    return () => {
+      const target = back?.() ?? previous.current
       if (target instanceof HTMLElement) target.focus({ preventScroll: true })
     }
   }, [])
