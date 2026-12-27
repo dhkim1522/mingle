@@ -86,6 +86,8 @@ async function noOverlap(ctx: Access, member: string, period: Period, approval?:
 }
 
 const dayMs = 86400000
+// Every day of a leave is counted one by one. Long leave such as parental leave stays well under this.
+const maxLeaveDays = 3 * 366
 const dayNumber = (date: string) => Date.parse(`${date}T00:00:00Z`) / dayMs
 const overlap = (a: number, b: number, x: number, y: number) => Math.max(0, Math.min(b, y) - Math.max(a, x))
 
@@ -109,7 +111,8 @@ async function scheduledDays(ctx: Access, period: Period, rules: Schema['WorkRul
   const count = dayNumber(window.last) - first
   const full = period.unit === 'day' && window.start === 0 && window.end === 0
   const until = window.end + count * 1440
-  if (count < 0 || (period.unit !== 'day' && count > 1)) fail(422, 'INVALID_LEAVE_PERIOD')
+  if (count < 0 || count > maxLeaveDays || (period.unit !== 'day' && count > 1))
+    fail(422, 'INVALID_LEAVE_PERIOD')
   // Existing drafts have no selected mode. Preserve the historical preference
   // for regular hours only for those requests. A 01:00 request can belong to
   // the previous workday's overnight shift.

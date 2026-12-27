@@ -178,6 +178,17 @@ async function deductions({ origin, admin, employee, employeeId, adminId, made }
   assert.deepEqual(await worth(days('2027-07-23', '2027-08-03')), [2, 960])
   // The year-end break takes 12-30 to 1-4; the 5th is the first day back.
   assert.deepEqual(await worth(days('2026-12-29', '2027-01-06')), [2, 960])
+  // The last day a date can hold, inside a yearly closure, is refused instead of counted without an end.
+  const yearEnd = await admin.post('/admin/closures', {
+    name: '연말 휴무',
+    startsOn: '2026-12-28',
+    endsOn: '2026-12-31',
+    yearly: true,
+  })
+  await count(days('9999-12-30', '9999-12-31'), 422)
+  await count(days('2027-01-04', '2031-01-04'), 422)
+  await employee.get('/company/calendar?from=9999-12-01&to=9999-12-31')
+  await admin.request('DELETE', '/admin/closures/' + yearEnd.id, undefined, 204, match(yearEnd))
   // Half days and hours on a day off have nothing to take.
   const hours = (date, from, to, unit) => ({ unit, startsAt: seoul(date, from), endsAt: seoul(date, to) })
   for (const [unit, from, to] of [

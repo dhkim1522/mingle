@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { daysOff } from '../../apps/server/dist/holidays.js'
 import { holidayYears, publicHolidays } from '../../apps/server/dist/public-holidays.js'
 
 // 표를 옮길 때 생기는 실수를 잡는다. 음력 날짜는 ICU 달력으로, 대체공휴일은 관공서의 공휴일에 관한 규정으로 다시 계산한다.
@@ -75,4 +76,21 @@ test('기간의 첫날과 마지막 날을 포함한다', () => {
     ['2026-12-25', '2027-01-01'],
   )
   assert.deepEqual(publicHolidays('2026-12-26', '2026-12-31'), [])
+})
+
+test('a yearly closure stops at the last day a date can hold', async () => {
+  const closure = {
+    id: 'a',
+    version: 1,
+    name: '연말',
+    startsOn: '2026-12-28',
+    endsOn: '2026-12-31',
+    yearly: true,
+  }
+  const db = { query: async (sql) => ({ rows: sql.includes('company_closures') ? [closure] : [] }) }
+  const days = await daysOff({ tenant: 'sand', db }, '9999-12-30', '9999-12-31')
+  assert.deepEqual(
+    days.map(({ date }) => date),
+    ['9999-12-30', '9999-12-31'],
+  )
 })

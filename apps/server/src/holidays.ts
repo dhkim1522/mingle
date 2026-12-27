@@ -71,9 +71,12 @@ export async function daysOff(ctx: Context, from: string, through: string): Prom
   const days: Schema['DayOff'][] = publicHolidays(from, through).filter(({ date }) => !working.has(date))
   for (const closure of await closures(ctx))
     for (const span of spans(closure, from, through)) {
+      const start = span.from > from ? span.from : from
       const end = span.through < through ? span.through : through
-      for (let date = span.from > from ? span.from : from; date <= end; date = dayAfter(date))
-        days.push({ date, name: closure.name })
+      // Counted, not compared: the day after 9999-12-31 has a longer year and sorts before it.
+      const length = (Date.parse(end) - Date.parse(start)) / dayMs
+      for (let offset = 0; offset <= length; offset++)
+        days.push({ date: dayAfter(start, offset), name: closure.name })
     }
   return days.sort((a, b) => a.date.localeCompare(b.date))
 }
