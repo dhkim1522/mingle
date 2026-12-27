@@ -39,12 +39,12 @@ const claim = (bucket: string, maximum: string) => `INSERT INTO login_attempts(b
        OR login_attempts.attempts[1]<=clock_timestamp()-interval '15 minutes'
      RETURNING last_at::text AS stamp`
 
-export async function reserve(key: string, maximum: number) {
+export async function reserve(key: string, maximum: number, code = 'RATE_LIMIT') {
   const result = await claimQuery(claim('VALUES($1,ARRAY[clock_timestamp()],clock_timestamp())', '$2'), [
     seal('rate-v1', key),
     maximum,
   ])
-  if (!result.rowCount) fail(429, 'RATE_LIMIT')
+  if (!result.rowCount) fail(429, code)
 }
 
 // Claim the source before the account in one round trip. A blocked source never

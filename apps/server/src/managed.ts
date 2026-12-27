@@ -225,11 +225,13 @@ export async function reissue(ctx: Access, member: Member): Promise<Batch> {
     if (privileged(member.roles)) await requireOwner(ctx)
     await verify(ctx, (ctx.body as Schema['ReissueInput']).password)
   } else if (ctx.op !== 'recoverTenant' || !member.owner) fail(403, 'FORBIDDEN')
+  // An address the member registered may be the reason for this request, so the new password never goes there.
   const mail = passwordLinksEnabled && ctx.surface === 'app' && member.emailDelivery
   const password = mail ? undefined : secret(18)
   const row = await one<{ id: string; temporary_until: Date }>(
     ctx.db,
-    `UPDATE accounts a SET password_hash=$3,temporary_until=clock_timestamp()+interval '72 hours'
+    `UPDATE accounts a SET password_hash=$3,temporary_until=clock_timestamp()+interval '72 hours',
+   personal_email=CASE WHEN a.personal_email_self OR m.is_owner THEN NULL ELSE a.personal_email END,personal_email_self=false
  FROM members m WHERE m.tenant_id=$1 AND m.id=$2 AND a.id=m.account_id AND a.company_id=$1 RETURNING a.id,a.temporary_until`,
     [ctx.tenant, member.id, password ? await hashPassword(password) : '!pending'],
   )
@@ -271,6 +273,13 @@ export async function manageCredentials(ctx: Access, member: Member) {
     await invalidate(ctx, id)
     await change(ctx, 'role', 'updated', updated.version, id)
   }
+  // The administrator who issued the account chose this address. It must not receive the top administrator's
+  // reset links, so the new one registers an address again after signing in.
+  await ctx.db.query(
+    `UPDATE accounts a SET personal_email=NULL,personal_email_self=false FROM members m
+     WHERE m.tenant_id=$1 AND m.id=$2 AND a.company_id=$1 AND a.id=m.account_id`,
+    [ctx.tenant, member.id],
+  )
   await ctx.db.query('UPDATE tenants SET version=version+1 WHERE id=$1', [ctx.tenant])
   ctx.cookie = ''
   return empty

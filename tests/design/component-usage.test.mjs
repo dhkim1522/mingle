@@ -14,7 +14,7 @@ const rules = {
     advice: '@mingle/ui의 Button·IconButton·Input·Select·Textarea·Checkbox·Radio를 쓰세요',
     allowed: {
       'apps/web/src/product/account-policy.tsx': 1,
-      'apps/web/src/product/account-security.tsx': 2,
+      'apps/web/src/product/account-security.tsx': 1,
       'apps/web/src/product/admin-catalog.tsx': 1,
       'apps/web/src/product/admin-groups.tsx': 1,
       'apps/web/src/product/admin.tsx': 6,

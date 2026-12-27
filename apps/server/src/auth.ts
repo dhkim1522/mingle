@@ -1,6 +1,6 @@
 import type { Schema } from '@mingle/contracts'
 import type { Request } from 'express'
-import { origin } from './config'
+import { origin, passwordLinksEnabled } from './config'
 import {
   type Access,
   audit,
@@ -18,6 +18,7 @@ import {
 import { groupsChanged } from './groups'
 import { secondStep } from './otp'
 import { hashPassword, matches, passwordProblem, secret } from './password'
+import { mask, queueNotice } from './password-mail'
 import { reserve, reserveLogin } from './throttle'
 
 export const none: Schema['Roles'] = { admin: false, hrAll: false, leadTeamIds: [], hrTeamIds: [] }
@@ -363,18 +364,23 @@ export async function logout(ctx: Access) {
   ctx.cookie = ''
   return empty
 }
-export async function security(ctx: Access) {
+export async function security(ctx: MemberContext) {
   const { db, sid, surface, auth } = ctx
   if (!auth.account_id) fail(401, 'UNAUTHENTICATED')
-  const info = await one<Schema['AccountSecurity']>(
+  const recoverable = passwordLinksEnabled && surface === 'app'
+  const { personalEmail, ...info } = await one<Schema['AccountSecurity'] & { personalEmail: string | null }>(
     db,
-    `SELECT email,
+    `SELECT email,${passwordLinksEnabled ? 'personal_email' : 'NULL'} AS "personalEmail",
       (SELECT count(*)::int FROM sessions WHERE account_id=$1 AND surface=$2 AND digest<>$3
        AND managed AND expires_at>clock_timestamp() AND idle_until>clock_timestamp()) AS "otherSessions"
       FROM accounts WHERE id=$1 AND surface=$2 AND NOT archived AND temporary_until IS NULL`,
     [auth.account_id, surface, sid],
   )
-  if (ctx.op.startsWith('get')) return ok(info)
+  if (ctx.op.startsWith('get'))
+    return ok({
+      ...info,
+      ...(recoverable ? { recovery: personalEmail ? { maskedEmail: mask(personalEmail) } : {} } : {}),
+    } satisfies Schema['AccountSecurity'])
   const input = ctx.body as Schema['SecurityAction']
   await verify(ctx, input.password)
   const changing = input.action === 'password'
@@ -400,7 +406,10 @@ export async function security(ctx: Access) {
       auth.account_id,
       action,
     ])
-  else await audit(ctx, action, 'membership', ctx.member)
+  else {
+    await audit(ctx, action, 'membership', ctx.member)
+    if (changing) await queueNotice(ctx, auth.account_id, 'passwordChanged', personalEmail)
+  }
   if (changing) ctx.cookie = ''
   return empty
 }

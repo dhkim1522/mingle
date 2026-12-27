@@ -17,6 +17,11 @@ export async function passwordLinksOff(browser, origin, keys) {
     await anonymous.post('/auth/password-links/' + name, body, 404)
   const admin = api(origin)
   await admin.login('min', keys.min, 'sand')
+  await admin.post('/auth/recovery-email', { email: 'min@example.com', password: keys.min }, 404)
+  await admin.post('/auth/recovery-email/confirm', { code: '123456' }, 404)
+  const staff = api(origin)
+  await staff.login('yun', keys.yun, 'sand')
+  assert.deepEqual(Object.keys(await staff.get('/auth/security')).sort(), ['email', 'otherSessions'])
   const account = {
     username: 'offtest',
     displayName: '가상 직원',

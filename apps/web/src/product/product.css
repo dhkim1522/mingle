@@ -1005,15 +1005,20 @@
 .mx-login-actions .mx-account-path {
   padding-inline: 4px;
 }
-.mx-delivery {
+.mx-sent-copy {
   text-align: center;
-  display: grid;
-  gap: var(--field-gap);
-  overflow-wrap: anywhere;
+  text-wrap: balance;
+  color: var(--muted);
+  line-height: var(--leading-body);
 }
-.mx-delivery strong {
-  font-size: var(--font-section);
-  color: var(--accent-ink);
+.mx-code-time {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+  font-size: var(--font-helper);
+  font-variant-numeric: tabular-nums;
 }
 .mx-link-copy {
   text-wrap: balance;

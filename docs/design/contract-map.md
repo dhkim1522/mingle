@@ -12,6 +12,8 @@
 | 03 회사 계정 인증 | `/auth/login` | POST　[첫 로그인](managed-accounts.html#5) · [실패](review.html#90) |
 | 03 회사 계정 인증 | `/auth/account` | GET　[내 계정](review.html#72) |
 | 03 회사 계정 인증 | `/auth/security` | GET · POST　[내 계정](managed-accounts.html#6) |
+| 03 회사 계정 인증 | `/auth/recovery-email` | POST　[복구 이메일 등록](mingle-v1/index.html#recovery-email) |
+| 03 회사 계정 인증 | `/auth/recovery-email/confirm` | POST　[복구 이메일 확인](mingle-v1/index.html#recovery-code) |
 | 04 회사 세션과 접근 회수 | `/auth/memberships` | GET　[첫 로그인](managed-accounts.html#5) · [권한 회수](review.html#71) |
 | 04 회사 세션과 접근 회수 | `/auth/sessions` | POST　[첫 로그인](managed-accounts.html#5) · [세션 만료](review.html#106) |
 | 04 회사 세션과 접근 회수 | `/auth/sessions/current` | DELETE　[72](review.html#72) |

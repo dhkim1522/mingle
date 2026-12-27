@@ -12,7 +12,7 @@ import { fieldsHold } from './field-alignment.mjs'
 import { formOwnerLayout } from './form-owner.mjs'
 import { homeLayout } from './home.mjs'
 import { checkLanding } from './landing.mjs'
-import { address, appCode, localDirectory, testSite } from './managed-login.mjs'
+import { address, appCode, forgetOperator, localDirectory, testSite } from './managed-login.mjs'
 import { seedNotifications, simulatePush } from './notifications.mjs'
 import { choosePeople, leaveForm, peopleField, peopleList } from './people.mjs'
 import { fixDisplayTime, visualInstant } from './visual-fixture.mjs'
@@ -2938,9 +2938,20 @@ async function review(owner, large) {
       await expect(dialog).toHaveCount(0)
       await width(1440)
       await click(/내 프로필/)
+      const recovery = origin + '/v1/auth/recovery-email'
+      await page.route(recovery, (route) => route.fulfill({ json: { expiresIn: 600 } }))
       await click('계정 보안', dialog)
       await expect(dialog.getByRole('heading', { name: '계정 보안' })).toBeVisible()
       await inspect('account')
+      await click(/^복구 이메일/, dialog)
+      await dialog.locator('[name=recoveryEmail]').fill('haneul@example.com')
+      await dialog.locator('[name=current]').fill('sample-password')
+      await inspect('recovery-email')
+      await click('확인 메일 전송', dialog)
+      await dialog.locator('[name=code]').fill('482913')
+      await inspect('recovery-code')
+      await click('취소', dialog)
+      await page.unroute(recovery)
       await click(/^비밀번호 변경/, dialog)
       await expect(dialog).toHaveAccessibleName('비밀번호 변경')
       await item('password', undefined, true)
@@ -3385,7 +3396,7 @@ async function review(owner, large) {
       await expect(loginId).toHaveAccessibleDescription('')
       await loginId.fill('yun')
       const delivery = origin + '/v1/auth/password-links/request'
-      await page.route(delivery, (route) => route.fulfill({ json: { maskedEmail: 'yu******@example.com' } }))
+      await page.route(delivery, (route) => route.fulfill({ json: { expiresIn: 1800 } }))
       const checkCard = async () => {
         for (const w of [1440, 390, 320]) {
           await width(w)
@@ -3395,7 +3406,7 @@ async function review(owner, large) {
       }
       await checkCard()
       await click('링크 보내기')
-      await expect(page.getByText('yu******@example.com')).toBeVisible()
+      await expect(page.getByRole('heading', { name: '메일을 확인해 주세요' })).toBeVisible()
       await expect(btn(/^다시 보내기/)).toBeDisabled()
       await checkCard()
       await page.unroute(delivery)
@@ -3419,6 +3430,8 @@ async function review(owner, large) {
 try {
   for (const profile of profiles) {
     const large = profile === 'dark-large'
+    // The run before may have registered the operator's app, and each one shows the registration.
+    if (instance === 'test') await forgetOperator(origin)
     await Promise.all([review(true, large), review(false, large)])
   }
   for (const profile of profiles) {

@@ -244,7 +244,7 @@ type ChangeProps = {
   members: Member[]
   me: string
   owner: boolean
-  save: (job: () => Promise<unknown>, message: string) => void
+  save: <T>(job: () => Promise<T>, message: string | ((result: T) => string)) => void
   editRoles: () => void
   busy: boolean
   error: string
@@ -400,19 +400,24 @@ export function AccountChange({
     const password = String(data.get('password') ?? '')
     const reauth = action === 'transfer' || action === 'reissue'
     if (!fields.check({ password: reauth && !password && '내 비밀번호를 입력해 주세요.' })) return
-    const guarded = (job: () => Promise<unknown>) => () => fields.guard(job, accessCodes)
+    const guarded =
+      <T,>(job: () => Promise<T>) =>
+      () =>
+        fields.guard(job, accessCodes)
     if (action === 'photo') {
       save(() => client.request(path + '/photo', { method: 'DELETE' }), '프로필 사진을 삭제했어요.')
     } else if (action === 'reissue') {
       save(
         guarded(() =>
-          client.request(path + '/temporary-password', {
+          client.request<Schema['IssuedBatch']>(path + '/temporary-password', {
             method: 'POST',
             etag,
             body: { password },
           }),
         ),
-        member.emailDelivery ? '비밀번호 설정 링크를 다시 보냈어요.' : '임시 비밀번호를 재발급했어요.',
+        // The member may have registered an address since this window opened, so the reply decides.
+        ({ accounts }) =>
+          accounts[0]?.maskedEmail ? '비밀번호 설정 링크를 다시 보냈어요.' : '임시 비밀번호를 재발급했어요.',
       )
     } else if (action === 'transfer') {
       save(

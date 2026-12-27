@@ -7,6 +7,7 @@ import { chromium } from '@playwright/test'
 import { acquireTestLock } from '../../scripts/local-runtime.mjs'
 import { access, isolation } from './access.mjs'
 import { account } from './account.mjs'
+import { accountRecovery } from './account-recovery.mjs'
 import { addressBook } from './address-book.mjs'
 import { approvalFormsTest } from './approval-forms.mjs'
 import { approvalNotices } from './approval-notices.mjs'
@@ -161,6 +162,10 @@ async function product() {
   await onboarding(browser, origin, keys)
   console.log(
     'PASS · single issuance, XLSX preview, CSV validation and issuance, mobile password setup, reset and link reuse rejection',
+  )
+  await accountRecovery(browser, origin, keys)
+  console.log(
+    'PASS · recovery address: one reply for everyone, digits, limits, races, isolation, notices, audit and screens',
   )
   await workspace(browser, origin, keys)
   console.log('PASS · conversation, team board, conflicts and calendar')

@@ -66,7 +66,7 @@ type EditorProps = {
   settings: Schema['Settings']
   catalog: Schema['Catalog']
   /** `again` opens the same kind of form from the result, with what the next account shares. */
-  save: (job: () => Promise<unknown>, message: string, again?: AdminEdit) => void
+  save: <T>(job: () => Promise<T>, message: string | ((result: T) => string), again?: AdminEdit) => void
   busy: boolean
   error: string
   refresh: () => void
