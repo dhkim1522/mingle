@@ -136,6 +136,25 @@ export async function board(browser, origin, keys) {
     await expect(assignee).toHaveText(chosen)
     await button(page, '필터 초기화').click()
     await button(page, '보드').click()
+    // A plain new task starts folded, a column other than 할 일 fills in a value and shows it.
+    await button(page, '새 업무').click()
+    await expect(dialog.locator('#msw-task-more')).toBeHidden()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await button(column('doing'), '진행 중에 업무 추가').click()
+    await expect(dialog.locator('select[name=status]')).toBeVisible()
+    await expect(dialog.locator('select[name=status]')).toHaveValue('doing')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    // A project list that fails to load is told inside the fold, so the fold opens by itself.
+    await page.route('**/v1/teams/*/projects*', (route) => route.abort())
+    await button(page, '새 업무').click()
+    await expect(button(dialog, '다시 시도')).toBeVisible()
+    await page.unroute('**/v1/teams/*/projects*')
+    await button(dialog, '다시 시도').click()
+    await expect(dialog.locator('select[name=project]')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
     await button(side, project).click()
     for (const [name, status, title] of [
       ['할 일', 'todo', a],
@@ -145,6 +164,7 @@ export async function board(browser, origin, keys) {
       await button(column(status), name + '에 업무 추가').click()
       await expect(dialog.locator('select[name=status]')).toHaveValue(status)
       await expect(dialog.locator('select[name=project] option:checked')).toHaveText(project)
+      await expect(dialog.locator('select[name=project]')).toBeVisible()
       await dialog.getByLabel('업무 제목').fill(title)
       if (title === a) {
         await peer.login('min', keys.min, 'sand')
@@ -154,6 +174,8 @@ export async function board(browser, origin, keys) {
         await peer.patch('/projects/' + second.id, { archived: true }, second.etag)
         await expect(choice.locator('option:checked')).toHaveText(/^보관 · /)
         await expect(choice).toHaveValue(second.id)
+        await button(dialog, '상세 설정').click()
+        await expect(choice).toBeHidden()
         await button(dialog, '만들기').click()
         await expect(dialog.locator('.mg-field-error')).toHaveText(
           '선택한 프로젝트가 보관됐어요. 프로젝트를 다시 선택해 주세요.',

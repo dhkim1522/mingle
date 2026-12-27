@@ -150,9 +150,12 @@ async function review(owner, large) {
     if (id === 'new-room-group') await expect(dialog.getByLabel('대화방 이름')).toBeVisible()
     // 업무 목록을 받기 전이나 받지 못한 화면을 보드로 잘못 검사하지 않는다.
     if (id === 'board') await expect(page.locator('.msw-board')).toBeVisible()
-    if (id === 'task') {
+    if (['task', 'task-more', 'from-chat', 'from-chat-more'].includes(id)) {
+      await expect(dialog.locator('#msw-task-more')).toBeVisible({ visible: id.endsWith('-more') })
       await expect(dialog.getByText(/구성원 \d+명에게 공개/)).toBeVisible()
-      await expect(dialog.getByRole('combobox', { name: '공개할 팀' })).toHaveCount(0)
+      await expect(dialog.getByRole('combobox', { name: '공개할 팀' })).toHaveCount(
+        id.startsWith('from-chat') ? 1 : 0,
+      )
     }
     if (visual) await nextPaint()
     else await page.waitForTimeout(165)
@@ -213,9 +216,19 @@ async function review(owner, large) {
           await expect(btn('새 기안')).toBeHidden()
         }
       }
-      if (id === 'task' || id === 'detail') {
-        await expect(btn(id === 'task' ? '만들기' : '저장', dialog)).toBeInViewport({ ratio: 0.99 })
-        if (w <= 700) {
+      if (/^(task|from-chat)/.test(id) || id === 'detail') {
+        const save = id === 'detail' ? '저장' : id.startsWith('task') ? '만들기' : '팀에 공유'
+        await expect(btn(save, dialog)).toBeInViewport({ ratio: 0.99 })
+        // The short form fits without scrolling, and each pair keeps one line.
+        if (id === 'task' && w >= 390 && !large)
+          await expect(btn('상세 설정', dialog)).toBeInViewport({ ratio: 0.99 })
+        if (id !== 'detail' && w >= 390) {
+          const rows = await dialog
+            .locator('.msw-pair:visible')
+            .evaluateAll((all) => all.map((row) => new Set([...row.children].map((x) => x.offsetTop)).size))
+          assert.deepEqual(rows, id.endsWith('-more') ? [1, 1] : [1])
+        }
+        if (id === 'detail' && w <= 700) {
           const notice = dialog.getByText(/구성원 \d+명에게 공개/)
           await expect(notice).toBeInViewport({ ratio: 0.99 })
           assert.ok((await notice.boundingBox()).y < (await dialog.locator('#msw-title').boundingBox()).y)
@@ -1846,6 +1859,15 @@ async function review(owner, large) {
         await expect(page.getByRole('menuitem', { name: '메시지 삭제' })).toBeInViewport()
       }
       await page.keyboard.press('Escape')
+      if (!visual) {
+        await width(1440)
+        await click('메시지 메뉴', source)
+        await page.getByRole('menuitem', { name: '업무 만들기' }).click()
+        await inspect('from-chat')
+        await click('상세 설정', dialog)
+        await item('from-chat-more', undefined, true)
+        await width(390)
+      }
       // The menu clicks above leave the list where each menu opened, and a wider
       // window keeps that reading position. Return with 최신 메시지 from the top so
       // the conversation behind the forward dialog is the latest message in every run.
@@ -2274,6 +2296,26 @@ async function review(owner, large) {
       await expect(taskSearch).toBeHidden()
       await width(1440)
       await item('task', '새 업무', true)
+      if (!visual) {
+        await click('새 업무')
+        await click('상세 설정', dialog)
+        await item('task-more')
+        await dialog.getByLabel('시작일').fill('2027-01-04')
+        await fieldsHold({
+          page,
+          root: dialog,
+          label: '새 업무',
+          resize: width,
+          provoke: async () => {
+            await dialog.getByLabel('마감일').fill('')
+            await click('만들기', dialog)
+            await expect(dialog.getByLabel('마감일')).toHaveAttribute('aria-invalid', 'true')
+          },
+        })
+        await page.keyboard.press('Escape')
+        await click('나가기')
+        await expect(dialog).toHaveCount(0)
+      }
       await item('project', '새 프로젝트', true)
       await item('detail', /자주 묻는 질문/, true)
       await item('calendar', '캘린더')
