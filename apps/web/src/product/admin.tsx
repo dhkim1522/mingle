@@ -49,6 +49,7 @@ import { GroupsPanel } from './admin-groups'
 import { type Client, live } from './api'
 import { Policies } from './business'
 import { LogoRow, ShellLogo } from './company-logo'
+import { CompanyHolidays } from './company-holidays'
 import { NameRow, ThemeCard } from './company-settings'
 import {
   Header,
@@ -97,6 +98,7 @@ function MemberTabs({ active, onSelect }: { active: string; onSelect: (tab: stri
   )
 }
 
+const settingTabs = ['회사 정보', '휴일']
 const adminTabs = [
   { id: 'home', label: '관리 홈', icon: <LayoutDashboard size={20} /> },
   { id: 'settings', label: '회사 설정', icon: <Palette size={20} /> },
@@ -138,6 +140,7 @@ const categories: Record<Schema['ChangeCategory'], string> = {
   group: '그룹',
   calendar: '일정',
   attendanceNetwork: '출퇴근 제한',
+  holiday: '휴일',
   name: '회사 이름',
 }
 const changeMark = (category: Schema['ChangeCategory']) =>
@@ -160,13 +163,17 @@ const actions = {
 const label = ({ category, action, detail }: Schema['AdminChange']) => {
   if (detail?.kind === 'enabled') return `출퇴근 제한 ${detail.after}`
   if (detail?.kind === 'undo') return '직전 변경 되돌림'
-  if (detail) return `${detail.name} 인터넷 ${!detail.before ? '추가' : detail.after ? '변경' : '삭제'}`
+  if (detail?.kind === 'holiday') return `${detail.name} 변경`
+  if (detail)
+    return `${detail.name} ${detail.kind === 'closure' ? '휴무일' : '인터넷'} ${!detail.before ? '추가' : detail.after ? '변경' : '삭제'}`
   return categories[category] + ' ' + actions[action]
 }
 const detailFields = {
   enabled: '회사 인터넷에서만 출근',
   network: '회사 인터넷',
   undo: '출퇴근 제한',
+  holiday: '휴일',
+  closure: '회사 휴무일',
 }
 type AdminProps = {
   session: Schema['Session']
@@ -252,6 +259,7 @@ function CompanyAdmin({
   const [historyRevision, refreshHistory] = useState(0)
   const [policy, setPolicy] = useState<PolicyKind>()
   const [memberView, selectView] = useState('전체 구성원')
+  const [settingsTab, selectSettings] = useState(settingTabs[0])
   const [catalogKind, setCatalogKind] = useState<CatalogKind>('titles')
   const [teamId, team] = useState('')
   const [groupId, pickGroup] = useState('')
@@ -281,6 +289,7 @@ function CompanyAdmin({
     team('')
     setOrdering(false)
     selectView('전체 구성원')
+    selectSettings(settingTabs[0])
     setCatalogKind('titles')
     filterMembers('all')
     navigate(id)
@@ -786,7 +795,20 @@ function CompanyAdmin({
                     )}
                   </>
                 )}
-                {section === 'settings' && settings && (
+                {section === 'settings' && (
+                  <div className="ma-setting-tabs">
+                    <Tabs
+                      label="회사 설정 메뉴"
+                      items={settingTabs}
+                      active={settingsTab}
+                      onChange={selectSettings}
+                    />
+                  </div>
+                )}
+                {section === 'settings' && settingsTab === settingTabs[1] && (
+                  <CompanyHolidays client={client} />
+                )}
+                {section === 'settings' && settings && settingsTab === settingTabs[0] && (
                   <div className="ma-pair ma-company-settings">
                     <section className="ma-card">
                       <h2>

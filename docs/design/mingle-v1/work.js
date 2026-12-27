@@ -828,7 +828,7 @@ function calendarFilters(folded = false) {
 }
 
 function companyCalendar(updated = false, folded = false) {
-  const calendarTone = { 부재: 'peach', 외근·미팅: 'blue', '회사 행사': 'mint', 팀: 'lilac' }
+  const calendarTone = { 휴일: 'schedule-off', 부재: 'peach', 외근·미팅: 'blue', '회사 행사': 'mint', 팀: 'lilac' }
   const absence = updated ? '정다은 부재' : '박솔 부재'
   const events = {
     3: [['송년회 장소 답사', '회사 행사']],
@@ -844,7 +844,7 @@ function companyCalendar(updated = false, folded = false) {
     17: [['13:00 최은호 외근', '외근·미팅']],
     22: [['10:00 주간 전체 회의', '외근·미팅']],
     24: [['송년회', '회사 행사']],
-    25: [['성탄절 휴무', '회사 행사']],
+    25: [['성탄절', '휴일']],
     29: [['정다은 부재', '부재']],
     31: [['종무식', '회사 행사']],
   }
@@ -854,6 +854,7 @@ function companyCalendar(updated = false, folded = false) {
   ]
   const cal = div(
     'calendar card stack',
+    '<style>.cell.holiday:not(.today) b{color:#b7304c}.schedule-off{color:#b7304c;background:#ffebf3}@media(max-width:700px){.schedule-off{background:currentColor}}</style>' +
     row(
       div('monthbar', ic('chevron-left'), '<h3>2026년 12월</h3>', ic('chevron-right'), btn('오늘')),
       flex(tag('부재', 'peach'), tag('외근·미팅', 'blue'), tag('회사 행사', 'mint'), tag('팀 일정')),
@@ -872,7 +873,7 @@ function companyCalendar(updated = false, folded = false) {
               list = events[n] || [],
               num = n < 1 ? 30 + n : n > 31 ? n - 31 : n
             return div(
-              'cell ' + (n < 1 || n > 31 ? 'out' : '') + (n === 15 ? ' today' : ''),
+              'cell ' + (n < 1 || n > 31 ? 'out' : '') + (n === 15 ? ' today' : '') + (list.some(([, k]) => k === '휴일') ? ' holiday' : ''),
               `<b>${num}</b>` +
                 list
                   .map(([t, k]) =>

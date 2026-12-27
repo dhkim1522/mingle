@@ -126,6 +126,7 @@ const targets: Record<string, string> = {
   group: '그룹',
   calendar: '일정',
   attendanceNetwork: '출퇴근 제한',
+  holiday: '휴일',
 }
 const verbs: Record<string, string> = {
   activated: '적용',

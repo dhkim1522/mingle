@@ -807,10 +807,10 @@ export function MonthView({
   month: string
   empty: string
 }) {
-  const days = dates.map((date) => ({
-    date,
-    entries: spans.filter((span) => span.from <= date && date <= span.through),
-  }))
+  const days = dates.map((date) => {
+    const entries = spans.filter((span) => span.from <= date && date <= span.through)
+    return { date, entries, holidays: entries.filter((entry) => entry.kind === 'holiday').length }
+  })
   const agendaRef = useRef<HTMLDivElement>(null)
   function pickDay(date: string) {
     select(date)
@@ -830,11 +830,12 @@ export function MonthView({
         {['일', '월', '화', '수', '목', '금', '토'].map((day) => (
           <b key={day}>{day}</b>
         ))}
-        {days.map(({ date, entries }) => (
+        {days.map(({ date, entries, holidays }) => (
           <section
             key={date}
             data-selected={date === selected}
             data-faded={!date.startsWith(month)}
+            data-holiday={holidays > 0 || undefined}
             aria-label={date}
           >
             <button
@@ -848,7 +849,9 @@ export function MonthView({
                 {date.slice(0, 4)}년 {Number(date.slice(5, 7))}월{' '}
               </span>
               <span className="msw-date">{Number(date.slice(8))}</span>
-              <span className="msw-sr">일 · {entries.length}건</span>
+              <span className="msw-sr">
+                일{holidays > 0 && ' · 휴일'} · {entries.length - holidays}건
+              </span>
               {!!entries.length && (
                 <span className="msw-event-dots" aria-hidden>
                   {[...new Set(entries.map((entry) => entry.kind))].map((kind) => (

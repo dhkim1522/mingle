@@ -90,6 +90,7 @@ function Punch({ clock, zone, now, ask }: { clock: Clock; zone: string; now: str
           now,
           since: active ? wall(start(active)) : undefined,
           workdays: work?.workdays,
+          daysOff: work?.daysOff,
         })
   const leaving = !!active || (!!waiting && !waiting.requestedEnd)
   const blocked = !active && !finished && !waiting && snapshot.blockedAt

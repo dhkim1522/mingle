@@ -27,6 +27,25 @@ test('근무일이 아니면 늦은 것으로 알리지 않는다', () => {
   assert.equal(text(night, '2026-12-19T01:00', undefined, [1, 2, 3, 4, 5]), '시작 시각 3시간 지남')
 })
 
+test('휴일에는 근무 요일이어도 늦은 것으로 알리지 않는다', () => {
+  const off = (schedule, now) =>
+    dayProgress({ schedule, now, workdays: [1, 2, 3, 4, 5], daysOff: ['2026-12-25'] }).text
+  assert.equal(off(fixed, '2026-12-25T10:00'), '근무일이 아니에요')
+  assert.equal(off(fixed, '2026-12-24T10:00'), '시작 시각 1시간 지남')
+  // The night shift that started before the holiday goes on into it, and the holiday's own night is off.
+  assert.equal(off(night, '2026-12-25T01:00'), '시작 시각 3시간 지남')
+  assert.equal(off(night, '2026-12-25T23:00'), '근무일이 아니에요')
+  assert.equal(
+    dayProgress({
+      schedule: fixed,
+      now: '2026-12-25T10:00',
+      since: '2026-12-25T09:00',
+      daysOff: ['2026-12-25'],
+    }).text,
+    '퇴근까지 8시간',
+  )
+})
+
 test('근무 중에는 근무 시작일을 기준으로 퇴근까지 남은 시간을 알린다', () => {
   const noon = dayProgress({ schedule: fixed, now: '2026-12-15T12:00', since: '2026-12-15T09:03' })
   assert.equal(noon.text, '퇴근까지 6시간')

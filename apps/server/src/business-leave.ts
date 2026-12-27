@@ -16,6 +16,7 @@ import {
 } from './business-ledger'
 import { scheduleMinutes, workRules } from './business-policy'
 import { editable, getApproval } from './business-documents'
+import { daysOff } from './holidays'
 import { type Access, audit, clean, emit, fail, ok, one, tag } from './core'
 import { presenceChanged } from './presence'
 
@@ -135,10 +136,15 @@ async function scheduledDays(ctx: Access, period: Period, rules: Schema['WorkRul
     (window.start !== shift.start || until % 1440 !== shift.end % 1440)
   )
     fail(422, 'INVALID_LEAVE_PERIOD')
+  // A night shift belongs to the day it starts on, so only that day decides whether it is worked.
+  const off = new Set(
+    (await daysOff(ctx, addDays(window.first, -1), window.last)).map((holiday) => holiday.date),
+  )
   const days: Portion['days'] = []
   for (let offset = full ? 0 : -1; offset <= (full ? count - 1 : count); offset++) {
     const weekday = new Date((first + offset) * dayMs).getUTCDay() || 7
     if (!rules.workdays.includes(weekday)) continue
+    if (off.has(addDays(window.first, offset))) continue
     let minutes = shift.duration
     if (!full) {
       const from = window.start - offset * 1440,
