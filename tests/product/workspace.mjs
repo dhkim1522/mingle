@@ -435,21 +435,26 @@ export async function workspace(browser, origin, keys) {
     await expect(lead.getByText('삭제된 메시지예요.')).toHaveCount(1)
     await expect(lead.locator('.msw-day')).toHaveCount(days)
     await editCompose.fill(unsentDraft)
-    // An unfinished edit survives leaving the screen, and a reply takes the composer without losing it.
+    // Leaving the screen or replying gives the composer back. The unfinished edit returns with the next edit.
     const halfDone = message + ' 고치는 중'
     await beginEdit()
     await lead.getByLabel('수정할 내용').fill(halfDone)
     await button(lead, '홈').click()
     await button(lead, '대화').click()
-    await expect(lead.getByLabel('수정할 내용')).toHaveValue(halfDone)
+    await expect(editCompose).toHaveValue(unsentDraft)
+    const resumeEdit = async () => {
+      await button(original, '메시지 메뉴').click()
+      await lead.getByRole('menuitem', { name: '메시지 수정' }).click()
+      await expect(lead.getByLabel('수정할 내용')).toHaveValue(halfDone)
+    }
+    await resumeEdit()
     await button(secondBubble, '메시지 메뉴').click()
     await lead.getByRole('menuitem', { name: '답장' }).click()
     await expect(lead.getByLabel('수정할 내용')).toHaveCount(0)
+    await expect(editCompose).toBeFocused()
     await expect(editCompose).toHaveValue(unsentDraft)
     await button(lead, '답장 취소').click()
-    await button(original, '메시지 메뉴').click()
-    await lead.getByRole('menuitem', { name: '메시지 수정' }).click()
-    await expect(lead.getByLabel('수정할 내용')).toHaveValue(halfDone)
+    await resumeEdit()
     await button(lead, '수정 취소').click()
     await beginEdit()
     await lead.getByLabel('수정할 내용').fill('')

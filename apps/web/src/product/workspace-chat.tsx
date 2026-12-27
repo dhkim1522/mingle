@@ -118,11 +118,8 @@ export function useOutbox(client: Client, refresh: (type: string) => void, conne
       return next
     })
   }
-  // Edits not saved yet: the one open in each room, and what was typed for each message.
-  const [edits] = useState(() => ({
-    open: new Map<string, EditSession>(),
-    typed: new Map<string, { source: string; text: string }>(),
-  }))
+  // What was typed over a message and not saved, by message. Editing that message again brings it back.
+  const [edits] = useState(() => new Map<string, { source: string; text: string }>())
   const running = useRef(new Set<string>())
   const resumed = useRef(0)
   const discard = (id: string) => update((queue) => queue.filter((m) => m.clientMessageId !== id))
@@ -1191,9 +1188,9 @@ function Conversation({
   const deletion = useAction()
   const afterMenu = useRef<(() => void) | undefined>(undefined)
   // Editing reuses the composer. The unsent draft stays in the outbox and returns on cancel.
-  const { open: openEdits, typed: typedEdits } = outbox.edits
-  const [editing, setEditing] = useState(() => openEdits.get(room.id))
-  const activeEdit = useRef(editing)
+  const { edits: typedEdits } = outbox
+  const [editing, setEditing] = useState<EditSession>()
+  const activeEdit = useRef<EditSession | undefined>(undefined)
   const [messageError, setMessageError] = useState('')
   const [replacing, setReplacing] = useState<Pending>()
   const [edited, setEdited] = useState<Map<string, Extract<Message, { deleted: false }>>>(() => new Map())
@@ -1255,7 +1252,7 @@ function Conversation({
   function reply(seq?: number) {
     setOutside(undefined)
     // The reply takes the composer. What was typed stays with the message and returns on the next edit.
-    if (activeEdit.current) leaveEdit()
+    if (activeEdit.current) flushSync(leaveEdit)
     outbox.save(room.id, draft, (current) => ({ ...current, replyToSeq: seq }))
     requestAnimationFrame(() => footer.current?.querySelector('textarea')?.focus({ preventScroll: true }))
   }
@@ -1269,7 +1266,6 @@ function Conversation({
   }
   function leaveEdit() {
     activeEdit.current = undefined
-    openEdits.delete(room.id)
     setEditing(undefined)
   }
   function startEdit(message: Extract<Message, { deleted: false }>) {
@@ -1284,7 +1280,6 @@ function Conversation({
       key: crypto.randomUUID(),
     }
     activeEdit.current = session
-    openEdits.set(room.id, session)
     // On a slow device the next frame can come before React swaps the input.
     flushSync(() => setEditing(session))
     focusComposer()
@@ -1302,13 +1297,11 @@ function Conversation({
     if (!editedRow?.deleted) return
     if (activeEdit.current) typedEdits.delete(activeEdit.current.id)
     activeEdit.current = undefined
-    openEdits.delete(room.id)
     setEditing(undefined)
     setMessageError('삭제된 메시지는 수정할 수 없어요.')
-  }, [editedRow?.deleted, openEdits, typedEdits, room.id])
+  }, [editedRow?.deleted, typedEdits])
   function closeEdit(target: EditSession, error = '') {
     typedEdits.delete(target.id)
-    if (openEdits.get(room.id) === target) openEdits.delete(room.id)
     if (activeEdit.current !== target) return
     flushSync(() => {
       leaveEdit()
