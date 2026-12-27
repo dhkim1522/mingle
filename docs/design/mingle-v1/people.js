@@ -893,7 +893,38 @@ function appScreen(id) {
   return attendance().replace(/<\/div>$/, div('pc apptoast at-pc', toast) + div('phone apptoast at-phone', toast) + '</div>') + `<style>${APP_UPDATE_CSS}</style>`
 }
 
+const OPERATOR_CSS = '<style>.cd{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}.cd div{display:grid;place-items:center;height:52px;border:1px solid #dfe2ee;border-radius:10px;font-size:21px;font-weight:700}.cd .now{border:2px solid var(--violet)}.cq{display:block;margin:auto}.cc{display:grid;grid-template-columns:1fr 1fr;gap:12px 20px;padding:16px;border-radius:10px;background:#f0edff;text-align:center;font:600 15px ui-monospace,monospace}.ct{display:grid;grid-template-columns:1fr 1fr;gap:8px}@media(max-width:700px){.ct{grid-template-columns:minmax(0,1fr);gap:14px}}.entrycard .stack>.muted{text-align:center;text-wrap:balance}</style>'
+const codeCells = (typed) => div('cd', [...typed.padEnd(6)].map((c, at) => div(at === typed.length ? 'now' : '', c)).join(''))
+// 모양만 보여 주는 예시 QR이다. 읽히지 않는다.
+function sampleQr() {
+  const corner = (x, y) => (x < 7 && y < 7) || (x > 17 && y < 7) || (x < 7 && y > 17)
+  let seed = 7
+  let dots = ''
+  for (let at = 0; at < 625; at++) {
+    const [x, y] = [at % 25, Math.floor(at / 25)]
+    seed = (seed * 73 + 41) % 997
+    if (!corner(x, y) && seed % 2) dots += `<path d="M${x} ${y}h1v1h-1z"/>`
+  }
+  for (const [x, y] of [[0, 0], [18, 0], [0, 18]])
+    dots += `<path fill-rule="evenodd" d="M${x} ${y}h7v7h-7zM${x + 1} ${y + 1}v5h5v-5zM${x + 2} ${y + 2}h3v3h-3z"/>`
+  return `<svg class="cq" viewBox="-1 -1 27 27" width="172" height="172" fill="#222540">${dots}</svg>`
+}
+function operatorSignIn(id) {
+  const show = (icon, content, foot = '') =>
+    div('entry', div('entrycard', div('center', logo + box(icon, 'lilac', 22) + '<h2>' + pages[id].name + '</h2>') + stack(content) + foot)) + OPERATOR_CSS
+  if (id === 'operator-otp')
+    return show('smartphone', '<b>인증 앱의 6자리 숫자</b>' + codeCells('4829') + main('확인', 'ops'), btn('기기 분실', 'operator-recovery', '', 'link'))
+  if (id === 'operator-enroll')
+    return show('smartphone', muted('인증 앱으로 스캔한 뒤 6자리 숫자를 입력해 주세요.') + sampleQr() + codeCells('') + main('등록', 'operator-codes'), btn('설정 키 직접 입력', 'operator-enroll', '', 'link'))
+  if (id === 'operator-codes') {
+    const codes = ['7KQ2-M5XD', 'B4TN-6IHF', 'R3WC-3JLE', 'P5ZG-V2SA', 'QHMD-K7QT', 'C3XF-4NBR', 'L6JA-W4PE', 'T2VS-5GKH']
+    return show('key-round', muted('기기를 잃어버렸을 때 한 번씩 쓸 수 있어요.') + div('cc', codes.map((x) => `<span>${x}</span>`).join('')) + div('ct', btn('내려받기', id, 'download') + btn('복사', id, 'copy')) + main('저장했어요', 'ops'))
+  }
+  return show('key-round', inp('복구 코드', '7KQ2-M5XD') + main('확인하고 다시 등록', 'operator-enroll') + muted('복구 코드도 없으면 서버 관리자에게 초기화를 요청해 주세요.'), btn('로그인으로 돌아가기', 'login', 'arrow-left', 'link'))
+}
+
 function people(id) {
+  if (id.startsWith('operator-')) return operatorSignIn(id)
   if (id.startsWith('app-')) return appScreen(id)
   const link = passwordLink(id)
   if (link) return link + passwordStyles
