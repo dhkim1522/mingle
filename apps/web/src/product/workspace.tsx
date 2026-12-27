@@ -21,6 +21,7 @@ import {
   Columns3,
   ContactRound,
   ExternalLink,
+  HardDrive,
   House,
   LockKeyhole,
   Menu,
@@ -50,6 +51,8 @@ import {
   useDiscardGuard,
 } from './controls'
 import { openWindow } from './device'
+import { Drive } from './drive'
+import { useDriveUploads } from './drive-upload'
 import { useFieldErrors } from './field-errors'
 import { Home } from './home'
 import { Inbox, useInbox } from './inbox'
@@ -101,6 +104,7 @@ const views = [
   { id: 'chat', text: '대화', icon: MessagesSquare },
   { id: 'tasks', text: '업무', icon: Columns3 },
   { id: 'calendar', text: '일정', icon: CalendarDays },
+  { id: 'drive', text: '드라이브', icon: HardDrive },
   { id: 'directory', text: '주소록', icon: ContactRound },
   { id: 'approvals', text: '결재', icon: ClipboardCheck },
   { id: 'attendance', text: '근태', icon: Clock3 },
@@ -108,7 +112,7 @@ const views = [
 
 type Area = (typeof views)[number]['id']
 // The phone's bottom bar has five places. The rest are under 더보기.
-const extras: readonly Area[] = ['calendar', 'directory', 'attendance']
+const extras: readonly Area[] = ['calendar', 'drive', 'directory', 'attendance']
 
 // Browser history has only a per-mount nonce, step and screen type.
 // Keep room IDs in this session's memory, outside URLs and history state.
@@ -189,6 +193,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
     }))
   }, [])
   const outbox = useOutbox(client, refresh, version.directory)
+  const uploads = useDriveUploads(client)
   const inbox = useInbox(client, version.notices)
   // Opening a second link to the same room, team or document must still resolve the target.
   const [linkVisit, visitLink] = useState(0)
@@ -589,6 +594,12 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
                   일정
                 </Button>
               )}
+              {active.some((view) => view.id === 'drive') && (
+                <Button variant="secondary" onClick={() => openFromMenu(() => setArea('drive'))}>
+                  <HardDrive size={18} />
+                  드라이브
+                </Button>
+              )}
               {active.some((view) => view.id === 'directory') && (
                 <Button variant="secondary" onClick={() => openFromMenu(() => setArea('directory'))}>
                   <ContactRound size={18} />
@@ -688,6 +699,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
                   <Attendance client={client} session={session} />
                 </main>
               )}
+              {area === 'drive' && <Drive client={client} session={session} uploads={uploads} />}
               {area === 'directory' && (
                 <AddressBook
                   directory={directory}

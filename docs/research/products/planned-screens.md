@@ -24,14 +24,17 @@
 - **OneDrive** 회사 계정 첫 화면은 최근 파일. — [Home 소개](https://techcommunity.microsoft.com/blog/onedriveblog/feature-deep-dive-onedrive-home/3846546)
 - **하이웍스** 아래쪽 창에서 올린 항목을 확인. — [업로드](https://www.hiworks.com/manual/hiworks/16366/16251)
 - **네이버웍스** 삭제 전 위치로 복원, 보관 기간은 관리자가 선택. — [복원](https://help.worksmobile.com/ko/use-guides/drive/manage-file-folder/restore-or-completely-delete-file-folder/), [관리자 설정](https://help.worksmobile.com/ko/admin-guides/manage-service/drive/general-settings/)
-- **Google Drive** 30일 뒤 영구 삭제. — [삭제·복원](https://support.google.com/drive/answer/2375102)
+- **Google Drive** 30일 뒤 영구 삭제, 휴지통도 용량에 포함. — [삭제·복원](https://support.google.com/drive/answer/2375102)
+- **네이버웍스** 같은 이름을 올리면 PC는 덮어쓰고 버전 이력에 남김, 모바일은 이름 뒤에 (1), (2)를 붙여 따로 저장. — [버전 이력](https://help.worksmobile.com/ko/use-guides/drive/manage-file-folder/revision/)
+- **Google Drive** 같은 이름이면 새 버전으로 합치고, 올린 뒤 따로 두기를 고를 수 있음. — [2016년 공지](https://workspaceupdates.googleblog.com/2016/09/improving-deduplication-flow-when.html)
 
 ## 폴더 공유와 권한
 
 - **네이버웍스** 내 드라이브와 공용 드라이브로 나눔. 내 폴더도 공유할 수 있어 두 방식을 함께 씀. — [개요](https://help.worksmobile.com/ko/use-guides/drive/overview/), [폴더 공유](https://help.worksmobile.com/ko/use-guides/drive/share/my-drive/share-folder/)
 - **하이웍스** 두 방식을 함께 씀. — [시작하기](https://www.hiworks.com/manual/hiworks/16366/16185), [공유](https://www.hiworks.com/manual/hiworks/16366/16254)
 - **Google Drive** 공유 드라이브의 파일은 만든 사람이 나가도 남음. 내 폴더도 공유 가능. — [공유 드라이브](https://support.google.com/drive/answer/7286514)
-- **네이버웍스** 편집·읽기 두 단계. — [폴더 공유](https://help.worksmobile.com/ko/use-guides/drive/share/my-drive/share-folder/)
+- **네이버웍스** 편집·읽기 두 단계, 기본은 편집. — [폴더 공유](https://help.worksmobile.com/ko/use-guides/drive/share/my-drive/share-folder/)
+- **Google Drive** 공유 드라이브는 관리자만 구성원과 권한을 바꾸고 다른 드라이브로 옮김. — [공유 드라이브 권한](https://support.google.com/a/users/answer/12380484)
 - **Dropbox** 편집·보기 두 단계. — [권한](https://help.dropbox.com/share/set-file-folder-permissions)
 - **Google Drive** 보기·댓글·편집 세 단계. — [폴더 공유](https://support.google.com/drive/answer/2494822)
 
