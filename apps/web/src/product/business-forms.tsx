@@ -13,7 +13,9 @@ import { routeLabel } from './business-form-settings'
 import { Loading, useLoad } from './controls'
 
 function summary(names: PersonLabel[], form: ApprovalForm) {
-  const route = routeLabel(names, form.approverIds)
+  const route = form.routing?.managers
+    ? '1차 상위 부서장 → 2차 상위 부서장'
+    : routeLabel(names, form.approverIds)
   return [
     `입력 항목 ${form.fields.length}개`,
     !form.active ? '새 기안에서 숨김' : route ? `기본 결재선 ${route}` : '기본 결재선 없음',

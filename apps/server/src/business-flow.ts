@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from 'node:util'
 import type { Schema } from '@mingle/contracts'
 import { type Approval, authorizeStep, editable, getApproval, notifyApproval } from './business-documents'
+import { forAuthor } from './business-form-routing'
 import { cleanValues, formAmount, requireComplete, type Snapshot, snapshotFor } from './business-forms'
 import { finalizeLeave, reviewLeave } from './business-leave'
 import { activeMembers, approvalRules } from './business-policy'
@@ -47,7 +48,10 @@ export async function draft(ctx: Access) {
   return ok(await getApproval(ctx))
 }
 
-async function route(ctx: Access, doc: Approval): Promise<Schema['RoutePreview']> {
+async function route(
+  ctx: Access,
+  doc: Approval,
+): Promise<Schema['RoutePreview'] & { completionIds: string[] }> {
   const input = ctx.body as Schema['Submit']
   const policy = await approvalRules(ctx)
   if (!policy) fail(409, 'POLICY_REQUIRED')
@@ -63,7 +67,7 @@ async function route(ctx: Access, doc: Approval): Promise<Schema['RoutePreview']
     if (!rule || (stages && !isDeepStrictEqual(stages, rule.stages))) fail(422, 'INVALID_ROUTE')
     stages = rule.stages
   }
-  const referenceIds = input.referenceIds ?? []
+  const referenceIds = [...(input.referenceIds ?? [])]
   if (
     !stages?.length ||
     stages.some((s) => !enabledModes.includes(s.mode)) ||
@@ -78,8 +82,47 @@ async function route(ctx: Access, doc: Approval): Promise<Schema['RoutePreview']
     fail(422, 'INVALID_ROUTE')
   if (!(await activeMembers(ctx, [...approvers, ...referenceIds]))) fail(409, 'APPROVER_UNAVAILABLE')
   if (doc.leave) await reviewLeave(ctx, doc.leave, doc.attachmentIds.length)
-  await requireComplete(ctx, doc)
-  return { stages, referenceIds, policyVersion: policy.version, source: automatic ? 'policy' : 'author' }
+  const form = await requireComplete(ctx, doc)
+  const completionIds: string[] = []
+  if (form?.routing) {
+    const r = form.routing
+    if (!automatic && !r.editable) {
+      const [current] = await forAuthor(ctx, [form])
+      const expected = current.approverIds.map((id) => ({ mode: 'sequential', approverIds: [id] }))
+      if (!isDeepStrictEqual(stages, expected)) fail(422, 'INVALID_ROUTE')
+    }
+    const extra = r.everyone
+      ? (
+          await ctx.db.query<{ id: string }>(
+            `SELECT m.id FROM members m JOIN accounts a ON a.id=m.account_id AND a.company_id=m.tenant_id WHERE m.tenant_id=$1 AND m.status='active' AND a.surface='app' AND NOT a.archived AND a.temporary_until IS NULL ORDER BY m.id`,
+            [ctx.tenant],
+          )
+        ).rows.map((x) => x.id)
+      : (input.shareIds ?? r.shared ?? [])
+    if (input.shareIds && !r.editShare) fail(422, 'INVALID_ROUTE')
+    const eligible = (id: string) => id !== doc.authorId && !approvers.includes(id)
+    const immediate = r.after ? [] : extra.filter(eligible)
+    if (r.everyone && !r.after) {
+      for (const id of immediate) if (!referenceIds.includes(id)) referenceIds.push(id)
+    }
+    if (!enabledModes.includes('reference') && (referenceIds.length || r.everyone)) fail(422, 'INVALID_ROUTE')
+    if (!r.editShare) {
+      const allowed = new Set([...form.referenceIds, ...immediate])
+      if (referenceIds.some((id) => !allowed.has(id))) fail(422, 'INVALID_ROUTE')
+    }
+    if (immediate.some((id) => !referenceIds.includes(id))) fail(422, 'INVALID_ROUTE')
+    const later = new Set([...(r.receivers ?? []), ...(r.after ? extra : [])])
+    for (const id of later) if (eligible(id) && !referenceIds.includes(id)) completionIds.push(id)
+    if (completionIds.length && !enabledModes.includes('reference')) fail(422, 'INVALID_ROUTE')
+    if (!(await activeMembers(ctx, completionIds))) fail(409, 'APPROVER_UNAVAILABLE')
+  } else if (input.shareIds) fail(422, 'INVALID_ROUTE')
+  return {
+    completionIds,
+    stages,
+    referenceIds,
+    policyVersion: policy.version,
+    source: automatic ? 'policy' : 'author',
+  }
 }
 
 export async function submit(ctx: Access) {
@@ -87,12 +130,12 @@ export async function submit(ctx: Access) {
   editable(ctx, doc)
   check(ctx, doc.version)
   if (doc.kind === 'general') await requireNoRecovery(ctx, doc.id)
-  const result = await route(ctx, doc)
+  const { completionIds, ...result } = await route(ctx, doc)
   if (ctx.op === 'previewApprovalRoute') return ok(result)
   await ctx.db.query(
-    `UPDATE approvals SET state='pending',version=version+1,policy_version=$3,reference_ids=$4,submitted_at=clock_timestamp(),
+    `UPDATE approvals SET state='pending',version=version+1,policy_version=$3,reference_ids=$4,completion_ids=$5,submitted_at=clock_timestamp(),
        updated_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2`,
-    [ctx.tenant, doc.id, result.policyVersion, result.referenceIds],
+    [ctx.tenant, doc.id, result.policyVersion, result.referenceIds, completionIds],
   )
   await ctx.db.query(
     `INSERT INTO approval_steps(tenant_id,approval_id,position,mode,approver_id,state)
@@ -118,7 +161,7 @@ export async function transition(
     )
   }
   await ctx.db.query(
-    `UPDATE approvals SET state=$3,closed_reason=$4,version=version+1,updated_at=clock_timestamp()
+    `UPDATE approvals SET state=$3,closed_reason=$4,reference_ids=CASE WHEN $3='approved' THEN reference_ids||completion_ids ELSE reference_ids END,version=version+1,updated_at=clock_timestamp()
       WHERE tenant_id=$1 AND id=$2`,
     [ctx.tenant, id, state, closedReason],
   )

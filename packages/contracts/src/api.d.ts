@@ -3997,6 +3997,7 @@ export interface components {
             options?: string[];
             /** @description 표에만 사용한다. */
             columns?: components["schemas"]["FormColumn"][];
+            documentAmount?: boolean;
             /** @description 표에만 사용한다. 금액 열의 합계를 맨 아래에 보여준다. */
             sum?: boolean;
             /** @description 구성원과 부서에만 사용한다. 켜면 여러 명이나 여러 부서를 고를 수 있다. */
@@ -4006,10 +4007,27 @@ export interface components {
             /** @description 안내 문구에만 사용하며 이때 반드시 보낸다. */
             text?: string;
         };
+        FormRouting: {
+            managers: boolean;
+            editable: boolean;
+            finalId?: components["schemas"]["Id"];
+            rules?: {
+                /** @enum {string} */
+                by: "team" | "person" | "rank" | "title" | "userType";
+                target: string;
+                ids: components["schemas"]["Id"][];
+            }[];
+            receivers?: components["schemas"]["Id"][];
+            shared?: components["schemas"]["Id"][];
+            after?: boolean;
+            editShare?: boolean;
+            everyone?: boolean;
+        };
         ApprovalFormInput: {
             name: string;
             description?: string;
             fields: components["schemas"]["FormField"][];
+            routing?: components["schemas"]["FormRouting"];
             /** @description 순서대로 한 명씩 결재하는 기본 결재선이다. 비어 있으면 기안자가 직접 지정한다. */
             approverIds: components["schemas"]["Id"][];
             referenceIds: components["schemas"]["Id"][];
@@ -4022,6 +4040,7 @@ export interface components {
             name: string;
             description?: string;
             fields: components["schemas"]["FormField"][];
+            routing?: components["schemas"]["FormRouting"];
             approverIds: components["schemas"]["Id"][];
             referenceIds: components["schemas"]["Id"][];
             active: boolean;
@@ -4056,7 +4075,7 @@ export interface components {
                 [key: string]: string | number;
             }[] | string[];
         };
-        /** @description 양식 기안은 formId와 formVersion을 보낸다. 버전이 달라졌으면 409를 반환한다. 금액은 양식의 첫 금액 항목에서 서버가 정한다. */
+        /** @description 양식 기안은 formId와 formVersion을 보낸다. 버전이 달라졌으면 409를 반환한다. 금액은 지정한 표의 금액 합계 또는 첫 금액 항목에서 서버가 정한다. */
         Draft: {
             recoveryEtag?: components["schemas"]["ETag"];
             title: string;
@@ -4091,6 +4110,7 @@ export interface components {
          *     }
          */
         Submit: {
+            shareIds?: components["schemas"]["Id"][];
             policyVersion: number;
             stages?: components["schemas"]["StageInput"][];
             referenceIds?: components["schemas"]["Id"][];

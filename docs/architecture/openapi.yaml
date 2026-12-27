@@ -10806,6 +10806,8 @@ components:
           minItems: 1
           maxItems: 6
           description: 표에만 사용한다.
+        documentAmount:
+          type: boolean
         sum:
           type: boolean
           description: 표에만 사용한다. 금액 열의 합계를 맨 아래에 보여준다.
@@ -10825,6 +10827,57 @@ components:
       - label
       - kind
       - required
+    FormRouting:
+      type: object
+      additionalProperties: false
+      required: [managers, editable]
+      properties:
+        managers:
+          type: boolean
+        editable:
+          type: boolean
+        finalId:
+          $ref: '#/components/schemas/Id'
+        rules:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            additionalProperties: false
+            required: [by, target, ids]
+            properties:
+              by:
+                type: string
+                enum: [team, person, rank, title, userType]
+              target:
+                type: string
+                minLength: 1
+                maxLength: 128
+              ids:
+                type: array
+                uniqueItems: true
+                minItems: 1
+                maxItems: 5
+                items:
+                  $ref: '#/components/schemas/Id'
+        receivers:
+          type: array
+          uniqueItems: true
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/Id'
+        shared:
+          type: array
+          uniqueItems: true
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/Id'
+        after:
+          type: boolean
+        editShare:
+          type: boolean
+        everyone:
+          type: boolean
     ApprovalFormInput:
       type: object
       additionalProperties: false
@@ -10842,6 +10895,8 @@ components:
             $ref: '#/components/schemas/FormField'
           minItems: 1
           maxItems: 30
+        routing:
+          $ref: '#/components/schemas/FormRouting'
         approverIds:
           type: array
           items:
@@ -10883,6 +10938,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/FormField'
+        routing:
+          $ref: '#/components/schemas/FormRouting'
         approverIds:
           type: array
           items:
@@ -11025,11 +11082,17 @@ components:
       required:
       - title
       - body
-      description: 양식 기안은 formId와 formVersion을 보낸다. 버전이 달라졌으면 409를 반환한다. 금액은 양식의 첫 금액 항목에서 서버가 정한다.
+      description: 양식 기안은 formId와 formVersion을 보낸다. 버전이 달라졌으면 409를 반환한다. 금액은 지정한 표의 금액 합계 또는 첫 금액 항목에서 서버가 정한다.
     Submit:
       type: object
       additionalProperties: false
       properties:
+        shareIds:
+          type: array
+          uniqueItems: true
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/Id'
         policyVersion:
           type: integer
           minimum: 1

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { isDeepStrictEqual } from 'node:util'
-import { addedForms, starterForms, transferForm, writerItems } from './approval-forms.mjs'
+import { addedForms, starterForms } from './approval-forms.mjs'
 import { address, fixture, localDirectory, testPort } from './managed-login.mjs'
-import { readFileSync } from 'node:fs'
 
 const server = createRequire(new URL('../../apps/server/package.json', import.meta.url))
 export async function isolation() {
@@ -466,7 +466,7 @@ export async function access(origin, keys) {
   const earlier = await definitions('moon')
   assert.deepEqual(
     earlier.map((f) => [f.name, f.active]),
-    starterForms.map((name) => [name, name !== transferForm]),
+    starterForms.map((name) => [name, addedForms.some((x) => x.name === name)]),
   )
   const stored = ({ approverIds: approver_ids, referenceIds: reference_ids, ...form }) => ({
     ...form,
@@ -474,13 +474,9 @@ export async function access(origin, keys) {
     reference_ids,
     version: 1,
   })
-  // The proposal and the business trip gain only the writer and their department.
-  const revised = earlier
-    .filter((f) => ['출장 신청서', '품의서'].includes(f.name))
-    .map((f) => ({ ...f, fields: [...writerItems, ...f.fields], active: false }))
   const byName = (list) => Object.fromEntries(list.map((f) => [f.name, f]))
-  assert.deepEqual(byName(starter), byName([...addedForms.map(stored), ...revised]))
-  assert.equal((await lead.get('/admin/approval-forms')).items.length, 7)
+  assert.deepEqual(byName(starter), byName(addedForms.map(stored)))
+  assert.equal((await lead.get('/admin/approval-forms')).items.length, 4)
   assert.deepEqual((await lead.get('/approval-forms')).items, [])
   const active = (await owner.get('/platform/tenants')).items.find((t) => t.id === company.id)
   assert.ok(!active.issued)

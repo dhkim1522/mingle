@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { itemName } from './business-form-canvas'
 import { type FormDraft, normalize } from './business-form-draft'
 import { FormInputs, invalidValues, missing, type Values, withAuthor } from './business-form-fields'
+import { hasOwnDetails } from './business-form-kinds'
 import type { FormDirectory } from './business-form-picker'
 import { useFieldErrors } from './field-errors'
 
@@ -84,10 +85,12 @@ export function FormPreview({
             removeFile={(index) => setFiles(files.filter((_, i) => i !== index))}
           />
         </div>
-        <label htmlFor="biz-preview-body">
-          내용 (선택)
-          <Textarea id="biz-preview-body" rows={4} value={body} onChange={(e) => setBody(e.target.value)} />
-        </label>
+        {(!hasOwnDetails(form.fields) || !!body) && (
+          <label htmlFor="biz-preview-body">
+            내용 (선택)
+            <Textarea id="biz-preview-body" rows={4} value={body} onChange={(e) => setBody(e.target.value)} />
+          </label>
+        )}
         <div className="mx-actions">
           <Button variant="secondary" onClick={close}>
             닫기

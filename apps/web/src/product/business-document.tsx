@@ -2,7 +2,6 @@ import type { Schema } from '@mingle/contracts'
 import { Badge, Button, Modal, Notice, Steps, Textarea } from '@mingle/ui'
 import { Check, ChevronRight, FilePenLine, RotateCcw } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { MemberAvatar } from './photos'
 import { ApiError } from './api'
 import {
   type Approval,
@@ -31,12 +30,11 @@ import {
   FormPicker,
   FormValuesView,
   formSteps,
-  snapshotOf,
   refusedValues,
+  snapshotOf,
 } from './business-form-fields'
 import type { ApprovalForm } from './business-form-kinds'
 import { loadDirectory, useFormDirectory } from './business-form-picker'
-import { PeopleField, RouteEditor, type StageIssue, stageProblem } from './people-picker'
 import {
   type Discard,
   DraftForm,
@@ -49,6 +47,8 @@ import { evidenceMissing, LeaveForm } from './business-request'
 import { alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
 import { useFieldErrors } from './field-errors'
 import { Files } from './files'
+import { PeopleField, RouteEditor, type StageIssue, stageProblem } from './people-picker'
+import { MemberAvatar } from './photos'
 
 type DocumentProps = BusinessProps & {
   readers: Readers
@@ -511,6 +511,10 @@ function SubmitRoute({
     { live: false },
   )
   const route = activeForms?.find((f) => f.id === item.form?.id)
+  const routing = route?.routing
+  const locked = !!routing && !routing.editable && !auto
+  const [shared, setShared] = useState<string[]>()
+  const shareIds = shared ?? routing?.shared ?? []
   const formRoute =
     route?.approverIds.length && modes.includes('sequential')
       ? {
@@ -520,7 +524,7 @@ function SubmitRoute({
       : undefined
   const suggestion = item.leave ? policy?.leaveDefault : formRoute
   const [manual, update] = useState<Stage[]>()
-  const stages = manual ?? suggestion?.stages ?? []
+  const stages = (locked ? undefined : manual) ?? suggestion?.stages ?? []
   const defaultLabel =
     suggestion &&
     {
@@ -544,21 +548,39 @@ function SubmitRoute({
   const blocked = new Set(shownStages.flatMap((stage) => stage.approverIds))
   const available = candidates.filter((p) => !blocked.has(p.id))
   const references = modes.includes('reference')
-    ? (refs ?? route?.referenceIds ?? []).filter((id) => available.some((person) => person.id === id))
+    ? [
+        ...new Set([
+          ...(routing && !routing.editShare
+            ? (route?.referenceIds ?? [])
+            : (refs ?? route?.referenceIds ?? [])),
+          ...(routing?.after ? [] : shareIds),
+        ]),
+      ].filter((id) => available.some((person) => person.id === id))
     : []
   const body: Schema['Submit'] = {
     policyVersion: policy.version,
+    ...(routing?.editShare ? { shareIds } : {}),
     ...(auto ? {} : { stages }),
     ...(references.length ? { referenceIds: references } : {}),
   }
   const signature = JSON.stringify([item.etag, body])
   const preview = review?.signature === signature ? review.response : undefined
   const collapsed = !!previous && !editingRoute && !preview
+  const later = [...new Set([...(routing?.receivers ?? []), ...(routing?.after ? shareIds : [])])].filter(
+    (id) => available.some((p) => p.id === id) && !references.includes(id),
+  )
+  const delivery = routing?.everyone ? (
+    <Notice tone="warning">
+      회사 전체에 문서와 첨부 파일을 {routing.after ? '승인 완료 후' : '상신할 때'} 공유해요.
+    </Notice>
+  ) : later.length ? (
+    <small>승인 완료 후 수신 · {later.map((id) => nameOf(names, id)).join(', ')}</small>
+  ) : null
   const mainAction = (
     <Button
       onClick={act}
       loading={flow.busy}
-      disabled={uploading || (auto && !policyRoute.data && !policyRoute.error)}
+      disabled={(locked && !stages.length) || uploading || (auto && !policyRoute.data && !policyRoute.error)}
     >
       {preview ? '상신' : '결재선 검토'}
       <ChevronRight size={16} />
@@ -659,7 +681,11 @@ function SubmitRoute({
         )}
         {auto && !policyRoute.data && <Loading {...policyRoute} />}
         {!auto && blocked.size === 0 && (
-          <small>{auto ? '적용되는 결재선을 찾을 수 없어요.' : '결재자를 지정해 주세요.'}</small>
+          <small>
+            {locked
+              ? '부서장을 한 명으로 정할 수 없어요. 관리자에게 결재선 확인을 요청해 주세요.'
+              : '결재자를 지정해 주세요.'}
+          </small>
         )}
         {modes.includes('reference') && (
           <div className="biz-grow">
@@ -671,16 +697,18 @@ function SubmitRoute({
             </small>
           </div>
         )}
+        {delivery}
         {alertFor(flow.error)}
         <div className="mx-actions">
           <Button variant="secondary" disabled={flow.busy} onClick={previous}>
             이전
           </Button>
-          {(!auto || (policyRoute.data && modes.includes('reference'))) && (
-            <Button variant="secondary" disabled={flow.busy} onClick={() => setEditingRoute(true)}>
-              {auto ? '참조자 수정' : '결재선 수정'}
-            </Button>
-          )}
+          {(!locked || routing?.editShare) &&
+            (!auto || (policyRoute.data && modes.includes('reference'))) && (
+              <Button variant="secondary" disabled={flow.busy} onClick={() => setEditingRoute(true)}>
+                {auto ? '참조자 수정' : '결재선 수정'}
+              </Button>
+            )}
           {mainAction}
         </div>
       </section>
@@ -729,6 +757,14 @@ function SubmitRoute({
             ) : (
               <Loading {...policyRoute} />
             )
+          ) : locked ? (
+            stages.length ? (
+              <Route names={names} stages={stages} refs={references} />
+            ) : (
+              <Notice tone="warning">
+                부서장을 확인할 수 없어요. 관리자에게 결재선 확인을 요청해 주세요.
+              </Notice>
+            )
           ) : (
             <RouteEditor
               directory={directory}
@@ -746,7 +782,19 @@ function SubmitRoute({
               }
             />
           )}
-          {modes.includes('reference') && (!auto || policyRoute.data) && (
+          {routing?.editShare && modes.includes('reference') && (
+            <PeopleField
+              label="공유 대상"
+              name="공유 대상"
+              multiple
+              directory={directory}
+              candidates={available}
+              value={shareIds}
+              max={10}
+              onChange={setShared}
+            />
+          )}
+          {(!routing || routing.editShare) && modes.includes('reference') && (!auto || policyRoute.data) && (
             <PeopleField
               label="참조자 (선택)"
               name="참조자"
@@ -759,6 +807,7 @@ function SubmitRoute({
           )}
         </fieldset>
       )}
+      {delivery}
       {alertFor(flow.error)}
       <div className="mx-actions">
         {preview && (

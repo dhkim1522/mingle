@@ -35,5 +35,6 @@
   "041": ["041-attachment-size.sql"],
   "042": ["042-leave-change.sql"],
   "043": ["043-start-correction.sql"],
-  "044": ["044-contract-edit.sql"]
+  "044": ["044-contract-edit.sql"],
+  "045": ["045-form-routing.sql"]
 }

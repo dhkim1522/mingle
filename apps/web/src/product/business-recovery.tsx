@@ -17,7 +17,7 @@ import {
   type Values,
   withAuthor,
 } from './business-form-fields'
-import { formIcon } from './business-form-kinds'
+import { formIcon, hasOwnDetails } from './business-form-kinds'
 import { leaderOf, useFormDirectory } from './business-form-picker'
 import { alertFor, errorMessage, Loading, read, stamp, useAction } from './controls'
 import { useFieldErrors } from './field-errors'
@@ -544,10 +544,17 @@ function DraftEditor({
             {fields.message('amount')}
           </label>
         )}
-        <label htmlFor="biz-body">
-          {form ? '내용 (선택)' : '본문'}
-          <Textarea id="biz-body" name="body" rows={4} defaultValue={recovery.draft?.body ?? initial?.body} />
-        </label>
+        {(!form || !hasOwnDetails(form.fields) || !!recovery.draft?.body || !!initial?.body) && (
+          <label htmlFor="biz-body">
+            {form ? '내용 (선택)' : '본문'}
+            <Textarea
+              id="biz-body"
+              name="body"
+              rows={4}
+              defaultValue={recovery.draft?.body ?? initial?.body}
+            />
+          </label>
+        )}
       </fieldset>
       {status !== 'changed' && (
         <small role="status" className="biz-muted">

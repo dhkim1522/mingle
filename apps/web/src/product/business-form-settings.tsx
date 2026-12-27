@@ -11,6 +11,7 @@ import {
   optionInvalid,
 } from './business-form-draft'
 import { columnLabels, type FormColumn, type FormField, isDecoration } from './business-form-kinds'
+import { RoutingSettings } from './business-form-routing'
 import { type PeopleDirectory, PeopleField } from './people-picker'
 
 export function routeLabel(names: PersonLabel[], ids: string[]) {
@@ -45,17 +46,7 @@ export function FormSettings({
         />
         <FieldError id={id + '-error'}>{issue}</FieldError>
       </label>
-      <PeopleField
-        label="기본 결재자 (선택)"
-        name="기본 결재자"
-        multiple
-        ordered
-        directory={directory}
-        candidates={people.filter((p) => !draft.referenceIds.includes(p.id))}
-        value={draft.approverIds}
-        max={5}
-        onChange={(approverIds) => change({ approverIds })}
-      />
+      <RoutingSettings draft={draft} change={change} directory={directory} />
       <PeopleField
         label="기본 참조자 (선택)"
         name="기본 참조자"
@@ -182,6 +173,16 @@ export function ItemSettings({
               checked={!!field.sum}
               onChange={(e) => change({ sum: e.target.checked })}
             />
+            {field.sum && field.columns?.filter((c) => c.kind === 'amount').length === 1 && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={!!field.documentAmount}
+                  onChange={(e) => change({ documentAmount: e.target.checked })}
+                />
+                표 합계를 문서 금액으로 사용
+              </label>
+            )}
             {field.sum && !field.columns?.some((c) => c.kind === 'amount') && (
               <small className="mx-muted">금액 열을 추가하면 합계가 보여요.</small>
             )}
