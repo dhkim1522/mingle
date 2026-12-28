@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, EmptyState, IconButton, IconTile, Input, Modal, Notice, toast } from '@mingle/ui'
+import { Badge, Button, EmptyState, IconButton, IconTile, Modal, Notice, TimeInput, toast } from '@mingle/ui'
 import {
   CalendarDays,
   ChevronLeft,
@@ -231,8 +231,7 @@ export function BlockedEditor({
         </div>
         <label htmlFor="staff-blocked-start">
           출근 시각
-          <Input
-            type="time"
+          <TimeInput
             id="staff-blocked-start"
             name="start"
             defaultValue={time}

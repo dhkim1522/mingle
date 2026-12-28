@@ -15,7 +15,7 @@
 
 - Google Calendar 새 일정의 처음 값: 공식 문장 확인 못 함.
 - 영어로 설정한 실제 Chrome과 iPhone 실기기 표시: 확인 못 함.
-- 시간 칸을 따로 다룬 자료: 조사하지 않음.
+- 시각 칸은 [입력 줄이기](form-input.md)에서 따로 정했다.
 - Apple HIG, Material 3, 네이버웍스, 카카오워크, 토스의 빈 날짜 칸: 확인 못 함.
 
 [slack]: ../products/slack.md#날짜-칸

@@ -464,7 +464,8 @@ button svg {
 }
 /* Preserve the native picker, list boxes and forced-colors indicator. */
 @media (forced-colors: none) {
-  select.mg-field:where(:not([multiple], [size]:not([size="1"]))) {
+  select.mg-field:where(:not([multiple], [size]:not([size="1"]))),
+  input.mg-field:where([data-time], [type="time"]):where(:not([readonly])) {
     --select-inset: 10px;
     --select-space: 32px;
     appearance: none;
@@ -475,13 +476,18 @@ button svg {
     background-size: 16px 16px;
     background-position: right var(--select-inset) center;
   }
+  /* The arrow takes the place of the browser's clock, which still opens the picker of the device. */
+  input[type="time"].mg-field::-webkit-calendar-picker-indicator {
+    opacity: 0;
+  }
   select.mg-field:where([data-compact]) {
     /* Reserve four Korean characters and a space, even at fractional font widths. */
     min-inline-size: calc(4.5em + 41px);
     --select-inset: 6px;
     --select-space: 26px;
   }
-  [data-mode="dark"] select.mg-field:where(:not([multiple], [size]:not([size="1"]))) {
+  [data-mode="dark"] select.mg-field:where(:not([multiple], [size]:not([size="1"]))),
+  [data-mode="dark"] input.mg-field:where([data-time], [type="time"]):where(:not([readonly])) {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23bcc3de' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   }
   select.mg-field:dir(rtl) {
@@ -1337,6 +1343,45 @@ fieldset.mg-themes {
   box-shadow: var(--shadow);
   color: var(--ink);
   outline: none;
+}
+/* Half hours under a time field, about six rows at once. */
+.mg-time-menu {
+  position: relative;
+  width: max(var(--radix-popover-trigger-width, 100%), 120px);
+  max-height: min(254px, var(--radix-popover-content-available-height, 254px));
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.mg-time-menu > button {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--font-body);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+  cursor: pointer;
+}
+.mg-time-menu > button:hover {
+  background: var(--soft);
+}
+.mg-time-menu > button[data-near] {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+@media (forced-colors: active) {
+  .mg-time-menu > button[data-near] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 .mg-pick-inline {
   display: grid;

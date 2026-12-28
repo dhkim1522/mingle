@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite'
-import { Button, FieldError, Input } from '@mingle/ui'
+import { Button, FieldError, Input, Modal, readTime, TimeInput, timeIssue } from '@mingle/ui'
 import { useId, useRef, useState, type ComponentProps } from 'react'
 import { expect } from 'storybook/test'
 
@@ -48,7 +48,10 @@ function DateFields() {
       <Field label="읽기 전용" type="date" readOnly value="" />
       <Field label="입력 잠금" type="date" disabled />
       <Field label="오류" type="date" aria-invalid />
-      <Field label="근무 시작" type="time" />
+      <label className="ms-label">
+        근무 시작
+        <TimeInput />
+      </label>
       <Button variant="secondary" onClick={() => setEnd('2026-12-24')}>
         마감일 채우기
       </Button>
@@ -63,6 +66,61 @@ function DateFields() {
       </Button>
       <Button type="submit">저장</Button>
       <output>{sent}</output>
+    </form>
+  )
+}
+
+function TimeFields() {
+  const [end, setEnd] = useState('20:10')
+  const [sent, setSent] = useState('')
+  const [open, setOpen] = useState(false)
+  return (
+    <form
+      className="ms-stack"
+      onSubmit={(event) => {
+        event.preventDefault()
+        setSent([new FormData(event.currentTarget).get('start'), end].join('/'))
+      }}
+    >
+      <label className="ms-label">
+        시작
+        <TimeInput name="start" defaultValue="18:00" />
+      </label>
+      <label className="ms-label">
+        종료
+        <TimeInput value={end} onChange={setEnd} />
+      </label>
+      <label className="ms-label">
+        빈 칸
+        <TimeInput />
+      </label>
+      <label className="ms-label">
+        읽기 전용
+        <TimeInput readOnly value="09:00" />
+      </label>
+      <label className="ms-label">
+        입력 잠금
+        <TimeInput disabled defaultValue="09:00" />
+      </label>
+      <label className="ms-label">
+        오류
+        <TimeInput defaultValue="2570" aria-invalid aria-describedby="ms-time-error" />
+        <FieldError id="ms-time-error">{timeIssue}</FieldError>
+      </label>
+      <Button variant="secondary" onClick={() => setEnd('21:00')}>
+        종료 채우기
+      </Button>
+      <Button variant="secondary" onClick={() => setOpen(true)}>
+        창에서 열기
+      </Button>
+      <Button type="submit">저장</Button>
+      <output>{sent}</output>
+      <Modal open={open} onOpenChange={setOpen} title="시각 변경">
+        <label className="ms-label">
+          창 안의 시각
+          <TimeInput defaultValue={readTime('930')} />
+        </label>
+      </Modal>
     </form>
   )
 }
@@ -92,3 +150,4 @@ export const Disabled: Story = {
   args: { defaultValue: 'team@example.com', disabled: true },
 }
 export const Dates: Story = { name: '빈 날짜 칸', render: () => <DateFields /> }
+export const Times: Story = { name: '시각 입력', render: () => <TimeFields /> }

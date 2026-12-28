@@ -67,6 +67,7 @@ import { securityTest } from './security.mjs'
 import { sessionLocks } from './session-locks.mjs'
 import { staffTest } from './staff.mjs'
 import { teamOrder } from './team-order.mjs'
+import { timeInput } from './time-input.mjs'
 import { visualInstant } from './visual-fixture.mjs'
 import { workHistory } from './work-history.mjs'
 import { workspace } from './workspace.mjs'
@@ -210,6 +211,10 @@ async function product() {
   console.log('PASS · leave accounting, policy versions and concurrent decisions')
   await lessInput(browser, origin, keys)
   console.log('PASS · suggested codes, tidied input, error timing and leave adjustments')
+  await timeInput(browser, origin, keys)
+  console.log(
+    'PASS · times typed as digits or picked on a phone: schedule, correction, quiet hours and policy',
+  )
   await holidaysTest(origin, keys, browser)
   console.log(
     'PASS · public holidays and company closures: list, races, isolation, calendar, home and leave deduction',
