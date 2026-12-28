@@ -30,6 +30,8 @@ export interface Context {
   match?: string
   requestId: string
 }
+/** What background work has: a company and its connection, but nobody asking. */
+export type Company = Pick<Context, 'db' | 'tenant'>
 export interface Access extends Context {
   source: string
   sid: string
@@ -54,6 +56,24 @@ export interface Access extends Context {
   onRollback?: () => Promise<void>
   /** Counts a file that is about to be held in memory; throws when it has to wait. */
   hold?: (bytes: number) => void
+  /** Files were deleted for good. What is stored for them goes once this commits. */
+  purged?: boolean
+  /** What prepare() found out before this attempt. */
+  prepared?: { result: unknown }
+}
+/**
+ * Work on a file that must not hold up the company. The request is given up here, its transaction and
+ * connection end, the job runs, and the request starts again with the result. It is judged anew then.
+ */
+export class Preparation extends Error {
+  constructor(readonly job: () => Promise<unknown>) {
+    super('Preparation')
+  }
+}
+/** The result of the job, which runs outside the transaction. One for each request. */
+export function prepare<T>(ctx: Access, job: () => Promise<T>) {
+  if (!ctx.prepared) throw new Preparation(job)
+  return ctx.prepared.result as T
 }
 export interface Login {
   surface: 'app' | 'platform'

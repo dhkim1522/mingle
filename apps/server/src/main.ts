@@ -23,8 +23,10 @@ import {
 } from './config'
 import { logoMultipart } from './logo'
 import { route } from './contract'
-import { type Access, ApiFailure, audit, bind, empty, type Login, type Notice } from './core'
+import { type Access, ApiFailure, audit, bind, empty, type Login, type Notice, Preparation } from './core'
+import { clearStored, startDriveCleanup } from './drive-trash'
 import { expireDrafts } from './files'
+import { startAttendanceDays } from './attendance-worker'
 import { startMailDelivery, undoTime } from './mail-delivery'
 import { clearMailFiles, startMailCleanup } from './mail-trash'
 import { startNotificationWorker } from './notification-worker'
@@ -34,7 +36,7 @@ import { recordDenied } from './platform'
 import { connectSockets, persistEvents } from './realtime'
 import { loginSlot } from './throttle'
 import { DownloadWait, releaseAfter, TransferBudget } from './transfers'
-import { fileUpload, multipart, receiveUpload } from './uploads'
+import { driveUpload, fileUpload, multipart, receiveUpload } from './uploads'
 
 const pool = new Pool({
   ...runtimeDb(),
@@ -145,6 +147,16 @@ class ApiController {
           attempt--
           continue
         }
+        if (error instanceof Preparation) {
+          try {
+            res.locals.prepared = { result: await error.job() }
+          } catch (failure) {
+            return respondError(res, failure)
+          }
+          if (res.closed || res.destroyed) return
+          attempt--
+          continue
+        }
         // A PostgreSQL deadlock rolls the transaction back. No response or event has been sent.
         if ((error as { code?: string }).code !== '40P01' || attempt === 2) return respondError(res, error)
       }
@@ -187,12 +199,14 @@ class ApiController {
         res.locals.held = true
         releaseAfter(res, free)
       },
+      prepared: res.locals.prepared,
     }
     try {
       await db.query('BEGIN')
       const authReply = await authenticate(ctx, req, definition.access)
       if (!authReply && ctx.op === 'upload') ctx.body = await multipart(req)
       if (!authReply && ctx.op === 'attachMailFile') ctx.body = fileUpload(req)
+      if (!authReply && ctx.op === 'uploadDriveFile') ctx.body = driveUpload(req)
       if (!authReply && (ctx.op === 'uploadLogo' || ctx.op === 'setMyPhoto'))
         ctx.body = await logoMultipart(req)
       const response = authReply ?? (await run(ctx, req))
@@ -204,6 +218,7 @@ class ApiController {
       // It waits until the sender can no longer take it back. A restart meanwhile leaves it to the poll.
       if (ctx.companyMail) setTimeout(() => void deliverMail(ctx.tenant), undoTime).unref()
       if (ctx.mailFilesGone) void clearMailFiles(pool, ctx.tenant)
+      if (ctx.purged) void clearStored(pool, ctx.tenant)
       if (response.download) {
         res.set({
           'Content-Type': 'application/octet-stream',
@@ -278,6 +293,7 @@ async function start() {
         SELECT replaces_id FROM leave_requests LIMIT 0; SELECT closed_reason FROM approvals LIMIT 0; SELECT edits FROM hr_contract_versions LIMIT 0;
         SELECT enabled FROM attendance_networks LIMIT 0; SELECT detail FROM changes LIMIT 0;
         SELECT day FROM holiday_workdays LIMIT 0; SELECT yearly FROM company_closures LIMIT 0;
+        SELECT result FROM staff_missing_days LIMIT 0; SELECT settled_through FROM attendance_days LIMIT 0; SELECT added_at FROM members LIMIT 0; SELECT day_id FROM staff_requests LIMIT 0;
         SELECT reason,scope_id,collection FROM global_activity LIMIT 0;
         SELECT blocked_at FROM staff_blocks LIMIT 0; SELECT blocked_shift FROM staff_requests LIMIT 0;
         SELECT updated_by,updated_version,updated_at FROM tasks LIMIT 0;
@@ -285,7 +301,8 @@ async function start() {
         SELECT updated_by,updated_version,updated_at FROM company_events LIMIT 0;
         SELECT pending_codes FROM operator_otp LIMIT 0;
         SELECT mail_id FROM recovery_requests LIMIT 0; SELECT due FROM account_mails LIMIT 0; SELECT personal_email_self FROM accounts LIMIT 0;
-        SELECT folder FROM mail_entries LIMIT 0; SELECT reason FROM mail_recipients LIMIT 0; SELECT object_id FROM mail_files LIMIT 0`)
+        SELECT folder FROM mail_entries LIMIT 0; SELECT reason FROM mail_recipients LIMIT 0; SELECT object_id FROM mail_files LIMIT 0;
+        SELECT drive_limit FROM tenants LIMIT 0; SELECT trash_id FROM drive_items LIMIT 0; SELECT id FROM drive_purges LIMIT 0; SELECT role FROM drive_shares LIMIT 0`)
       res.json({ ready: true, release: revision })
     } catch {
       res.status(503).json({ ready: false })
@@ -306,7 +323,7 @@ async function start() {
     next()
   })
   server.post(
-    ['/v1/attachments', '/v1/mail/drafts/:id/files'],
+    ['/v1/attachments', '/v1/drive/files', '/v1/mail/drafts/:id/files'],
     (req: Request, res: Response, next: NextFunction) => {
       if (!req.headers.cookie || !req.get('X-CSRF-Token') || req.headers.origin !== origin)
         return respondError(res, new ApiFailure(403, 'CSRF'))
@@ -367,6 +384,8 @@ async function start() {
   await app.listen(watch ? port + 3 : port, host)
   startNotificationWorker(pool)
   startMailCleanup(pool)
+  startDriveCleanup(pool)
+  startAttendanceDays(pool)
   if (watch) process.send?.('ready')
   console.log('Mingle', origin)
   if (passwordLinksEnabled) setInterval(() => void drainMail(pool), 15000).unref()

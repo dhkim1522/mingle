@@ -44,7 +44,7 @@ jobs:
     name: ${{ github.event.pull_request.draft && 'draft-product' || 'product' }}
     if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && inputs.only != 'visual'
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 20
     needs: scope
     env:
       STORYBOOK_DISABLE_TELEMETRY: '1'

@@ -2358,6 +2358,290 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/drive/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 폴더 안의 폴더와 파일
+         * @description 열 수 없는 폴더와 없는 폴더는 똑같이 404다. 휴지통에 있는 항목은 넣지 않는다.
+         */
+        get: operations["listDriveItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drive/items/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 휴지통으로 이동
+         * @description 폴더는 안에 든 것까지 함께 옮기고 함께 복원한다. 30일 뒤 완전히 삭제한다.
+         */
+        delete: operations["trashDriveItem"];
+        options?: never;
+        head?: never;
+        /**
+         * 이름 변경
+         * @description 같은 폴더에 같은 이름이 있으면 409 DRIVE_NAME이다. 실행 파일이나 매크로 문서의 확장자로는 바꿀 수 없다.
+         */
+        patch: operations["renameDriveItem"];
+        trace?: never;
+    };
+    "/drive/items/{id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 다른 폴더로 이동
+         * @description 폴더는 안에 든 것까지 한 번에 옮긴다. 자기 자신이나 하위 폴더로 옮기면 422 DRIVE_LOOP, 옮긴 뒤 폴더가 100단계를 넘으면 422 DRIVE_DEPTH다. 공유 폴더로 옮길 때 화면이 보여 준 공유 대상의 shareEtag가 달라졌으면 409 DRIVE_SHARE_CHANGED다. 공유 폴더 자체는 옮기지 못한다. 같은 이름이 있으면 이름 뒤에 (1)을 붙인다.
+         */
+        post: operations["moveDriveItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drive/items/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 휴지통에서 원래 폴더로 복원
+         * @description 내가 삭제한 항목만 복원한다. 원래 폴더가 없으면 맨 위로 복원하고 같은 이름이 있으면 이름 뒤에 (1)을 붙인다.
+         */
+        post: operations["restoreDriveItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drive/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 이름으로 파일과 폴더 검색
+         * @description 검색어는 본문으로만 전송한다.
+         */
+        post: operations["searchDrive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drive/shares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 내가 열 수 있는 공유 폴더 */
+        get: operations["listDriveShares"];
+        put?: never;
+        /**
+         * 공유 폴더 만들기
+         * @description 만든 사람이 관리한다. 이름이 같은 공유 폴더가 있어도 만든다.
+         */
+        post: operations["createDriveShare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drive/shares/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 함께 쓰는 사람 변경
+         * @description 보낸 목록으로 바꾼다. 빠진 사람은 다음 요청부터 열 수 없다. 만든 사람만 바꾸며, 그 사람이 정지되거나 퇴사했으면 편집할 수 있는 사람이 바꾼다. 이때 자신의 편집 권한을 빼면 422 DRIVE_SHARE_SELF다.
+         */
+        put: operations["updateDriveShare"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drive/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 옮겨 넣을 수 있는 폴더 */
+        get: operations["listDriveFolders"];
+        put?: never;
+        /**
+         * 새 폴더
+         * @description 같은 이름이 있으면 409 DRIVE_NAME, 폴더가 100단계를 넘으면 422 DRIVE_DEPTH다.
+         */
+        post: operations["createDriveFolder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drive/folders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 폴더의 위치 */
+        get: operations["getDriveFolder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drive/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 파일 올리기
+         * @description 같은 이름이 있으면 이름 뒤에 (1)을 붙여 따로 저장한다. 실행 파일(PROGRAM_FILE, PROGRAM_IN_ZIP), 매크로 문서(MACRO_FILE), 위험한 파일(UNSAFE_FILE)은 422, 회사 용량을 넘으면 409 DRIVE_FULL이다. 다시 시도할 때 같은 Idempotency-Key를 보내면 두 번 저장하지 않는다.
+         */
+        post: operations["uploadDriveFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drive/files/{id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 파일 내려받기
+         * @description 요청할 때마다 권한을 다시 확인한다. 미리 만들어 둔 내려받기 주소는 없다.
+         */
+        get: operations["downloadDriveFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drive/files/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 카드에 보여 줄 작은 이미지
+         * @description 이미지를 올릴 때 서버가 만든 WEBP 사본이다. 만들지 못한 파일은 404다.
+         */
+        get: operations["getDrivePreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drive/trash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 복원할 수 있는 삭제 항목
+         * @description 내가 삭제한 항목과, 내가 관리하는 공유 폴더에서 누구든 삭제한 항목. 편집 권한을 잃은 공유 폴더의 항목은 넣지 않는다.
+         */
+        get: operations["listDriveTrash"];
+        put?: never;
+        post?: never;
+        /**
+         * 휴지통 비우기
+         * @description 내 드라이브와 내가 관리하는 공유 폴더의 항목만 완전히 삭제한다. 관리하지 않는 공유 폴더의 항목은 목록에 남는다. 되돌릴 수 없다.
+         */
+        delete: operations["emptyDriveTrash"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drive/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 회사가 쓰는 용량 */
+        get: operations["getDriveUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/platform/sessions": {
         parameters: {
             query?: never;
@@ -2995,6 +3279,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/shift-days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 본인의 출근 누락
+         * @description 근무일이 끝날 때까지 출근 기록이 없던 날. 휴일과 승인된 휴가, 근무 기록이 생긴 날은 빠진다. 결근으로 처리된 날도 정정을 요청할 수 있어 남긴다.
+         */
+        get: operations["listMissingDays"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/shift-days/{id}/correction-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 출근 기록이 없는 날의 정정 요청
+         * @description 그날 시작한 24시간 이내의 근무만 요청한다. 요청만으로 근무를 만들지 않는다. 같은 날의 미처리 요청은 한 건만 허용한다.
+         */
+        post: operations["requestMissingDay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/shift-reviews/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 내가 처리할 수 있는 정정 요청
+         * @description 승인자는 조직장, 상위 조직장, 인사 담당자 순이며 조회할 때의 조직을 기준으로 정한다. 처리할 수 없는 요청은 없는 요청과 같이 404다.
+         */
+        get: operations["getShiftReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/shift-reviews/{id}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 조직장이나 인사 담당자가 정정 요청을 승인 또는 반려
+         * @description 지금 조직의 승인자이거나 담당 범위의 인사 담당자인지 다시 확인한다. 본인 직접 처리 금지. 나머지 규칙은 decideCorrection과 같다.
+         */
+        post: operations["decideShiftReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/shift-gaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 내가 처리하는 구성원의 지난주 출퇴근 누락
+         * @description 지난주 월요일부터 일요일까지다. 정정을 요청했거나 처리된 누락은 빠진다. 근태 권한이 있는 인사 담당자가 담당 범위의 다른 구성원을 본다. 처리할 다른 인사 담당자가 없는 구성원은 최고관리자가 본다.
+         */
+        get: operations["listShiftGaps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/shift-gaps/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 지난주 누락이 남은 구성원에게 정정 요청 알림 전송
+         * @description 한 사람에게 하루 한 번만 보낸다. count는 이번에 알림을 받은 사람 수다.
+         */
+        post: operations["remindShiftGaps"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/shift-gaps/{id}/resolution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 요청 없이 출퇴근 누락 처리
+         * @description 직원이 요청할 수 없을 때 쓴다. 정정 요청이 진행 중이거나 이미 처리했으면 CONFLICT다. 사유와 처리한 사람을 남기고 원본 시각은 보존한다. 퇴근 누락은 worked와 endedAt만 받는다.
+         */
+        post: operations["resolveShiftGap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hr/shift-corrections": {
         parameters: {
             query?: never;
@@ -3228,7 +3652,7 @@ export interface components {
             hrAll: boolean;
             hrTeamIds: components["schemas"]["Id"][];
             leadTeamIds: components["schemas"]["Id"][];
-            menus: ("home" | "chat" | "mail" | "tasks" | "calendar" | "directory" | "approvals" | "attendance" | "hr" | "admin")[];
+            menus: ("home" | "chat" | "mail" | "tasks" | "calendar" | "drive" | "directory" | "approvals" | "attendance" | "hr" | "admin")[];
             owner: boolean;
             hrPermissions: ("records" | "attendance" | "leave")[];
         };
@@ -3412,7 +3836,7 @@ export interface components {
              * @constant
              */
             mention?: true;
-            /** @description 결재 요청 알림은 올린 사람, 승인·반려된 결재 알림은 마지막으로 처리한 사람의 이름. 근태 정정은 인사 담당자에게 신청한 사람, 신청한 사람에게 처리한 사람의 이름. */
+            /** @description 결재 요청 알림은 올린 사람, 승인·반려된 결재 알림은 마지막으로 처리한 사람의 이름. 근태 정정은 승인자에게 신청한 사람, 신청한 사람에게 처리한 사람의 이름. */
             person?: string;
             /**
              * @description 결재가 끝날 때 보낸 알림에만 담는 결과. 진행 중에 보낸 알림과 결재 요청 알림은 생략한다. 근태 정정은 신청한 사람에게 보낸 알림에만 담는다.
@@ -4041,6 +4465,16 @@ export interface components {
             tasks: components["schemas"]["HomeTask"][];
             approvals: components["schemas"]["HomeApproval"][];
             events: components["schemas"]["HomeEvent"][];
+            /** @description 내가 승인자인 처리 전 정정 요청. 오래 기다린 순서다. */
+            shiftReviews: components["schemas"]["ShiftReview"][];
+            /** @description 내가 처리하는 구성원의 지난주 출퇴근 누락. 남은 사람이 없으면 생략한다. */
+            shiftGaps?: {
+                /** Format: date */
+                from: string;
+                /** Format: date */
+                through: string;
+                people: number;
+            };
         };
         HomeTask: {
             id: components["schemas"]["Id"];
@@ -4374,6 +4808,16 @@ export interface components {
             correctionId?: components["schemas"]["Id"];
             /** @description 지난 근무일에 퇴근을 기록하지 않아 정정이 필요한 근무면 true. 그 밖에는 제공하지 않는다. */
             missed?: boolean;
+            /**
+             * Format: date-time
+             * @description 이 근무를 기록한 날의 근무표상 시작. 정정할 때 자정을 넘긴 시각의 날짜를 정하는 데 쓴다. 운영자 조회에는 제공하지 않는다.
+             */
+            plannedStart?: string;
+            /**
+             * Format: date-time
+             * @description 이 근무를 기록한 날의 근무표상 종료.
+             */
+            plannedEnd?: string;
         };
         ShiftPage: {
             items: components["schemas"]["Shift"][];
@@ -4849,6 +5293,107 @@ export interface components {
             items: components["schemas"]["Contract"][];
             nextCursor: string | null;
         };
+        DriveItem: {
+            id: components["schemas"]["Id"];
+            etag: components["schemas"]["ETag"];
+            /** @enum {string} */
+            kind: "folder" | "file";
+            name: string;
+            /** @description 폴더는 null */
+            sizeBytes: number | null;
+            parentId: components["schemas"]["Id"] | null;
+            /** @description 들어 있는 폴더의 이름. 맨 위에 있으면 null */
+            parentName: string | null;
+            createdById: components["schemas"]["Id"];
+            /** Format: date-time */
+            updatedAt: string;
+            hasPreview: boolean;
+            /** @description 공유 폴더에 있으면 true */
+            shared: boolean;
+            /**
+             * @description 공유 폴더 자체는 manage일 때만 이름 변경·삭제·함께 쓰는 사람 변경을 할 수 있다. 휴지통에서는 manage인 공유 폴더 항목만 완전히 삭제할 수 있고 edit이면 복원만 한다.
+             * @enum {string}
+             */
+            access: "view" | "edit" | "manage";
+            /** @description 공유 폴더 자체에만 있다. 만든 사람은 넣지 않는다. */
+            sharedWith?: components["schemas"]["DriveGrant"][];
+            /** Format: date-time */
+            trashedAt?: string;
+        };
+        DriveItemPage: {
+            items: components["schemas"]["DriveItem"][];
+            nextCursor: string | null;
+        };
+        DriveResults: {
+            /** @description 최대 200건 */
+            items: components["schemas"]["DriveItem"][];
+            total: number;
+        };
+        DriveSearch: {
+            query: string;
+        };
+        /** @description 팀은 하위 조직까지 포함한다. everyone은 전체 구성원이며 id가 null이다. */
+        DriveGrant: {
+            /** @enum {string} */
+            kind: "everyone" | "team" | "member";
+            id: components["schemas"]["Id"] | null;
+            /** @enum {string} */
+            role: "edit" | "view";
+        };
+        DriveShareInput: {
+            name: string;
+            sharedWith: components["schemas"]["DriveGrant"][];
+        };
+        DriveShareUpdate: {
+            sharedWith: components["schemas"]["DriveGrant"][];
+        };
+        DriveTarget: {
+            id: components["schemas"]["Id"];
+            name: string;
+            parentId: components["schemas"]["Id"] | null;
+            /** @description 공유 폴더 자체에만 있다. 옮기기 전에 보여 줄 공유 대상과 그 버전 */
+            share?: {
+                etag: components["schemas"]["ETag"];
+                createdById: components["schemas"]["Id"];
+                sharedWith: components["schemas"]["DriveGrant"][];
+            };
+        };
+        DriveTargetPage: {
+            items: components["schemas"]["DriveTarget"][];
+            nextCursor: string | null;
+        };
+        DriveFolder: {
+            id: components["schemas"]["Id"];
+            path: {
+                id: components["schemas"]["Id"];
+                name: string;
+            }[];
+            canEdit: boolean;
+            share?: components["schemas"]["DriveItem"];
+        };
+        /** @description folderId를 비우면 내 드라이브의 맨 위에 만든다. */
+        DriveFolderInput: {
+            name: string;
+            folderId?: components["schemas"]["Id"];
+        };
+        DriveNameInput: {
+            name: string;
+        };
+        /** @description folderId가 null이면 내 드라이브의 맨 위로 옮긴다. */
+        DriveMoveInput: {
+            folderId: components["schemas"]["Id"] | null;
+            shareEtag?: components["schemas"]["ETag"];
+        };
+        /** @description folderId를 비우면 내 드라이브의 맨 위에 올린다. */
+        DriveUpload: {
+            folderId?: components["schemas"]["Id"];
+            /** Format: binary */
+            file: string;
+        };
+        DriveUsage: {
+            usedBytes: number;
+            limitBytes: number;
+        };
         /** @description 전송 전 메시지 파일은 작성자의 방과 클라이언트 메시지 ID에 임시로 연결한다. 다른 사용자·메시지·회사에서 재사용할 수 없다. */
         Upload: {
             /** @enum {string} */
@@ -4995,7 +5540,8 @@ export interface components {
             /** Format: date-time */
             startedAt: string;
             endedAt: string | null;
-            requestId: components["schemas"]["Id"];
+            /** @description 인사 담당자가 요청 없이 채운 퇴근 시각이면 생략한다. */
+            requestId?: components["schemas"]["Id"];
             /** Format: date-time */
             previousStart: string;
             previousEnd: string | null;
@@ -5796,6 +6342,7 @@ export interface components {
             blockedAt?: string;
             /** @description 퇴근을 기록하지 않은 지난 근무 중 처리를 기다리는 정정 요청이 없는 것. 오래된 순서다. */
             missed: components["schemas"]["Shift"][];
+            reviewer: components["schemas"]["ShiftReviewer"];
         };
         InitialHR: {
             memberId: components["schemas"]["Id"];
@@ -5860,7 +6407,7 @@ export interface components {
             items: components["schemas"]["LeaveEntry"][];
             nextCursor: string | null;
         };
-        /** @description 기존 근무의 정정이면 근무와 원본 시각이 있다. 근무 중에 출근 시각만 요청하면 requestedEnd가 null이다. 막힌 출근의 요청이면 blockedAt만 있고 승인할 때 만든 근무의 ID를 담는다. */
+        /** @description 기존 근무의 정정이면 근무와 원본 시각이 있다. 근무 중에 출근 시각만 요청하면 requestedEnd가 null이다. 막힌 출근이나 출근 누락의 요청이면 원본 대신 blockedAt이나 missingDate가 있고 승인할 때 만든 근무의 ID를 담는다. */
         CorrectionRequest: {
             id: components["schemas"]["Id"];
             version: number;
@@ -5886,10 +6433,96 @@ export interface components {
              * @description 회사 인터넷 확인으로 출근이 막힌 시각. 있으면 기존 근무가 없는 요청이다.
              */
             blockedAt?: string;
+            /**
+             * Format: date
+             * @description 출근 기록이 없던 날. 있으면 기존 근무가 없는 요청이다.
+             */
+            missingDate?: string;
             originalEnd: string | null;
             /** @description 막힌 출근 요청이 퇴근 없이 지난 근무일로 넘어갔으면 true. 새 출근을 막지 않는다. */
             missed?: boolean;
         } & (unknown & unknown & unknown);
+        /** @description 지금 정정을 요청하면 받을 사람. 조직장, 상위 조직장, 인사 담당자, 최고관리자 순이다. */
+        ShiftReviewer: {
+            /** @enum {string} */
+            role: "lead" | "hr" | "owner";
+            /** @description 승인자가 한 명일 때만 제공한다. */
+            name?: string;
+        };
+        ShiftReview: {
+            request: components["schemas"]["CorrectionRequest"];
+            displayName: string;
+            teamName?: string;
+            /** @description 인사 관리의 근태 정정 목록에서도 볼 수 있는 요청이면 true. 조직장이나 최고관리자로만 처리하면 false. */
+            managed: boolean;
+        };
+        /** @description startsAt과 endsAt은 그날의 근무표 시각이다. */
+        MissingDay: {
+            id: components["schemas"]["Id"];
+            etag: components["schemas"]["ETag"];
+            /** Format: date */
+            date: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** @enum {string} */
+            state: "missing" | "requested" | "absent";
+            /** @description 결근으로 처리한 사유 */
+            reason?: string;
+        };
+        MissingDayPage: {
+            items: components["schemas"]["MissingDay"][];
+            nextCursor: string | null;
+        };
+        RequestMissingDay: {
+            /** Format: date-time */
+            requestedStart: string;
+            /** Format: date-time */
+            requestedEnd: string;
+            reason: string;
+        };
+        ShiftGap: {
+            id: components["schemas"]["Id"];
+            etag: components["schemas"]["ETag"];
+            /** @enum {string} */
+            kind: "clockIn" | "clockOut";
+            memberId: components["schemas"]["Id"];
+            displayName: string;
+            teamName?: string;
+            /** Format: date */
+            date: string;
+            /**
+             * Format: date-time
+             * @description 퇴근 누락이면 기록된 출근 시각, 출근 누락이면 근무표 시작 시각
+             */
+            startsAt: string;
+            /**
+             * Format: date-time
+             * @description 근무표 종료 시각. 그보다 늦게 출근했으면 생략한다.
+             */
+            endsAt?: string;
+        };
+        ShiftGaps: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            through: string;
+            people: number;
+            items: components["schemas"]["ShiftGap"][];
+        };
+        ShiftGapReminder: {
+            count: number;
+        };
+        ResolveShiftGap: {
+            /** @enum {string} */
+            result: "worked" | "absent";
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            endedAt?: string;
+            reason: string;
+        };
         /**
          * @example {
          *       "requestedStart": "2027-01-06T08:52:00+09:00",
@@ -7064,6 +7697,42 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["CorrectionRequest"];
+            };
+        };
+        /** @description 조회 또는 처리 결과 */
+        MissingDayPageResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["MissingDayPage"];
+            };
+        };
+        /** @description 조회 또는 처리 결과 */
+        ShiftReviewResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ShiftReview"];
+            };
+        };
+        /** @description 조회 또는 처리 결과 */
+        ShiftGapsResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ShiftGaps"];
+            };
+        };
+        /** @description 조회 또는 처리 결과 */
+        ShiftGapReminderResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ShiftGapReminder"];
             };
         };
         /** @description 조회 또는 처리 결과 */
@@ -12247,6 +12916,660 @@ export interface operations {
             503: components["responses"]["Error503"];
         };
     };
+    listDriveItems: {
+        parameters: {
+            query?: {
+                /** @description 비우면 내 드라이브의 맨 위 */
+                folderId?: components["schemas"]["Id"];
+                /** @description 같은 세션과 검색 조건에서 받은 nextCursor */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description 한 번에 반환할 최대 항목 수 */
+                limit?: components["parameters"]["Limit"];
+            };
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 폴더 먼저, 그다음 최근에 바뀐 순서 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveItemPage"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    trashDriveItem: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 이동 완료 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    renameDriveItem: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriveNameInput"];
+            };
+        };
+        responses: {
+            /** @description 변경한 항목 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveItem"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    moveDriveItem: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriveMoveInput"];
+            };
+        };
+        responses: {
+            /** @description 이동한 항목 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveItem"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    restoreDriveItem: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 복원한 항목 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveItem"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    searchDrive: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriveSearch"];
+            };
+        };
+        responses: {
+            /** @description 열 수 있는 항목 가운데 이름에 검색어가 든 것 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveResults"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listDriveShares: {
+        parameters: {
+            query?: {
+                /** @description 같은 세션과 검색 조건에서 받은 nextCursor */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description 한 번에 반환할 최대 항목 수 */
+                limit?: components["parameters"]["Limit"];
+            };
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 이름순 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveItemPage"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    createDriveShare: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriveShareInput"];
+            };
+        };
+        responses: {
+            /** @description 만든 폴더 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveItem"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    updateDriveShare: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriveShareUpdate"];
+            };
+        };
+        responses: {
+            /** @description 바꾼 공유 폴더 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveItem"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listDriveFolders: {
+        parameters: {
+            query?: {
+                /** @description 같은 세션과 검색 조건에서 받은 nextCursor */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description 한 번에 반환할 최대 항목 수 */
+                limit?: components["parameters"]["Limit"];
+            };
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 이름순 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveTargetPage"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    createDriveFolder: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriveFolderInput"];
+            };
+        };
+        responses: {
+            /** @description 만든 폴더 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveItem"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getDriveFolder: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 맨 위 폴더부터 이 폴더까지의 경로 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveFolder"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    uploadDriveFile: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["DriveUpload"];
+            };
+        };
+        responses: {
+            /** @description 저장한 파일 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveItem"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            413: components["responses"]["Error413"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    downloadDriveFile: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Download"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getDrivePreview: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Download"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listDriveTrash: {
+        parameters: {
+            query?: {
+                /** @description 같은 세션과 검색 조건에서 받은 nextCursor */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description 한 번에 반환할 최대 항목 수 */
+                limit?: components["parameters"]["Limit"];
+            };
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 최근에 삭제한 순서 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveItemPage"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    emptyDriveTrash: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 완전히 삭제 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getDriveUsage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 휴지통까지 더한 크기와 회사 한도 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveUsage"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
     loginOwner: {
         parameters: {
             query?: never;
@@ -13426,6 +14749,229 @@ export interface operations {
             404: components["responses"]["Error404"];
             409: components["responses"]["Error409"];
             412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listMissingDays: {
+        parameters: {
+            query: {
+                /** @description 같은 세션과 검색 조건에서 받은 nextCursor */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description 한 번에 반환할 최대 항목 수 */
+                limit?: components["parameters"]["Limit"];
+                /** @description 회사 현지 날짜, 포함 */
+                from: components["parameters"]["From"];
+                /** @description 회사 현지 날짜, 제외 */
+                to: components["parameters"]["To"];
+            };
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["MissingDayPageResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    requestMissingDay: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestMissingDay"];
+            };
+        };
+        responses: {
+            201: components["responses"]["CorrectionRequestWithTagCreated"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getShiftReview: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["ShiftReviewResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    decideShiftReview: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewCorrection"];
+            };
+        };
+        responses: {
+            200: components["responses"]["CorrectionRequestWithTagResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listShiftGaps: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["ShiftGapsResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    remindShiftGaps: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["ShiftGapReminderResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    resolveShiftGap: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveShiftGap"];
+            };
+        };
+        responses: {
+            /** @description 처리 완료 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            415: components["responses"]["Error415"];
             422: components["responses"]["Error422"];
             428: components["responses"]["Error428"];
             429: components["responses"]["Error429"];

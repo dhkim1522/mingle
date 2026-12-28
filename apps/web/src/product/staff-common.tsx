@@ -58,11 +58,23 @@ export function shiftTimes(start: string, end: string | null, zone: string, date
     (b ? (a.slice(0, 10) === b.slice(0, 10) ? '' : dayLabel(b, full) + ' ') + b.slice(11) : open)
   )
 }
+/** "12월 14일 월요일" for a calendar day. */
+export const dayName = (date: string) =>
+  new Date(date.slice(0, 10)).toLocaleDateString('ko-KR', {
+    month: 'long',
+    day: 'numeric',
+    weekday: 'long',
+    timeZone: 'UTC',
+  })
 // A request without a clock-out shows the clock-in alone.
-const clockedIn = (at: string, zone: string, dated = true) => {
+export const clockedIn = (at: string, zone: string, dated = true) => {
   const local = wallClock(at, zone)
   return `${dated ? dayLabel(local) + ' ' : ''}${local.slice(11)} 출근`
 }
+/** A past record. Without a clock-out it reads as the gap it is. */
+export const recorded = (start: string, end: string | null, zone: string, dated = true) =>
+  end ? shiftTimes(start, end, zone, dated) : `${clockedIn(start, zone, dated)} · 퇴근 누락`
+
 export function Readout({ items }: { items: [string, ReactNode][] }) {
   return (
     <dl className="staff-facts">
@@ -161,6 +173,48 @@ export function Submit({
     </>
   )
 }
+/** What is recorded now beside what is asked for. */
+export function RequestTimes({
+  request: r,
+  zone,
+  dated = true,
+}: {
+  request: Correction
+  zone: string
+  dated?: boolean
+}) {
+  // Beside one day, a time asked for on another day has to say so.
+  const recordedDay = r.missingDate ?? wallClock(r.originalStart ?? r.requestedStart, zone).slice(0, 10)
+  const moved = wallClock(r.requestedStart, zone).slice(0, 10) !== recordedDay
+  const day = dated ? `${dayLabel(r.missingDate ?? wallClock(r.requestedStart, zone))} ` : ''
+  return (
+    <div className="staff-pair">
+      <div className="staff-summary">
+        <strong>기존 기록</strong>
+        {r.originalStart ? (
+          <span>
+            {r.requestedEnd
+              ? recorded(r.originalStart, r.originalEnd, zone, dated)
+              : clockedIn(r.originalStart, zone, dated)}
+          </span>
+        ) : (
+          <>
+            <span>{day + (r.missingDate ? '출근 누락' : '출근 기록 없음')}</span>
+            {r.blockedAt && <small>{wallClock(r.blockedAt, zone).slice(11)}에 회사 밖이라 막힘</small>}
+          </>
+        )}
+      </div>
+      <div className="staff-summary staff-proposed">
+        <strong>정정 요청</strong>
+        <span>
+          {r.requestedEnd
+            ? shiftTimes(r.requestedStart, r.requestedEnd, zone, dated || moved)
+            : clockedIn(r.requestedStart, zone, (dated || moved) && !r.blockedAt)}
+        </span>
+      </div>
+    </div>
+  )
+}
 export function RequestCard({
   request,
   zone,
@@ -186,31 +240,7 @@ export function RequestCard({
           {{ pending: '검토 대기', approved: '승인', rejected: '반려' }[r.status]}
         </Badge>
       </div>
-      <div className="staff-pair">
-        <div className="staff-summary">
-          <strong>기존 기록</strong>
-          {r.originalStart ? (
-            <span>
-              {r.requestedEnd
-                ? shiftTimes(r.originalStart, r.originalEnd, zone, true, noClockOut)
-                : clockedIn(r.originalStart, zone)}
-            </span>
-          ) : (
-            <>
-              <span>{dayLabel(wallClock(r.requestedStart, zone))} 출근 기록 없음</span>
-              {r.blockedAt && <small>{wallClock(r.blockedAt, zone).slice(11)}에 회사 밖이라 막힘</small>}
-            </>
-          )}
-        </div>
-        <div className="staff-summary staff-proposed">
-          <strong>정정 요청</strong>
-          <span>
-            {r.requestedEnd
-              ? shiftTimes(r.requestedStart, r.requestedEnd, zone)
-              : clockedIn(r.requestedStart, zone, !r.blockedAt)}
-          </span>
-        </div>
-      </div>
+      <RequestTimes request={r} zone={zone} />
       <div className="staff-stack staff-tight">
         <b>정정 사유</b>
         <p className="staff-reason">{r.reason}</p>

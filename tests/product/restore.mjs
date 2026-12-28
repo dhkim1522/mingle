@@ -131,6 +131,7 @@ async function files(db, read) {
   const { rows: items } =
     await db.query(`SELECT id,digest,bytes,contract_version,false AS mail FROM attachments
     WHERE tenant_id='sand' AND state='clean' AND draft_key IS NULL
+    UNION ALL SELECT id,digest,bytes,NULL,false FROM drive_items WHERE tenant_id='sand' AND kind='file'
     UNION SELECT object_id,digest,bytes,NULL,true FROM mail_files WHERE tenant_id='sand' AND state='clean'`)
   assert.ok(items.some((item) => item.contract_version))
   assert.ok(items.some((item) => item.mail))
@@ -151,6 +152,9 @@ const tables = [
   'messages',
   'hr_contract_versions',
   'staff_corrections',
+  'drive_items',
+  'drive_previews',
+  'drive_shares',
 ]
 async function simulate(target) {
   // A later suspension and an update belonging to another company must survive.
@@ -179,6 +183,9 @@ async function simulate(target) {
     "DELETE FROM task_sources WHERE tenant_id='sand'",
     "DELETE FROM tasks WHERE tenant_id='sand'",
     "DELETE FROM leave_entries WHERE tenant_id='sand'",
+    "DELETE FROM drive_previews WHERE tenant_id='sand'",
+    "DELETE FROM drive_shares WHERE tenant_id='sand'",
+    "DELETE FROM drive_items WHERE tenant_id='sand'",
     "UPDATE messages SET body='손상' WHERE tenant_id='sand' AND body IS NOT NULL",
     "UPDATE staff_corrections SET reason='손상' WHERE tenant_id='sand'",
     "UPDATE hr_contract_versions SET title='손상' WHERE tenant_id='sand'",
@@ -199,7 +206,14 @@ async function recover(target, backup, objects, dir, verify) {
   for (const [id, data] of restored) await writeFile(join(dir, id), data, { mode: 0o600, flag: 'wx' })
   await target.query('BEGIN')
   try {
-    for (const name of ['tasks', 'task_sources', 'leave_entries']) {
+    for (const name of [
+      'tasks',
+      'task_sources',
+      'leave_entries',
+      'drive_items',
+      'drive_previews',
+      'drive_shares',
+    ]) {
       const data = await rows(backup, name, 'sand')
       await target.query(
         `INSERT INTO ${name} SELECT * FROM json_populate_recordset(NULL::${name},$1)

@@ -1,19 +1,39 @@
 import type { Schema } from '@mingle/contracts'
 import { eligibleDelegate } from './business-documents'
 import { dayEvents } from './company-calendar'
-import type { Context } from './core'
+import type { Access } from './core'
+import { anyGap, homeShifts } from './shift-gaps'
 
 type Home = Schema['Home']
 
 // What the member has to do today, from the records they may already open elsewhere.
 // Nothing is cut off here: the screen shows a few rows and the exact number of the rest.
-export async function home(ctx: Context): Promise<Home> {
-  const day = await ctx.db.query<{ today: string; tomorrow: string; now: Date }>(
-    `SELECT day::text AS today,(day+1)::text AS tomorrow,now() AS now
-       FROM (SELECT (now() AT TIME ZONE time_zone)::date AS day FROM tenants WHERE id=$1) t`,
-    [ctx.tenant],
+export async function home(ctx: Access): Promise<Home> {
+  const { leadTeamIds, hrAll, hrTeamIds, hrPermissions } = ctx.roles
+  const staff = (hrAll || !!hrTeamIds.length) && (!hrPermissions || hrPermissions.includes('attendance'))
+  // The first query also tells whether anyone's attendance is waiting, so nobody else pays for looking.
+  const {
+    rows: [{ today, tomorrow, now, ...attendance }],
+  } = await ctx.db.query<{
+    today: string
+    tomorrow: string
+    now: Date
+    from: string
+    through: string
+    to: string
+    waiting: boolean
+    gaps: boolean
+  }>(
+    `SELECT day::text AS today,(day+1)::text AS tomorrow,now() AS now,
+        (monday-7)::text AS from,(monday-1)::text AS through,monday::text AS to,
+        CASE WHEN $3 OR $4 OR is_owner THEN EXISTS (SELECT 1 FROM staff_requests r
+          WHERE r.tenant_id=$1 AND r.status='pending' AND r.member_id<>$2) ELSE false END AS waiting,
+        CASE WHEN $4 OR is_owner THEN ${anyGap('$1', 'monday-7', 'monday')} ELSE false END AS gaps
+       FROM (SELECT (now() AT TIME ZONE t.time_zone)::date AS day,
+          date_trunc('week',now() AT TIME ZONE t.time_zone)::date AS monday,m.is_owner
+        FROM tenants t JOIN members m ON m.tenant_id=t.id AND m.id=$2 WHERE t.id=$1) t`,
+    [ctx.tenant, ctx.member, leadTeamIds.length > 0, staff],
   )
-  const { today, tomorrow, now } = day.rows[0]
   const tasks = await ctx.db.query<Home['tasks'][number]>(
     `SELECT t.id,t.team_id AS "teamId",t.title,p.name AS "projectName",t.due_on::text AS "dueOn"
        FROM tasks t
@@ -50,6 +70,7 @@ export async function home(ctx: Context): Promise<Home> {
   )
   return {
     today,
+    ...(await homeShifts(ctx, attendance)),
     serverTime: now.toISOString(),
     tasks: tasks.rows.map(({ projectName, ...task }) => ({
       ...task,

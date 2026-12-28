@@ -392,13 +392,13 @@
   color: var(--accent-ink);
 }
 /* Every menu fits the window without scrolling, even under a two-line company name. */
-@media (min-width: 701px) and (min-height: 826px) {
+@media (min-width: 701px) and (min-height: 890px) {
   .msw-rail > button:not(.msw-self) {
     flex: 0 1 64px;
     min-height: 60px;
   }
 }
-@media (min-width: 701px) and (max-height: 825px) {
+@media (min-width: 701px) and (max-height: 889px) {
   .msw-rail {
     padding-block: 10px;
     gap: 3px;
@@ -407,7 +407,7 @@
     margin: 0 0 3px;
   }
   .msw-rail > button:not(.msw-self) {
-    min-height: clamp(44px, calc((100dvh - 206px) / 10), 64px);
+    min-height: clamp(44px, calc((100dvh - 206px) / 11), 64px);
     gap: 3px;
   }
 }

@@ -200,6 +200,7 @@ const sessionReaders = [
   'searchMessages',
   'searchMessageRooms',
   'searchMail',
+  'searchDrive',
 ]
 export async function authenticate(ctx: Access, req: Request, access: string) {
   const raw = sessionCookie(req)
@@ -359,6 +360,7 @@ function session(ctx: MemberContext): Schema['Session'] {
       'mail',
       'tasks',
       'calendar',
+      'drive',
       'directory',
       'approvals',
       'attendance',

@@ -20,6 +20,7 @@ import { dayProgress, daysBetween, dayWorked } from './home-day'
 import { BlockedEditor, CorrectionEditor } from './staff-attendance'
 import { end, start, useShiftClock } from './staff-clock'
 import { type Shift, type StaffProps, shiftTimes } from './staff-common'
+import { ShiftGapsDialog, ShiftReviewDialog, weekLabel } from './staff-gaps'
 import { dayLabel, periodLabel, type Schedule, type Task, wallClock } from './workspace-data'
 import type { WorkDestination } from './workspace-tasks'
 import './staff.css'
@@ -204,6 +205,8 @@ export function Home({
   const zone = session.timeZone
   const [correction, correct] = useState<Shift>()
   const [asking, ask] = useState(false)
+  const [reviewing, review] = useState<Schema['ShiftReview']>()
+  const [gaps, showGaps] = useState(false)
   const [all, showAll] = useState(false)
   const clock = useShiftClock({ client, session, editing: !!correction || asking })
   const { data, error, reload } = useLoad(
@@ -251,7 +254,23 @@ export function Home({
     })
 
   const missed = clock.data?.snapshot.missed ?? []
+  const waited = (at: string) => {
+    const age = daysBetween(wallClock(at, zone), today)
+    return <small>{age > 1 ? `${age}일 전` : age === 1 ? '어제' : '오늘'} 요청</small>
+  }
   const rows = data && [
+    ...(data.shiftGaps
+      ? [
+          <Row
+            key="gaps"
+            mark={<IconTile icon={Clock3} tone="peach" />}
+            title="지난주 출퇴근 누락"
+            note={`근태 · ${weekLabel(data.shiftGaps.from, data.shiftGaps.through)}`}
+            end={<small>{data.shiftGaps.people}명</small>}
+            onClick={() => showGaps(true)}
+          />,
+        ]
+      : []),
     ...missed.map((shift) => {
       const from = wallClock(start(shift), zone)
       const day = daysBetween(from, today) === 1 ? '어제' : dayLabel(from)
@@ -282,16 +301,26 @@ export function Home({
         />
       )
     }),
-    ...data.approvals.map((item) => {
-      const age = daysBetween(wallClock(item.submittedAt, zone), today)
+    ...data.approvals.map((item) => (
+      <Row
+        key={item.id}
+        mark={<IconTile icon={ClipboardCheck} tone="mint" />}
+        title={item.title}
+        note={approvalNote(item, zone)}
+        end={waited(item.submittedAt)}
+        onClick={() => openApproval(item.id)}
+      />
+    )),
+    ...data.shiftReviews.map((item) => {
+      const { id, missingDate, originalStart, requestedStart, requestedAt } = item.request
       return (
         <Row
-          key={item.id}
-          mark={<IconTile icon={ClipboardCheck} tone="mint" />}
-          title={item.title}
-          note={approvalNote(item, zone)}
-          end={<small>{age > 1 ? `${age}일 전` : age === 1 ? '어제' : '오늘'} 요청</small>}
-          onClick={() => openApproval(item.id)}
+          key={id}
+          mark={<IconTile icon={Clock3} tone="peach" />}
+          title="근태 정정 요청"
+          note={`근태 · ${item.displayName} · ${dayLabel(missingDate ?? wallClock(originalStart ?? requestedStart, zone))}`}
+          end={waited(requestedAt)}
+          onClick={() => review(item)}
         />
       )
     }),
@@ -384,11 +413,33 @@ export function Home({
           )}
         </>
       )}
+      {reviewing && (
+        <ShiftReviewDialog
+          client={client}
+          session={session}
+          review={reviewing}
+          done={() => {
+            review(undefined)
+            reload()
+          }}
+        />
+      )}
+      {gaps && (
+        <ShiftGapsDialog
+          client={client}
+          session={session}
+          close={() => {
+            showGaps(false)
+            reload()
+          }}
+        />
+      )}
       {asking && clock.data?.snapshot.blockedAt && (
         <BlockedEditor
           client={client}
           session={session}
           blockedAt={clock.data.snapshot.blockedAt}
+          reviewer={clock.data.snapshot.reviewer}
           close={() => {
             ask(false)
             clock.refresh()
@@ -396,15 +447,16 @@ export function Home({
           saved={() => {
             ask(false)
             clock.settled()
-            toast.success('인사 담당자에게 정정을 요청했어요.')
+            toast.success('정정을 요청했어요.')
           }}
         />
       )}
-      {correction && (
+      {correction && clock.data && (
         <CorrectionEditor
           client={client}
           session={session}
-          shift={correction}
+          target={{ shift: correction }}
+          reviewer={clock.data.snapshot.reviewer}
           close={() => {
             correct(undefined)
             clock.refresh()
@@ -412,7 +464,7 @@ export function Home({
           saved={() => {
             correct(undefined)
             clock.settled()
-            toast.success('인사 담당자에게 근무 시각 정정을 요청했어요.')
+            toast.success('정정을 요청했어요.')
           }}
         />
       )}

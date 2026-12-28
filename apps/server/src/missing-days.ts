@@ -1,0 +1,146 @@
+import type { Schema } from '@mingle/contracts'
+import { type Access, type Company, tag } from './core'
+import { dayAfter, daysOff } from './holidays'
+
+const dayMs = 86_400_000
+// Days checked in one run. A longer gap is caught up by the next runs.
+const backlog = 31
+
+/**
+ * Writes down who had a work day without clocking in, for each day that is over in the company's time zone.
+ * The caller holds the company's write lock. Leave is not looked at here: a leave cancelled later leaves the day open.
+ */
+export async function settleDays(ctx: Company) {
+  const { rows } = await ctx.db.query<{ zone: string; active: boolean; last: string; done: string | null }>(
+    `SELECT t.time_zone AS zone,t.state='active' AS active,((now() AT TIME ZONE t.time_zone)::date-1)::text AS last,
+      d.settled_through::text AS done
+    FROM tenants t LEFT JOIN attendance_days d ON d.tenant_id=t.id WHERE t.id=$1`,
+    [ctx.tenant],
+  )
+  const { zone, active, last, done } = rows[0]
+  const settled = (day: string) =>
+    ctx.db.query(
+      `INSERT INTO attendance_days(tenant_id,settled_through) VALUES($1,$2)
+      ON CONFLICT (tenant_id) DO UPDATE SET settled_through=excluded.settled_through`,
+      [ctx.tenant, day],
+    )
+  if (done && done >= last) return
+  // Nobody can clock in while the company is closed off, so those days are passed over.
+  if (!done || !active) return void (await settled(last))
+  const count = Math.min((Date.parse(last) - Date.parse(done)) / dayMs, backlog)
+  const through = dayAfter(done, count)
+  const closed = new Set((await daysOff(ctx, dayAfter(done), through)).map(({ date }) => date))
+  for (let offset = 1; offset <= count; offset++) {
+    const date = dayAfter(done, offset)
+    if (!closed.has(date)) await writeDay(ctx, date, zone)
+  }
+  await settled(through)
+}
+
+// The same choice of policy as the clock-in: the member's own team first, then the latest one in effect.
+const writeDay = (ctx: Company, date: string, zone: string) =>
+  ctx.db.query(
+    `INSERT INTO staff_missing_days
+      (tenant_id,member_id,work_date,mode,work_policy_version,policy,time_zone,starts_at,ends_at)
+    SELECT member.tenant_id,member.id,$2::date,plan.mode,plan.version,plan.policy,$3,plan.starts_at,plan.ends_at
+    FROM members member JOIN accounts a ON a.id=member.account_id
+    LEFT JOIN hr_records r ON r.tenant_id=member.tenant_id AND r.member_id=member.id
+    CROSS JOIN LATERAL (
+      SELECT p.version,p.rules,jsonb_build_object('version',p.version,'releaseId',p.release_id,
+        'effectiveFrom',p.effective_from,'rules',p.rules,'etag','"v' || p.version || '"') AS policy
+      FROM business_policies p WHERE p.tenant_id=member.tenant_id AND p.kind='work' AND p.effective_from<=$2::date
+        AND (cardinality(p.team_ids)=0 OR EXISTS (SELECT 1 FROM team_members tm
+          WHERE tm.tenant_id=p.tenant_id AND tm.member_id=member.id AND tm.team_id=ANY(p.team_ids)))
+      ORDER BY (cardinality(p.team_ids)>0) DESC,p.effective_from DESC,p.version DESC LIMIT 1) chosen
+    CROSS JOIN LATERAL (
+      SELECT chosen.version,chosen.policy,s->>'mode' AS mode,
+        ${scheduledStart('s', '$2::date', '$3')} AS starts_at,${scheduledEnd('s', '$2::date', '$3')} AS ends_at
+      FROM jsonb_array_elements(chosen.rules->'schedules') s
+      WHERE s->>'mode'=chosen.rules#>>'{enabledModes,0}' LIMIT 1) plan
+    WHERE member.tenant_id=$1 AND member.status='active' AND member.added_at<plan.starts_at
+      AND a.surface='app' AND NOT a.archived AND a.temporary_until IS NULL
+      AND (r.member_id IS NULL OR (r.joined_on<=$2::date AND (r.ended_on IS NULL OR r.ended_on>=$2::date)))
+      AND (chosen.rules->'workdays') @> to_jsonb(extract(isodow FROM $2::date)::int)
+      AND NOT EXISTS (SELECT 1 FROM staff_shifts x WHERE x.tenant_id=member.tenant_id AND x.member_id=member.id
+        AND ${clockedInFor('x', '$2::date', 'plan')})
+    ON CONFLICT DO NOTHING`,
+    [ctx.tenant, date, zone],
+  )
+
+/**
+ * Whether a record of this date stands for this date's hours. A night worker who clocks in after midnight is
+ * still on the hours that began the evening before, so tonight's hours remain open.
+ */
+const clockedInFor = (shift: string, date: string, plan: string) =>
+  `(${shift}.work_date=${date} AND ${shift}.effective_start>=${plan}.ends_at-interval '24 hours')`
+
+/** When a schedule starts on a given work day. */
+export const scheduledStart = (schedule: string, date: string, zone: string) =>
+  `((${date}+(${schedule}#>>'{window,start}')::time) AT TIME ZONE ${zone})`
+
+/** When a schedule ends on a given work day. Night work ends on the next one. */
+export const scheduledEnd = (schedule: string, date: string, zone: string) =>
+  `((${date}+(CASE WHEN (${schedule}#>>'{window,endsNextDay}')::boolean THEN 1 ELSE 0 END)+(${schedule}#>>'{window,end}')::time)
+    AT TIME ZONE ${zone})`
+
+export type MissingDay = {
+  id: string
+  version: number
+  memberId: string
+  date: string
+  startsAt: Date
+  endsAt: Date
+  result: 'absent' | null
+  reason: string | null
+  requested: boolean
+}
+/**
+ * Days that still have no clock-in. A shift, a holiday or approved leave added later answers the day.
+ * A day settled as an absence stays in the list, because the member may still ask to correct it.
+ */
+export async function missingDays(
+  ctx: Company,
+  where: { memberId?: string; id?: string; from?: string; to?: string },
+): Promise<MissingDay[]> {
+  const { rows } = await ctx.db.query<MissingDay>(
+    `SELECT d.id,d.version,d.member_id AS "memberId",d.work_date::text AS date,d.starts_at AS "startsAt",
+      d.ends_at AS "endsAt",d.result,d.reason,
+      EXISTS (SELECT 1 FROM staff_requests r WHERE r.tenant_id=d.tenant_id AND r.member_id=d.member_id
+        AND r.status='pending' AND (r.day_id=d.id OR r.blocked_shift->>'workDate'=d.work_date::text)) AS requested
+    FROM staff_missing_days d
+    WHERE d.tenant_id=$1 AND d.ends_at<=now() AND d.result IS DISTINCT FROM 'worked'
+      AND ($2::text IS NULL OR d.member_id=$2) AND ($3::text IS NULL OR d.id=$3)
+      AND ($4::date IS NULL OR d.work_date>=$4) AND ($5::date IS NULL OR d.work_date<$5)
+      AND NOT EXISTS (SELECT 1 FROM staff_shifts s WHERE s.tenant_id=d.tenant_id AND s.member_id=d.member_id
+        AND (${clockedInFor('s', 'd.work_date', 'd')} OR tstzrange(s.effective_start,coalesce(s.effective_end,s.effective_start),'[]')
+          && tstzrange(d.starts_at,d.ends_at,'[)')))
+      AND NOT EXISTS (SELECT 1 FROM leave_requests l
+        JOIN approvals a ON a.tenant_id=l.tenant_id AND a.id=l.approval_id AND a.state='approved'
+        WHERE l.tenant_id=d.tenant_id AND l.member_id=d.member_id AND l.cancelled_at IS NULL
+          AND (EXISTS (SELECT 1 FROM jsonb_array_elements(l.portions) part,jsonb_array_elements(part->'days') slot
+              WHERE slot->>'date'=d.work_date::text)
+            OR (l.starts_at<=d.starts_at AND l.ends_at>=d.ends_at)
+            OR (jsonb_array_length(l.portions)=0 AND l.starts_at<d.ends_at AND l.ends_at>d.starts_at)))
+    ORDER BY d.work_date DESC,d.id`,
+    [ctx.tenant, where.memberId, where.id, where.from, where.to],
+  )
+  if (!rows.length) return rows
+  const closed = new Set(
+    (await daysOff(ctx, rows[rows.length - 1].date, rows[0].date)).map(({ date }) => date),
+  )
+  return rows.filter(({ date }) => !closed.has(date))
+}
+
+export const asMissingDay = (row: MissingDay): Schema['MissingDay'] => ({
+  id: row.id,
+  etag: tag(row.version),
+  date: row.date,
+  startsAt: row.startsAt.toISOString(),
+  endsAt: row.endsAt.toISOString(),
+  state: row.requested ? 'requested' : row.result === 'absent' ? 'absent' : 'missing',
+  ...(row.reason ? { reason: row.reason } : {}),
+})
+
+/** A member's own months, newest first. */
+export const myMissingDays = async (ctx: Access) =>
+  (await missingDays(ctx, { memberId: ctx.member, from: ctx.query.from, to: ctx.query.to })).map(asMissingDay)

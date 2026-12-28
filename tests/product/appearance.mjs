@@ -35,7 +35,7 @@ export function appearanceIssues(landing = false) {
     }
     const role = heading.closest('.mx-gate,.msw-start')
       ? 'intro'
-      : heading.closest('.msw-conversation')
+      : heading.closest('.msw-conversation, .drive-bar')
         ? heading.dataset.direct === 'true'
           ? 'name'
           : 'room'

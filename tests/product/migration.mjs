@@ -643,6 +643,17 @@ export async function migrateLegacy(origin) {
           }
           await db.query('ROLLBACK TO SAVEPOINT file_size')
         }
+        if (version === '049') {
+          // Every company starts empty, with the same limit.
+          const { rows } = await db.query(
+            `SELECT DISTINCT drive_limit::float8 AS "limit",(SELECT count(*)::int FROM drive_items) AS items FROM tenants`,
+          )
+          assert.deepEqual(rows, [{ limit: 107374182400, items: 0 }])
+        }
+        if (version === '050') {
+          const { rows } = await db.query('SELECT count(*)::int AS shares FROM drive_shares')
+          assert.deepEqual(rows, [{ shares: 0 }])
+        }
         if (version === '044') {
           const { rows } = await db.query(
             `SELECT count(*)::int AS changed FROM hr_contract_versions WHERE edits<>0`,
