@@ -7818,7 +7818,7 @@ paths:
         '415':
           $ref: '#/components/responses/Error415'
       x-access: member
-      description: 본인 초안의 금액과 적용 정책으로 경로를 계산하되 상신하지 않는다. 금액별 결재선이 결정되면 임의의 경로로 덮어쓸 수 없다. 다른 금액대와 불필요한 조직 정보를 숨긴다.
+      description: 본인 초안의 금액과 적용 정책으로 경로를 계산하되 상신하지 않는다. 금액별 결재선이 결정되면 임의의 경로로 덮어쓸 수 없다. 조직장 자동 지정을 켠 양식은 서버가 계산한 결재자와 요청의 stages가 다르면 409 ROUTE_CHANGED로 거부한다. 다른 금액대와 불필요한 조직 정보를 숨긴다.
       parameters:
       - $ref: '#/components/parameters/pathid'
       - $ref: '#/components/parameters/Context'
@@ -13279,6 +13279,9 @@ components:
           maxItems: 5
           uniqueItems: true
           description: 순서대로 한 명씩 결재하는 기본 결재선이다. 비어 있으면 기안자가 직접 지정한다.
+        leadRoute:
+          type: boolean
+          description: 조직장 자동 지정. 켜면 approverIds는 보관만 하고 기안자의 소속 조직장과 상위 조직장이 결재한다. 빼면 저장된 값을 유지하고 새 양식은 false다.
         referenceIds:
           type: array
           items:
@@ -13317,6 +13320,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Id'
+        leadRoute:
+          type: boolean
         referenceIds:
           type: array
           items:
@@ -13333,6 +13338,7 @@ components:
       - name
       - fields
       - approverIds
+      - leadRoute
       - referenceIds
       - active
       - updatedAt
@@ -13372,9 +13378,15 @@ components:
             $ref: '#/components/schemas/ApprovalForm'
         owner:
           $ref: '#/components/schemas/ApprovalFormOwner'
+        leadApproverIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/Id'
+          maxItems: 2
+          uniqueItems: true
       required:
       - items
-      description: owner는 관리자용 목록 조회에만 담는다.
+      description: owner는 관리자용 목록 조회에만 담는다. leadApproverIds는 구성원용 목록 조회에만 담으며, leadRoute를 켠 양식에서 본인의 문서를 결재할 조직장을 순서대로 적는다. 정할 수 없으면 비어 있다.
     FormSnapshot:
       type: object
       additionalProperties: false
@@ -16463,6 +16475,7 @@ components:
           enum:
           - policy
           - author
+          - lead
       required:
       - policyVersion
       - stages

@@ -12,12 +12,13 @@ export const emptyDraft: FormDraft = {
   description: '',
   fields: [],
   approverIds: [],
+  leadRoute: false,
   referenceIds: [],
   active: true,
 }
 export function draftOf(form: Schema['ApprovalForm']): FormDraft {
-  const { name, description = '', fields, approverIds, referenceIds, active } = form
-  return { name, description, fields, approverIds, referenceIds, active }
+  const { name, description = '', fields, approverIds, leadRoute, referenceIds, active } = form
+  return { name, description, fields, approverIds, leadRoute, referenceIds, active }
 }
 export const newOptions = () => ['선택지 1', '선택지 2']
 export function newField(kind: FormKind): FormField {
@@ -139,6 +140,7 @@ export function normalize(draft: FormDraft): FormDraft {
       ...(f.kind === 'notice' ? { text: f.text?.trim() } : {}),
     })),
     approverIds: draft.approverIds,
+    leadRoute: !!draft.leadRoute,
     referenceIds: draft.referenceIds,
     active: draft.active,
   }
@@ -156,6 +158,7 @@ function isDraft(value: unknown): value is FormDraft {
     typeof d.name === 'string' &&
     typeof d.active === 'boolean' &&
     strings(d.approverIds) &&
+    (d.leadRoute === undefined || typeof d.leadRoute === 'boolean') &&
     strings(d.referenceIds) &&
     Array.isArray(d.fields) &&
     d.fields.every(
