@@ -32,7 +32,7 @@ import {
   problem,
   type Readers,
   RefreshNotice,
-  State,
+  stateLabels,
   toggle,
   useBusinessData,
   useReaders,
@@ -41,11 +41,12 @@ import {
 import { DocumentDialog, grantState, useGrantClock } from './business-document'
 import { useRecovery } from './business-recovery'
 import { type Answerable, AnswerTogether, answerables, type Verdict } from './business-together'
-import { alertFor, Loading, read, submitted, useAction, useDiscardGuard } from './controls'
+import { alertFor, Loading, read, StatusBadge, submitted, useAction, useDiscardGuard } from './controls'
 import { useFieldErrors } from './field-errors'
 import { endAfter, type FieldRule } from './field-rules'
 import { PeopleField } from './people-picker'
 import { instant, wallClock } from './workspace-data'
+import { statusTile } from './status-tones'
 
 const boxes = {
   inbox: '결재 대기',
@@ -65,22 +66,11 @@ function documentDescription(box: Box, item: Approval) {
   return kindLabels[item.kind]
 }
 
-function documentTone(box: Box, item: Approval) {
-  if (item.leave?.cancelledAt || item.state === 'withdrawn' || item.state === 'draft') return 'gray'
-  if (box === 'reference') return 'blue'
-  if (item.state === 'approved') return 'mint'
-  if (item.state === 'rejected') return 'rose'
-  if (item.state === 'systemClosed') return 'peach'
-  return box === 'sent' ? 'blue' : 'lilac'
-}
-
-function DocumentStatus({ box, item }: { box: Box; item: Approval }) {
-  if (item.leave?.cancelledAt)
-    return <Badge tone="neutral">{item.leave.moved ? '날짜 변경' : '휴가 취소'}</Badge>
-  if (box === 'inbox' && item.state === 'pending') return <Badge>결재 대기</Badge>
-  if (box === 'sent' && item.state === 'pending') return <Badge tone="blue">결재 중</Badge>
-  if (box === 'reference') return <Badge tone="blue">참조</Badge>
-  return <State state={item.state} />
+/** The status shown in this box. A document I only read is marked 참조 instead. */
+function documentStatus(box: Box, item: Approval) {
+  if (item.leave?.cancelledAt) return item.leave.moved ? '날짜 변경' : '휴가 취소'
+  if (box === 'reference') return
+  return box === 'inbox' && item.state === 'pending' ? '결재 대기' : stateLabels[item.state]
 }
 
 export function Approvals(props: BusinessProps & { initialApprovalId?: string }) {
@@ -260,6 +250,7 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
           ) : (
             <div className="biz-list">
               {list.map((item) => {
+                const status = documentStatus(box, item)
                 const row = (
                   <button
                     type="button"
@@ -268,7 +259,7 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
                       open(item.id)
                     }}
                   >
-                    <IconTile icon={FileText} tone={documentTone(box, item)} />
+                    <IconTile icon={FileText} tone={status ? statusTile(status) : 'blue'} />
                     <span className="biz-grow">
                       <strong className="biz-list-title">{item.title}</strong>
                       <small>
@@ -278,7 +269,7 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
                           ` · ${period(item.leave.period.startsAt, item.leave.period.endsAt, session.timeZone)}`}
                       </small>
                     </span>
-                    <DocumentStatus item={item} box={box} />
+                    {status ? <StatusBadge name={status} /> : <Badge tone="blue">참조</Badge>}
                     <ChevronRight size={16} />
                   </button>
                 )
@@ -447,25 +438,18 @@ function Delegations({
                 const state = grantState(d, now)
                 return (
                   <div key={d.id}>
-                    <IconTile
-                      icon={UserRoundCheck}
-                      tone={state === '예정' ? 'peach' : state === '위임 중' ? 'mint' : 'gray'}
-                    />
+                    <IconTile icon={UserRoundCheck} tone={statusTile(state)} />
                     <div className="biz-grow">
                       <span className="biz-named">
                         <b>{nameOf(names, own ? d.delegateId : d.grantorId)}</b>
-                        <Badge
-                          tone={state === '위임 중' ? 'success' : state === '예정' ? 'warning' : 'neutral'}
-                        >
-                          {state === '예정' ? '위임 예정' : state}
-                        </Badge>
+                        <StatusBadge name={state} />
                       </span>
                       <small>
                         {own ? '내가 지정한 대결자' : '내게 위임한 결재자'} · {kindLabels[d.scope]}
                       </small>
                       <small>{period(d.fromTime, d.toTime, session.timeZone)}</small>
                     </div>
-                    {own && (state === '예정' || state === '위임 중') && (
+                    {own && (state === '위임 예정' || state === '위임 중') && (
                       <Button size="sm" variant="secondary" onClick={() => open(d)}>
                         철회
                       </Button>

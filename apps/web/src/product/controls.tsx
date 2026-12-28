@@ -2,6 +2,7 @@ import { kit, wordmark } from '@mingle/assets'
 import type { Schema } from '@mingle/contracts'
 import { type Theme, themes } from '@mingle/themes'
 import {
+  Badge,
   Button,
   EmptyState,
   IconButton,
@@ -27,6 +28,12 @@ import {
 import { ApiError } from './api'
 import { findUpdate } from './device'
 import { FieldRejected } from './field-errors'
+import { type StatusName, statusTone } from './status-tones'
+
+/** A status label. Its colour comes from the name; pass children only to show the actual days or hours. */
+export function StatusBadge({ name, children = name }: { name: StatusName; children?: ReactNode }) {
+  return <Badge tone={statusTone(name)}>{children}</Badge>
+}
 
 export function errorMessage(error: unknown) {
   if (error instanceof FieldRejected) return ''

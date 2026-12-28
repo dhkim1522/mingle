@@ -1,12 +1,14 @@
-import { Badge, IconButton } from '@mingle/ui'
+import { IconButton } from '@mingle/ui'
 import { TaskCard, type TaskStatus, taskLabels } from '@mingle/ui/patterns/work'
 import { CircleCheck, CircleDashed, CircleDot, GripVertical, Plus, X } from 'lucide-react'
 import { type KeyboardEvent, useLayoutEffect, useRef, useState } from 'react'
+import { StatusBadge } from './controls'
 import { MemberAvatar } from './photos'
 import { useBoardDrag } from './board-drag'
 import { columns, type Target, type useBoardMoves } from './board-moves'
 import { daysBetween } from './home-day'
 import { avatarTone, canEdit, type Directory, memberLabel, type Project, type Task } from './workspace-data'
+import { statusTile } from './status-tones'
 
 type BoardProps = {
   directory: Directory
@@ -18,11 +20,7 @@ type BoardProps = {
   create: (status: TaskStatus) => void
   edit: (item: Task) => void
 }
-const stages = {
-  todo: { icon: CircleDashed, tone: 'neutral' },
-  doing: { icon: CircleDot, tone: 'accent' },
-  done: { icon: CircleCheck, tone: 'success' },
-} as const
+const stages = { todo: CircleDashed, doing: CircleDot, done: CircleCheck }
 
 export function TaskBoard({ directory, today, projects, results, changes, create, edit }: BoardProps) {
   const groups = columns.map((status) => results.filter((item) => item.status === status))
@@ -86,15 +84,22 @@ export function TaskBoard({ directory, today, projects, results, changes, create
         {columns.map((status, col) => {
           const group = groups[col]
           const name = taskLabels[status]
-          const { icon: Icon, tone } = stages[status]
+          const Icon = stages[status]
+          const tone = statusTile(name)
           const destination = drag?.target?.status === status
           return (
-            <section key={status} data-column={status} aria-label={name} data-over={destination || undefined}>
+            <section
+              key={status}
+              data-column={status}
+              data-tone={tone}
+              aria-label={name}
+              data-over={destination || undefined}
+            >
               <div className="msw-column-heading">
                 <h2>
                   <Icon size={18} />
                   {name}
-                  <Badge tone={tone}>{group.length}</Badge>
+                  <StatusBadge name={name}>{group.length}</StatusBadge>
                 </h2>
                 <IconButton label={name + '에 업무 추가'} onClick={() => create(status)}>
                   <Plus size={18} />
@@ -128,7 +133,7 @@ export function TaskBoard({ directory, today, projects, results, changes, create
                         item.dueOn && item.status !== 'done' ? daysBetween(item.dueOn, today) : undefined
                       }
                       project={projects[project]?.name}
-                      projectTone={status === 'done' ? 'mint' : 'lilac'}
+                      projectTone={tone === 'gray' ? 'lilac' : tone}
                       assignee={item.assigneeId ? memberLabel(directory, item.assigneeId) : undefined}
                       avatar={
                         item.assigneeId && (

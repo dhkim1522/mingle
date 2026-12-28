@@ -48,7 +48,7 @@ import { MemberAvatar } from './photos'
 import { ApiError, type Client } from './api'
 import { CaptureEditor, captureName, captureThumb, prepareCapture, snapshotScreen } from './capture'
 import { AttachedMessage } from './chat-images'
-import { alertFor, errorMessage, Loading, useAction, useCommand } from './controls'
+import { alertFor, errorMessage, Loading, StatusBadge, useAction, useCommand } from './controls'
 import { Files, type RefusedFile, RefusedFiles, uploadAttachment } from './files'
 import { usePreferences } from './preferences'
 import {
@@ -493,8 +493,8 @@ export function Chat(props: ChatProps) {
             directory={directory}
             room={item}
           />
-          {writing && <Badge tone="neutral">작성 중</Badge>}
-          {failed && <Badge tone="danger">전송 대기</Badge>}
+          {writing && <StatusBadge name="작성 중" />}
+          {failed && <StatusBadge name="전송 대기" />}
         </button>
       </RoomMenu>
     )
