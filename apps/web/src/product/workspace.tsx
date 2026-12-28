@@ -666,6 +666,10 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
                   openAdmin(id)
                 }}
                 openApproval={openApproval}
+                openAttendance={() => {
+                  visitLink((previous) => previous + 1)
+                  setArea('attendance')
+                }}
                 onSettings={() => settings('알림')}
               />
             )}
@@ -698,7 +702,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
               )}
               {area === 'attendance' && (
                 <main className="msw-section">
-                  <Attendance client={client} session={session} />
+                  <Attendance key={linkVisit} client={client} session={session} />
                 </main>
               )}
               {area === 'drive' && <Drive directory={directory} uploads={uploads} />}

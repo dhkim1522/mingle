@@ -26,6 +26,7 @@ import { route } from './contract'
 import { type Access, ApiFailure, audit, bind, empty, type Login, type Notice } from './core'
 import { startDriveCleanup } from './drive-trash'
 import { expireDrafts } from './files'
+import { startAttendanceDays } from './attendance-worker'
 import { startNotificationWorker } from './notification-worker'
 import { connectDb, measure, traceLogin } from './login-timing'
 import { drainMail } from './password-mail'
@@ -273,6 +274,7 @@ async function start() {
         SELECT replaces_id FROM leave_requests LIMIT 0; SELECT closed_reason FROM approvals LIMIT 0; SELECT edits FROM hr_contract_versions LIMIT 0;
         SELECT enabled FROM attendance_networks LIMIT 0; SELECT detail FROM changes LIMIT 0;
         SELECT day FROM holiday_workdays LIMIT 0; SELECT yearly FROM company_closures LIMIT 0;
+        SELECT result FROM staff_missing_days LIMIT 0; SELECT settled_through FROM attendance_days LIMIT 0; SELECT added_at FROM members LIMIT 0; SELECT day_id FROM staff_requests LIMIT 0;
         SELECT reason,scope_id,collection FROM global_activity LIMIT 0;
         SELECT blocked_at FROM staff_blocks LIMIT 0; SELECT blocked_shift FROM staff_requests LIMIT 0;
         SELECT updated_by,updated_version,updated_at FROM tasks LIMIT 0;
@@ -359,6 +361,7 @@ async function start() {
   await app.listen(watch ? port + 3 : port, host)
   startNotificationWorker(pool)
   startDriveCleanup(pool)
+  startAttendanceDays(pool)
   if (watch) process.send?.('ready')
   console.log('Mingle', origin)
   if (passwordLinksEnabled) setInterval(() => void drainMail(pool), 15000).unref()

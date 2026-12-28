@@ -2992,6 +2992,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/shift-days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 본인의 출근 누락
+         * @description 근무일이 끝날 때까지 출근 기록이 없던 날. 휴일과 승인된 휴가, 근무 기록이 생긴 날은 빠진다. 결근으로 처리된 날도 정정을 요청할 수 있어 남긴다.
+         */
+        get: operations["listMissingDays"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/shift-days/{id}/correction-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 출근 기록이 없는 날의 정정 요청
+         * @description 그날 시작한 24시간 이내의 근무만 요청한다. 요청만으로 근무를 만들지 않는다. 같은 날의 미처리 요청은 한 건만 허용한다.
+         */
+        post: operations["requestMissingDay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/shift-reviews/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 내가 처리할 수 있는 정정 요청
+         * @description 승인자는 조직장, 상위 조직장, 인사 담당자 순이며 조회할 때의 조직을 기준으로 정한다. 처리할 수 없는 요청은 없는 요청과 같이 404다.
+         */
+        get: operations["getShiftReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/shift-reviews/{id}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 조직장이나 인사 담당자가 정정 요청을 승인 또는 반려
+         * @description 지금 조직의 승인자이거나 담당 범위의 인사 담당자인지 다시 확인한다. 본인 직접 처리 금지. 나머지 규칙은 decideCorrection과 같다.
+         */
+        post: operations["decideShiftReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/shift-gaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 내가 처리하는 구성원의 지난주 출퇴근 누락
+         * @description 지난주 월요일부터 일요일까지다. 정정을 요청했거나 처리된 누락은 빠진다. 근태 권한이 있는 인사 담당자가 담당 범위의 다른 구성원을 본다. 처리할 다른 인사 담당자가 없는 구성원은 최고관리자가 본다.
+         */
+        get: operations["listShiftGaps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/shift-gaps/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 지난주 누락이 남은 구성원에게 정정 요청 알림 전송
+         * @description 한 사람에게 하루 한 번만 보낸다. count는 이번에 알림을 받은 사람 수다.
+         */
+        post: operations["remindShiftGaps"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/shift-gaps/{id}/resolution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 요청 없이 출퇴근 누락 처리
+         * @description 직원이 요청할 수 없을 때 쓴다. 정정 요청이 진행 중이거나 이미 처리했으면 CONFLICT다. 사유와 처리한 사람을 남기고 원본 시각은 보존한다. 퇴근 누락은 worked와 endedAt만 받는다.
+         */
+        post: operations["resolveShiftGap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hr/shift-corrections": {
         parameters: {
             query?: never;
@@ -3409,7 +3549,7 @@ export interface components {
              * @constant
              */
             mention?: true;
-            /** @description 결재 요청 알림은 올린 사람, 승인·반려된 결재 알림은 마지막으로 처리한 사람의 이름. 근태 정정은 인사 담당자에게 신청한 사람, 신청한 사람에게 처리한 사람의 이름. */
+            /** @description 결재 요청 알림은 올린 사람, 승인·반려된 결재 알림은 마지막으로 처리한 사람의 이름. 근태 정정은 승인자에게 신청한 사람, 신청한 사람에게 처리한 사람의 이름. */
             person?: string;
             /**
              * @description 결재가 끝날 때 보낸 알림에만 담는 결과. 진행 중에 보낸 알림과 결재 요청 알림은 생략한다. 근태 정정은 신청한 사람에게 보낸 알림에만 담는다.
@@ -3906,6 +4046,16 @@ export interface components {
             tasks: components["schemas"]["HomeTask"][];
             approvals: components["schemas"]["HomeApproval"][];
             events: components["schemas"]["HomeEvent"][];
+            /** @description 내가 승인자인 처리 전 정정 요청. 오래 기다린 순서다. */
+            shiftReviews: components["schemas"]["ShiftReview"][];
+            /** @description 내가 처리하는 구성원의 지난주 출퇴근 누락. 남은 사람이 없으면 생략한다. */
+            shiftGaps?: {
+                /** Format: date */
+                from: string;
+                /** Format: date */
+                through: string;
+                people: number;
+            };
         };
         HomeTask: {
             id: components["schemas"]["Id"];
@@ -4961,7 +5111,8 @@ export interface components {
             /** Format: date-time */
             startedAt: string;
             endedAt: string | null;
-            requestId: components["schemas"]["Id"];
+            /** @description 인사 담당자가 요청 없이 채운 퇴근 시각이면 생략한다. */
+            requestId?: components["schemas"]["Id"];
             /** Format: date-time */
             previousStart: string;
             previousEnd: string | null;
@@ -5762,6 +5913,7 @@ export interface components {
             blockedAt?: string;
             /** @description 퇴근을 기록하지 않은 지난 근무 중 처리를 기다리는 정정 요청이 없는 것. 오래된 순서다. */
             missed: components["schemas"]["Shift"][];
+            reviewer: components["schemas"]["ShiftReviewer"];
         };
         InitialHR: {
             memberId: components["schemas"]["Id"];
@@ -5826,7 +5978,7 @@ export interface components {
             items: components["schemas"]["LeaveEntry"][];
             nextCursor: string | null;
         };
-        /** @description 기존 근무의 정정이면 근무와 원본 시각이 있다. 근무 중에 출근 시각만 요청하면 requestedEnd가 null이다. 막힌 출근의 요청이면 blockedAt만 있고 승인할 때 만든 근무의 ID를 담는다. */
+        /** @description 기존 근무의 정정이면 근무와 원본 시각이 있다. 근무 중에 출근 시각만 요청하면 requestedEnd가 null이다. 막힌 출근이나 출근 누락의 요청이면 원본 대신 blockedAt이나 missingDate가 있고 승인할 때 만든 근무의 ID를 담는다. */
         CorrectionRequest: {
             id: components["schemas"]["Id"];
             version: number;
@@ -5852,10 +6004,94 @@ export interface components {
              * @description 회사 인터넷 확인으로 출근이 막힌 시각. 있으면 기존 근무가 없는 요청이다.
              */
             blockedAt?: string;
+            /**
+             * Format: date
+             * @description 출근 기록이 없던 날. 있으면 기존 근무가 없는 요청이다.
+             */
+            missingDate?: string;
             originalEnd: string | null;
             /** @description 막힌 출근 요청이 퇴근 없이 지난 근무일로 넘어갔으면 true. 새 출근을 막지 않는다. */
             missed?: boolean;
         } & (unknown & unknown & unknown);
+        /** @description 지금 정정을 요청하면 받을 사람. 조직장, 상위 조직장, 인사 담당자, 최고관리자 순이다. */
+        ShiftReviewer: {
+            /** @enum {string} */
+            role: "lead" | "hr" | "owner";
+            /** @description 승인자가 한 명일 때만 제공한다. */
+            name?: string;
+        };
+        ShiftReview: {
+            request: components["schemas"]["CorrectionRequest"];
+            displayName: string;
+            teamName?: string;
+        };
+        /** @description startsAt과 endsAt은 그날의 근무표 시각이다. */
+        MissingDay: {
+            id: components["schemas"]["Id"];
+            etag: components["schemas"]["ETag"];
+            /** Format: date */
+            date: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            /** @enum {string} */
+            state: "missing" | "requested" | "absent";
+            /** @description 결근으로 처리한 사유 */
+            reason?: string;
+        };
+        MissingDayPage: {
+            items: components["schemas"]["MissingDay"][];
+            nextCursor: string | null;
+        };
+        RequestMissingDay: {
+            /** Format: date-time */
+            requestedStart: string;
+            /** Format: date-time */
+            requestedEnd: string;
+            reason: string;
+        };
+        ShiftGap: {
+            id: components["schemas"]["Id"];
+            etag: components["schemas"]["ETag"];
+            /** @enum {string} */
+            kind: "clockIn" | "clockOut";
+            memberId: components["schemas"]["Id"];
+            displayName: string;
+            teamName?: string;
+            /** Format: date */
+            date: string;
+            /**
+             * Format: date-time
+             * @description 퇴근 누락이면 기록된 출근 시각, 출근 누락이면 근무표 시작 시각
+             */
+            startsAt: string;
+            /**
+             * Format: date-time
+             * @description 근무표 종료 시각. 그보다 늦게 출근했으면 생략한다.
+             */
+            endsAt?: string;
+        };
+        ShiftGaps: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            through: string;
+            people: number;
+            items: components["schemas"]["ShiftGap"][];
+        };
+        ShiftGapReminder: {
+            count: number;
+        };
+        ResolveShiftGap: {
+            /** @enum {string} */
+            result: "worked" | "absent";
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            endedAt?: string;
+            reason: string;
+        };
         /**
          * @example {
          *       "requestedStart": "2027-01-06T08:52:00+09:00",
@@ -7030,6 +7266,42 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["CorrectionRequest"];
+            };
+        };
+        /** @description 조회 또는 처리 결과 */
+        MissingDayPageResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["MissingDayPage"];
+            };
+        };
+        /** @description 조회 또는 처리 결과 */
+        ShiftReviewResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ShiftReview"];
+            };
+        };
+        /** @description 조회 또는 처리 결과 */
+        ShiftGapsResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ShiftGaps"];
+            };
+        };
+        /** @description 조회 또는 처리 결과 */
+        ShiftGapReminderResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ShiftGapReminder"];
             };
         };
         /** @description 조회 또는 처리 결과 */
@@ -13511,6 +13783,229 @@ export interface operations {
             404: components["responses"]["Error404"];
             409: components["responses"]["Error409"];
             412: components["responses"]["Error412"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listMissingDays: {
+        parameters: {
+            query: {
+                /** @description 같은 세션과 검색 조건에서 받은 nextCursor */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description 한 번에 반환할 최대 항목 수 */
+                limit?: components["parameters"]["Limit"];
+                /** @description 회사 현지 날짜, 포함 */
+                from: components["parameters"]["From"];
+                /** @description 회사 현지 날짜, 제외 */
+                to: components["parameters"]["To"];
+            };
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["MissingDayPageResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    requestMissingDay: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestMissingDay"];
+            };
+        };
+        responses: {
+            201: components["responses"]["CorrectionRequestWithTagCreated"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getShiftReview: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["ShiftReviewResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    decideShiftReview: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewCorrection"];
+            };
+        };
+        responses: {
+            200: components["responses"]["CorrectionRequestWithTagResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listShiftGaps: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["ShiftGapsResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    remindShiftGaps: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["ShiftGapReminderResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    resolveShiftGap: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveShiftGap"];
+            };
+        };
+        responses: {
+            /** @description 처리 완료 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            415: components["responses"]["Error415"];
             422: components["responses"]["Error422"];
             428: components["responses"]["Error428"];
             429: components["responses"]["Error429"];

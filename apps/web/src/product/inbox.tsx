@@ -20,6 +20,7 @@ import { modeLabels, unitLabels, workLabels } from './business-common'
 import { useGrantClock } from './business-document'
 import { alertFor, Loading, useAction, useLoad } from './controls'
 import { RequestCard } from './staff-common'
+import { ShiftReviewDialog } from './staff-gaps'
 import {
   type Directory,
   dayAt,
@@ -71,9 +72,14 @@ type Props = {
   openApproval: (id: string) => void
   showWork: (destination: WorkDestination) => void
   onReview: (correctionId: string) => void
+  openAttendance: () => void
   onSettings: () => void
 }
-type Info = { id: string } & ({ policy: Schema['Policies'] } | { correction: Schema['CorrectionRequest'] })
+type Info = { id: string } & (
+  | { policy: Schema['Policies'] }
+  | { correction: Schema['CorrectionRequest'] }
+  | { review: Schema['ShiftReview'] }
+)
 
 // Multiple notices from the same sender can have the same minute stamp.
 // Number them in delivery order without exposing any message content.
@@ -196,10 +202,13 @@ export function Inbox({
   openApproval,
   showWork,
   onReview,
+  openAttendance,
   onSettings,
   data,
 }: Props) {
   const { client, session, me } = directory
+  // HR continues in its own list. Anyone else decides in the window that opens.
+  const manages = session.menus.includes('hr') && session.hrPermissions.includes('attendance')
   const grants = useRows<Schema['Delegation']>(
     client,
     data.rows?.some((item) => item.kind === 'approval') ? '/me/delegations' : '',
@@ -303,17 +312,20 @@ export function Inbox({
       case 'policy':
         return setDetail({ id, policy: await client.request<Schema['Policies']>('/me/policies', { signal }) })
       case 'correction': {
-        const find = async (base: string) =>
-          (await client.list<Schema['CorrectionRequest']>(`${base}/shift-corrections`, { signal })).find(
-            (row) => row.id === targetId,
-          )
-        const own = await find('/me')
-        const assigned =
-          session.menus.includes('hr') &&
-          (!session.hrPermissions || session.hrPermissions.includes('attendance'))
-        const correction = own ?? (assigned ? await find('/hr') : undefined)
-        if (correction) return setDetail({ id, correction })
-        break
+        // A forgotten record is corrected from the member's own list of days.
+        if (item.subject) return openAttendance()
+        const own = (
+          await client.list<Schema['CorrectionRequest']>('/me/shift-corrections', { signal })
+        ).find((row) => row.id === targetId)
+        if (own) return setDetail({ id, correction: own })
+        const review = await client.request<Schema['ShiftReview']>(`/me/shift-reviews/${targetId}`, {
+          signal,
+        })
+        return setDetail(
+          manages || review.request.status !== 'pending'
+            ? { id, correction: review.request }
+            : { id, review },
+        )
       }
     }
     throw new ApiError(404, 'NOT_FOUND')
@@ -529,7 +541,15 @@ export function Inbox({
           ))}
         </div>
       )}
-      {showDetail && (
+      {showDetail && 'review' in detail && (
+        <ShiftReviewDialog
+          client={client}
+          session={session}
+          review={detail.review}
+          done={() => setDetail(undefined)}
+        />
+      )}
+      {showDetail && !('review' in detail) && (
         <Modal
           open
           title={'policy' in detail ? '적용 중인 정책' : '근태 정정 내역'}
@@ -544,14 +564,11 @@ export function Inbox({
                 person={memberLabel(directory, detail.correction.memberId)}
                 zone={session.timeZone}
               >
-                {session.menus.includes('hr') &&
-                  session.hrPermissions.includes('attendance') &&
-                  detail.correction.memberId !== me &&
-                  detail.correction.status === 'pending' && (
-                    <Button variant="secondary" onClick={() => onReview(detail.correction.id)}>
-                      인사 관리 보기
-                    </Button>
-                  )}
+                {manages && detail.correction.memberId !== me && detail.correction.status === 'pending' && (
+                  <Button variant="secondary" onClick={() => onReview(detail.correction.id)}>
+                    인사 관리 보기
+                  </Button>
+                )}
               </RequestCard>
             )}
           </div>
