@@ -322,7 +322,7 @@ export function TaskCard({
 
 export interface ScheduleItemProps {
   title: string
-  kind: 'task' | 'event' | 'absence' | 'meeting' | 'company' | 'team'
+  kind: 'task' | 'event' | 'absence' | 'meeting' | 'company' | 'team' | 'holiday'
   done?: boolean
   onClick?: () => void
 }
@@ -335,6 +335,7 @@ export function ScheduleItem({ title, kind, done, onClick }: ScheduleItemProps) 
     meeting: '외근·미팅',
     company: '회사 행사',
     team: '팀 일정',
+    holiday: '휴일',
   }[kind]
   const props = {
     className: 'mg-schedule-item',

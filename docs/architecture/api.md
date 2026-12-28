@@ -98,6 +98,9 @@
 | `GET·PATCH /admin/settings` | 테마는 lilac, forest, ocean, terracotta 중 하나다. 미리보기에서는 저장하지 않는다. 회사 이름(`name`)은 최고관리자만 바꾸며 다른 관리자는 403(`OWNER_REQUIRED`)이다. |
 | `GET·PUT /admin/policies/work` | 고정 출퇴근, 시차·유연, 교대·야간 중 하나를 설정한다. 이전 정책에 여러 형태가 있으면 서버는 모두 받고 웹은 `enabledModes`의 첫 번째 형태로 출근한다. `enabledLocations`는 `office`로 발행한다. |
 | `GET·PUT /admin/attendance-network` | [출퇴근 제한](../design/mingle-v1/index.html#attendance-check)의 켜짐과 회사 인터넷 목록 전체를 읽고 바꾼다. `If-Match`가 필요하다. 주소는 범위의 첫 주소로 맞춰 저장하고 내부·과도한 범위·중복 주소는 422로 거부한다. `currentAddress`는 서버가 확인한 관리자 본인의 접속 주소다. |
+| `GET /admin/holidays?year=` | [휴일](../design/mingle-v1/index.html#holidays) 탭의 한 해 목록. 공휴일은 `off`로 쉬는지 나타내고, 회사 휴무일은 그해에 걸친 기간마다 한 줄이다. `years`는 볼 수 있는 첫 해와 마지막 해이며 벗어나면 422다. |
+| `PUT /admin/holidays/{date}` | 공휴일 하루를 쉬는 날(`off: true`)이나 근무하는 날로 정한다. 값 전체를 보내므로 `If-Match`가 없고 같은 값은 이력을 남기지 않는다. 공휴일이 아닌 날짜는 404다. |
+| `POST /admin/closures`, `PUT·DELETE /admin/closures/{id}` | 회사 휴무일. `endsOn`은 마지막 쉬는 날이다. 수정과 삭제에는 `If-Match`가 필요하다. 시작 연도가 `years`를 벗어나면 422 `CLOSURE_YEAR`다. |
 | `GET·PUT /admin/policies/leave` | 하루·반차·반반차·시간 단위와 휴가 종류를 정한다. 팀을 선택하거나 회사 전체를 지정한다. 실제 근무 예정 분에서 휴게를 제외해 계산하고 반올림 기준이 없으면 나누어떨어지지 않는 신청은 거부한다. |
 | `GET·PUT /admin/policies/approval` | 순차·병렬·대결 및 위임·참조 및 열람·금액별 결재선의 허용 범위를 정한다. 금액은 원 단위, 구간은 하한 포함·상한 제외다. 빈 구간과 중첩을 막는다. |
 | `GET·POST /admin/approval-forms`, `PUT /admin/approval-forms/{id}` | 목록에 양식 담당자(`owner`)를 함께 담는다. 생성·수정은 담당자만 할 수 있고 다른 관리자는 403 `FORM_OWNER_REQUIRED`다. |
@@ -122,6 +125,7 @@
 - [출근](../design/review.html#91) 때 근무 정책을 고정한다. `location`은 `office`만 받고 다른 값은 422 `INVALID_SHIFT`로 거절한다. 이전 정책의 `enabledLocations`에 `office`가 없어도 출근할 수 있다. 유연근무의 출근 허용 구간은 양 끝을 포함하는 안이다. [응답 유실](../design/review.html#94) 때는 `GET /me/shifts/current`로 진행 중인 근무와 최근 종료 기록을 확인하고 필요하면 ID로 조회한다. 자정을 넘겨도 같은 근무이며 미확정 명령만 기존 키로 재시도한다.
 - [출퇴근 제한](../design/mingle-v1/index.html#attendance-check)이 켜져 있으면 `location=office`인 출근만 접속 주소를 검사한다. 주소는 서버가 정한 접속원만 쓰고 본문이나 클라이언트가 보낸 헤더는 믿지 않는다. 등록되지 않았으면 422 `OUTSIDE_OFFICE`를 반환하고, 거절된 명령과 별도 트랜잭션으로 당일 첫 막힌 시각을 남긴다. `GET /me/shifts/current`의 `blockedAt`이 그 시각이다. 등록한 주소는 직원 응답에 넣지 않는다.
 - 휴가 및 위임은 시작 포함, 끝 제외다. 화면에서 마지막 날을 포함해 입력하면 다음 날 0시로 바꾼다. 휴가 사용 기간은 회계연도 또는 입사일 기준이며 경계를 넘으면 기간별로 나눈다. 휴게를 뺀 480분 근무일 예시에서 하루·반차·반반차는 480·240·120분이다.
+- [휴일](../product/policies.md#휴일)은 서버의 `daysOff`가 회사별로 한 번에 계산한다. `GET /company/calendar`의 `holidays`, `GET /me/policies`의 `work.daysOff`(어제부터 7일 뒤까지), 휴가의 `workdays`와 차감이 모두 이 목록을 쓴다. 야간 근무는 시작한 날짜로 판단한다. 휴일을 바꾸면 회사 안에 `calendar.changed`를 보낸다.
 - [신청](../design/review.html#6) 전 예상 차감량을 확인하고 상신 시 계산 기준을 고정한다. 미리보기 이후 조건이 달라지면 409로 재확인한다. 중간 승인은 잔액을 바꾸지 않는다. 최종 승인과 차감 대상 휴가의 사용 기록을 함께 확정한다. [잔액·기간 충돌](../design/review.html#95)이면 결재 중으로 남기고 부재도 표시하지 않는다.
 
 ### 인사 담당자의 휴가 부여·이월·정정

@@ -1,6 +1,7 @@
 import type { Request } from 'express'
 import { attendanceNetwork } from './attendance-network'
 import { memberGroups, replayGroup } from './groups'
+import { replayHoliday } from './holidays'
 import { identity, security } from './auth'
 import { business, replayBusiness } from './business'
 import { type Access, bind, empty, fail, ok, type Reply, seal, tenant } from './core'
@@ -80,6 +81,11 @@ async function replay(ctx: Access, id: string, status: number) {
       return ok(await catalog(ctx))
     case 'editAttendanceNetwork':
       return ok(await attendanceNetwork(ctx))
+    case 'editHoliday':
+    case 'createClosure':
+    case 'editClosure':
+    case 'deleteClosure':
+      return replayHoliday(ctx, id, status)
     case 'setMyPresence':
       return ok(await myPresence(ctx))
     case 'setMyPhoto':

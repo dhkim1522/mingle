@@ -128,6 +128,7 @@ const targets: Record<string, string> = {
   attendanceNetwork: '출퇴근 제한',
   drive: '드라이브',
   driveShare: '공유 폴더',
+  holiday: '휴일',
 }
 const verbs: Record<string, string> = {
   activated: '적용',

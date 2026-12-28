@@ -16,6 +16,7 @@ import {
 } from './business-ledger'
 import { scheduleMinutes, workRules } from './business-policy'
 import { editable, getApproval } from './business-documents'
+import { daysOff } from './holidays'
 import { type Access, audit, clean, emit, fail, ok, one, tag } from './core'
 import { presenceChanged } from './presence'
 
@@ -85,6 +86,8 @@ async function noOverlap(ctx: Access, member: string, period: Period, approval?:
 }
 
 const dayMs = 86400000
+// Every day of a leave is counted one by one. Long leave such as parental leave stays well under this.
+const maxLeaveDays = 3 * 366
 const dayNumber = (date: string) => Date.parse(`${date}T00:00:00Z`) / dayMs
 const overlap = (a: number, b: number, x: number, y: number) => Math.max(0, Math.min(b, y) - Math.max(a, x))
 
@@ -108,7 +111,8 @@ async function scheduledDays(ctx: Access, period: Period, rules: Schema['WorkRul
   const count = dayNumber(window.last) - first
   const full = period.unit === 'day' && window.start === 0 && window.end === 0
   const until = window.end + count * 1440
-  if (count < 0 || (period.unit !== 'day' && count > 1)) fail(422, 'INVALID_LEAVE_PERIOD')
+  if (count < 0 || count > maxLeaveDays || (period.unit !== 'day' && count > 1))
+    fail(422, 'INVALID_LEAVE_PERIOD')
   // Existing drafts have no selected mode. Preserve the historical preference
   // for regular hours only for those requests. A 01:00 request can belong to
   // the previous workday's overnight shift.
@@ -135,10 +139,15 @@ async function scheduledDays(ctx: Access, period: Period, rules: Schema['WorkRul
     (window.start !== shift.start || until % 1440 !== shift.end % 1440)
   )
     fail(422, 'INVALID_LEAVE_PERIOD')
+  // A night shift belongs to the day it starts on, so only that day decides whether it is worked.
+  const off = new Set(
+    (await daysOff(ctx, addDays(window.first, -1), window.last)).map((holiday) => holiday.date),
+  )
   const days: Portion['days'] = []
   for (let offset = full ? 0 : -1; offset <= (full ? count - 1 : count); offset++) {
     const weekday = new Date((first + offset) * dayMs).getUTCDay() || 7
     if (!rules.workdays.includes(weekday)) continue
+    if (off.has(addDays(window.first, offset))) continue
     let minutes = shift.duration
     if (!full) {
       const from = window.start - offset * 1440,

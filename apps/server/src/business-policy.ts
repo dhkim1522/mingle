@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import type { Schema } from '@mingle/contracts'
 import { type Access, audit, clean, fail, notify, ok, tag } from './core'
+import { dayAfter, daysOff } from './holidays'
 
 export const kinds = ['work', 'leave', 'approval'] as const
 type Kind = (typeof kinds)[number]
@@ -94,11 +95,13 @@ export async function effectivePolicies(ctx: Access): Promise<Schema['Policies']
   const work = await workRules(ctx, ctx.member, date)
   const leave = await leaveRules(ctx, ctx.member, date)
   const approval = await applicable(ctx, 'approval', ctx.member, date)
+  const closed = await daysOff(ctx, dayAfter(date, -1), dayAfter(date, 7))
   return {
     work: work && {
       version: work.version,
       enabledModes: work.rules.enabledModes,
       workdays: work.rules.workdays,
+      daysOff: [...new Set(closed.map((holiday) => holiday.date))],
       enabledLocations: work.rules.enabledLocations,
       schedules: work.rules.schedules,
     },

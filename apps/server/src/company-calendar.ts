@@ -2,6 +2,7 @@ import type { Schema } from '@mingle/contracts'
 import type { Access, Context } from './core'
 import { audit, change, check, clean, emit, fail, tag } from './core'
 import { EventAudience, eventVisibleTo } from './event-audience'
+import { dayAfter, daysOff } from './holidays'
 import { type EditorRow, LastEditor } from './last-editor'
 import { workCreated, workModified } from './work-history'
 
@@ -146,6 +147,7 @@ export async function companyCalendar(ctx: Context): Promise<Schema['CompanyCale
       ...teamItems,
       ...(await companyAbsences(ctx, from, to)),
     ],
+    holidays: await daysOff(ctx, from, dayAfter(to, -1)),
   }
 }
 

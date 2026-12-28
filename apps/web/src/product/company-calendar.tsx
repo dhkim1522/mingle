@@ -17,6 +17,7 @@ import { ScheduleItem } from '@mingle/ui/patterns/work'
 import {
   CalendarDays,
   CalendarHeart,
+  CalendarOff,
   ChevronLeft,
   ChevronRight,
   Clock3,
@@ -218,6 +219,7 @@ export function CompanyCalendar({
     path: string
     revision: number
     items?: CompanyItem[]
+    holidays?: Schema['DayOff'][]
     error?: string
   }>()
   const [retry, setRetry] = useState(0)
@@ -226,7 +228,8 @@ export function CompanyCalendar({
     client
       .request<Schema['CompanyCalendar']>(path, { signal: controller.signal })
       .then((result) => {
-        if (!controller.signal.aborted) setState({ path, revision, items: result.items })
+        if (!controller.signal.aborted)
+          setState({ path, revision, items: result.items, holidays: result.holidays })
       })
       .catch((error) => {
         if (!controller.signal.aborted) setState({ path, revision, error: errorMessage(error) })
@@ -357,6 +360,25 @@ export function CompanyCalendar({
       ),
     }
   })
+  // Days the company is closed come first and stay whatever calendars are chosen.
+  const holidays = (loaded?.holidays ?? []).map(
+    ({ date, name }, index): CalendarSpan => ({
+      id: `holiday-${index}`,
+      from: date,
+      through: date,
+      kind: 'holiday',
+      agenda: (
+        <div>
+          <IconTile icon={CalendarOff} tone="rose" />
+          <span>
+            <b>{name}</b>
+            <small>휴일</small>
+          </span>
+        </div>
+      ),
+      entry: <ScheduleItem title={name} kind="holiday" />,
+    }),
+  )
   const filterList = (value: Filters, change: (next: Filters) => void) => (
     <FilterList tree={tree} value={value} change={change} />
   )
@@ -411,7 +433,7 @@ export function CompanyCalendar({
             </div>
             {loaded?.items ? (
               <MonthView
-                spans={spans}
+                spans={[...holidays, ...spans]}
                 selected={selected}
                 select={select}
                 dates={dates}

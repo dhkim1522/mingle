@@ -552,6 +552,10 @@ function records(ops = false) {
 // 관리자 메뉴마다 화면을 탭으로 나눈다. 근태와 결재는 따로 검토하고 발행한다.
 const settingTabs = [
   [
+    ['theme', '회사 정보'],
+    ['holidays', '휴일'],
+  ],
+  [
     ['rules', '근무 시간'],
     ['leave-policy', '휴가'],
     ['attendance-check', '출퇴근 제한'],

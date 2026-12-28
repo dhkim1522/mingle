@@ -544,6 +544,8 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
             client={client}
             timeZone={session.timeZone}
             person={self}
+            revision={version.directory + version.presence}
+            listed={members.error ? undefined : members.revision}
             belongs={(directory && self && groupsOf(directory, self)) || '소속 팀 없음'}
             close={() => showMore(undefined)}
             leave={openFromMenu}

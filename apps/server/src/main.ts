@@ -272,6 +272,7 @@ async function start() {
         SELECT ended_at FROM room_notices LIMIT 0;
         SELECT replaces_id FROM leave_requests LIMIT 0; SELECT closed_reason FROM approvals LIMIT 0; SELECT edits FROM hr_contract_versions LIMIT 0;
         SELECT enabled FROM attendance_networks LIMIT 0; SELECT detail FROM changes LIMIT 0;
+        SELECT day FROM holiday_workdays LIMIT 0; SELECT yearly FROM company_closures LIMIT 0;
         SELECT reason,scope_id,collection FROM global_activity LIMIT 0;
         SELECT blocked_at FROM staff_blocks LIMIT 0; SELECT blocked_shift FROM staff_requests LIMIT 0;
         SELECT updated_by,updated_version,updated_at FROM tasks LIMIT 0;

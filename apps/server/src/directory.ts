@@ -2,6 +2,7 @@ import { passwordLinksEnabled } from './config'
 import type { Schema } from '@mingle/contracts'
 import { none } from './auth'
 import { attendanceNetwork, editAttendanceNetwork } from './attendance-network'
+import { holidays } from './holidays'
 import { policyVersions, suspended as revokeApprovals, validateMembership } from './business'
 import { CompanyCatalog, type Kind } from './company-catalog'
 import {
@@ -384,6 +385,12 @@ export async function directory(ctx: Access): Promise<Reply> {
       return ok(await attendanceNetwork(ctx))
     case 'editAttendanceNetwork':
       return editAttendanceNetwork(ctx)
+    case 'getHolidays':
+    case 'editHoliday':
+    case 'createClosure':
+    case 'editClosure':
+    case 'deleteClosure':
+      return holidays(ctx)
     case 'applyCatalog':
       return editCatalog(ctx)
     case 'uploadLogo':

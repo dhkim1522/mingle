@@ -138,7 +138,7 @@ export function useWrite(client: Client) {
     path: string,
     body?: unknown,
     etag?: string,
-    method: 'POST' | 'PATCH' | 'PUT' = 'POST',
+    method: 'POST' | 'PATCH' | 'PUT' | 'DELETE' = 'POST',
   ) => {
     const signature = JSON.stringify([method, path, body, etag])
     if (previous.current?.signature !== signature) previous.current = { signature, key: crypto.randomUUID() }

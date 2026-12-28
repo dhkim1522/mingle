@@ -20,4 +20,4 @@ CREATE TABLE drive_shares (
 );
 SELECT secure_table('drive_shares');
 REVOKE ALL ON drive_shares FROM PUBLIC;
--- Rollback: keep the table and the rows. A server from 047 shows only each member's own drive.
+-- Rollback: keep the table and the rows. A server from 049 shows only each member's own drive.

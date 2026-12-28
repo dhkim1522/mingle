@@ -94,6 +94,7 @@
 
 | 버전 | 확정일 | 변경 내용 | 관련 PR |
 | --- | --- | --- | --- |
+| v1.79 | 2026-12-28 | 회사 설정을 ‘회사 정보’와 [휴일](design/mingle-v1/index.html#holidays) 탭으로 나눕니다. 연도별 공휴일과 대체공휴일을 미리 채우고 근무하는 날은 끕니다. [회사 휴무일](design/mingle-v1/index.html#closure-add)은 매년 반복할 수 있습니다. 휴일은 [일정](design/mingle-v1/index.html#company-calendar)에 붉은 날짜와 이름으로 보이고 예정 근무와 휴가 차감에서 빠지며, 결재 중이거나 승인된 휴가는 바뀌지 않습니다. | [#254](https://github.com/dhkim1522/mingle/pull/254) |
 | v1.78 | 2026-12-28 | 비밀번호 찾기는 [계정이 있는지 짐작할 수 없는 안내](design/mingle-v1/index.html#reset-sent)를 보여 줍니다. 계정 보안에서 [복구 이메일](design/mingle-v1/index.html#recovery-email)을 등록하거나 고치고 [메일로 받은 숫자](design/mingle-v1/index.html#recovery-code)로 확인합니다. 최고관리자도 같으며, 복구 이메일을 쓸 수 없으면 플랫폼 운영자가 복구합니다. | [#253](https://github.com/dhkim1522/mingle/pull/253) |
 | v1.77 | 2026-12-28 | 브라우저가 알림을 막으면 ‘이 기기 푸시 알림’ 바로 아래에 [푸는 방법](design/mingle-v1/index.html#alerts-blocked)을 보여 줍니다. 설정이 있는 곳이 다른 Safari와 iPhone은 문구를 달리합니다. [종류별 푸시 설정](design/mingle-v1/index.html#alerts-types)에서 마감 알림의 ‘오전 9시’는 뺐습니다. | [#251](https://github.com/dhkim1522/mingle/pull/251) |
 | v1.76 | 2026-12-28 | 플랫폼 운영자는 비밀번호 다음에 [인증 앱의 숫자](design/mingle-v1/index.html#operator-otp)를 입력합니다. 처음 로그인할 때 [앱을 등록](design/mingle-v1/index.html#operator-enroll)하고 [복구 코드](design/mingle-v1/index.html#operator-codes)를 저장하며, 기기를 잃으면 [복구 코드로 다시 등록](design/mingle-v1/index.html#operator-recovery)합니다. 복구 코드까지 잃으면 서버 관리자가 초기화합니다. | [#250](https://github.com/dhkim1522/mingle/pull/250) |

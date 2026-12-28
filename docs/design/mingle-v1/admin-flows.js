@@ -1,5 +1,18 @@
 // 관리 홈, 조직 관리, 회사 로고 및 인사 기록의 검토 단계.
 // 회사 설정 화면에서만 쓰는 모양이라 공통 스타일시트 대신 여기서 정의한다.
+const HOLIDAY_CSS = `
+.hd-card{ max-width: 680px; gap: 0;}
+.hd-head{ display: flex; align-items: center; gap: 8px; margin-bottom: 8px;}
+.hd-head h3{ margin: 0; font-size: 17px;}
+.hd-head .btn{ margin-left: auto;}
+.hd-row{ display: flex; align-items: center; gap: 12px; min-height: 57px;}
+.hd-row + .hd-row{ border-top: 1px solid var(--stroke);}
+.hd-row > b{ flex: 0 0 76px;}
+.hd-row > small{ flex: 0 0 20px;}
+.hd-name{ flex: 1; min-width: 0;}
+.hd-pair{ display: grid; grid-template-columns: 1fr 1fr; gap: 14px;}
+@media (max-width: 700px){ .hd-pair{ grid-template-columns: 1fr;}}
+`
 const COMPANY_CSS = `
 .admin-flow .co-settings{align-items:start}
 .admin-flow .co-facts{display:grid;margin-bottom:-10px}
@@ -404,6 +417,7 @@ function adminFlow(id) {
   const companyPage = ({ hasLogo = true, pending = false, naming = false, theme = 0 } = {}) => {
     const page = adm(
       header('회사 설정') +
+        settingBar('theme') +
         `<style>${COMPANY_CSS}</style>` +
         div(
           'two co-settings',
@@ -439,6 +453,65 @@ function adminFlow(id) {
     )
     return hasLogo ? page.replaceAll(mark, companyIcon) : page
   }
+  // 공휴일은 켜고 끄고, 회사 휴무일은 창에서 고친다. 2027년 상반기를 예시로 쓴다.
+  const holidays = () => {
+    const rows = [
+      ['1월 1일', '금', '신정'],
+      ['2월 6일', '토', '설날 연휴'],
+      ['2월 7일', '일', '설날'],
+      ['2월 8일', '월', '설날 연휴'],
+      ['2월 9일', '화', '대체공휴일'],
+      ['3월 1일', '월', '삼일절'],
+      ['5월 1일', '토', '노동절'],
+      ['5월 3일', '월', '대체공휴일'],
+      ['5월 5일', '수', '어린이날', false],
+      ['5월 13일', '목', '부처님오신날'],
+      ['6월 6일', '일', '현충일'],
+      ['6월 11일', '금', '창립기념일', 'closure'],
+    ]
+    return adm(
+      header('회사 설정') +
+        settingBar('holidays') +
+        `<style>${HOLIDAY_CSS}</style>` +
+        div(
+          'card hd-card',
+          div(
+            'hd-head',
+            ic('chevron-left') + '<h3>2027년</h3>' + ic('chevron-right') + main('휴무일 추가', 'closure-add', 'plus'),
+          ) +
+            rows
+              .map(([day, week, name, on = true]) =>
+                div(
+                  'hd-row',
+                  b(day) +
+                    small(week) +
+                    div('hd-name', b(name)) +
+                    (on === 'closure'
+                      ? tag('회사 휴무일', 'mint') + ic('ellipsis', 'closure-edit')
+                      : div('switch ' + (on ? 'on' : ''), '')),
+                ),
+              )
+              .join(''),
+        ),
+      'theme',
+    )
+  }
+  const closure = (editing) =>
+    modal(
+      holidays(),
+      'holidays',
+      editing ? '휴무일 수정' : '휴무일 추가',
+      stack(
+        inp('이름', editing ? '창립기념일' : '예) 창립기념일', editing ? '' : 'hint'),
+        div('hd-pair', date('시작 날짜', editing ? '2027-06-11' : '연도-월-일') + date('끝 날짜', editing ? '2027-06-11' : '연도-월-일')),
+        togg('매년 반복', '', editing),
+        editing ? btn('삭제', 'holidays', '', 'link') : '',
+      ),
+      footer('holidays', editing ? '저장' : '추가'),
+      '',
+      false,
+      'narrow',
+    )
   const logoChange = () =>
     modal(
       companyPage(),
@@ -545,6 +618,9 @@ function adminFlow(id) {
     import: () => bulk(false),
     'import-check': () => bulk(true),
     theme: () => companyPage(),
+    holidays,
+    'closure-add': () => closure(false),
+    'closure-edit': () => closure(true),
     'logo-empty': () => companyPage({ hasLogo: false }),
     'company-name': () => companyPage({ naming: true }),
     domain: domainStart,

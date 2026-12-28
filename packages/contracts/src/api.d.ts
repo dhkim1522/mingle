@@ -2609,6 +2609,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/holidays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 연도별 휴일
+         * @description 회사 설정의 휴일 탭. 그해 공휴일마다 회사가 쉬는지와 그해에 걸치는 회사 휴무일을 날짜 순으로 반환한다. 볼 수 있는 연도는 공휴일 자료가 있는 첫해부터이며 `years`에 담는다. 범위 밖의 연도는 422로 거절한다.
+         */
+        get: operations["getHolidays"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/holidays/{date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 공휴일에 쉴지 정하기
+         * @description 공휴일이 아닌 날짜는 404로 거절한다. 같은 값을 다시 저장하면 변경 이력을 남기지 않는다. 이미 승인한 휴가와 상신한 휴가의 차감은 바뀌지 않는다.
+         */
+        put: operations["editHoliday"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/closures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 회사 휴무일 추가
+         * @description 시작과 끝 날짜를 모두 쉰다. 끝이 시작보다 빠르거나 1년을 넘거나 볼 수 있는 연도를 벗어나면 422로 거절한다.
+         */
+        post: operations["createClosure"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/closures/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 회사 휴무일 수정
+         * @description 전체 값을 바꾼다. 매년 반복은 시작한 해부터 적용한다.
+         */
+        put: operations["editClosure"];
+        post?: never;
+        /**
+         * 회사 휴무일 삭제
+         * @description 매년 반복하는 휴무일은 모든 해에서 사라진다. 이미 승인한 휴가의 차감은 바뀌지 않는다.
+         */
+        delete: operations["deleteClosure"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/change-history": {
         parameters: {
             query?: never;
@@ -3864,6 +3948,8 @@ export interface components {
         };
         CompanyCalendar: {
             items: components["schemas"]["CompanyCalendarItem"][];
+            /** @description 조회 기간의 공휴일과 회사 휴무일. 날짜 순이며 하루에 여러 건일 수 있다. */
+            holidays: components["schemas"]["DayOff"][];
         };
         ProjectPage: {
             items: components["schemas"]["Project"][];
@@ -4108,6 +4194,8 @@ export interface components {
                 version: number;
                 enabledModes: components["schemas"]["WorkMode"][];
                 workdays?: number[];
+                /** @description 어제부터 이레 뒤까지 회사가 쉬는 날. 근무 요일이어도 예정 근무가 없다. */
+                daysOff?: string[];
                 enabledLocations: components["schemas"]["Location"][];
                 schedules: components["schemas"]["Schedule"][];
             } | null;
@@ -5298,11 +5386,11 @@ export interface components {
             txtValue?: string;
         };
         /** @enum {string} */
-        ChangeCategory: "organization" | "invitation" | "membership" | "role" | "name" | "theme" | "timeZone" | "workPolicy" | "leavePolicy" | "approvalPolicy" | "titles" | "logo" | "photo" | "group" | "calendar" | "attendanceNetwork";
-        /** @description 출퇴근 제한의 켜짐 여부, 회사 인터넷 한 건 또는 되돌리기의 변경 전·후 값이다. */
+        ChangeCategory: "organization" | "invitation" | "membership" | "role" | "name" | "theme" | "timeZone" | "workPolicy" | "leavePolicy" | "approvalPolicy" | "titles" | "logo" | "photo" | "group" | "calendar" | "attendanceNetwork" | "holiday";
+        /** @description 출퇴근 제한의 켜짐 여부, 회사 인터넷 한 건 또는 되돌리기, 공휴일에 쉬는지와 회사 휴무일 한 건의 변경 전·후 값이다. */
         ChangeDetail: {
             /** @enum {string} */
-            kind: "enabled" | "network" | "undo";
+            kind: "enabled" | "network" | "undo" | "holiday" | "closure";
             name?: string;
             before: string | null;
             after: string | null;
@@ -5319,6 +5407,73 @@ export interface components {
             }[];
             /** @description 서버가 확인한 이 요청의 접속 주소 */
             currentAddress: string;
+        };
+        HolidayInput: {
+            /** @description 회사가 쉬는 날이면 true, 근무하는 날이면 false */
+            off: boolean;
+        };
+        Holiday: {
+            /** Format: date */
+            date: string;
+            name: string;
+            /** @description 회사가 쉬는 날이면 true, 근무하는 날이면 false */
+            off: boolean;
+        };
+        /**
+         * @example {
+         *       "name": "창립기념일",
+         *       "startsOn": "2027-06-11",
+         *       "endsOn": "2027-06-11",
+         *       "yearly": true
+         *     }
+         */
+        ClosureInput: {
+            name: string;
+            /** Format: date */
+            startsOn: string;
+            /**
+             * Format: date
+             * @description 마지막으로 쉬는 날
+             */
+            endsOn: string;
+            /** @description 시작한 해부터 매년 같은 날짜에 쉰다. 2월 29일은 윤년이 아니면 28일로 본다. */
+            yearly: boolean;
+        };
+        Closure: {
+            id: components["schemas"]["Id"];
+            version: number;
+            etag: components["schemas"]["ETag"];
+            name: string;
+            /** Format: date */
+            startsOn: string;
+            /** Format: date */
+            endsOn: string;
+            yearly: boolean;
+        };
+        HolidayYear: {
+            year: number;
+            /** @description 볼 수 있는 첫해와 마지막 해 */
+            years: {
+                first: number;
+                last: number;
+            };
+            holidays: components["schemas"]["Holiday"][];
+            closures: {
+                /**
+                 * Format: date
+                 * @description 그해에 쉬기 시작하는 날. 매년 반복하면 저장한 시작 날짜와 연도가 다르다.
+                 */
+                from: string;
+                /** Format: date */
+                through: string;
+                closure: components["schemas"]["Closure"];
+            }[];
+        };
+        /** @description 회사가 쉬는 날. 근무하기로 한 공휴일은 포함하지 않는다. */
+        DayOff: {
+            /** Format: date */
+            date: string;
+            name: string;
         };
         /**
          * @example {
@@ -6723,6 +6878,35 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["AdminOverview"];
+            };
+        };
+        /** @description 조회 또는 처리 결과 */
+        HolidayYearResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["HolidayYear"];
+            };
+        };
+        /** @description 조회 또는 처리 결과 */
+        HolidayResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Holiday"];
+            };
+        };
+        /** @description 조회 또는 처리 결과 */
+        ClosureWithTagResult: {
+            headers: {
+                /** @description 단건의 강한 검증자 */
+                ETag: components["schemas"]["ETag"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Closure"];
             };
         };
         /** @description 조회 또는 처리 결과 */
@@ -12630,6 +12814,163 @@ export interface operations {
             409: components["responses"]["Error409"];
             412: components["responses"]["Error412"];
             415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getHolidays: {
+        parameters: {
+            query?: {
+                /** @description 볼 연도. 없으면 회사 시간대의 올해다. */
+                year?: number;
+            };
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["HolidayYearResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    editHoliday: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path: {
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HolidayInput"];
+            };
+        };
+        responses: {
+            200: components["responses"]["HolidayResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    createClosure: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClosureInput"];
+            };
+        };
+        responses: {
+            201: components["responses"]["ClosureWithTagResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    editClosure: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClosureInput"];
+            };
+        };
+        responses: {
+            200: components["responses"]["ClosureWithTagResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    deleteClosure: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: components["responses"]["NoContent"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
             422: components["responses"]["Error422"];
             428: components["responses"]["Error428"];
             429: components["responses"]["Error429"];

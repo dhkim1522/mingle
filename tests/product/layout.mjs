@@ -38,6 +38,7 @@ const keys = JSON.parse(readFileSync(localDirectory(instance) + '/accounts.json'
 const data = []
 const problems = []
 const stableTabs = new Map([
+  ['회사 설정 메뉴', { theme: '회사 정보', holidays: '휴일' }],
   ['근태 설정 메뉴', { rules: '근무 시간', 'leave-policy': '휴가', 'attendance-check': '출퇴근 제한' }],
   ['결재 설정 메뉴', { 'approval-policy': '결재선', 'approval-forms': '결재 양식' }],
   ['보안 메뉴', { changes: '변경 이력' }],
@@ -2455,6 +2456,16 @@ async function review(owner, large) {
       await item('event', '새 일정', true)
       await item('company-calendar', '일정')
       await expect(page.getByRole('checkbox', { name: '외근·미팅' })).toBeChecked()
+      if (!visual) {
+        // The month with 설날 is the fullest: four days off in a row over a weekend.
+        const heading = page.locator('.msw-month h2')
+        while (!/2027년 2월/.test(await heading.textContent())) await click('다음 달')
+        await expect(
+          page.locator('section[aria-label="2027-02-07"]').getByText('설날', { exact: true }),
+        ).toBeVisible()
+        await inspect('company-calendar-holidays')
+        await click('오늘')
+      }
       await click('새 일정')
       await expect(dialog.getByRole('checkbox', { name: '제품팀' })).toBeVisible()
       // The form card ends where the title row ends, so the close button does not stick out.
@@ -3127,6 +3138,47 @@ async function review(owner, large) {
       await inspect('edit-theme')
       await click('취소', look)
       await expect(btn('저장', look)).toHaveCount(0)
+      if (!visual) {
+        // 2027 is filled, with a long name and a closure of several days that repeats.
+        const calendar = '**/v1/admin/holidays?year=2027'
+        await page.route(calendar, async (route) => {
+          const response = await route.fetch()
+          const json = await response.json()
+          const entry = (name, from, through, yearly) => ({
+            from,
+            through,
+            closure: { id: from, version: 1, etag: '"v1"', name, startsOn: from, endsOn: through, yearly },
+          })
+          json.closures = [
+            entry('창립기념일', '2027-06-11', '2027-06-11', true),
+            entry('전사 여름 휴무와 사옥 정기 점검 '.repeat(2).trim(), '2027-07-26', '2027-07-30', false),
+          ]
+          await route.fulfill({ response, json })
+        })
+        await click('휴일')
+        await expect(btn('휴무일 추가')).toBeVisible()
+        while ((await page.locator('.ma-holidays h2').textContent()) !== '2027년') await click('다음 해')
+        await expect(btn('창립기념일 수정')).toBeVisible()
+        await inspect('holidays')
+        await click('휴무일 추가')
+        await inspect('closure-add')
+        await fieldsHold({
+          page,
+          root: dialog,
+          label: '휴무일 추가',
+          widths: [1440, 390],
+          resize: width,
+          provoke: async () => {
+            await click('추가', dialog)
+            await expect(dialog.getByLabel('이름')).toHaveAttribute('aria-invalid', 'true')
+          },
+        })
+        await inspect('closure-errors')
+        await click('취소', dialog)
+        await expect(dialog).toHaveCount(0)
+        await item('closure-edit', '창립기념일 수정', true)
+        await page.unroute(calendar)
+      }
       await item('rules', '근태 설정')
       if (!visual) {
         // The target comes before the rules it decides, and its field stays as narrow as its names.
