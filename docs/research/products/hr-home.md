@@ -14,6 +14,7 @@
 - 빠뜨린 출근을 요청할 때 출근 시각만 넣고 ‘현재 근무중’을 켠다. 퇴근은 나중에 기록한다(2026-12-27 확인). — [출퇴근기록 생성 요청](https://shiftee.io/ko/help/article/createAttendanceRequest)
 - 이미 있는 기록은 수정 요청으로 출근·퇴근 시각을 고친다. 근무 중인 기록도 되는지는 적혀 있지 않다(2026-12-27 확인). — [출퇴근기록 수정 요청](https://shiftee.io/ko/help/article/editAttendanceRequest)
 - 연장근무는 근무일정을 바꾸는 요청으로 보내고, 계획한 시간이 소정근로시간을 넘으면 ‘연장근무’ 태그가 붙는다(2026-12-28 확인). 조퇴를 표시하는 방법은 확인 못 함. — [요청 FAQ](https://shiftee.io/ko/help/article/requestFaq)
+- 근무 시각은 시, 분, AM/PM 세 칸이고 직접 입력할 수 있다(2026-12-28 확인). — [출퇴근 기록 수정](https://shiftee.io/ko/help/article/editAttendance)
 
 ## Workday
 

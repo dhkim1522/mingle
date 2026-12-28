@@ -24,6 +24,7 @@
 - [근태·인사 서비스의 홈](products/hr-home.md)
 - [그룹웨어의 회사 로고와 설정](products/groupware.md)
 - [해외 디자인 기준](products/design-guides.md)
+- [상태를 나타내는 색](products/status-colors.md)
 - [남은 화면의 기업 사례](products/planned-screens.md)
 - [메신저와 그룹웨어의 진입 구조](products/service-entry.md)
 
@@ -32,6 +33,7 @@
 - [메신저](topics/messenger.md)
 - [대화에서 업무 만들기와 업무 보드](topics/work-board.md)
 - [근태와 휴가](topics/attendance.md)
+- [상태 라벨의 색](topics/status-colors.md)
 - [개인화와 메뉴 배치](topics/personalization.md)
 - [설명 문구 최소화](topics/ux-explanation.md)
 - [계정 발급과 이메일 항목](topics/accounts.md)
