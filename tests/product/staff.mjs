@@ -399,14 +399,14 @@ export async function staffTest(origin, keys, browser) {
       const refreshed = phone.waitForResponse((r) => r.url().includes('/me/shift-corrections') && r.ok())
       await button('내 근무').click()
       await refreshed
-      await button('새 근무 시작').click()
+      await button('추가 근무 기록').click()
       // Reproduce a time-window rejection at any hour without actually recording another shift.
       await phone.route('**/v1/me/shifts', (route) =>
         route.request().method() === 'POST'
           ? route.fulfill({ status: 422, json: { code: 'FLEX_WINDOW', requestId: randomUUID() } })
           : route.continue(),
       )
-      await button('출근 기록').click()
+      await button('출근하기').click()
       const warning = phone.getByText(/근무 기록을 저장하지 못했어요.*유연근무/)
       await expect(warning).toBeInViewport({ ratio: 1 })
       await expect(phone.locator(':focus')).toContainText('근무 기록을 저장하지 못했어요.')
@@ -415,12 +415,12 @@ export async function staffTest(origin, keys, browser) {
       await phone.route('**/v1/me/shifts', (route) =>
         route.request().method() === 'POST' ? route.abort('connectionreset') : route.continue(),
       )
-      await button('출근 기록').click()
+      await button('출근하기').click()
       await button('다시 확인').click()
       await expect(button('다시 기록')).toBeVisible()
       await button('최신 정보 보기').click()
       await expect(button('다시 기록')).toHaveCount(0)
-      await expect(button('출근 기록')).toBeVisible()
+      await expect(button('출근하기')).toBeVisible()
     } finally {
       await phone.close()
     }

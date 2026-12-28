@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, EmptyState, IconTile, Input, Modal, Notice, Switch, toast } from '@mingle/ui'
+import { Badge, Button, IconTile, Input, Modal, Notice, Switch, toast } from '@mingle/ui'
 import { ChevronRight, Plus, Wifi } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { ApiError, type Client } from './api'
@@ -25,13 +25,10 @@ const entries = (state: State): Network[] => state.networks.map(({ name, address
 
 // Server rejections that blame the address. The server alone decides what may be registered.
 const addressCodes = {
-  INVALID_NETWORK: ['address', '주소 형식을 확인해 주세요. 예) 203.0.113.10'],
-  INTERNAL_NETWORK: [
-    'address',
-    '사무실 안에서만 쓰는 주소예요. 회사에서 접속해 자동으로 채워진 주소를 써 주세요.',
-  ],
+  INVALID_NETWORK: ['address', 'IP 형식을 확인해 주세요. 예) 203.0.113.10'],
+  INTERNAL_NETWORK: ['address', '사내망에서만 쓰는 IP예요. 회사에서 접속해 ‘현재 IP 설정’을 눌러 주세요.'],
   WIDE_NETWORK: ['address', '범위가 너무 넓어 회사 밖도 포함될 수 있어요. /24부터 /32까지 입력해 주세요.'],
-  DUPLICATE_NETWORK: ['address', '이미 등록한 주소예요.'],
+  DUPLICATE_NETWORK: ['address', '이미 등록한 IP예요.'],
 } as const
 // Devices on one IPv6 line each have their own address within the same /64.
 const suggested = (address: string) => (address.includes(':') ? address + '/64' : address)
@@ -55,9 +52,7 @@ function NetworkEditor({
   const action = useAction()
   const fields = useFieldErrors<'name' | 'address'>('biz-network')
   const editing = index === undefined ? undefined : state.networks[index]
-  const registered = state.networks.some((item) => item.current)
-  const here = suggested(state.currentAddress)
-  const [address, setAddress] = useState(editing?.address ?? (registered ? '' : here))
+  const [address, setAddress] = useState(editing?.address ?? '')
   const last = !!editing && state.enabled && state.networks.length === 1
   const run = (job: () => Promise<void>) =>
     void action.run(async () => {
@@ -73,7 +68,7 @@ function NetworkEditor({
     if (
       !fields.check({
         name: !next.name && '이름을 입력해 주세요.',
-        address: !next.address && '주소를 입력해 주세요.',
+        address: !next.address && 'IP 주소를 입력해 주세요.',
       })
     )
       return
@@ -85,8 +80,8 @@ function NetworkEditor({
         state,
         { enabled: state.enabled || turnOn, networks },
         turnOn
-          ? `${next.name} 인터넷을 추가하고 켰어요.`
-          : `${next.name} 인터넷을 ${editing ? '바꿨어요' : '추가했어요'}.`,
+          ? `${next.name} IP를 추가하고 켰어요.`
+          : `${next.name} IP를 ${editing ? '바꿨어요' : '추가했어요'}.`,
       ),
     )
   })
@@ -94,7 +89,7 @@ function NetworkEditor({
     <Modal
       open
       width="narrow"
-      title={editing ? '회사 인터넷 수정' : '회사 인터넷 추가'}
+      title={editing ? 'IP 수정' : 'IP 추가'}
       onOpenChange={(open) => {
         if (!open && !action.busy) guard.request(close)
       }}
@@ -113,69 +108,63 @@ function NetworkEditor({
           />
           {fields.message('name')}
         </label>
-        <label htmlFor="biz-network-address">
-          인터넷 주소 (IP)
-          <Input
-            id="biz-network-address"
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            placeholder="예) 203.0.113.10"
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-            {...fields.field('address', { limit: 60 })}
-          />
+        <div className="biz-network-address">
+          <label htmlFor="biz-network-address">IP 주소</label>
+          <div>
+            <Input
+              id="biz-network-address"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              placeholder="예) 203.0.113.10"
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              {...fields.field('address', { limit: 60 })}
+            />
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                guard.markEdited()
+                fields.clear('address')
+                setAddress(suggested(state.currentAddress))
+              }}
+            >
+              현재 IP 설정
+            </Button>
+          </div>
           {fields.message('address')}
-          {!fields.has('address') && (
-            <small>
-              {!editing && address === here
-                ? '지금 접속한 주소예요. 회사 인터넷일 때만 등록해 주세요.'
-                : '여러 주소는 203.0.113.0/24처럼 범위로 입력해요.'}
-            </small>
-          )}
-        </label>
-        {editing && !registered && address !== here && (
-          <Button
-            variant="secondary"
-            onClick={() => {
-              guard.markEdited()
-              fields.clear('address')
-              setAddress(here)
-            }}
-          >
-            <Wifi size={17} />
-            지금 접속한 주소로 채우기
-          </Button>
-        )}
-        {editing && (
-          <Button
-            variant="ghost"
-            className="biz-network-remove"
-            disabled={action.busy}
-            onClick={() =>
-              run(() =>
-                save(
-                  state,
-                  {
-                    enabled: state.enabled && !last,
-                    networks: entries(state).filter((_, position) => position !== index),
-                  },
-                  last ? '주소를 삭제하고 출퇴근 제한을 껐어요.' : `${editing.name} 인터넷을 삭제했어요.`,
-                ),
-              )
-            }
-          >
-            {last ? '삭제하고 출퇴근 제한 끄기' : '삭제'}
-          </Button>
-        )}
+        </div>
         {alertFor(action.error)}
-        <div className="mx-actions">
+        {/* Deleting sits in the same row, so the whole group stays at the bottom edge of the dialog. */}
+        <div className="mx-actions biz-network-actions">
           <Button variant="secondary" disabled={action.busy} onClick={() => guard.request(close)}>
             취소
           </Button>
           <Button type="submit" loading={action.busy}>
             {editing ? '저장' : turnOn ? '추가하고 켜기' : '추가'}
           </Button>
+          {editing && (
+            <Button
+              variant="ghost"
+              className="biz-type-remove"
+              disabled={action.busy}
+              onClick={() =>
+                run(() =>
+                  save(
+                    state,
+                    {
+                      enabled: state.enabled && !last,
+                      networks: entries(state).filter((_, position) => position !== index),
+                    },
+                    last ? 'IP를 삭제하고 출퇴근 제한을 껐어요.' : `${editing.name} IP를 삭제했어요.`,
+                  ),
+                )
+              }
+            >
+              {last ? '삭제하고 출퇴근 제한 끄기' : '삭제'}
+            </Button>
+          )}
         </div>
       </form>
     </Modal>
@@ -198,7 +187,7 @@ export function AttendanceNetworks({ client }: { client: Client }) {
       </section>
     )
   const state = data
-  const here = state.networks.find((item) => item.current)
+  const here = state.networks.some((item) => item.current)
   const save: Save = async (from, next, message) => {
     const before = { enabled: from.enabled, networks: entries(from) }
     try {
@@ -227,11 +216,9 @@ export function AttendanceNetworks({ client }: { client: Client }) {
     <div className="ma-policy biz-networks">
       <section className="biz-card ma-policy-editor">
         <div className="biz-between biz-network-switch">
-          <div className="biz-grow">
-            <strong>회사 인터넷에서만 출근</strong>
-          </div>
+          <strong>IP 출퇴근 제한</strong>
           <Switch
-            label="회사 인터넷에서만 출근"
+            label="IP 출퇴근 제한"
             checked={state.enabled}
             disabled={action.busy}
             onCheckedChange={(next) => {
@@ -242,66 +229,50 @@ export function AttendanceNetworks({ client }: { client: Client }) {
           />
         </div>
         {!dialog && alertFor(action.error)}
-        <div className="biz-between">
-          <h2 className="biz-heading">
-            회사 인터넷
-            <Badge>{state.networks.length}개</Badge>
-          </h2>
-          <Button onClick={() => open({ from: state })}>
-            <Plus size={17} />
-            인터넷 추가
-          </Button>
-        </div>
-        {state.networks.length ? (
-          <div className="biz-list">
-            {state.networks.map((item, index) => (
-              <Button
-                variant="ghost"
-                className="biz-setting-row"
-                key={item.address}
-                onClick={() => open({ from: state, index })}
-              >
-                <IconTile icon={Wifi} tone="mint" />
-                <span className="biz-grow">
-                  <strong className="biz-list-title">{item.name}</strong>
-                  <small>{item.address}</small>
-                </span>
-                {here === item && <Badge tone="success">지금 접속 중</Badge>}
-                <ChevronRight size={16} />
+        {state.enabled && (
+          <div className="biz-network-list">
+            <div className="biz-between">
+              <h2 className="biz-heading">
+                허용 IP 대역
+                <Badge>{state.networks.length}개</Badge>
+              </h2>
+              <Button variant="ghost" onClick={() => open({ from: state })}>
+                <Plus size={17} />
+                IP 추가
               </Button>
-            ))}
+            </div>
+            <div className="biz-list">
+              {state.networks.map((item, index) => (
+                <Button
+                  variant="ghost"
+                  className="biz-setting-row"
+                  key={item.address}
+                  onClick={() => open({ from: state, index })}
+                >
+                  <IconTile icon={Wifi} tone="mint" />
+                  <span className="biz-grow">
+                    <strong className="biz-list-title">{item.name}</strong>
+                    <small>{item.address}</small>
+                  </span>
+                  <ChevronRight size={16} />
+                </Button>
+              ))}
+            </div>
           </div>
-        ) : (
-          <EmptyState icon={Wifi} title="등록한 회사 인터넷이 없어요" />
         )}
-      </section>
-      <section className="biz-card ma-scope">
-        <h2 className="ma-title">
-          <IconTile icon={Wifi} size="section" />
-          지금 접속한 인터넷
-        </h2>
-        <dl className="mx-facts mx-facts-start">
-          <div>
-            <dt>주소</dt>
-            <dd>{state.currentAddress}</dd>
-          </div>
-          <div>
-            <dt>등록</dt>
-            <dd>{here?.name ?? '등록 안 됨'}</dd>
-          </div>
-        </dl>
-        {state.enabled && !here && <Notice tone="warning">이 인터넷에서는 출근이 막혀요.</Notice>}
+        <div className="biz-between biz-network-switch" data-off>
+          <span className="biz-heading">
+            <strong>GPS 출퇴근 제한</strong>
+            <Badge tone="neutral">준비 중</Badge>
+          </span>
+          <Switch label="GPS 출퇴근 제한" checked={false} disabled onCheckedChange={() => {}} />
+        </div>
       </section>
       {dialog === 'confirm' ? (
-        <Modal
-          open
-          width="narrow"
-          title="회사 인터넷이 맞는지 확인해 주세요"
-          onOpenChange={() => open(undefined)}
-        >
+        <Modal open width="narrow" title="허용 IP를 확인해 주세요" onOpenChange={() => open(undefined)}>
           <div className="biz-form">
             <Notice tone="warning">
-              지금 접속한 인터넷({state.currentAddress})은 등록돼 있지 않아요. 켜면 여기서는 출근이 막혀요.
+              현재 IP({state.currentAddress})는 허용 IP가 아니에요. 켜면 여기서는 출퇴근할 수 없어요.
             </Notice>
             <div className="mx-actions">
               <Button variant="secondary" onClick={() => open(undefined)}>

@@ -1905,7 +1905,7 @@ export interface paths {
         put?: never;
         /**
          * 허용된 형태로 직접 출근 기록
-         * @description location은 office만 받고 다른 값은 INVALID_SHIFT로 거절한다. 회사 인터넷 출퇴근 제한이 켜져 있으면 서버가 확인한 접속 주소를 등록한 주소와 비교한다. 다르면 OUTSIDE_OFFICE로 거절하고 막힌 시각만 남긴다. 승인 대기 중인 출근 요청에 퇴근이 없으면 SHIFT_REQUESTED다. 퇴근을 기록하지 않은 지난 근무와 지난 요청은 새 출근을 막지 않는다.
+         * @description location은 office만 받고 다른 값은 INVALID_SHIFT로 거절한다. IP 출퇴근 제한이 켜져 있으면 서버가 확인한 접속 IP를 허용 IP와 비교한다. 다르면 OUTSIDE_OFFICE로 거절하고 막힌 시각만 남긴다. 승인 대기 중인 출근 요청에 퇴근이 없으면 SHIFT_REQUESTED다. 퇴근을 기록하지 않은 지난 근무와 지난 요청은 새 출근을 막지 않는다.
          */
         post: operations["clockIn"];
         delete?: never;
@@ -1925,7 +1925,7 @@ export interface paths {
         put?: never;
         /**
          * 근무 ID를 지정하여 퇴근 기록
-         * @description 해당 근무를 서버 시각으로 종료한다. 퇴근을 기록하지 않은 지난 근무는 SHIFT_CLOSED로 거절하며 정정으로 처리한다. 응답을 못 받으면 본인 근무 ID로 종료 여부를 확인한 뒤 같은 키로 재시도한다.
+         * @description 해당 근무를 서버 시각으로 종료한다. IP 출퇴근 제한이 켜져 있고 허용 IP가 아니면 OUTSIDE_OFFICE로 거절하고 근무는 열린 채로 둔다. 퇴근을 기록하지 않은 지난 근무는 SHIFT_CLOSED로 거절하며 정정으로 처리한다. 응답을 못 받으면 본인 근무 ID로 종료 여부를 확인한 뒤 같은 키로 재시도한다.
          */
         post: operations["clockOut"];
         delete?: never;
@@ -2880,12 +2880,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 회사 인터넷 출퇴근 제한 설정
-         * @description 근태 설정의 출퇴근 제한 탭. 켜짐 여부, 등록한 회사 인터넷과 지금 요청이 들어온 주소를 반환한다. 저장한 적이 없으면 꺼진 버전 1이다. 주소는 관리자에게만 제공한다.
+         * IP 출퇴근 제한 설정
+         * @description 근태 설정의 출퇴근 제한 탭. 켜짐 여부, 허용 IP와 지금 요청이 들어온 IP를 반환한다. 저장한 적이 없으면 꺼진 버전 1이다. IP는 관리자에게만 제공한다.
          */
         get: operations["getAttendanceNetwork"];
         /**
-         * 회사 인터넷 출퇴근 제한 설정 저장
+         * IP 출퇴근 제한 설정 저장
          * @description 전체 상태를 바로 적용하고 달라진 항목을 변경 이력에 남긴다. 주소는 IPv4 한 개 또는 /24~/32, IPv6 한 개 또는 /48~/128이며 내부망 주소는 INTERNAL_NETWORK, 너무 넓은 IPv4 범위는 WIDE_NETWORK, 형식 오류는 INVALID_NETWORK, 중복은 DUPLICATE_NETWORK로 거절한다. 등록한 주소가 없으면 켤 수 없다.
          */
         put: operations["editAttendanceNetwork"];
@@ -3249,7 +3249,7 @@ export interface paths {
         get: operations["listMyCorrections"];
         put?: never;
         /**
-         * 회사 인터넷 확인으로 막힌 출근의 정정 요청
+         * IP 출퇴근 제한으로 막힌 출근의 정정 요청
          * @description 오늘 출근이 OUTSIDE_OFFICE로 거절된 본인만 요청한다. 막힌 날짜의 현재 이전 시각을 받으며 막힌 기록이 없으면 NO_BLOCKED_SHIFT다. 요청만으로 근무를 만들지 않는다.
          */
         post: operations["requestBlockedShift"];
@@ -3270,7 +3270,7 @@ export interface paths {
         put?: never;
         /**
          * 승인 대기 중인 출근 요청에 퇴근 시각 기록
-         * @description 막힌 출근의 미처리 요청에 서버 시각을 퇴근 시각으로 한 번 담는다. 퇴근은 접속한 인터넷을 확인하지 않는다. 이미 처리됐거나 퇴근이 있거나 지난 근무일로 넘어갔으면 SHIFT_CLOSED다.
+         * @description 막힌 출근의 미처리 요청에 서버 시각을 퇴근 시각으로 한 번 담는다. IP 출퇴근 제한이 켜져 있고 허용 IP가 아니면 OUTSIDE_OFFICE로 거절하고 요청은 그대로 둔다. 이미 처리됐거나 퇴근이 있거나 지난 근무일로 넘어갔으면 SHIFT_CLOSED다.
          */
         post: operations["endBlockedShift"];
         delete?: never;
@@ -5976,7 +5976,7 @@ export interface components {
         };
         /** @enum {string} */
         ChangeCategory: "organization" | "invitation" | "membership" | "role" | "name" | "theme" | "timeZone" | "workPolicy" | "leavePolicy" | "approvalPolicy" | "titles" | "logo" | "photo" | "group" | "calendar" | "attendanceNetwork" | "holiday";
-        /** @description 출퇴근 제한의 켜짐 여부, 회사 인터넷 한 건 또는 되돌리기, 공휴일에 쉬는지와 회사 휴무일 한 건의 변경 전·후 값이다. */
+        /** @description 출퇴근 제한의 켜짐 여부, 허용 IP 한 건 또는 되돌리기, 공휴일에 쉬는지와 회사 휴무일 한 건의 변경 전·후 값이다. */
         ChangeDetail: {
             /** @enum {string} */
             kind: "enabled" | "network" | "undo" | "holiday" | "closure";
@@ -6097,7 +6097,7 @@ export interface components {
             displayName: "플랫폼 운영자";
         };
         /**
-         * @description 회사 범위로 필드를 제한한 확정 변경 이력이다. 원문·대상자 식별자·이메일·사유·설정값·운영자 감사 세부 정보를 포함하지 않는다. 회사 인터넷 출퇴근 제한만 변경 전·후 값을 detail로 제공한다.
+         * @description 회사 범위로 필드를 제한한 확정 변경 이력이다. 원문·대상자 식별자·이메일·사유·설정값·운영자 감사 세부 정보를 포함하지 않는다. IP 출퇴근 제한만 변경 전·후 값을 detail로 제공한다.
          * @example {
          *       "id": "change-7",
          *       "at": "2027-01-04T05:00:00Z",
@@ -6346,7 +6346,7 @@ export interface components {
             serverTime: string;
             /**
              * Format: date-time
-             * @description 오늘 회사 인터넷 확인으로 출근이 막힌 첫 시각. 근무나 미처리 요청이 생기면 제공하지 않는다.
+             * @description 오늘 IP 출퇴근 제한으로 출근이 막힌 첫 시각. 근무나 미처리 요청이 생기면 제공하지 않는다.
              */
             blockedAt?: string;
             /** @description 퇴근을 기록하지 않은 지난 근무 중 처리를 기다리는 정정 요청이 없는 것. 오래된 순서다. */
@@ -6439,7 +6439,7 @@ export interface components {
             originalStart: string | null;
             /**
              * Format: date-time
-             * @description 회사 인터넷 확인으로 출근이 막힌 시각. 있으면 기존 근무가 없는 요청이다.
+             * @description IP 출퇴근 제한으로 출근이 막힌 시각. 있으면 기존 근무가 없는 요청이다.
              */
             blockedAt?: string;
             /**

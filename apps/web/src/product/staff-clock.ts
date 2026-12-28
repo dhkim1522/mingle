@@ -43,7 +43,8 @@ export function useShiftClock({
   const write = useWrite(client)
   const [uncertain, hold] = useState<Command>()
   const [checked, verify] = useState(false)
-  const [blocks, countBlock] = useState(0)
+  // The last press refused outside the allowed networks. `press` tells one refusal from the next.
+  const [refused, refuse] = useState<{ leaving: boolean; press: string }>()
   // The hours panel stays mounted under the leave tab. Fetch a fresh snapshot on return.
   const previousVisible = useRef(visible)
   useEffect(() => {
@@ -70,8 +71,14 @@ export function useShiftClock({
   const settled = () => {
     hold(undefined)
     verify(false)
+    refuse(undefined)
     settledToo?.()
     reload()
+  }
+  function outside(e: unknown, leaving: boolean) {
+    const found = e instanceof ApiError && e.code === 'OUTSIDE_OFFICE'
+    refuse(found ? { leaving, press: crypto.randomUUID() } : undefined)
+    return found
   }
   async function finishRequest(request: Request) {
     try {
@@ -80,9 +87,10 @@ export function useShiftClock({
         undefined,
         request.etag,
       )
+      refuse(undefined)
       toast.success('퇴근 시각도 요청에 담았어요. ' + wallClock(result.requestedEnd ?? '', zone).slice(11))
     } catch (e) {
-      action.setError(problem(e))
+      if (!outside(e, true)) action.setError(problem(e))
     }
     reload()
   }
@@ -103,15 +111,11 @@ export function useShiftClock({
           stamp(shift ? (end(result) ?? result.startedAt) : result.startedAt, zone),
       )
     } catch (e) {
-      if (!(e instanceof ApiError) || e.status >= 500) {
-        hold(command)
-      } else if (e.code === 'OUTSIDE_OFFICE') {
+      const blocked = outside(e, !!shift)
+      if (!(e instanceof ApiError) || e.status >= 500) hold(command)
+      else {
         hold(undefined)
-        reload()
-        countBlock((n) => n + 1)
-      } else {
-        hold(undefined)
-        action.setError(problem(e))
+        if (!blocked) action.setError(problem(e))
         reload()
       }
     }
@@ -126,7 +130,7 @@ export function useShiftClock({
       toast.info('서버에 저장된 근무 기록을 확인했어요.')
     } else verify(true)
   }
-  const shared = { action, error, reload, reloading, refresh, settled, blocks, checked }
+  const shared = { action, error, reload, reloading, refresh, settled, checked }
   if (!data) return { ...shared, data: undefined }
   const { snapshot, requests, work } = data
   const active = snapshot.active
@@ -142,11 +146,15 @@ export function useShiftClock({
           !r.missed &&
           (!r.requestedEnd || wallClock(r.requestedStart, zone).startsWith(today)),
       )
+  const leaving = !!active || (!!waiting && !waiting.requestedEnd)
   return {
     ...shared,
     data,
     today,
     waiting,
+    /** The next press clocks out. */
+    leaving,
+    refused: refused?.leaving === leaving ? refused : undefined,
     finished: last && wallClock(end(last) ?? start(last), zone).startsWith(today) ? last : null,
     // Set while a sent command has no answer: `retry` checks the server first, then sends it again.
     uncertain: !!uncertain,
@@ -160,7 +168,7 @@ export function useShiftClock({
       const key = crypto.randomUUID()
       const mode = work?.enabledModes[0]
       if (active) void action.run(() => send({ key, shift: active }))
-      else if (waiting && !waiting.requestedEnd) void action.run(() => finishRequest(waiting))
+      else if (waiting && leaving) void action.run(() => finishRequest(waiting))
       else if (work && mode)
         void action.run(() =>
           send({

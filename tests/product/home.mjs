@@ -31,7 +31,7 @@ export const publish = (admin, kind, rules) =>
   )
 
 // Times pass only in the database. `hours` is how long ago the clock-in happened.
-const age = (origin, id, hours) =>
+export const age = (origin, id, hours) =>
   fixture(origin, async (db) => {
     const { rowCount } = await db.query(
       `UPDATE staff_shifts SET started_at=t.at,effective_start=t.at,work_date=(t.at AT TIME ZONE time_zone)::date
@@ -359,6 +359,19 @@ async function operatorRecords({ origin, browser, operator, password, admin, mem
   }
 }
 
+/** Presses the clock as if from outside the allowed networks. */
+export async function press(page, url, name) {
+  await page.route(url, (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({ status: 422, json: { code: 'OUTSIDE_OFFICE', requestId: randomUUID() } })
+      : route.fallback(),
+  )
+  await page.getByRole('button', { name, exact: true }).click()
+  const note = `허용 IP에서만 ${name.slice(0, 2)}할 수 있어요.`
+  await expect(page.getByText(note)).toBeInViewport({ ratio: 1 })
+  await page.unroute(url)
+}
+
 // Screens the sample company does not reach by itself. Only the two responses are replaced.
 export async function homeLayout({ page, origin, inspect }) {
   const open = async (change, shown) => {
@@ -411,12 +424,14 @@ export async function homeLayout({ page, origin, inspect }) {
   await expect(page.locator('.home-row').nth(5)).toBeFocused()
   await inspect('today-all')
   await close()
-  close = await open(
-    (now) => (now.tasks ? { tasks: [], approvals: [], events: [] } : { ...none, blockedAt: now.serverTime }),
-    '회사 인터넷에 연결해야 출근할 수 있어요.',
-  )
+  close = await open((now) => (now.tasks ? { tasks: [], approvals: [], events: [] } : none), '출근 전')
   await expect(page.locator('.home')).toContainText('할 일이 없어요')
+  await press(page, origin + '/v1/me/shifts', '출근하기')
   await inspect('today-blocked')
+  await close()
+  close = await open((now) => (now.tasks ? {} : { ...none, active: shift(now, 3) }), '근무 중')
+  await press(page, origin + '/v1/me/shifts/sample/end', '퇴근하기')
+  await inspect('today-on-blocked')
   await close()
 }
 

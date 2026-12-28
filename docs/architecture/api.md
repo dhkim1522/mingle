@@ -98,7 +98,7 @@
 | `GET /admin/members`, `GET·PATCH /admin/members/{id}` | 역할·팀·상태를 관리한다. 관리자는 자신이나 다른 관리자·기능 담당자의 역할을 바꿀 수 없다. 최고관리자의 본인 소속·기능 담당 범위 설정은 허용한다. `departed`와 `handoverId`로 퇴사와 미완료 업무 인계를 함께 처리한다. |
 | `GET·PATCH /admin/settings` | 테마는 lilac, forest, ocean, terracotta 중 하나다. 미리보기에서는 저장하지 않는다. 회사 이름(`name`)은 최고관리자만 바꾸며 다른 관리자는 403(`OWNER_REQUIRED`)이다. |
 | `GET·PUT /admin/policies/work` | 고정 출퇴근, 시차·유연, 교대·야간 중 하나를 설정한다. 이전 정책에 여러 형태가 있으면 서버는 모두 받고 웹은 `enabledModes`의 첫 번째 형태로 출근한다. `enabledLocations`는 `office`로 발행한다. |
-| `GET·PUT /admin/attendance-network` | [출퇴근 제한](../design/mingle-v1/index.html#attendance-check)의 켜짐과 회사 인터넷 목록 전체를 읽고 바꾼다. `If-Match`가 필요하다. 주소는 범위의 첫 주소로 맞춰 저장하고 내부·과도한 범위·중복 주소는 422로 거부한다. `currentAddress`는 서버가 확인한 관리자 본인의 접속 주소다. |
+| `GET·PUT /admin/attendance-network` | [출퇴근 제한](../design/mingle-v1/index.html#attendance-check)의 켜짐과 허용 IP 목록 전체를 읽고 바꾼다. `If-Match`가 필요하다. IP는 범위의 첫 주소로 맞춰 저장하고 사내망·과도한 범위·중복 IP는 422로 거부한다. `currentAddress`는 서버가 확인한 관리자 본인의 접속 IP다. |
 | `GET /admin/holidays?year=` | [휴일](../design/mingle-v1/index.html#holidays) 탭의 한 해 목록. 공휴일은 `off`로 쉬는지 나타내고, 회사 휴무일은 그해에 걸친 기간마다 한 줄이다. `years`는 볼 수 있는 첫 해와 마지막 해이며 벗어나면 422다. |
 | `PUT /admin/holidays/{date}` | 공휴일 하루를 쉬는 날(`off: true`)이나 근무하는 날로 정한다. 값 전체를 보내므로 `If-Match`가 없고 같은 값은 이력을 남기지 않는다. 공휴일이 아닌 날짜는 404다. |
 | `POST /admin/closures`, `PUT·DELETE /admin/closures/{id}` | 회사 휴무일. `endsOn`은 마지막 쉬는 날이다. 수정과 삭제에는 `If-Match`가 필요하다. 시작 연도가 `years`를 벗어나면 422 `CLOSURE_YEAR`다. |
@@ -124,7 +124,7 @@
 ## 근무와 휴가
 
 - [출근](../design/review.html#91) 때 근무 정책을 고정한다. `location`은 `office`만 받고 다른 값은 422 `INVALID_SHIFT`로 거절한다. 이전 정책의 `enabledLocations`에 `office`가 없어도 출근할 수 있다. 유연근무의 출근 허용 구간은 양 끝을 포함하는 안이다. [응답 유실](../design/review.html#94) 때는 `GET /me/shifts/current`로 진행 중인 근무와 최근 종료 기록을 확인하고 필요하면 ID로 조회한다. 자정을 넘겨도 같은 근무이며 미확정 명령만 기존 키로 재시도한다.
-- [출퇴근 제한](../design/mingle-v1/index.html#attendance-check)이 켜져 있으면 `location=office`인 출근만 접속 주소를 검사한다. 주소는 서버가 정한 접속원만 쓰고 본문이나 클라이언트가 보낸 헤더는 믿지 않는다. 등록되지 않았으면 422 `OUTSIDE_OFFICE`를 반환하고, 거절된 명령과 별도 트랜잭션으로 당일 첫 막힌 시각을 남긴다. `GET /me/shifts/current`의 `blockedAt`이 그 시각이다. 등록한 주소는 직원 응답에 넣지 않는다.
+- [출퇴근 제한](../design/mingle-v1/index.html#attendance-check)이 켜져 있으면 출근, 퇴근(`POST /me/shifts/{id}/end`), 승인 대기 요청의 퇴근(`POST /me/shift-corrections/{id}/end`)에서 접속 IP를 검사한다. IP는 서버가 정한 접속원만 쓰고 본문이나 클라이언트가 보낸 헤더는 믿지 않는다. 허용 IP가 아니면 셋 다 422 `OUTSIDE_OFFICE`다. 출근은 거절된 명령과 별도 트랜잭션으로 당일 첫 막힌 시각을 남기고, `GET /me/shifts/current`의 `blockedAt`이 그 시각이다. 퇴근은 아무것도 바꾸지 않고 근무와 요청을 열린 채로 둔다. 거절은 명령 키에 남지 않아 허용 IP에서 같은 키로 다시 보내면 처리하고, 이미 저장된 퇴근은 어디서 다시 보내도 같은 결과를 반환한다. 정정 요청과 승인은 검사하지 않는다. 허용 IP는 직원 응답에 넣지 않는다.
 - 휴가 및 위임은 시작 포함, 끝 제외다. 화면에서 마지막 날을 포함해 입력하면 다음 날 0시로 바꾼다. 휴가 사용 기간은 회계연도 또는 입사일 기준이며 경계를 넘으면 기간별로 나눈다. 휴게를 뺀 480분 근무일 예시에서 하루·반차·반반차는 480·240·120분이다.
 - [휴일](../product/policies.md#휴일)은 서버의 `daysOff`가 회사별로 한 번에 계산한다. `GET /company/calendar`의 `holidays`, `GET /me/policies`의 `work.daysOff`(어제부터 7일 뒤까지), 휴가의 `workdays`와 차감이 모두 이 목록을 쓴다. 야간 근무는 시작한 날짜로 판단한다. 휴일을 바꾸면 회사 안에 `calendar.changed`를 보낸다.
 - [신청](../design/review.html#6) 전 예상 차감량을 확인하고 상신 시 계산 기준을 고정한다. 미리보기 이후 조건이 달라지면 409로 재확인한다. 중간 승인은 잔액을 바꾸지 않는다. 최종 승인과 차감 대상 휴가의 사용 기록을 함께 확정한다. [잔액·기간 충돌](../design/review.html#95)이면 결재 중으로 남기고 부재도 표시하지 않는다.
@@ -142,7 +142,7 @@
 | 사용자 | 경로 | 검증 |
 | --- | --- | --- |
 | [신청자](../design/review.html#107) | `GET /me/shift-corrections`, `POST /me/shifts/{id}/correction-requests` | 본인 근무의 ETag와 변경 시각·사유가 필요하다. 근무 중이면 `requestedEnd`를 생략할 수 있고, 퇴근 기록이 있거나 누락한 근무에서 생략하면 422 `INVALID_SHIFT`다. 같은 근무에 미처리 요청은 한 건만 둔다. |
-| [출근이 막힌 신청자](../design/mingle-v1/index.html#attendance-request) | `POST /me/shift-corrections`, `POST /me/shift-corrections/{id}/end` | 당일 막힌 기록이 있어야 하며 없으면 409 `NO_BLOCKED_SHIFT`다. 막힌 날의 현재 이전 시각만 받는다. 처리 전 퇴근 시각은 요청에 담는다. 퇴근 시각이 없는 요청이 있으면 새 출근은 409 `SHIFT_REQUESTED`다. |
+| [출근이 막힌 신청자](../design/mingle-v1/index.html#attendance-waiting) | `POST /me/shift-corrections`, `POST /me/shift-corrections/{id}/end` | 당일 막힌 기록이 있어야 하며 없으면 409 `NO_BLOCKED_SHIFT`다. 막힌 날의 현재 이전 시각만 받는다. 처리 전 퇴근 시각은 허용 IP에서만 요청에 담는다. 지금 화면은 이 요청을 새로 보내지 않고 이전에 보낸 요청만 이어 간다. 퇴근 시각이 없는 요청이 있으면 새 출근은 409 `SHIFT_REQUESTED`다. |
 | [인사 담당자](../design/review.html#108) | `GET /hr/shift-corrections`, `POST /hr/shift-corrections/{id}/decisions` | 본인 처리를 막고 담당 범위, 요청 ETag와 기준 근무 버전, 시간 순서·겹침을 다시 검사한다. |
 | [출근을 누락한 신청자](../design/mingle-v1/index.html#correct-missed) | `GET /me/shift-days`, `POST /me/shift-days/{id}/correction-requests` | 본인의 출근 누락일만 나온다. 휴일이나 승인된 휴가가 생기면 목록에서 빠지고 요청은 404다. 출근과 퇴근 시각이 모두 필요하다. |
 | [승인자](../design/mingle-v1/index.html#shift-review) | `GET /me/shift-reviews/{id}`, `POST /me/shift-reviews/{id}/decisions` | 승인 차례이거나 담당 범위의 인사 담당자가 아니면 조회는 404, 처리는 403이다. 승인 순서는 [근태 정책](../product/policies.md#7-근태)을 따르고 처리할 때 다시 계산한다. `managed`가 false면 인사 관리 목록에는 없는 요청이므로 알림에서 승인 창을 바로 연다. |

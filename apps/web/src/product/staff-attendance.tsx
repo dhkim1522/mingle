@@ -1,15 +1,6 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, EmptyState, IconButton, IconTile, Input, Modal, Notice, toast } from '@mingle/ui'
-import {
-  CalendarDays,
-  ChevronLeft,
-  ChevronRight,
-  Clock3,
-  LogIn,
-  LogOut,
-  PencilLine,
-  WifiOff,
-} from 'lucide-react'
+import { Badge, Button, EmptyState, IconButton, IconTile, Modal, Notice, toast } from '@mingle/ui'
+import { CalendarDays, ChevronLeft, ChevronRight, Clock3, LogIn, LogOut, WifiOff } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { Leave } from './business'
 import { scheduleOf, useWrite } from './business-common'
@@ -20,6 +11,7 @@ import {
   clockedIn,
   dayName,
   duration,
+  OutsideNote,
   problem,
   Readout,
   Reason,
@@ -31,7 +23,7 @@ import {
   shiftTimes,
 } from './staff-common'
 import { reviewedBy, useWorkTimes } from './staff-times'
-import { instant, monthAt, wallClock } from './workspace-data'
+import { monthAt, wallClock } from './workspace-data'
 import './staff.css'
 
 function Clock({ sync, zone, since, note }: { sync: number; zone: string; since?: string; note?: string }) {
@@ -159,86 +151,6 @@ export function CorrectionEditor({
           error={fields.message('reason')}
         />
         <small className="mx-muted">{reviewedBy(reviewer)} 승인하면 바뀌어요.</small>
-        <Submit label="정정 요청" {...action} refresh={close} cancel={() => guard.request(close)} />
-      </form>
-    </Modal>
-  )
-}
-
-export function BlockedEditor({
-  client,
-  session,
-  blockedAt,
-  reviewer,
-  saved,
-  close,
-}: {
-  blockedAt: string
-  reviewer: Schema['ShiftReviewer']
-  saved: () => void
-  close: () => void
-} & StaffProps) {
-  const guard = useDiscardGuard()
-  const action = useAction()
-  const write = useWrite(client)
-  const fields = useFieldErrors<'start' | 'reason'>('staff-blocked')
-  const zone = session.timeZone
-  const [day, time] = wallClock(blockedAt, zone).split('T')
-  const moment = (value: string) => (value === time ? blockedAt : value && instant(`${day}T${value}`, zone))
-  const submit = submitted(
-    (values) =>
-      void action.run(async () => {
-        const value = read(values, 'start')
-        const reason = read(values, 'reason')
-        const requestedStart = moment(value)
-        const valid = fields.check({
-          start: !requestedStart && '출근 시각을 08:52처럼 입력해 주세요.',
-          reason: !reason && '정정 사유를 입력해 주세요.',
-        })
-        if (!valid) return
-        try {
-          await write('/me/shift-corrections', { requestedStart, reason })
-          saved()
-        } catch (e) {
-          if (!fields.fromApi(e, startCodes)) action.setError(problem(e))
-        }
-      }),
-  )
-  return (
-    <Modal
-      open
-      title="근태 정정 요청"
-      onOpenChange={(open) => {
-        if (!open && !action.busy) guard.request(close)
-      }}
-    >
-      {guard.dialog}
-      <form className="staff-form" noValidate onChangeCapture={guard.markEdited} onSubmit={submit}>
-        <div className="staff-summary">
-          <strong>{dayName(day)}</strong>
-          <small>출근 기록 없음 · {time}에 막힘</small>
-        </div>
-        <label htmlFor="staff-blocked-start">
-          출근 시각
-          <Input
-            type="time"
-            id="staff-blocked-start"
-            name="start"
-            defaultValue={time}
-            {...fields.field('start', {
-              late: (value) =>
-                Date.parse(moment(value) ?? '') > Date.now() && '지금보다 이른 시각으로 입력해 주세요.',
-            })}
-          />
-          {fields.message('start')}
-        </label>
-        <Reason
-          label="정정 사유"
-          placeholder="예) 사무실 와이파이가 끊겼어요."
-          field={fields.field('reason', { limit: 1000 })}
-          error={fields.message('reason')}
-        />
-        <small className="mx-muted">{reviewedBy(reviewer)} 승인하면 출근으로 기록돼요.</small>
         <Submit label="정정 요청" {...action} refresh={close} cancel={() => guard.request(close)} />
       </form>
     </Modal>
@@ -418,13 +330,12 @@ function Hours(props: StaffProps & { visible: boolean }) {
   const { session } = props
   const [correction, correct] = useState<Correctable>()
   const [another, prepare] = useState(false)
-  const [asking, ask] = useState(false)
   const clock = useShiftClock({
     ...props,
-    editing: !!correction || asking,
+    editing: !!correction,
     settledToo: () => prepare(false),
   })
-  const { action, blocks, checked, refresh, reload, settled } = clock
+  const { action, checked, refresh, reload, settled } = clock
   const errorNote = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!action.error || action.busy || !props.visible) return
@@ -432,22 +343,17 @@ function Hours(props: StaffProps & { visible: boolean }) {
     node?.focus({ preventScroll: true })
     node?.scrollIntoView({ block: 'center', behavior: 'instant' })
   }, [action.error, action.busy, props.visible])
-  const blockedNote = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (blocks) blockedNote.current?.scrollIntoView({ block: 'center', behavior: 'instant' })
-  }, [blocks])
   if (!clock.data)
     return (
       <div className="staff-content">
         <Loading error={clock.error} reload={reload} />
       </div>
     )
-  const { data, today, waiting, finished, uncertain } = clock
+  const { data, today, waiting, leaving, refused, finished, uncertain } = clock
   const { work, snapshot, requests } = data
   const active = snapshot.active
   const zone = session.timeZone
   const schedule = scheduleOf(work, active)
-  const blocked = !active && !waiting ? snapshot.blockedAt : undefined
   const requestTimes =
     waiting &&
     wallClock(waiting.requestedStart, zone).slice(11) +
@@ -519,7 +425,7 @@ function Hours(props: StaffProps & { visible: boolean }) {
               )}
               {!active && (waiting ? !!waiting.requestedEnd : finished) && work && !another && (
                 <Button variant="secondary" onClick={() => prepare(true)}>
-                  새 근무 시작
+                  추가 근무 기록
                 </Button>
               )}
               {(active || another || (waiting ? !waiting.requestedEnd : !finished)) &&
@@ -545,28 +451,14 @@ function Hours(props: StaffProps & { visible: boolean }) {
                   {alertFor('근무 기록을 저장하지 못했어요. ' + action.error)}
                 </div>
               )}
-              {blocked && (!finished || another) && (
-                <div className="staff-stack" ref={blockedNote}>
-                  <Notice tone="danger" icon={WifiOff}>
-                    <span>
-                      <b>회사 인터넷에 연결해야 출근할 수 있어요.</b>
-                      <br />
-                      회사 와이파이나 사무실 인터넷에 연결한 뒤 다시 눌러 주세요.
-                    </span>
-                  </Notice>
-                  <Button variant="secondary" onClick={() => ask(true)}>
-                    <PencilLine size={17} />
-                    정정 요청
+              {(leaving || (work && (another || (!waiting && !finished)))) && (
+                <>
+                  <Button loading={action.busy} disabled={clock.reloading} onClick={clock.record}>
+                    {leaving ? <LogOut size={17} /> : <LogIn size={17} />}
+                    {leaving ? '퇴근하기' : '출근하기'}
                   </Button>
-                </div>
-              )}
-              {(active ||
-                (waiting && !waiting.requestedEnd) ||
-                (work && (another || (!waiting && !finished)))) && (
-                <Button loading={action.busy} disabled={clock.reloading} onClick={clock.record}>
-                  {active || (waiting && !another) ? <LogOut size={17} /> : <LogIn size={17} />}
-                  {active || (waiting && !another) ? '퇴근 기록' : '출근 기록'}
-                </Button>
+                  {refused && <OutsideNote key={refused.press} leaving={leaving} />}
+                </>
               )}
               {(finished || waiting) && !active && another && (
                 <Button variant="ghost" disabled={action.busy} onClick={() => prepare(false)}>
@@ -596,22 +488,6 @@ function Hours(props: StaffProps & { visible: boolean }) {
           )}
         </div>
       </div>
-      {asking && snapshot.blockedAt && (
-        <BlockedEditor
-          {...props}
-          blockedAt={snapshot.blockedAt}
-          reviewer={snapshot.reviewer}
-          close={() => {
-            ask(false)
-            refresh()
-          }}
-          saved={() => {
-            ask(false)
-            settled()
-            toast.success('정정을 요청했어요.')
-          }}
-        />
-      )}
       {correction && (
         <CorrectionEditor
           {...props}

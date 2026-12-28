@@ -1,6 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import { Badge, Button, Input, Textarea } from '@mingle/ui'
-import type { ReactNode } from 'react'
+import { WifiOff } from 'lucide-react'
+import { type ReactNode, useEffect, useRef } from 'react'
 import { ApiError, type Client } from './api'
 import { alertFor, errorMessage, stamp } from './controls'
 import { MemberAvatar } from './photos'
@@ -19,7 +20,7 @@ const messages: Record<string, string> = {
   SHIFT_OVERLAP: '이미 기록된 근무와 겹쳐요. 최근 근무와 입력 시각을 확인해 주세요.',
   SHIFT_CHANGED: '요청 후 근무 기록이 바뀌었어요. 반려 사유를 남기고 정정 요청을 다시 받아 주세요.',
   INVALID_SHIFT: '출근과 퇴근 시각의 순서를 확인해 주세요. 미래 시각은 기록할 수 없어요.',
-  SHIFT_REQUESTED: '승인을 기다리는 출근 요청이 있어요. 퇴근할 때는 퇴근 기록을 눌러 주세요.',
+  SHIFT_REQUESTED: '승인을 기다리는 출근 요청이 있어요. 퇴근할 때는 퇴근하기를 눌러 주세요.',
   NO_BLOCKED_SHIFT: '막힌 출근 기록이 없어요. 최신 근무 상태를 확인해 주세요.',
   SHIFT_CLOSED: '이미 종료된 근무예요. 현재 근무를 다시 확인해 주세요.',
   CONTRACT_PENDING: '파일이 빠진 계약이 있어요. 먼저 해당 계약에 파일을 등록해 주세요.',
@@ -32,6 +33,19 @@ const messages: Record<string, string> = {
 // Rejections that one field causes are shown under that field instead (see each form's codes).
 export function problem(e: unknown) {
   return (e instanceof ApiError && messages[e.code]) || errorMessage(e)
+}
+/** Why nothing was recorded, under the button just pressed. Give each press its own key to announce it again. */
+export function OutsideNote({ leaving }: { leaving: boolean }) {
+  const note = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    note.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  }, [])
+  return (
+    <div className="staff-outside" role="alert" ref={note}>
+      <WifiOff size={18} aria-hidden />
+      {leaving ? '허용 IP에서만 퇴근할 수 있어요.' : '허용 IP에서만 출근할 수 있어요.'}
+    </div>
+  )
 }
 export function duration(value: number) {
   const n = Math.abs(value)

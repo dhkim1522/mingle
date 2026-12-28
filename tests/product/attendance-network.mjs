@@ -2,12 +2,30 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { api } from './access.mjs'
+import { freshCompany } from './fresh-company.mjs'
+import { age, publish, workRules } from './home.mjs'
 import { fixture, loginPage } from './managed-login.mjs'
 
 const path = '/admin/attendance-network'
 const match = (item) => ({ 'If-Match': item.etag })
 const main = { name: '본사', address: '203.0.113.10' }
 const branch = { name: '부산 지점', address: '198.51.100.0/28' }
+
+// Neither a forged header nor the body can name another address.
+const forged = [
+  {},
+  { 'X-Forwarded-For': main.address },
+  { 'X-Real-IP': main.address, Forwarded: 'for=' + main.address, 'CF-Connecting-IP': main.address },
+]
+// The tests always connect from the same address, so moving in or out means registering it or not.
+const register = (origin, tenantId, address) =>
+  fixture(origin, (db) =>
+    db.query('UPDATE attendance_networks SET networks=$1,version=version+1 WHERE tenant_id=$2', [
+      JSON.stringify([{ name: '본사', address }]),
+      tenantId,
+    ]),
+  )
+const inside = '127.0.0.0/28'
 
 async function closeShift(user) {
   const { active } = await user.get('/me/shifts/current')
@@ -84,12 +102,7 @@ async function clockIns({ origin, admin, employee, hr, outsider, state }) {
   const clock = (location) => ({ mode: 'fixed', location, workPolicyVersion: work.version })
   await closeShift(employee)
   const shifts = '/me/shifts'
-  // Neither a forged header nor the body can name another address.
-  for (const headers of [
-    {},
-    { 'X-Forwarded-For': main.address },
-    { 'X-Real-IP': main.address, Forwarded: 'for=' + main.address, 'CF-Connecting-IP': main.address },
-  ])
+  for (const headers of forged)
     assert.equal(await employee.post(shifts, clock('office'), 422, headers), 'OUTSIDE_OFFICE')
   const blocked = await employee.get('/me/shifts/current')
   assert.equal(blocked.active, null)
@@ -124,7 +137,19 @@ async function clockIns({ origin, admin, employee, hr, outsider, state }) {
   assert.equal(await employee.post(shifts, clock('office'), 409), 'SHIFT_REQUESTED')
   const end = ask + '/' + request.id + '/end'
   await hr.post(end, undefined, 404, match(request))
-  const ended = await employee.post(end, undefined, 200, match(request))
+  // The clock-out of a waiting request is limited like any other, and the request stays as it was.
+  for (const headers of forged)
+    assert.equal(
+      await employee.post(end, undefined, 422, { ...match(request), ...headers }),
+      'OUTSIDE_OFFICE',
+    )
+  const still = (await employee.get(ask)).items.find((item) => item.id === request.id)
+  assert.deepEqual([still.etag, still.requestedEnd], [request.etag, null])
+  await register(origin, 'sand', inside)
+  const left = { ...match(request), 'Idempotency-Key': randomUUID() }
+  const ended = await employee.post(end, undefined, 200, left)
+  await register(origin, 'sand', main.address)
+  assert.equal((await employee.post(end, undefined, 200, left)).requestedEnd, ended.requestedEnd)
   assert.ok(Date.parse(ended.requestedEnd) >= Date.parse(ended.requestedStart))
   await employee.post(end, undefined, 409, match(ended))
   const decide = (id) => '/hr/shift-corrections/' + id + '/decisions'
@@ -145,41 +170,33 @@ async function clockIns({ origin, admin, employee, hr, outsider, state }) {
   const day = (offset) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
   const count = async () => (await employee.get(`${shifts}?from=${day(-2)}&to=${day(2)}`)).items.length
   const before = await count()
-  const done = await employee.post(`${ask}/${second.id}/end`, undefined, 200, match(second))
   const rejected = await hr.post(
     decide(second.id),
     { decision: 'reject', reason: '확인 안 됨' },
     200,
-    match(done),
+    match(second),
   )
   assert.equal(rejected.shiftId, undefined)
   assert.equal(await count(), before)
   assert.equal((await employee.get('/me/shifts/current')).blockedAt, again.blockedAt)
 
   // The connection the server sees is what counts, so registering it lets the clock-in through.
-  const register = (address) =>
-    fixture(origin, (db) =>
-      db.query("UPDATE attendance_networks SET networks=$1,version=version+1 WHERE tenant_id='sand'", [
-        JSON.stringify([{ name: '본사', address }]),
-      ]),
-    )
-  await register('127.0.0.0/28')
+  await register(origin, 'sand', inside)
   assert.equal((await admin.get(path)).networks[0].current, true)
-  const inside = await employee.post(shifts, clock('office'))
+  const worked = await employee.post(shifts, clock('office'))
   assert.equal((await employee.get('/me/shifts/current')).blockedAt, undefined)
-  // Leaving the office network does not stop the clock-out.
-  await register(main.address)
-  const left = await employee.post(shifts + '/' + inside.id + '/end', undefined, 200, match(inside))
+  const finished = await employee.post(shifts + '/' + worked.id + '/end', undefined, 200, match(worked))
+  await register(origin, 'sand', main.address)
   // The block is over, so the recorded shift is what gets corrected, back to the blocked time if needed.
   assert.equal(
     await employee.post(ask, { requestedStart: again.blockedAt, reason: '다시 요청' }, 409),
     'NO_BLOCKED_SHIFT',
   )
   const moved = await employee.post(
-    `${shifts}/${inside.id}/correction-requests`,
-    { requestedStart: again.blockedAt, requestedEnd: left.endedAt, reason: '사무실에서 막힘' },
+    `${shifts}/${worked.id}/correction-requests`,
+    { requestedStart: again.blockedAt, requestedEnd: finished.endedAt, reason: '사무실에서 막힘' },
     201,
-    match(left),
+    match(finished),
   )
   await hr.post(decide(moved.id), { decision: 'reject', reason: '검사 종료' }, 200, match(moved))
 
@@ -195,6 +212,131 @@ async function clockIns({ origin, admin, employee, hr, outsider, state }) {
   await outsider.post(decide(own.id), { decision: 'reject', reason: '확인 안 됨' }, [200, 403], match(own))
   return state
 }
+
+// Clocking out follows the same rule. Two fresh companies, so each has its own limit and nothing else open.
+async function clockOuts(origin, keys, browser) {
+  const operator = api(origin, 'platform')
+  await operator.login('owner', keys.owner)
+  const admin = await freshCompany(origin, operator, keys.owner, '퇴근 제한')
+  const elsewhere = await freshCompany(origin, operator, keys.owner, '제한 없음')
+  const team = await admin.post('/admin/teams', { name: '제품팀' })
+  const otherTeam = await elsewhere.post('/admin/teams', { name: '영업팀' })
+  const user = await admin.colleague('ra', '라온', [team.id])
+  const lead = await admin.colleague('ma', '마루', [team.id], { leadTeamIds: [team.id] })
+  const free = await elsewhere.colleague('ba', '바다', [otherTeam.id])
+  for (const company of [admin, elsewhere]) await publish(company, 'work', workRules)
+  const limit = async (enabled) =>
+    admin.request('PUT', path, { enabled, networks: [main] }, 200, match(await admin.get(path)))
+  const start = async (who = user, status = 201) =>
+    who.post(
+      '/me/shifts',
+      {
+        mode: 'fixed',
+        location: 'office',
+        workPolicyVersion: (await who.get('/me/policies')).work.version,
+      },
+      status,
+    )
+  const end = (shift, status = 200, headers = {}, who = user) =>
+    who.post(`/me/shifts/${shift.id}/end`, undefined, status, { ...match(shift), ...headers })
+  const current = () => user.get('/me/shifts/current')
+
+  // Turned on in the middle of a shift, it holds for that shift from then on.
+  const first = await start()
+  const other = await start(free)
+  await limit(true)
+  for (const headers of forged) assert.equal(await end(first, 422, headers), 'OUTSIDE_OFFICE')
+  let now = await current()
+  assert.deepEqual([now.active.id, now.active.etag, now.active.endedAt], [first.id, first.etag, null])
+  // Only a clock-in leaves a time behind to ask about.
+  assert.equal(now.blockedAt, undefined)
+
+  // The other company has no limit. Once it has one, its own list decides, not this company's.
+  await end(other, 200, {}, free)
+  const next = await start(free)
+  await elsewhere.request(
+    'PUT',
+    path,
+    { enabled: true, networks: [main] },
+    200,
+    match(await elsewhere.get(path)),
+  )
+  await register(origin, admin.tenantId, inside)
+  assert.equal(await end(next, 422, {}, free), 'OUTSIDE_OFFICE')
+
+  // A refusal is not remembered: the same command goes through at the office. Once it has, a repeat
+  // after a lost answer returns the record from anywhere.
+  await register(origin, admin.tenantId, main.address)
+  const key = { 'Idempotency-Key': randomUUID() }
+  assert.equal(await end(first, 422, key), 'OUTSIDE_OFFICE')
+  await register(origin, admin.tenantId, inside)
+  const ended = await end(first, 200, key)
+  await register(origin, admin.tenantId, main.address)
+  assert.equal((await end(first, 200, key)).endedAt, ended.endedAt)
+
+  // Turned off, everything works from anywhere again.
+  await limit(false)
+  await end(await start())
+
+  // Work that ended elsewhere stays open and becomes a missed clock-out. The next day starts as usual,
+  // and neither asking for the correction nor approving it needs the office.
+  await register(origin, admin.tenantId, inside)
+  await limitOn(origin, admin.tenantId)
+  const day = await start()
+  await register(origin, admin.tenantId, main.address)
+  assert.equal(await end(day, 422), 'OUTSIDE_OFFICE')
+  await age(origin, day.id, 48)
+  await register(origin, admin.tenantId, inside)
+  const today = await start()
+  await register(origin, admin.tenantId, main.address)
+  now = await current()
+  assert.equal(now.active.id, today.id)
+  assert.deepEqual(
+    now.missed.map(({ id }) => id),
+    [day.id],
+  )
+  const [missed] = now.missed
+  const left = new Date(Date.parse(missed.startedAt) + 9 * 3_600_000).toISOString()
+  const asked = await user.post(
+    `/me/shifts/${missed.id}/correction-requests`,
+    { requestedStart: missed.startedAt, requestedEnd: left, reason: '외근지에서 퇴근' },
+    201,
+    match(missed),
+  )
+  await lead.post(`/me/shift-reviews/${asked.id}/decisions`, { decision: 'approve' }, 200, match(asked))
+  assert.equal((await user.get('/me/shifts/' + missed.id)).effectiveEndedAt, left)
+
+  // Both screens say why under the button and keep the shift running.
+  const page = await browser.newPage({ viewport: { width: 390, height: 680 } })
+  try {
+    page.setDefaultTimeout(8000)
+    await loginPage(page, origin, { [user.email]: user.password }, user.email)
+    const btn = (name) => page.getByRole('button', { name, exact: true })
+    const note = page.getByRole('alert').filter({ hasText: '허용 IP에서만 퇴근할 수 있어요.' })
+    await expect(btn('퇴근하기')).toBeVisible()
+    await expect(note).toHaveCount(0)
+    await btn('퇴근하기').click()
+    await expect(note).toBeInViewport({ ratio: 1 })
+    await expect(btn('퇴근하기')).toBeEnabled()
+    await btn('더보기').click()
+    await btn('근태').click()
+    await expect(note).toHaveCount(0)
+    await btn('퇴근하기').click()
+    await expect(note).toBeInViewport({ ratio: 1 })
+    await expect(page.getByText('근무 중', { exact: true })).toBeVisible()
+    await register(origin, admin.tenantId, inside)
+    await btn('퇴근하기').click()
+    await expect(page.getByText('퇴근 완료', { exact: true })).toBeVisible()
+    await expect(note).toHaveCount(0)
+    await expect(btn('추가 근무 기록')).toBeVisible()
+  } finally {
+    await page.close()
+  }
+}
+const limitOn = (origin, tenantId) =>
+  fixture(origin, (db) =>
+    db.query('UPDATE attendance_networks SET enabled=true,version=version+1 WHERE tenant_id=$1', [tenantId]),
+  )
 
 async function isolation(origin, keys, employee) {
   await employee.get(path, 403)
@@ -214,26 +356,31 @@ async function adminScreen(browser, origin, keys, admin) {
     await page.goto(origin + '/admin')
     const btn = (name, root = page) => root.getByRole('button', { name, exact: true })
     const dialog = page.getByRole('dialog')
-    const limit = page.getByRole('switch', { name: '회사 인터넷에서만 출근' })
+    const limit = page.getByRole('switch', { name: 'IP 출퇴근 제한' })
     await btn('근태 설정').first().click()
     await btn('출퇴근 제한').click()
-    await expect(page.getByText('이 인터넷에서는 출근이 막혀요.')).toBeVisible()
+    await expect(page.getByRole('switch', { name: 'GPS 출퇴근 제한' })).toBeDisabled()
+    await expect(page.getByRole('button').filter({ hasText: main.address })).toBeVisible()
     await limit.click()
     await expect(page.getByText('출퇴근 제한을 껐어요.')).toBeVisible()
+    // Off, the list folds away. Nothing registered is lost.
+    await expect(btn('IP 추가')).toHaveCount(0)
     await btn('되돌리기').click()
     await expect(page.getByText('되돌렸어요.')).toBeVisible()
     await expect(limit).toBeChecked()
-    await btn('인터넷 추가').click()
-    await expect(dialog.getByLabel('인터넷 주소 (IP)')).toHaveValue('127.0.0.1')
+    await btn('IP 추가').click()
+    await expect(dialog.getByLabel('IP 주소')).toHaveValue('')
+    await btn('현재 IP 설정', dialog).click()
+    await expect(dialog.getByLabel('IP 주소')).toHaveValue('127.0.0.1')
     await dialog.getByLabel('이름').fill('부산 지점')
     await btn('추가', dialog).click()
-    await expect(dialog.getByText(/사무실 안에서만 쓰는 주소예요/)).toBeVisible()
-    await dialog.getByLabel('인터넷 주소 (IP)').fill(main.address)
+    await expect(dialog.getByText(/사내망에서만 쓰는 IP예요/)).toBeVisible()
+    await dialog.getByLabel('IP 주소').fill(main.address)
     await btn('추가', dialog).click()
-    await expect(dialog.getByText('이미 등록한 주소예요.')).toBeVisible()
-    await dialog.getByLabel('인터넷 주소 (IP)').fill(branch.address)
+    await expect(dialog.getByText('이미 등록한 IP예요.')).toBeVisible()
+    await dialog.getByLabel('IP 주소').fill(branch.address)
     await btn('추가', dialog).click()
-    await expect(page.getByText('부산 지점 인터넷을 추가했어요.')).toBeVisible()
+    await expect(page.getByText('부산 지점 IP를 추가했어요.')).toBeVisible()
     // Another administrator removes the entry being edited. Trying again must not touch the next one.
     await page.getByRole('button').filter({ hasText: main.address }).click()
     const latest = await admin.get(path)
@@ -264,60 +411,65 @@ async function adminScreen(browser, origin, keys, admin) {
       await btn(name === '본사' ? '삭제하고 출퇴근 제한 끄기' : '삭제', dialog).click()
       await expect(dialog).toHaveCount(0)
     }
-    await expect(page.getByText('등록한 회사 인터넷이 없어요')).toBeVisible()
     await expect(limit).not.toBeChecked()
     // Turning it on with nothing registered starts with the first address.
     await limit.click()
     await dialog.getByLabel('이름').fill('본사')
-    await dialog.getByLabel('인터넷 주소 (IP)').fill(main.address)
+    await dialog.getByLabel('IP 주소').fill(main.address)
     await btn('추가하고 켜기', dialog).click()
     await expect(limit).toBeChecked()
     await limit.click()
     await expect(limit).not.toBeChecked()
     await limit.click()
-    await expect(dialog).toHaveAccessibleName('회사 인터넷이 맞는지 확인해 주세요')
+    await expect(dialog).toHaveAccessibleName('허용 IP를 확인해 주세요')
     await btn('켜기', dialog).click()
     await expect(limit).toBeChecked()
     await btn('보안').first().click()
-    await expect(page.getByText('본사 인터넷 추가').first()).toBeVisible()
+    await expect(page.getByText('본사 IP 추가').first()).toBeVisible()
   } finally {
     await page.close()
   }
 }
 
-async function employeeScreen({ browser, origin, keys, hr }) {
+async function employeeScreen({ browser, origin, keys, employee, hr }) {
   const phone = await browser.newPage({ viewport: { width: 390, height: 680 } })
   try {
     phone.setDefaultTimeout(8000)
     await loginPage(phone, origin, keys, 'yun')
     const btn = (name, root = phone) => root.getByRole('button', { name, exact: true })
-    const dialog = phone.getByRole('dialog')
     await btn('더보기').click()
     await btn('근태').click()
-    await btn('새 근무 시작').click()
-    await btn('출근 기록').click()
-    await expect(phone.getByText('회사 인터넷에 연결해야 출근할 수 있어요.')).toBeInViewport({ ratio: 1 })
-    await btn('정정 요청').click()
-    await expect(dialog.getByLabel('출근 시각')).not.toHaveValue('')
-    await btn('정정 요청', dialog).click()
-    await expect(dialog.getByText('정정 사유를 입력해 주세요.')).toBeVisible()
-    await dialog.getByLabel('정정 사유').fill('휴대폰으로 접속')
-    await btn('정정 요청', dialog).click()
+    await btn('추가 근무 기록').click()
+    const note = phone.getByRole('alert')
+    for (let press = 0; press < 2; press++) {
+      await btn('출근하기').click()
+      await expect(note).toHaveText('허용 IP에서만 출근할 수 있어요.')
+      await expect(note).toBeInViewport({ ratio: 1 })
+    }
+    // Only the reason is shown there. A request sent before still waits, and its clock-out is limited too.
+    await expect(btn('정정 요청')).toHaveCount(0)
+    const { blockedAt } = await employee.get('/me/shifts/current')
+    const request = await employee.post(
+      '/me/shift-corrections',
+      { requestedStart: blockedAt, reason: '휴대폰으로 접속' },
+      201,
+    )
+    await phone.reload()
     await expect(phone.getByText('승인 대기', { exact: true })).toBeVisible()
-    const card = phone.locator('.staff-request').filter({ hasText: '휴대폰으로 접속' }).first()
-    await expect(card).toContainText('회사 밖이라 막힘')
-    await btn('퇴근 기록').click()
+    await btn('퇴근하기').click()
+    await expect(note).toHaveText('허용 IP에서만 퇴근할 수 있어요.')
+    await register(origin, 'sand', inside)
+    await btn('퇴근하기').click()
     await expect(phone.getByText(/퇴근 시각도 요청에 담았어요/)).toBeVisible()
-    const request = (await hr.get('/hr/shift-corrections')).items.find((r) => r.reason === '휴대폰으로 접속')
-    assert.ok(request.requestedEnd)
+    await expect(note).toHaveCount(0)
+    const waiting = (await hr.get('/hr/shift-corrections')).items.find((r) => r.id === request.id)
+    assert.ok(waiting.requestedEnd)
     await hr.post(
       '/hr/shift-corrections/' + request.id + '/decisions',
       { decision: 'approve' },
       200,
-      match(request),
+      match(waiting),
     )
-    await expect(card).toContainText('승인', { timeout: 10_000 })
-    await expect(phone.getByText('퇴근 완료', { exact: true })).toBeVisible()
   } finally {
     await phone.close()
   }
@@ -339,8 +491,9 @@ export async function attendanceNetworkTest(origin, keys, browser) {
     const state = await registration(admin)
     await clockIns({ origin, admin, employee, hr: admin, outsider, state })
     await isolation(origin, keys, employee)
+    await clockOuts(origin, keys, browser)
     await adminScreen(browser, origin, keys, admin)
-    await employeeScreen({ browser, origin, keys, hr: admin })
+    await employeeScreen({ browser, origin, keys, employee, hr: admin })
   } finally {
     const last = await admin.get(path)
     await admin.request('PUT', path, { enabled: false, networks: [] }, 200, match(last))

@@ -165,12 +165,12 @@ const label = ({ category, action, detail }: Schema['AdminChange']) => {
   if (detail?.kind === 'undo') return '직전 변경 되돌림'
   if (detail?.kind === 'holiday') return `${detail.name} 변경`
   if (detail)
-    return `${detail.name} ${detail.kind === 'closure' ? '휴무일' : '인터넷'} ${!detail.before ? '추가' : detail.after ? '변경' : '삭제'}`
+    return `${detail.name} ${detail.kind === 'closure' ? '휴무일' : 'IP'} ${!detail.before ? '추가' : detail.after ? '변경' : '삭제'}`
   return categories[category] + ' ' + actions[action]
 }
 const detailFields = {
-  enabled: '회사 인터넷에서만 출근',
-  network: '회사 인터넷',
+  enabled: 'IP 출퇴근 제한',
+  network: '허용 IP',
   undo: '출퇴근 제한',
   holiday: '휴일',
   closure: '회사 휴무일',

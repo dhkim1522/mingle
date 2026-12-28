@@ -575,40 +575,34 @@ const companyNetworks = [
   ['본사', '203.0.113.10'],
   ['부산 지점', '198.51.100.0/28'],
 ]
-function attendanceCheck(here = '203.0.113.10') {
-  const known = companyNetworks.find(([, address]) => address === here)
+function attendanceCheck(on = true) {
   const list = companyNetworks
-    .map(([name, address]) =>
-      shortcut('wifi', name, address, 'attendance-check-edit', 'mint', known?.[0] === name ? tag('지금 접속 중', 'mint') : ''),
-    )
+    .map(([name, address]) => shortcut('wifi', name, address, 'attendance-check-edit', 'mint'))
     .join('')
+  const limit = (label, to, state = '') => row(flex(b(label), state ? tag(state, 'gray') : ''), go(to, '', 'switch' + (on && !state ? ' on' : '')))
   return adm(
     header('근태 설정') +
       settingBar('attendance-check') +
+      '<style>.ip-list{padding-left:16px}.gps{padding-top:17px;border-top:1px solid var(--stroke)}.gps b{color:var(--muted)}.gps .switch{opacity:.5}</style>' +
       div(
         'policy',
         card(
-          togg('회사 인터넷에서만 출근', '', true),
-          '<hr style="width:100%;border:0;border-top:1px solid var(--stroke)">',
-          row(flex(b('회사 인터넷'), tag('2개')), main('인터넷 추가', 'attendance-check-add', 'plus')),
-          div('', list),
-        ) +
-          card(
-            title('wifi', '지금 접속한 인터넷'),
-            `<style>${readFacts('.here-facts .facts')}</style>` +
-              div(
-                'here-facts',
-                facts([
-                  ['주소', here],
-                  ['등록', known?.[0] ?? '등록 안 됨'],
-                ]),
-              ),
-            known ? '' : note('이 인터넷에서는 출근이 막혀요.', 'peach'),
-          ),
+          limit('IP 출퇴근 제한', on ? 'attendance-check-off' : 'attendance-check-confirm'),
+          on
+            ? div(
+                'stack ip-list',
+                row(flex(b('허용 IP 대역'), tag('2개')), btn('IP 추가', 'attendance-check-add', 'plus', 'link')) + div('', list),
+              )
+            : '',
+          div('gps', limit('GPS 출퇴근 제한', null, '준비 중')),
+        ),
       ),
     'rules',
   )
 }
+const addressField = (value, hint) =>
+  '<style>.ip-field .btn{min-height:36px;margin:-6px -8px -6px 0;padding:0 12px;border:0;background:#f5f6fb;font-size:13px}</style>' +
+  div('field ip-field', '<strong>IP 주소</strong>' + div('input ' + hint, div('fieldval', value) + btn('현재 IP 설정')))
 const radios = (items) =>
   div(
     'chips',
@@ -951,39 +945,33 @@ function admin(id) {
       return policyReview()
     case 'attendance-check':
       return attendanceCheck()
-    case 'attendance-check-outside':
-      return attendanceCheck('198.51.100.24')
+    case 'attendance-check-off':
+      return attendanceCheck(false)
     case 'attendance-check-add':
       return modal(
-        attendanceCheck('198.51.100.24'),
+        attendanceCheck(),
         'attendance-check',
-        '회사 인터넷 추가',
-        stack(
-          inp('이름', '예) 본사', 'hint'),
-          inp('인터넷 주소 (IP)', '198.51.100.24', '', '지금 접속한 주소예요. 회사 인터넷일 때만 등록해 주세요.'),
-        ),
+        'IP 추가',
+        stack(inp('이름', '예) 본사', 'hint'), addressField('예) 203.0.113.10', 'hint')),
         footer('attendance-check', '추가'),
       )
     case 'attendance-check-edit':
       return modal(
-        attendanceCheck('198.51.100.24'),
+        attendanceCheck(),
         'attendance-check',
-        '회사 인터넷 수정',
-        stack(
-          inp('이름', '본사'),
-          inp('인터넷 주소 (IP)', '203.0.113.10', '', '여러 주소는 203.0.113.0/24처럼 범위로 입력해요.'),
-          btn('지금 접속한 주소로 채우기', null, 'wifi'),
-          btn('삭제', 'attendance-check', '', 'link'),
-        ),
-        footer('attendance-check', '저장'),
+        'IP 수정',
+        stack(inp('이름', '본사'), addressField('203.0.113.10', '')),
+        footer('attendance-check', '저장') +
+          '<style>.remove-ip{display:grid;justify-items:center;padding-bottom:12px}.remove-ip .btn{color:#b7304c}</style>' +
+          div('remove-ip', btn('삭제', 'attendance-check', '', 'link')),
       )
     case 'attendance-check-confirm':
       return modal(
-        attendanceCheck('198.51.100.24'),
-        'attendance-check',
-        '회사 인터넷이 맞는지 확인해 주세요',
-        note('지금 접속한 인터넷(198.51.100.24)은 등록돼 있지 않아요. 켜면 여기서는 출근이 막혀요.', 'peach'),
-        footer('attendance-check', '켜기', 'attendance-check-outside'),
+        attendanceCheck(false),
+        'attendance-check-off',
+        '허용 IP를 확인해 주세요',
+        note('현재 IP(198.51.100.24)는 허용 IP가 아니에요. 켜면 여기서는 출퇴근할 수 없어요.', 'peach'),
+        footer('attendance-check-off', '켜기', 'attendance-check'),
       )
     case 'changes':
       return adm(
