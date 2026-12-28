@@ -182,6 +182,26 @@ const pickList = (rows, float = false, label = '이름 검색') =>
   div('pk-box' + (float ? ' pk-float' : ''), search(label) + rows)
 // 펼친 칸. float이면 목록이 아래 칸 위에 겹쳐 뜨고, 아니면 창 안에 자리를 차지한다.
 const pickField = (label, value, list) => pickStyle + div('pk-field', sel(label, value) + list)
+// 목록이 열린 시각 칸. 휴대폰은 기기의 시각 선택기가 열리므로 목록을 그리지 않는다.
+const timeField = (label, value, near, to) => {
+  const at = Number(near.slice(0, 2)) * 2 + (near.endsWith('30') ? 1 : 0)
+  const rows = Array.from({ length: 6 }, (_, k) => at - 2 + k).map((n) => {
+    const time = `${String(Math.floor(n / 2)).padStart(2, '0')}:${n % 2 ? '30' : '00'}`
+    return go(to, time, 'tm-row' + (time === near ? ' tm-near' : ''))
+  })
+  return (
+    pickStyle +
+    `<style>
+.tm-field{position:relative}
+.tm-field .input{border-color:var(--violet);outline:3px solid #efedff}
+.tm-list{padding:6px}
+.tm-row{min-height:40px;padding:0 12px;border-radius:10px;display:flex;align-items:center;font-size:14px;font-weight:500}
+.tm-near{background:#efedff;color:#5742bd;font-weight:600}
+@media(max-width:700px){.tm-list{display:none}}
+</style>` +
+    div('tm-field', sel(label, value) + div('pk-box pk-float tm-list', rows.join('')))
+  )
+}
 const placeholder = (text) => `<span style="color:#68718c">${text}</span>`
 const routeLines = (...names) =>
   pickStyle +

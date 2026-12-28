@@ -997,7 +997,7 @@ function scheduleRegistration(id) {
     inp('제목', many ? '' : company ? '송년회' : '주간 전체 회의'),
     tick('하루 종일', company),
     many
-      ? two(date('날짜', '2026. 12. 16.'), div('schedule-times', inp('시작 시간', '09:00'), inp('종료 시간', '10:00')))
+      ? two(date('날짜', '2026. 12. 16.'), div('schedule-times', sel('시작 시간', '09:00'), sel('종료 시간', '10:00')))
       : company
         ? two(date('시작 날짜', '2026. 12. 24.'), date('끝 날짜', '2026. 12. 24.'))
         : two(date('날짜', '2026. 12. 22.'), sel('시간', '10:00 ~ 11:00')),

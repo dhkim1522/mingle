@@ -1,3 +1,5 @@
+import { timeIn } from '@mingle/ui'
+
 type Issue = string | false | null | undefined
 
 /** What is wrong with a value, and when to say so. An empty value is reported only on save. */
@@ -100,10 +102,11 @@ const wall = (value: string) => {
  * kind (date, time or both). A time stays within its day. True when the end was changed.
  */
 export function keepLength(start: HTMLInputElement, end?: HTMLInputElement | null) {
-  const from = wall(start.value)
+  const began = timeIn(start) ?? ''
+  const from = wall(began)
   if (Number.isNaN(from)) return false
   const known = lengths.get(start)
-  const shown = end?.value ?? ''
+  const shown = (end && timeIn(end)) ?? ''
   // While the end is still the one set here, its first length counts: 23:59 may have cut it short.
   const length =
     known?.end && known.end === shown ? known.length : wall(shown) - wall(known?.start ?? start.defaultValue)
@@ -111,10 +114,11 @@ export function keepLength(start: HTMLInputElement, end?: HTMLInputElement | nul
   let next = shown
   if (moves) {
     const iso = new Date(from + length).toISOString()
-    if (start.type === 'time') next = iso.startsWith('1970-01-01') ? iso.slice(11, 16) : '23:59'
+    if (began.includes(':') && !began.includes('T'))
+      next = iso.startsWith('1970-01-01') ? iso.slice(11, 16) : '23:59'
     else next = iso.slice(0, start.type === 'date' ? 10 : 16)
     end.value = next
   }
-  lengths.set(start, { start: start.value, end: moves ? next : '', length })
+  lengths.set(start, { start: began, end: moves ? next : '', length })
   return moves
 }

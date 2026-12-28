@@ -1,5 +1,16 @@
 import type { Schema } from '@mingle/contracts'
-import { IconTile, Badge, Button, Checkbox, ChoiceTabs, Input, Modal, Radio, Select } from '@mingle/ui'
+import {
+  IconTile,
+  Badge,
+  Button,
+  Checkbox,
+  ChoiceTabs,
+  Input,
+  Modal,
+  Radio,
+  Select,
+  TimeInput,
+} from '@mingle/ui'
 import {
   CalendarCheck,
   CalendarDays,
@@ -75,6 +86,13 @@ export const initial: Rules = {
   leave: { enabledUnits: [], allowOverlap: false, leaveTypes: [], targetTeamIds: [] },
   approval: { enabledModes: [], parallelRule: 'all', amountRoutes: [] },
 }
+
+/** The same field without its error, for the times beside the one to correct. */
+const unmarked = (mark: ReturnType<FieldErrors['field']>) => ({
+  ...mark,
+  'aria-invalid': undefined,
+  'aria-describedby': undefined,
+})
 
 function duration(schedule: Schedule) {
   const time = (value: string) => {
@@ -300,21 +318,19 @@ function WindowFields({
     <div className="biz-columns">
       <label>
         {title} 시작
-        <Input
-          type="time"
+        <TimeInput
           aria-label={`${title} 시작`}
           value={value.start}
-          onChange={(e) => change(spanned(e.target.value, value.end))}
+          onChange={(start) => change(spanned(start, value.end))}
           {...invalid?.start}
         />
       </label>
       <label>
         {title} 종료
-        <Input
-          type="time"
+        <TimeInput
           aria-label={`${title} 종료`}
           value={value.end}
-          onChange={(e) => change(spanned(value.start, e.target.value))}
+          onChange={(end) => change(spanned(value.start, end))}
           {...invalid?.end}
         />
         {value.endsNextDay && <small>다음 날 {value.end}에 끝나요.</small>}
@@ -385,19 +401,22 @@ export function WorkFields({ rules, change, fields }: Props<Work>) {
         }
         const amount = duration(schedule)
         // The schedule is checked as a whole. Mark the empty times the message asks for, otherwise the start.
-        const mark = fields.field(key)
+        const mark = fields.field(key, { parts: true })
+        const flexMark = fields.field(flex, { parts: true })
+        // Mark the latest clock-in when only that one is missing.
+        const lastEmpty = !!schedule.flexStartFrom && !schedule.flexStartTo
         const windowEmpty = !schedule.window.start || !schedule.window.end
         const breakEmpty = schedule.breaks.some((p) => !p.start || !p.end)
         // The reason sits under the row it marks: the first empty break when only breaks are empty.
         const reasonAt =
           !windowEmpty && breakEmpty ? schedule.breaks.findIndex((p) => !p.start || !p.end) : -1
         const at = (index: number) => {
-          if (!fields.has(key)) return undefined
           const item = index < 0 ? schedule.window : schedule.breaks[index]
           const blame = index < 0 ? windowEmpty || !breakEmpty : !windowEmpty && breakEmpty
-          if (!blame) return undefined
-          if (index < 0 && !windowEmpty) return { start: mark }
-          return { start: item.start ? undefined : mark, end: item.end ? undefined : mark }
+          const plain = unmarked(mark)
+          if (!blame) return { start: plain, end: plain }
+          if (index < 0 && !windowEmpty) return { start: mark, end: plain }
+          return { start: item.start ? plain : mark, end: item.end ? plain : mark }
         }
         return (
           <section className="biz-inset" key={schedule.mode}>
@@ -420,21 +439,21 @@ export function WorkFields({ rules, change, fields }: Props<Work>) {
               <div className="biz-columns">
                 <label>
                   가장 이른 출근
-                  <Input
-                    type="time"
+                  <TimeInput
                     value={schedule.flexStartFrom ?? ''}
-                    onChange={(e) => update({ flexStartFrom: e.target.value })}
-                    {...fields.field(flex)}
+                    onChange={(flexStartFrom) => update({ flexStartFrom })}
+                    {...(lastEmpty ? unmarked(flexMark) : flexMark)}
                   />
-                  {fields.message(flex)}
+                  {!lastEmpty && fields.message(flex)}
                 </label>
                 <label>
                   가장 늦은 출근
-                  <Input
-                    type="time"
+                  <TimeInput
                     value={schedule.flexStartTo ?? ''}
-                    onChange={(e) => update({ flexStartTo: e.target.value })}
+                    onChange={(flexStartTo) => update({ flexStartTo })}
+                    {...(lastEmpty ? flexMark : unmarked(flexMark))}
                   />
+                  {lastEmpty && fields.message(flex)}
                 </label>
               </div>
             )}
