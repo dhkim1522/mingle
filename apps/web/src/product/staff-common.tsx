@@ -29,9 +29,16 @@ const messages: Record<string, string> = {
   INVALID_LEAVE_PERIOD: '대상 기간과 이월 가능 여부를 확인해 주세요.',
   CONFLICT: '이미 등록된 정보이거나 현재 상태에서 처리할 수 없어요. 최신 내용을 확인해 주세요.',
 }
+// The same codes where the request is overtime, not a correction.
+const overtimeMessages: Record<string, string> = {
+  SHIFT_CHANGED: '요청 후 근무 기록이 바뀌었어요. 반려 사유를 남기고 연장근무 신청을 다시 받아 주세요.',
+  INVALID_SHIFT: '시작과 종료 시각의 순서를 확인해 주세요.',
+}
 // Rejections that one field causes are shown under that field instead (see each form's codes).
-export function problem(e: unknown) {
-  return (e instanceof ApiError && messages[e.code]) || errorMessage(e)
+export function problem(e: unknown, overtime = false) {
+  return (
+    (e instanceof ApiError && ((overtime && overtimeMessages[e.code]) || messages[e.code])) || errorMessage(e)
+  )
 }
 /** Why nothing was recorded, under the button just pressed. Give each press its own key to announce it again. */
 export function OutsideNote({ leaving }: { leaving: boolean }) {

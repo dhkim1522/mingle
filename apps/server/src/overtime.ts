@@ -1,6 +1,6 @@
 import type { Schema } from '@mingle/contracts'
 import { leaveTypeNameSql } from './business-ledger'
-import { scheduleMinutes } from './business-policy'
+import { overlap, scheduledWithin, scheduleMinutes } from './business-policy'
 import type { Access } from './core'
 import { dayAfter, daysOff } from './holidays'
 import { scheduledEnd, scheduledStart } from './missing-days'
@@ -42,6 +42,12 @@ export type OvertimeRequest = {
 type Marks = Pick<Schema['Shift'], 'leftEarly' | 'leave' | 'overtime' | 'overtimeOffer'>
 
 const floor = (at: number) => Math.floor(at / minute) * minute
+/**
+ * The work day a record belongs to, by the rule missing days follow: a night worker who clocks in after
+ * midnight is still on the hours that began the evening before.
+ */
+const dayOf = ({ own, before, start }: WorkRecord) =>
+  start >= own.endsAt - 24 * 60 * minute ? own.date : before.date
 const iso = (at: number) => new Date(at).toISOString()
 
 /**
@@ -79,14 +85,14 @@ export function shiftMarks(
       ...sameDay.filter((other) => other.date === hours.date).map((other) => other.start),
     )
     if (Number.isFinite(first)) {
-      endsAt += floor(first) - startsAt
+      endsAt += floor(first) - startsAt - leaveBefore(hours, floor(first), schedule, leaves)
       startsAt = floor(first)
     }
   }
   const marks: Marks = {}
 
   // Only the last record of the day can end it early.
-  const last = !sameDay.some((other) => other.start > record.start)
+  const last = !records.some((other) => other.start > record.start && dayOf(other) === hours.date)
   if (working && last && end > startsAt && endsAt - end > earlyLimit * minute) {
     const { until, leave } = endAfterLeave(hours, { startsAt, endsAt }, schedule, leaves)
     if (until - end > earlyLimit * minute) marks.leftEarly = true
@@ -122,6 +128,30 @@ export function shiftMarks(
       ...(working ? { plannedStart: iso(startsAt), plannedEnd: iso(endsAt) } : {}),
     }
   return marks
+}
+
+/**
+ * How much of the planned hours approved leave had already used up at the first clock-in. A break that the
+ * leave runs into, or that led up to it, is over by then as well. Time in between without leave still counts.
+ */
+function leaveBefore(hours: Hours, first: number, schedule: Schema['Schedule'], leaves: WorkLeave[]) {
+  const shift = scheduleMinutes(schedule)
+  const local = (at: number) => shift.start + (at - hours.startsAt) / minute
+  const arrival = local(first)
+  let used = 0
+  let counted = shift.start
+  const taken = leaves
+    .map(({ startsAt, endsAt }) => ({ from: local(startsAt), to: Math.min(local(endsAt), arrival) }))
+    .filter(({ from, to }) => from < to && to > shift.start && from < shift.end)
+    .sort((a, b) => a.from - b.from)
+  for (const { from, to } of taken) {
+    used += scheduledWithin(shift, Math.max(from, counted), Math.max(to, counted))
+    counted = Math.max(counted, to)
+  }
+  for (const pause of shift.breaks)
+    if (taken.some(({ from, to }) => from <= pause.end && to >= pause.start))
+      used += overlap(shift.start, arrival, pause.start, pause.end)
+  return used * minute
 }
 
 /** The planned end once approved leave, and a break right before it, have been taken off. */

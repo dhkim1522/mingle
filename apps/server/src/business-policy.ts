@@ -190,6 +190,16 @@ export function scheduleMinutes(schedule: Schedule) {
   return { start, end, breaks, duration }
 }
 
+export const overlap = (a: number, b: number, x: number, y: number) =>
+  Math.max(0, Math.min(b, y) - Math.max(a, x))
+
+/** How much of a period is planned work: inside the schedule and without its breaks. Leave is counted by this. */
+export function scheduledWithin(shift: ReturnType<typeof scheduleMinutes>, from: number, to: number) {
+  let minutes = overlap(from, to, shift.start, shift.end)
+  for (const pause of shift.breaks) minutes -= overlap(from, to, pause.start, pause.end)
+  return minutes
+}
+
 function validateWork(rules: Schema['WorkRules']) {
   if (
     rules.enabledModes.length !== rules.schedules.length ||

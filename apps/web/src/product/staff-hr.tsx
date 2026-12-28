@@ -521,7 +521,7 @@ function Decision({
           else toast.success('정정 요청을 반려했어요.')
           done()
         } catch (e) {
-          action.setError(problem(e))
+          action.setError(problem(e, request.overtime))
         }
       }),
   )

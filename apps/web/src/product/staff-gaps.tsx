@@ -74,7 +74,7 @@ export function ShiftReviewDialog({
         )
         done()
       } catch (e) {
-        action.setError(problem(e))
+        action.setError(problem(e, request.overtime))
       }
     })
   return (

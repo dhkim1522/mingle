@@ -22,7 +22,16 @@ const notices = async (user) => (await user.get('/notifications')).items.filter(
 const waiting = async (user) => (await user.get('/me/home')).shiftReviews.map(({ request }) => request.id)
 
 // What a record offers, who may ask, and who may decide.
-async function requests({ origin, admin, member, peer, lead, hr, outsider, week: [mon, tue, wed, , , sat] }) {
+async function requests({
+  origin,
+  admin,
+  member,
+  peer,
+  lead,
+  hr,
+  outsider,
+  week: [mon, tue, wed, thu, , sat],
+}) {
   const read = (shift) => member.get('/me/shifts/' + shift.id)
   const late = await pastShift(origin, member, mon, '08:58', '20:10')
   assert.deepEqual(late.overtimeOffer, {
@@ -125,28 +134,31 @@ async function requests({ origin, admin, member, peer, lead, hr, outsider, week:
   const early = await pastShift(origin, member, wed, '09:03', '14:00')
   assert.equal(early.leftEarly, true)
   await member.post(ask(early), body(wed, '13:00', '14:00'), 409, match(early))
-  const leave = await fixture(origin, async (db) => {
-    const {
-      rows: [{ id }],
-    } = await db.query(
-      `INSERT INTO approvals(tenant_id,author_id,kind,title,state,policy_version)
-        VALUES($1,$2,'leave','휴가','approved',1) RETURNING id`,
-      [admin.tenantId, member.id],
-    )
-    await db.query(
-      `INSERT INTO leave_requests(tenant_id,approval_id,member_id,leave_type,unit,starts_at,ends_at,work_version,
-        leave_version,minutes,portions,allow_overlap) VALUES($1,$2,$3,'annual','halfDay',$4,$5,1,1,0,$6,false)`,
-      [
-        admin.tenantId,
-        id,
-        member.id,
-        seoul(wed, '14:00'),
-        seoul(wed, '18:00'),
-        JSON.stringify([{ days: [{ date: wed, minutes: 240 }] }]),
-      ],
-    )
-    return id
-  })
+  const approvedLeave = (date, unit, from, to, minutes) =>
+    fixture(origin, async (db) => {
+      const {
+        rows: [{ id }],
+      } = await db.query(
+        `INSERT INTO approvals(tenant_id,author_id,kind,title,state,policy_version)
+          VALUES($1,$2,'leave','휴가','approved',1) RETURNING id`,
+        [admin.tenantId, member.id],
+      )
+      await db.query(
+        `INSERT INTO leave_requests(tenant_id,approval_id,member_id,leave_type,unit,starts_at,ends_at,work_version,
+          leave_version,minutes,portions,allow_overlap) VALUES($1,$2,$3,'annual',$4,$5,$6,1,1,0,$7,false)`,
+        [
+          admin.tenantId,
+          id,
+          member.id,
+          unit,
+          seoul(date, from),
+          seoul(date, to),
+          JSON.stringify([{ days: [{ date, minutes }] }]),
+        ],
+      )
+      return id
+    })
+  const leave = await approvedLeave(wed, 'halfDay', '14:00', '18:00', 240)
   const explained = await read(early)
   assert.deepEqual([explained.leftEarly, explained.leave.unit], [undefined, 'halfDay'])
   await fixture(origin, (db) =>
@@ -157,6 +169,22 @@ async function requests({ origin, admin, member, peer, lead, hr, outsider, week:
   )
   assert.equal((await read(early)).leftEarly, true)
 
+  // Flexible hours: leave taken before the clock-in moves the planned end back to where it was.
+  const moved = await pastShift(origin, member, thu, '11:00', '20:00')
+  await fixture(origin, (db) =>
+    db.query(
+      `UPDATE staff_shifts SET mode='flexible',policy=jsonb_set(policy,'{rules,schedules,0}',
+        (policy#>'{rules,schedules,0}')||'{"mode":"flexible","flexStartFrom":"08:00","flexStartTo":"11:00"}') WHERE id=$1`,
+      [moved.id],
+    ),
+  )
+  assert.equal((await read(moved)).leftEarly, undefined)
+  assert.equal((await read(moved)).overtimeOffer, undefined, 'without leave the day lasts until 20:00')
+  await approvedLeave(thu, 'quarterDay', '09:00', '11:00', 120)
+  assert.equal((await read(moved)).overtimeOffer.startsAt, seoul(thu, '18:00'))
+  const flexible = await member.post(ask(moved), body(thu, '18:00', '20:00'), 201, match(moved))
+  await lead.post(decide(flexible), { decision: 'approve' }, 200, match(flexible))
+
   // A lead's own overtime goes past them, and a day off counts from the first minute.
   const own = await pastShift(origin, lead, sat, '10:00', '12:00')
   assert.deepEqual(own.overtimeOffer, { startsAt: seoul(sat, '10:00'), endsAt: seoul(sat, '12:00') })
@@ -166,7 +194,7 @@ async function requests({ origin, admin, member, peer, lead, hr, outsider, week:
   assert.equal((await lead.get('/me/shifts/' + own.id)).overtime.minutes, 120)
 }
 
-async function screens({ origin, browser, admin, team, week: [mon, tue, wed] }) {
+async function screens({ origin, browser, admin, team, week: [mon, tue, wed, thu] }) {
   const user = await admin.colleague('screen', '이윤서', [team.id])
   const lead = await admin.colleague('screenlead', '서지안', [team.id], { leadTeamIds: [team.id] })
   await longAgo(origin, admin.tenantId)
@@ -252,6 +280,23 @@ async function screens({ origin, browser, admin, team, week: [mon, tue, wed] }) 
     await expect(row(mon)).not.toContainText('승인 대기')
     await expect(row(mon)).toContainText('+2시간')
     await expect(row(mon)).toBeEnabled()
+    // The record changed while the lead was reading: what to ask for again is overtime, not a correction.
+    const changed = await pastShift(origin, user, thu, '09:00', '19:00')
+    await user.post(ask(changed), body(thu, '18:00', '19:00'), 201, match(changed))
+    await phone.reload()
+    await phone.getByRole('button', { name: /연장근무 신청/ }).click()
+    await expect(review).toContainText('18:00 ~ 19:00 · 1시간')
+    await fixture(origin, (db) =>
+      db.query('UPDATE staff_shifts SET version=version+1 WHERE id=$1', [changed.id]),
+    )
+    await btn('승인', review).click()
+    await expect(review.getByRole('alert')).toContainText(
+      '반려 사유를 남기고 연장근무 신청을 다시 받아 주세요.',
+    )
+    await expect(review).not.toContainText('정정')
+    await review.getByLabel('처리 의견').fill('기록 변경')
+    await btn('반려', review).click()
+    await expect(review).toHaveCount(0)
     await page.getByRole('button', { name: /^알림/ }).first().click()
     await page
       .getByRole('region', { name: '알림 목록' })

@@ -145,3 +145,94 @@ test('신청과 승인 뒤에는 남은 시간만 다시 신청할 수 있다', 
   const extended = marks(record('09:00', '21:00'), { requests: [longer] })
   assert.deepEqual([extended.overtime.minutes, offered(extended)], [130, ['18:00', '21:00']])
 })
+
+// Published 09:00 ~ 18:00 with lunch from 12:00. The arrival window is wide so that every case can be compared.
+const wide = { ...flex, flexStartTo: '14:00' }
+const hour = (from, to) => leave('hour', from, to)
+const quarter = leave('quarterDay', '09:00', '11:00')
+const half = leave('halfDay', '09:00', '14:00')
+// 이름, 승인된 휴가, 출근, 예정 퇴근
+const flexible = [
+  ['휴가 없음', [], '10:00', '19:00'],
+  ['시간 휴가 뒤 바로 출근', [hour('09:00', '10:00')], '10:00', '18:00'],
+  ['반반차 뒤 바로 출근', [quarter], '11:00', '18:00'],
+  ['오전 반차 뒤 바로 출근', [half], '14:00', '18:00'],
+  ['휴가 뒤 30분 있다가 출근', [hour('09:00', '10:00')], '10:30', '18:30'],
+  ['휴가가 끝나기 전에 출근', [quarter], '10:30', '18:00'],
+  ['휴게 직전까지 휴가, 휴게 뒤 출근', [hour('09:00', '12:00')], '13:00', '18:00'],
+  ['휴게 직전까지 휴가, 휴게 시작에 출근', [hour('09:00', '12:00')], '12:00', '18:00'],
+  ['이어지는 두 휴가', [hour('09:00', '10:00'), hour('10:00', '11:00')], '11:00', '18:00'],
+  ['겹치는 두 휴가', [quarter, hour('10:00', '11:00')], '11:00', '18:00'],
+  ['하루 중간 휴가', [hour('14:00', '16:00')], '10:00', '19:00'],
+  ['휴게에 걸친 중간 휴가', [hour('11:00', '14:00')], '10:00', '19:00'],
+  ['휴가보다 먼저 출근', [hour('09:00', '10:00')], '08:00', '17:00'],
+]
+const at30 = (time, minutes) => at(mon, time) + minutes * 60_000
+/** Early below the limit, nothing at the planned end, and overtime counted from it. */
+function plannedEnd(name, from, until, schedule, leaves) {
+  const left = (minutes) => marks(record(from, at30(until, minutes), { schedule }), { leaves })
+  assert.equal(left(-11).leftEarly, true, name)
+  assert.deepEqual(left(-10), {}, name)
+  assert.deepEqual(left(0), {}, name)
+  assert.equal(clock(left(31).overtimeOffer.startsAt), until, name)
+}
+
+test('유연근무는 출근 전에 쓴 휴가만큼 예정 퇴근이 앞당겨진다', () => {
+  for (const [name, leaves, from, until] of flexible) plannedEnd(name, from, until, wide, leaves)
+  // The three records of the review.
+  const options = { schedule: flex }
+  assert.deepEqual(marks(record('10:00', '18:00', options), { leaves: [hour('09:00', '10:00')] }), {})
+  assert.deepEqual(marks(record('11:00', '18:00', options), { leaves: [quarter] }), {})
+  assert.deepEqual(offered(marks(record('11:00', '20:00', options), { leaves: [quarter] })), [
+    '18:00',
+    '20:00',
+  ])
+})
+
+test('퇴근 쪽 휴가는 조퇴만 설명하고, 양쪽 휴가는 함께 반영한다', () => {
+  const evening = hour('17:00', '18:00')
+  const end = (from, until, leaves) => marks(record(from, until, { schedule: wide }), { leaves })
+  // 이름, 승인된 휴가, 출근, 조퇴가 아닌 가장 이른 퇴근, 연장근무를 세는 시각
+  for (const [name, leaves, from, until, planned] of [
+    ['퇴근 쪽 시간 휴가', [evening], '09:00', '17:00', '18:00'],
+    ['퇴근 쪽 반차', [leave('halfDay', '14:00', '18:00')], '10:00', '14:00', '19:00'],
+    ['양쪽 시간 휴가', [hour('09:00', '10:00'), evening], '10:00', '17:00', '18:00'],
+    ['양쪽 반반차', [quarter, leave('quarterDay', '16:00', '18:00')], '11:00', '16:00', '18:00'],
+  ]) {
+    assert.ok(end(from, until, leaves).leave, name)
+    assert.equal(end(from, at30(until, -11), leaves).leftEarly, true, name)
+    assert.equal(clock(end(from, at30(planned, 31), leaves).overtimeOffer.startsAt), planned, name)
+  }
+})
+
+test('고정과 교대·야간 근무는 출근 쪽 휴가로 예정 퇴근이 바뀌지 않는다', () => {
+  for (const [name, leaves, from] of flexible)
+    if (name !== '휴가 없음') plannedEnd(name, from, '18:00', day, leaves)
+  const late = {
+    ...day,
+    mode: 'shiftNight',
+    window: { start: '13:00', end: '22:00', endsNextDay: false },
+    breaks: [],
+  }
+  plannedEnd('교대', '15:00', '22:00', late, [hour('13:00', '15:00')])
+  const tue = next(mon)
+  const evening = { ...hour('22:00', '23:00'), endsAt: at(tue, '00:00') }
+  const nightly = (end) =>
+    marks(record(at(tue, '00:00'), at(tue, end), { schedule: night }), { leaves: [evening] })
+  assert.equal(nightly('06:49').leftEarly, true)
+  assert.deepEqual(nightly('07:00'), {})
+  assert.deepEqual(offered(nightly('08:00')), ['07:00', '08:00'])
+})
+
+test('다음 날의 다른 근무는 전날의 조퇴를 지우지 않는다', () => {
+  const tue = next(mon)
+  const early = record('09:00', '15:00')
+  const extra = record('06:00', '08:50', { date: tue, id: 'two' })
+  assert.deepEqual(marks(early, { others: [extra] }), { leftEarly: true })
+  assert.deepEqual(offered(marks(extra, { others: [early] })), ['06:00', '08:50'])
+  // A night worker back after midnight is still on the same night. One back in the morning is not.
+  const options = { date: tue, schedule: night, id: 'two' }
+  const first = record('22:00', at(tue, '02:00'), { schedule: night })
+  assert.deepEqual(marks(first, { others: [record('03:00', '07:00', options)] }), {})
+  assert.deepEqual(marks(first, { others: [record('08:00', '12:00', options)] }), { leftEarly: true })
+})

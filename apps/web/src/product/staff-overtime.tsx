@@ -111,7 +111,7 @@ export function OvertimeForm({
           toast.success('연장근무를 신청했어요.')
           saved()
         } catch (e) {
-          if (!fields.fromApi(e, { OUTSIDE_OVERTIME: ['end', outside] })) action.setError(problem(e))
+          if (!fields.fromApi(e, { OUTSIDE_OVERTIME: ['end', outside] })) action.setError(problem(e, true))
         }
       }),
   )
