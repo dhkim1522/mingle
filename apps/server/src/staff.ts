@@ -1,7 +1,7 @@
 import { type Access, fail, tag, type Reply } from './core'
+import { gapOperations, gaps, replayGaps } from './shift-gaps'
 import { corrections, hours, replayHours, requests, shiftList } from './staff-hours'
 import { history, personnel, records, replayPersonnel, versions } from './staff-records'
-export { canSeeCorrection } from './staff-hours'
 export { contractFile } from './staff-records'
 
 const hourOperations = new Set([
@@ -16,12 +16,18 @@ const hourOperations = new Set([
   'listMyCorrections',
   'listCorrections',
   'decideCorrection',
+  'getShiftReview',
+  'decideShiftReview',
+  'listMissingDays',
+  'requestMissingDay',
 ])
 
 export async function staff(ctx: Access): Promise<Reply> {
+  if (gapOperations.has(ctx.op)) return gaps(ctx)
   return hourOperations.has(ctx.op) ? hours(ctx) : personnel(ctx)
 }
 export async function replayStaff(ctx: Access, id: string): Promise<Reply> {
+  if (gapOperations.has(ctx.op)) return replayGaps(ctx, id)
   return hourOperations.has(ctx.op) ? replayHours(ctx, id) : replayPersonnel(ctx, id)
 }
 
@@ -35,7 +41,7 @@ export async function staffRows(ctx: Access, collection: string, id?: string): P
   const { memberId, teamId } = ctx.query
   switch (collection) {
     case 'shifts':
-      return (await shiftList(ctx, memberId, id)).map(wrap)
+      return (await shiftList(ctx, memberId, id)).map(({ plannedStart, plannedEnd, ...shift }) => wrap(shift))
     case 'corrections':
       return (await corrections(ctx, memberId, id)).map(wrap)
     case 'correctionRequests':

@@ -125,7 +125,7 @@ async function startOnly(origin, keys, browser, employee, hr, names) {
       assert.ok(!('requestedEnd' in body))
       return route.continue({ postData: { ...body, requestedStart: ended.endedAt } })
     })
-    await dialog.getByRole('button', { name: '요청 완료' }).click()
+    await dialog.getByRole('button', { name: '정정 요청' }).click()
     await expect(dialog).toHaveCount(0)
     const card = page.locator('.staff-request').filter({ hasText: '출근만 정정' })
     await expect(card.locator('.staff-summary').first()).toContainText(/\d\d:\d\d 출근$/)

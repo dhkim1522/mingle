@@ -168,7 +168,7 @@ export async function run(ctx: Access, req: Request) {
       result.status,
       ctx.op === 'saveDraftRecovery'
         ? value?.etag
-        : ctx.op === 'readNotifications'
+        : ['readNotifications', 'remindShiftGaps'].includes(ctx.op)
           ? String((result.body as { count: number }).count)
           : (value?.versionId ?? value?.releaseId ?? value?.id ?? value?.membershipId ?? ctx.params.id),
     ])

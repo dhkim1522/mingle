@@ -30,6 +30,8 @@ export interface Context {
   match?: string
   requestId: string
 }
+/** What background work has: a company and its connection, but nobody asking. */
+export type Company = Pick<Context, 'db' | 'tenant'>
 export interface Access extends Context {
   source: string
   sid: string
