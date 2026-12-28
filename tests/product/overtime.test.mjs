@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { activePlan, shiftMarks } from '../../apps/server/dist/overtime.js'
+import { activePlan, backFromLeave, shiftMarks } from '../../apps/server/dist/overtime.js'
 
 const at = (date, time) => Date.parse(`${date}T${time}+09:00`)
 const next = (date, days = 1) => new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10)
@@ -252,4 +252,70 @@ test('근무 중에도 판정과 같은 예정 시각을 준다', () => {
   const late = activePlan(record('00:30', null, { schedule: night }), [], [])
   assert.deepEqual([late.startsAt, late.endsAt], [at(next(mon, -1), '22:00'), at(mon, '07:00')])
   assert.equal(activePlan({ ...record('09:00', null), schedule: null }, [], []), null)
+})
+
+const flexNight = {
+  ...night,
+  mode: 'flexible',
+  flexStartFrom: '21:00',
+  flexStartTo: '23:00',
+}
+const tue = next(mon)
+const evening = { ...leave('hour', '22:00', '23:00'), endsAt: at(tue, '02:00') }
+
+test('자정을 넘는 유연근무는 자정 뒤 첫 출근부터 전날 근무로 센다', () => {
+  const shift = (from, to) => record(from, to, { date: tue, schedule: flexNight })
+  const plan = (from, leaves) => {
+    const { startsAt, endsAt } = activePlan(shift(from, null), [shift(from, null)], leaves)
+    return [clock(startsAt), clock(endsAt)]
+  }
+  assert.deepEqual(plan('02:00', [evening]), ['02:00', '07:00'])
+  // Coming later than the leave ended moves the planned end, for home and for early leaves alike.
+  assert.deepEqual(plan('03:00', [evening]), ['03:00', '08:00'])
+  assert.equal(marks(shift('03:00', '07:30'), { leaves: [evening] }).leftEarly, true)
+  assert.equal(marks(shift('03:00', '08:00'), { leaves: [evening] }).leftEarly, undefined)
+})
+
+test('출근 가능 시간의 끝에 걸친 휴가가 끝나면 출근할 수 있다', () => {
+  const may = (schedule, date, time, leaves) =>
+    backFromLeave(
+      { own: planned(date, schedule), before: planned(next(date, -1), schedule) },
+      schedule,
+      at(date, time),
+      leaves,
+    )
+  const noon = { ...flex, flexStartTo: '12:00' }
+  // 이름, 근무표, 출근한 날과 시각, 휴가, 결과
+  for (const [name, schedule, date, time, leaves, expected] of [
+    ['휴가 없음', flex, mon, '11:00', [], false],
+    ['휴가가 끝난 순간', flex, mon, '11:00', [quarter], true],
+    ['휴가가 끝나기 전', flex, mon, '10:59', [quarter], false],
+    ['출근 가능 시간의 끝과 함께 끝난 휴가', flex, mon, '10:30', [hour('09:00', '10:00')], false],
+    ['출근 가능 시간 뒤에 시작한 휴가', flex, mon, '15:00', [hour('11:00', '12:00')], false],
+    ['끝과 함께 끝나고 휴게가 이어진 휴가', noon, mon, '13:00', [hour('09:00', '12:00')], true],
+    ['끝부터 휴게이고 이어서 휴가', noon, mon, '15:00', [hour('13:00', '15:00')], true],
+    ['휴게와 떨어진 휴가', noon, mon, '13:00', [hour('09:00', '11:00')], false],
+    ['전날 휴가', flex, tue, '11:00', [quarter], false],
+    [
+      '근무 시작 전에 닫히는 출근 가능 시간',
+      { ...flex, flexStartTo: '08:30' },
+      mon,
+      '11:00',
+      [quarter],
+      true,
+    ],
+    ['자정을 넘긴 휴가', flexNight, tue, '02:00', [evening], true],
+    [
+      '자정 전에 끝난 휴가 뒤 자정을 넘겨 출근',
+      flexNight,
+      tue,
+      '00:30',
+      [{ ...evening, endsAt: at(mon, '23:30') }],
+      true,
+    ],
+    ['자정을 넘긴 휴가가 끝나기 전', flexNight, tue, '01:59', [evening], false],
+    ['자정 뒤 휴가 없음', flexNight, tue, '02:00', [], false],
+    ['근무가 끝난 뒤에는 새 근무일', flexNight, tue, '07:00', [evening], false],
+  ])
+    assert.equal(may(schedule, date, time, leaves), expected, name)
 })
