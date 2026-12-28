@@ -23,6 +23,7 @@ import { companyCalendar } from './company-calendar.mjs'
 import { editConflicts } from './edit-conflicts.mjs'
 import { formOwnerTest } from './form-owner.mjs'
 import { formerNames } from './former-names.mjs'
+import { holidaysTest, workEveryDay } from './holidays.mjs'
 import { homeTest } from './home.mjs'
 import { invitations } from './invitations.mjs'
 import { lastEditor } from './last-editor.mjs'
@@ -149,6 +150,7 @@ async function product() {
   await schema(origin)
   console.log('PASS · tenant isolation, login domain, owner and membership constraints')
   await start()
+  await workEveryDay(origin)
   const keys = JSON.parse(readFileSync(localDirectory('test') + '/accounts.json', 'utf8'))
   await legacyLogin(origin, keys)
   console.log('PASS · password-only sign-in for previously enrolled platform, admin and member accounts')
@@ -202,6 +204,10 @@ async function product() {
   console.log('PASS · leave accounting, policy versions and concurrent decisions')
   await lessInput(browser, origin, keys)
   console.log('PASS · suggested codes, tidied input, error timing and leave adjustments')
+  await holidaysTest(origin, keys, browser)
+  console.log(
+    'PASS · public holidays and company closures: list, races, isolation, calendar, home and leave deduction',
+  )
   await approvalFormsTest(origin, keys)
   console.log('PASS · approval forms by company, required items and pinned versions')
   await formOwnerTest(origin, keys)

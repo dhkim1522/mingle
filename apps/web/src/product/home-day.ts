@@ -1,7 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 
 type Schedule = Schema['Schedule']
-type Day = { schedule: Schedule; now: string; since?: string; workdays?: number[] }
+type Day = { schedule: Schedule; now: string; since?: string; workdays?: number[]; daysOff?: string[] }
 const minute = 60_000
 const day = 24 * 60 * minute
 const at = (date: string, time: string) => Date.parse(`${date}T${time}Z`)
@@ -33,11 +33,12 @@ function hoursAt({ window }: Schedule, moment: string) {
  * How far today's work has come. Every time is a wall time in the company zone ("2026-12-15T09:00").
  * `since` is the clock-in of the shift in progress.
  */
-export function dayProgress({ schedule, now, since, workdays }: Day) {
+export function dayProgress({ schedule, now, since, workdays, daysOff }: Day) {
   const { flexStartFrom, flexStartTo } = schedule
   const current = Date.parse(`${now}Z`)
   let { from, to } = hoursAt(schedule, since ?? now)
   const workday = new Date(from).getUTCDay() || 7
+  const closed = daysOff?.includes(new Date(from).toISOString().slice(0, 10))
   if (since && flexStartFrom) {
     // Flexible hours keep their length and move with the clock-in.
     const length = to - from
@@ -51,7 +52,7 @@ export function dayProgress({ schedule, now, since, workdays }: Day) {
     return { ...ends, done, text: left >= 0 ? `퇴근까지 ${span(left)}` : `퇴근 시각 ${span(-left)} 지남` }
   }
   const text =
-    workdays && !workdays.includes(workday)
+    closed || (workdays && !workdays.includes(workday))
       ? '근무일이 아니에요'
       : current >= to
         ? '근무 시간이 끝났어요'
