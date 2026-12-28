@@ -19,6 +19,8 @@
 - 반일과 시간은 종류가 아니라 단위다. 연차를 고르면 달력 위에 남은 연차와 이번에 쓰는 일수를 보여 준다(2026-12-27). — [서식 안내](https://naver.worksmobile.com/blog/hr_master_approval_form_3/)
 - 관리자는 부재 항목을 표로 보고 추가와 수정은 작은 창에서 한다. 항목은 이름, 설명 문구, 사용 여부, 휴가 구분, 시간 단위 등이다(그림). 항목별 증빙 설정은 확인 못 함(2026-12-27). — [부재](https://help.worksmobile.com/ko/admin-guides/manage-service/attendance/manage-absence/), [특별 휴가](https://naver.worksmobile.com/blog/hr_master_reward/)
 - 출퇴근할 수 있는 IP를 제한하며 기본은 모두 허용한다. 바뀌는 IP는 등록에 주의하라고 안내한다. — [도움말](https://help.worksmobile.com/ko/admin-guides/manage-service/attendance/work-method/)
+- 퇴근 시각이 기준에 들면 조퇴로 자동 표시하고 회사가 켜고 끈다. 일부 근무 방식에서는 오후 반차와 시간 단위 부재를 조퇴로 보지 않는다(2026-12-28, 도움말 요약으로 확인). — [출퇴근 현황](https://help.worksmobile.com/ko/admin-guides/manage-service/attendance/attendance-status/), [근무 방식](https://help.worksmobile.com/ko/admin-guides/manage-service/attendance/work-method/)
+- 정해 둔 고정 연장시간은 자동으로 인정하고, 그 밖은 ‘근무 결과 신청’이 승인되면 근로시간에 반영한다(2026-12-28, 도움말 요약으로 확인). — [근무 방식](https://help.worksmobile.com/ko/admin-guides/manage-service/attendance/work-method/)
 
 ## 화면 모드
 

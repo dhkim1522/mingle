@@ -53,6 +53,10 @@
 
 - 근무 시작 20시간이 지나면 만료로 본다. 회사가 ‘출근 기록만 남김’(본인이 퇴근 시각 입력)과 ‘자동으로 퇴근 처리’ 중 고른다(2025-01 노트에는 출시 예정). — [업데이트](https://flex.team/blog/2025/01/16/flex-updatenote-2025-01-13)
 
+## 연장근무
+
+- 근무를 확정할 때 기준 근무시간을 넘은 만큼 승인 요청이 생긴다. 사유를 필수로 할 수 있고, 반려하면 근무 기록이 삭제된다(2026-12-28 확인). 조퇴는 이 두 도움말에 없다. — [연장근무 등록](https://guide.flex.team/en/articles/10300862-how-do-i-register-and-manage-overtime-holiday-night-work-and-field-business-trip-work), [근무 승인](https://guide.flex.team/en/articles/10283516-work-policy-approval-settings)
+
 ## 회사 정보 설정
 
 - ‘회사 기본 설정 > 회사 정보’ 한 화면에서 로고·심볼과 회사명을 고치고 저장한다. 권한이 있는 관리자만 한다. — [회사 정보 설정](https://flex.tawk.help/article/%ED%9A%8C%EC%82%AC-%EC%A0%95%EB%B3%B4%EC%84%A4%EC%A0%95)
