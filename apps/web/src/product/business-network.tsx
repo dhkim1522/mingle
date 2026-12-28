@@ -17,6 +17,7 @@ import {
   StatusBadge,
 } from './controls'
 import { useFieldErrors } from './field-errors'
+import { covers } from './network-address'
 
 type State = Schema['AttendanceNetwork']
 type Network = Schema['AttendanceNetworkInput']['networks'][number]
@@ -33,6 +34,46 @@ const addressCodes = {
 } as const
 // Devices on one IPv6 line each have their own address within the same /64.
 const suggested = (address: string) => (address.includes(':') ? address + '/64' : address)
+
+// Asks before a save that leaves this connection outside the allowed addresses.
+function OutsideConfirm({
+  address,
+  action,
+  close,
+  confirm,
+}: {
+  address: string
+  action: '켜기' | '저장' | '삭제'
+  close: () => void
+  confirm: () => void
+}) {
+  return (
+    <Modal open width="narrow" title="허용 IP를 확인해 주세요" onOpenChange={close}>
+      <div className="biz-form">
+        {action === '켜기' ? (
+          <Notice tone="warning">
+            현재 IP({address})는 허용 IP가 아니에요. 켜면 여기서는 출퇴근할 수 없어요.
+          </Notice>
+        ) : (
+          <Notice tone="warning">현재 IP({address})는 허용 IP가 아니에요.</Notice>
+        )}
+        <div className="mx-actions">
+          <Button variant="secondary" onClick={close}>
+            취소
+          </Button>
+          <Button
+            onClick={() => {
+              close()
+              confirm()
+            }}
+          >
+            {action}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  )
+}
 
 // Works on the list as it was when the window opened. After someone else's change every save is refused
 // until it is reopened, so an entry is never mistaken for the one that took its place.
@@ -55,6 +96,7 @@ function NetworkEditor({
   const editing = index === undefined ? undefined : state.networks[index]
   const [address, setAddress] = useState(editing?.address ?? '')
   const last = !!editing && state.enabled && state.networks.length === 1
+  const [asking, ask] = useState<{ action: '켜기' | '저장' | '삭제'; confirm: () => void }>()
   const run = (job: () => Promise<void>) =>
     void action.run(async () => {
       try {
@@ -64,6 +106,16 @@ function NetworkEditor({
         if (!fields.fromApi(e, addressCodes)) throw e
       }
     })
+  // Someone already outside loses nothing by a later edit. An address that cannot be read goes to the
+  // server, which says what is wrong with it.
+  const store = (action: '켜기' | '저장' | '삭제', networks: Network[], message: string) => {
+    const enabled = turnOn || (state.enabled && !!networks.length)
+    const confirm = () => run(() => save(state, { enabled, networks }, message))
+    const inside = networks.map((item) => covers(item.address, state.currentAddress))
+    const leaves = turnOn || state.networks.some((item) => item.current)
+    if (enabled && leaves && inside.every((found) => found === false)) ask({ action, confirm })
+    else confirm()
+  }
   const submit = submitted((values) => {
     const next = { name: read(values, 'name'), address: address.trim() }
     if (
@@ -76,14 +128,12 @@ function NetworkEditor({
     const networks = entries(state)
     if (index === undefined) networks.push(next)
     else networks[index] = next
-    run(() =>
-      save(
-        state,
-        { enabled: state.enabled || turnOn, networks },
-        turnOn
-          ? `${next.name} IP를 추가하고 켰어요.`
-          : `${next.name} IP를 ${editing ? '바꿨어요' : '추가했어요'}.`,
-      ),
+    store(
+      turnOn ? '켜기' : '저장',
+      networks,
+      turnOn
+        ? `${next.name} IP를 추가하고 켰어요.`
+        : `${next.name} IP를 ${editing ? '바꿨어요' : '추가했어요'}.`,
     )
   })
   return (
@@ -96,6 +146,7 @@ function NetworkEditor({
       }}
     >
       {guard.dialog}
+      {asking && <OutsideConfirm address={state.currentAddress} {...asking} close={() => ask(undefined)} />}
       <form className="biz-form" noValidate onChangeCapture={guard.markEdited} onSubmit={submit}>
         <label htmlFor="biz-network-name">
           이름
@@ -151,15 +202,10 @@ function NetworkEditor({
               className="biz-type-remove"
               disabled={action.busy}
               onClick={() =>
-                run(() =>
-                  save(
-                    state,
-                    {
-                      enabled: state.enabled && !last,
-                      networks: entries(state).filter((_, position) => position !== index),
-                    },
-                    last ? 'IP를 삭제하고 출퇴근 제한을 껐어요.' : `${editing.name} IP를 삭제했어요.`,
-                  ),
+                store(
+                  '삭제',
+                  entries(state).filter((_, position) => position !== index),
+                  last ? 'IP를 삭제하고 출퇴근 제한을 껐어요.' : `${editing.name} IP를 삭제했어요.`,
                 )
               }
             >
@@ -270,26 +316,12 @@ export function AttendanceNetworks({ client }: { client: Client }) {
         </div>
       </section>
       {dialog === 'confirm' ? (
-        <Modal open width="narrow" title="허용 IP를 확인해 주세요" onOpenChange={() => open(undefined)}>
-          <div className="biz-form">
-            <Notice tone="warning">
-              현재 IP({state.currentAddress})는 허용 IP가 아니에요. 켜면 여기서는 출퇴근할 수 없어요.
-            </Notice>
-            <div className="mx-actions">
-              <Button variant="secondary" onClick={() => open(undefined)}>
-                취소
-              </Button>
-              <Button
-                onClick={() => {
-                  open(undefined)
-                  change(true)
-                }}
-              >
-                켜기
-              </Button>
-            </div>
-          </div>
-        </Modal>
+        <OutsideConfirm
+          address={state.currentAddress}
+          action="켜기"
+          close={() => open(undefined)}
+          confirm={() => change(true)}
+        />
       ) : (
         dialog && (
           <NetworkEditor

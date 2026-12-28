@@ -322,6 +322,8 @@ async function screen({ origin, browser, admin, team }) {
     await expect(page.getByRole('dialog').locator('#msw-title')).toHaveValue('안내문 확인')
     await page.keyboard.press('Escape')
     await button('홈').click()
+    // The next step of the day is the main button, in and out alike.
+    await expect(button('퇴근하기')).toHaveAttribute('data-variant', 'primary')
     await button('퇴근하기').click()
     await expect(work).toContainText('퇴근 완료')
     await expect(button('출근하기')).toHaveCount(0)

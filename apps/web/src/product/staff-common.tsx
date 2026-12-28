@@ -21,7 +21,6 @@ const messages: Record<string, string> = {
   SHIFT_CHANGED: '요청 후 근무 기록이 바뀌었어요. 반려 사유를 남기고 정정 요청을 다시 받아 주세요.',
   INVALID_SHIFT: '출근과 퇴근 시각의 순서를 확인해 주세요. 미래 시각은 기록할 수 없어요.',
   SHIFT_REQUESTED: '승인을 기다리는 출근 요청이 있어요. 퇴근할 때는 퇴근하기를 눌러 주세요.',
-  NO_BLOCKED_SHIFT: '막힌 출근 기록이 없어요. 최신 근무 상태를 확인해 주세요.',
   SHIFT_CLOSED: '이미 종료된 근무예요. 현재 근무를 다시 확인해 주세요.',
   CONTRACT_PENDING: '파일이 빠진 계약이 있어요. 먼저 해당 계약에 파일을 등록해 주세요.',
   CONTRACT_CLOSED: '이미 파일을 등록한 버전이에요. 최신 버전을 확인해 주세요.',
