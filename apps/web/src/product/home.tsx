@@ -82,7 +82,7 @@ function Punch({ clock, zone, now }: { clock: Clock; zone: string; now: string }
     )
   const { data, finished, leaving, refused, uncertain, waiting } = clock
   const { snapshot, work } = data
-  const { active } = snapshot
+  const { active, activeHours: hours } = snapshot
   const kept = active ?? finished
   const schedule = waiting && !active ? undefined : scheduleOf(work, kept)
   const wall = (value: string) => wallClock(value, zone)
@@ -90,10 +90,11 @@ function Punch({ clock, zone, now }: { clock: Clock; zone: string; now: string }
     finished && !active && !waiting
       ? dayWorked({ schedule, since: wall(start(finished)), until: wall(end(finished) ?? start(finished)) })
       : schedule &&
+        (!active || hours) &&
         dayProgress({
           schedule,
           now,
-          since: active ? wall(start(active)) : undefined,
+          planned: hours && { from: wall(hours.startsAt), to: wall(hours.endsAt) },
           workdays: work?.workdays,
           daysOff: work?.daysOff,
         })
