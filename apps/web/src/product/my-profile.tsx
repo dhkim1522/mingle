@@ -20,6 +20,8 @@ export function MyProfile({
   client,
   timeZone,
   person,
+  revision,
+  listed,
   belongs,
   close,
   leave,
@@ -32,6 +34,10 @@ export function MyProfile({
   client: Client
   timeZone: string
   person?: Member
+  /** The newest read of the member list that was asked for. */
+  revision: number
+  /** The read `person` came from. Absent when the last one failed. */
+  listed?: number
   belongs: string
   close: () => void
   /** Closes this window first, then opens what comes next. */
@@ -42,14 +48,14 @@ export function MyProfile({
   onLogout: () => void
   onSaved: () => void
 }) {
-  // What was just saved stands in for the member list until a read brings something else. A read that fails
-  // returns the old values again, so the values are compared and not the objects.
-  const [saved, keep] = useState<{ before?: Member; me: Member }>()
-  const same = saved?.before?.photoId === person?.photoId && saved?.before?.workPhone === person?.workPhone
-  if (saved && !same) keep(undefined)
+  // What was just saved stands in for the member list until a read that started after the save arrives.
+  // A read already under way still holds the old values, and a read that fails brings nothing.
+  const [saved, keep] = useState<{ after: number; me: Member }>()
+  const outdated = !!saved && listed !== undefined && listed > saved.after
+  if (outdated) keep(undefined)
   // A removed photo or number is absent from the answer, so both are taken from it even when empty.
   const me =
-    saved && same
+    saved && !outdated
       ? { ...(person ?? saved.me), photoId: saved.me.photoId, workPhone: saved.me.workPhone }
       : person
   // 'edit' shows the photo in use. A picked file replaces it with the crop.
@@ -64,13 +70,12 @@ export function MyProfile({
   const src = usePhoto(client, me?.photoId)
   const has = !!me?.photoId
   const locked = busy || checking
-  // The list can be read again while a save is under way. The answer is newer than either read.
-  const latest = useRef(person)
+  const latest = useRef(revision)
   useEffect(() => {
-    latest.current = person
-  }, [person])
+    latest.current = revision
+  }, [revision])
   const accept = (next: Member) => {
-    keep({ before: latest.current, me: next })
+    keep({ after: latest.current, me: next })
     onSaved()
   }
   const back = () => {

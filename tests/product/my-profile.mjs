@@ -192,18 +192,31 @@ export async function myProfile(browser, origin, keys) {
     await field.fill('')
     await field.press('Enter')
     await expect(button('연락처 등록', dialog)).toBeVisible()
-    // What was removed stays gone even when the colleague list cannot be read again.
+    // What was removed stays gone when a read from before the save arrives late and the next ones fail.
+    const list = /\/v1\/members(\?|$)/
+    let late
+    const removed = Promise.withResolvers()
+    await page.route(list, async (route) => {
+      if (late) return route.fulfill({ status: 503, contentType: 'application/problem+json', body: '{}' })
+      const answered = Promise.withResolvers()
+      late = answered.promise
+      const response = await route.fetch()
+      await removed.promise
+      await route.fulfill({ response })
+      answered.resolve()
+    })
     await button('연락처 등록', dialog).click()
     await field.fill('02-555-0177')
     await field.press('Enter')
     await expect(dialog).toContainText('02-555-0177')
-    const list = /\/v1\/members(\?|$)/
-    await page.route(list, (route) =>
-      route.fulfill({ status: 503, contentType: 'application/problem+json', body: '{}' }),
-    )
     await button('연락처 변경', dialog).click()
     await field.fill('')
     await field.press('Enter')
+    await expect(button('연락처 등록', dialog)).toBeVisible()
+    const refused = page.waitForResponse((response) => list.test(response.url()) && response.status() === 503)
+    removed.resolve()
+    await late
+    await refused
     await expect(button('연락처 등록', dialog)).toBeVisible()
     await expect(dialog).not.toContainText('02-555-0177')
     await page.unroute(list)
