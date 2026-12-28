@@ -3015,7 +3015,7 @@ async function review(owner, large) {
       await expect(page.getByText('회사 인터넷에 연결해야 출근할 수 있어요.')).toBeVisible()
       await inspect('attendance-blocked')
       await item('attendance-request', '정정 요청', true)
-      await page.unrouteAll({ behavior: 'wait' })
+      await page.unroute(shiftNow)
       await click(/내 프로필/)
       await expect(dialog).toHaveAccessibleName('내 프로필')
       await inspect('profile-empty')
