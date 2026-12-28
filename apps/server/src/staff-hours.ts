@@ -18,7 +18,7 @@ import {
 } from './core'
 import { missedRequest, missedShift } from './missed-shift'
 import { missingDays, myMissingDays, scheduledEnd, scheduledStart } from './missing-days'
-import { withMarks } from './overtime'
+import { activeHours, mayArriveLate, withMarks } from './overtime'
 import { presenceChanged } from './presence'
 import {
   asLine,
@@ -175,9 +175,11 @@ async function current(ctx: Access): Promise<Schema['CurrentShift']> {
   const active = rows.find((row) => !row.effectiveEndedAt && !row.missed)
   const latest = rows.find((row) => row.effectiveEndedAt)
   const { role, people } = reviewers(asLine(line), ctx.member)
+  const hours = active && (await activeHours(ctx, active.id))
   const [completed = null] = latest ? await withMarks(ctx, [asShift(latest)]) : []
   return {
     active: active ? asShift(active) : null,
+    ...(hours ? { activeHours: hours } : {}),
     latestCompleted: completed,
     missed: rows.filter((row) => row.missed && !row.requested).map(asShift),
     ...(blockedAt ? { blockedAt: blockedAt.toISOString() } : {}),
@@ -242,8 +244,8 @@ async function clockIn(ctx: Access) {
     mode === 'flexible' &&
     (!schedule.flexStartFrom ||
       !schedule.flexStartTo ||
-      time < schedule.flexStartFrom ||
-      time > schedule.flexStartTo)
+      ((time < schedule.flexStartFrom || time > schedule.flexStartTo) &&
+        !(await mayArriveLate(ctx, schedule, date, timeZone, now))))
   )
     fail(422, 'FLEX_WINDOW')
   await checkInterval(ctx, ctx.member, now.toISOString(), null)

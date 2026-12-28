@@ -6,7 +6,8 @@ const window = (start, end, endsNextDay = false) => ({ start, end, endsNextDay }
 const fixed = { mode: 'fixed', window: window('09:00', '18:00'), breaks: [] }
 const flexible = { ...fixed, mode: 'flexible', flexStartFrom: '08:00', flexStartTo: '10:00' }
 const night = { mode: 'shiftNight', window: window('22:00', '07:00', true), breaks: [] }
-const text = (schedule, now, since, workdays) => dayProgress({ schedule, now, since, workdays }).text
+const text = (schedule, now, workdays) => dayProgress({ schedule, now, workdays }).text
+const nine = { from: '2026-12-15T09:00', to: '2026-12-15T18:00' }
 
 test('출근 전에는 시작까지 남은 시간이나 지난 시간을 알린다', () => {
   assert.deepEqual(dayProgress({ schedule: fixed, now: '2026-12-15T08:52' }), {
@@ -22,9 +23,9 @@ test('출근 전에는 시작까지 남은 시간이나 지난 시간을 알린�
 })
 
 test('근무일이 아니면 늦은 것으로 알리지 않는다', () => {
-  assert.equal(text(fixed, '2026-12-20T10:00', undefined, [1, 2, 3, 4, 5]), '근무일이 아니에요')
+  assert.equal(text(fixed, '2026-12-20T10:00', [1, 2, 3, 4, 5]), '근무일이 아니에요')
   // A night shift that started on Friday is still Friday's work after midnight.
-  assert.equal(text(night, '2026-12-19T01:00', undefined, [1, 2, 3, 4, 5]), '시작 시각 3시간 지남')
+  assert.equal(text(night, '2026-12-19T01:00', [1, 2, 3, 4, 5]), '시작 시각 3시간 지남')
 })
 
 test('휴일에는 근무 요일이어도 늦은 것으로 알리지 않는다', () => {
@@ -39,30 +40,30 @@ test('휴일에는 근무 요일이어도 늦은 것으로 알리지 않는다',
     dayProgress({
       schedule: fixed,
       now: '2026-12-25T10:00',
-      since: '2026-12-25T09:00',
+      planned: { from: '2026-12-25T09:00', to: '2026-12-25T18:00' },
       daysOff: ['2026-12-25'],
     }).text,
     '퇴근까지 8시간',
   )
 })
 
-test('근무 중에는 근무 시작일을 기준으로 퇴근까지 남은 시간을 알린다', () => {
-  const noon = dayProgress({ schedule: fixed, now: '2026-12-15T12:00', since: '2026-12-15T09:03' })
+test('근무 중에는 서버가 준 예정 시각으로 퇴근까지 남은 시간을 알린다', () => {
+  const at = (now, planned = nine, schedule = fixed) => dayProgress({ schedule, now, planned })
+  const noon = at('2026-12-15T12:00')
   assert.equal(noon.text, '퇴근까지 6시간')
   assert.equal(Math.round(noon.done * 100), 33)
-  const over = dayProgress({ schedule: fixed, now: '2026-12-15T18:20', since: '2026-12-15T09:03' })
+  const over = at('2026-12-15T18:20')
   assert.deepEqual([over.done, over.text], [1, '퇴근 시각 20분 지남'])
-  assert.equal(text(night, '2026-12-16T05:00', '2026-12-15T21:58'), '퇴근까지 2시간')
-  assert.equal(text(night, '2026-12-16T05:00', '2026-12-16T00:30'), '퇴근까지 2시간')
-  assert.equal(dayProgress({ schedule: fixed, now: '2026-12-15T08:50', since: '2026-12-15T08:48' }).done, 0)
-})
-
-test('유연근무는 실제 출근 시각부터 정해진 길이만큼 센다', () => {
-  assert.deepEqual(dayProgress({ schedule: flexible, now: '2026-12-15T14:00', since: '2026-12-15T09:30' }), {
-    from: '09:30',
-    to: '18:30',
+  assert.equal(at('2026-12-15T08:50').done, 0)
+  const late = { from: '2026-12-15T22:00', to: '2026-12-16T07:00' }
+  assert.equal(at('2026-12-16T05:00', late, night).text, '퇴근까지 2시간')
+  // 11:00 after two hours of leave: seven hours are left, not the full nine.
+  const flex = { from: '2026-12-15T11:00', to: '2026-12-15T18:00' }
+  assert.deepEqual(at('2026-12-15T14:30', flex, flexible), {
+    from: '11:00',
+    to: '18:00',
     done: 0.5,
-    text: '퇴근까지 4시간 30분',
+    text: '퇴근까지 3시간 30분',
   })
 })
 

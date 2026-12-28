@@ -6395,6 +6395,13 @@ export interface components {
         CurrentShift: {
             active: components["schemas"]["Shift"] | null;
             latestCompleted: components["schemas"]["Shift"] | null;
+            /** @description 진행 중인 근무의 예정 시작과 퇴근. 조퇴와 연장근무를 판단하는 시각과 같다. 유연근무는 그날 첫 출근과 출근 전에 쓴 승인된 휴가를 반영한다. 진행 중인 근무가 없으면 제공하지 않는다. */
+            activeHours?: {
+                /** Format: date-time */
+                startsAt: string;
+                /** Format: date-time */
+                endsAt: string;
+            };
             /** Format: date-time */
             serverTime: string;
             /**
