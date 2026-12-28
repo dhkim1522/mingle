@@ -51,6 +51,12 @@ const rules = {
       'apps/web/src/product/workspace.tsx': 7,
     },
   },
+  time: {
+    files: 'apps/web/src/product/*.tsx',
+    pattern: /type=(?:"time"|\{?'time')/g,
+    advice: '시각은 @mingle/ui의 TimeInput으로 받으세요',
+    allowed: {},
+  },
   colour: {
     files: 'apps/web/src/product/*.{css,tsx}',
     // Hex, functional (rgb(), hsl(), oklch()) and the named colours white and black.

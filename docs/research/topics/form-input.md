@@ -9,7 +9,7 @@
 | 형식 정리 | 너그럽게 받고 형식을 맞춘다(NN/g) | 금액에 쉼표를 넣고 붙여 넣은 값의 단위를 정리함 | 확정: 적용 |
 | 입력 제한 | 완벽하지 않으면 해롭다(Baymard). 알리지 않고 버리지 않는다(GOV.UK) | 금액·휴가 시간은 글자 칸으로 받고 틀린 글자는 쓰는 즉시 알림. 일수 등은 `type="number"` | 확정: 뜻이 바뀌지 않을 때만. 소수점·빼기는 막지 않음 |
 | 오류 문구 | 남은 경우에만 | 공통 오류 표시 | 확정: 마지막 수단 |
-| 시각 입력 | flex는 15분 간격 목록, 네이버웍스는 24시간 글자 칸, [Outlook](https://support.microsoft.com/en-us/outlook/create-or-schedule-an-appointment)은 30분 간격 목록과 직접 입력(2026-12-28) | 브라우저 기본 시각 칸 | 검토 중: PC는 숫자만 쳐도 되는 24시간 칸과 30분 간격 목록, 휴대폰은 기본 선택기 |
+| 시각 입력 | flex는 15분 간격 목록, 네이버웍스는 24시간 글자 칸, [Outlook](https://support.microsoft.com/en-us/outlook/create-or-schedule-an-appointment)은 30분 간격 목록과 직접 입력(2026-12-28) | 공통 시각 칸(TimeInput) | 확정(2026-12-28): PC는 숫자만 쳐도 되는 24시간 칸과 30분 간격 목록, 휴대폰은 기본 선택기 |
 
 확정한 기준은 [작업 지침](../../working-agreements.md#입력)에 있다. 화면별 적용은 v1.42에서 확정했다.
 

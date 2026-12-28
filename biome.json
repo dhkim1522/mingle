@@ -35,7 +35,7 @@
       "a11y": {
         "noLabelWithoutControl": {
           "level": "error",
-          "options": { "inputComponents": ["Input", "Textarea", "Select"] }
+          "options": { "inputComponents": ["Input", "Textarea", "Select", "TimeInput"] }
         }
       }
     }

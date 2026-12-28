@@ -1,5 +1,5 @@
 // The one place that pairs a status name with its colour. Screens never pick a status colour themselves.
-// How to choose for a new status: docs/design/design-system.md#상태별-색
+// How to choose for a new status: docs/design/design-system.md#상태별-색-조합
 export const statusNames = {
   rose: ['반려', '거부', '실패', '전송 대기', '전송 실패', '이용 정지', '정지', '재발급 필요', 'N일 지남'],
   warning: [

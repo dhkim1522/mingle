@@ -1,6 +1,6 @@
 import { mark } from '@mingle/assets'
 import type { Schema } from '@mingle/contracts'
-import { Button, Input, Modal, Notice, Select, Switch } from '@mingle/ui'
+import { Button, Modal, Notice, Select, Switch, TimeInput } from '@mingle/ui'
 import { Bell, ChevronDown, ChevronUp, LockKeyhole, TriangleAlert } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Client } from './api'
@@ -295,22 +295,20 @@ function QuietHours({
       <div className="mn-times">
         <label>
           시작
-          <Input
-            type="time"
+          <TimeInput
             aria-label="시작 시간"
             value={start}
-            onChange={(e) => change({ start: e.target.value })}
+            onChange={(start) => change({ start })}
             {...fields.field('start')}
           />
           {fields.message('start')}
         </label>
         <label>
           종료
-          <Input
-            type="time"
+          <TimeInput
             aria-label="종료 시간"
             value={end}
-            onChange={(e) => change({ end: e.target.value })}
+            onChange={(end) => change({ end })}
             {...fields.field('end', {
               with: ['start'],
               late: (value, other) => value === other('start') && sameTime,

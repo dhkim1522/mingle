@@ -1080,7 +1080,7 @@ function people(id) {
         '근태 정정 요청',
         stack(
           div('panel', copy('12월 15일 화요일', '출근 기록 없음 · 08:52에 막힘')),
-          inp('출근 시각', '08:52'),
+          sel('출근 시각', '08:52'),
           inp('정정 사유', '예) 사무실 와이파이가 끊겼어요.', 'area hint'),
           small('서지안 조직장이 승인하면 출근으로 기록돼요.'),
         ),
@@ -1093,7 +1093,20 @@ function people(id) {
         '근태 정정 요청',
         stack(
           div('panel', copy('12월 14일 월요일', '기존 기록 · 09:00 ~ 18:00')),
-          two(inp('출근 시각', '09:00'), inp('퇴근 시각', '18:30')),
+          two(sel('출근 시각', '09:00'), go('correct-time', sel('퇴근 시각', '18:30'))),
+          inp('정정 사유', '회의 종료 시간 연장', 'area'),
+          small('서지안 조직장이 승인하면 바뀌어요.'),
+        ),
+        footer('attendance', '정정 요청'),
+      )
+    case 'correct-time':
+      return modal(
+        attendance(),
+        'attendance',
+        '근태 정정 요청',
+        stack(
+          div('panel', copy('12월 14일 월요일', '기존 기록 · 09:00 ~ 18:00')),
+          two(sel('출근 시각', '09:00'), timeField('퇴근 시각', '20:10', '20:00', 'correct-request')),
           inp('정정 사유', '회의 종료 시간 연장', 'area'),
           small('서지안 조직장이 승인하면 바뀌어요.'),
         ),
@@ -1106,7 +1119,7 @@ function people(id) {
         '근태 정정 요청',
         stack(
           div('panel', copy('12월 14일 월요일', '기존 기록 · 09:00 출근 · 퇴근 누락')),
-          two(inp('출근 시각', '09:00'), inp('퇴근 시각', '18:00')),
+          two(sel('출근 시각', '09:00'), sel('퇴근 시각', '18:00')),
           inp('정정 사유', '퇴근 버튼을 누르지 않고 퇴근', 'area'),
           small('서지안 조직장이 승인하면 바뀌어요.'),
         ),
@@ -1155,7 +1168,7 @@ function people(id) {
         '퇴근 누락 처리',
         stack(
           person('한가람', '12월 9일 수요일 · 09:00 출근', 'blue'),
-          inp('퇴근 시각', '18:00'),
+          sel('퇴근 시각', '18:00'),
           inp('사유', '퇴근 버튼을 누르지 않고 퇴근'),
         ),
         footer('shift-gaps', '저장'),
@@ -1172,7 +1185,7 @@ function people(id) {
               flex(`<span class="tick" style="border-radius:50%${at ? '' : ';border:5px solid var(--violet)'}"></span>`, name),
             ),
           ),
-          two(inp('출근', '09:00'), inp('퇴근', '18:00')),
+          two(sel('출근', '09:00'), sel('퇴근', '18:00')),
           inp('사유', '출근 버튼을 누르지 않고 근무'),
         ),
         footer('shift-gaps', '저장'),
@@ -1184,7 +1197,7 @@ function people(id) {
         '근태 정정 요청',
         stack(
           div('panel', copy('12월 15일 화요일', '기존 기록 · 09:00 출근 · 근무 중')),
-          inp('출근 시각', '08:52'),
+          sel('출근 시각', '08:52'),
           inp('정정 사유', '출근을 늦게 눌렀어요.', 'area'),
           small('서지안 조직장이 승인하면 바뀌어요.'),
         ),
@@ -1211,7 +1224,7 @@ function notificationSettings(id) {
     line('알림음',toggle(true)),
     go(quiet?'alerts-on':'alerts-quiet',line('방해 금지',toggle(quiet))),
     quiet ? stack(b('시작 요일'),div('alert-week',[...'월화수목금토일'].map(day=>div('lilac',day)).join('')),
-      two(inp('시작','22:00'),inp('종료','08:00')),small('Asia/Seoul 기준으로 다음 날 08:00에 푸시를 다시 받아요.')):''):''
+      two(sel('시작', '22:00'),sel('종료', '08:00')),small('Asia/Seoul 기준으로 다음 날 08:00에 푸시를 다시 받아요.')):''):''
   return modal(approvals(),'leave','개인 설정',stack(
     tabs(preferenceTabs,'alerts'),
     div('alert-form',summary,details,

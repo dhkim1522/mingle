@@ -1,4 +1,4 @@
-import { FieldError } from '@mingle/ui'
+import { FieldError, notTime, timeIn, timeIssue } from '@mingle/ui'
 import { type FormEvent, useLayoutEffect, useRef, useState } from 'react'
 import { ApiError } from './api'
 import { broken, type FieldRule } from './field-rules'
@@ -30,15 +30,34 @@ if (typeof document !== 'undefined') {
  */
 export function useFieldErrors<K extends string>(scope: string) {
   const [errors, setErrors] = useState<Partial<Record<K, string>>>({})
+  /** Which inputs of a field hold a time that cannot be read, by their place on the page. */
+  const [misread, setMisread] = useState<Partial<Record<K, string>>>({})
   const [edited, setEdited] = useState<{ key: K }>()
   const focusFirst = useRef(false)
   const rejected = useRef(new Set<string>())
   const rules = new Map<K, FieldRule<K>>()
   const errorId = (key: K) => `${scope}-${key}-error`
+  const inputsOf = (key: K) => [
+    ...document.querySelectorAll<HTMLInputElement>(`[data-field="${scope}-${key}"]`),
+  ]
   const typedIn = (key: K) => {
-    const inputs = document.querySelectorAll<HTMLInputElement>(`[data-field="${scope}-${key}"]`)
-    if (rules.get(key)?.parts) return Array.from(inputs, (input) => input.value).join('\n')
-    return inputs[0]?.value ?? ''
+    const values = inputsOf(key).map((input) => timeIn(input) ?? '')
+    return rules.get(key)?.parts ? values.join('\n') : (values[0] ?? '')
+  }
+  /** Whether a time was typed that cannot be read. While typing, only for what can never become one. */
+  const unread = (key: K, left: boolean) =>
+    inputsOf(key).flatMap((input, place) =>
+      input.dataset.time !== undefined && (left ? timeIn(input) === undefined : notTime(input.value))
+        ? [place]
+        : [],
+    )
+  const problem = (key: K, value: string, left: boolean) =>
+    misreadAt(key, left) ? timeIssue : broken(rules.get(key), value, left, typedIn)
+  /** Notes the inputs to mark. True when there is one. */
+  function misreadAt(key: K, left: boolean) {
+    const places = unread(key, left).join()
+    setMisread((current) => ((current[key] ?? '') === places ? current : { ...current, [key]: places }))
+    return !!places
   }
   const paired = (key: K) => [...rules].filter(([, rule]) => rule.with?.includes(key)).map(([other]) => other)
 
@@ -70,7 +89,7 @@ export function useFieldErrors<K extends string>(scope: string) {
 
   function type(key: K, value: string) {
     const waiting = errors[key] && !rejected.current.delete(key)
-    put(key, broken(rules.get(key), value, !!waiting, typedIn))
+    put(key, problem(key, value, !!waiting))
     if (paired(key).some((other) => errors[other])) setEdited({ key })
   }
   // Runs after the edit is rendered, so a rule that reads the form's state sees the new value.
@@ -78,14 +97,15 @@ export function useFieldErrors<K extends string>(scope: string) {
     if (!edited) return
     for (const other of paired(edited.key))
       if (errors[other] && !rejected.current.has(other) && typedIn(other))
-        put(other, broken(rules.get(other), typedIn(other), true, typedIn))
+        put(other, problem(other, typedIn(other), true))
     // biome-ignore lint/correctness/useExhaustiveDependencies: only an edit of a paired field starts this
   }, [edited])
 
   function leave(key: K) {
     for (const one of [key, ...paired(key)]) {
-      const message = !errors[one] && broken(rules.get(one), typedIn(one), true, typedIn)
-      if (message) put(one, message)
+      const message = problem(one, typedIn(one), true)
+      // Another reason that is already there stays, except that an unreadable time comes first.
+      if (message && (!errors[one] || message === timeIssue)) put(one, message)
     }
   }
   const latest = useRef(leave)
@@ -124,11 +144,11 @@ export function useFieldErrors<K extends string>(scope: string) {
     check(found: Found<K>) {
       const next: Partial<Record<K, string>> = {}
       for (const key of Object.keys(found) as K[]) {
-        const message = found[key]
+        const message = misreadAt(key, true) ? timeIssue : found[key]
         if (typeof message === 'string' && message) next[key] = message
       }
-      for (const [key, rule] of rules) {
-        const message = !next[key] && broken(rule, typedIn(key), true, typedIn)
+      for (const key of rules.keys()) {
+        const message = !next[key] && problem(key, typedIn(key), true)
         if (message) next[key] = message
       }
       report(next)
@@ -159,6 +179,10 @@ export function useFieldErrors<K extends string>(scope: string) {
     has(key: K) {
       return Boolean(errors[key])
     },
+    /** The inputs of a field that caused its error by holding no time, counted from 0. */
+    misread(key: K) {
+      return errors[key] === timeIssue && misread[key] ? misread[key].split(',').map(Number) : []
+    },
     /** Props for the control: its rule, the error state and the reason as its description. */
     field(key: K, rule: FieldRule<K> = {}) {
       rules.set(key, rule)
@@ -169,7 +193,12 @@ export function useFieldErrors<K extends string>(scope: string) {
         'aria-invalid': invalid || undefined,
         'aria-describedby': ids || undefined,
         onChangeCapture: (event: FormEvent<HTMLElement>) =>
-          type(key, rule.parts ? typedIn(key) : ((event.target as HTMLInputElement).value ?? '')),
+          type(
+            key,
+            rule.parts || (event.target as HTMLElement).dataset.time !== undefined
+              ? typedIn(key)
+              : ((event.target as HTMLInputElement).value ?? ''),
+          ),
         onBlurCapture: ({ target }: { target: EventTarget }) => {
           // Another window took the focus, or a button is being pressed: saving checks everything anyway.
           if (pressed === 'button' || document.activeElement === target) return
