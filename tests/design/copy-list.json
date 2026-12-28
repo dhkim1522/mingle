@@ -262,6 +262,9 @@
     ]
   },
   "added": {
+    "apps/web/src/product/staff-overtime.tsx": {
+      "… 승인하면 연장근무로 기록돼요.": "지우면 신청만으로 연장근무가 남은 줄 알고 승인자에게 확인하지 않는다."
+    },
     "apps/web/src/product/business-form-settings.tsx": {
       "소속 조직장과 상위 조직장이 차례로 승인해요.": "지우면 누가 몇 명까지 결재하는지 몰라 조직장 한 명만 승인하는 줄 알고 켠다."
     },

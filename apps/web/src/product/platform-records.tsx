@@ -192,6 +192,7 @@ const events: Record<string, string> = {
   clockIn: '출근 기록',
   clockOut: '퇴근 기록',
   requestCorrection: '근태 정정 요청',
+  requestOvertime: '연장근무 신청',
   requestBlockedShift: '출근 정정 요청',
   endBlockedShift: '퇴근 시각 기록',
   decideCorrection: '근태 정정 처리',
@@ -510,8 +511,8 @@ export function facts(row: Row, zone: string): Fact[] {
       ]
     case 'correctionRequests':
       return [
-        ['요청 출근', when(row.value.requestedStart)],
-        ['요청 퇴근', when(row.value.requestedEnd)],
+        [row.value.overtime ? '연장근무 시작' : '요청 출근', when(row.value.requestedStart)],
+        [row.value.overtime ? '연장근무 종료' : '요청 퇴근', when(row.value.requestedEnd)],
         ['기존 출근', when(row.value.originalStart)],
         ['기존 퇴근', when(row.value.originalEnd)],
         ['처리자', one(row.value.decidedBy)],

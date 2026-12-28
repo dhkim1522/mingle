@@ -1,0 +1,257 @@
+import type { Schema } from '@mingle/contracts'
+import { leaveTypeNameSql } from './business-ledger'
+import { overlap, scheduledWithin, scheduleMinutes } from './business-policy'
+import type { Access } from './core'
+import { dayAfter, daysOff } from './holidays'
+import { scheduledEnd, scheduledStart } from './missing-days'
+
+const minute = 60_000
+/** How many minutes someone may leave before the planned end, or stay after it, without a mark. */
+const earlyLimit = 10
+const lateLimit = 30
+
+type Hours = { date: string; startsAt: number; endsAt: number }
+export type WorkRecord = {
+  id: string
+  date: string
+  start: number
+  end: number | null
+  workdays: number[]
+  schedule: Schema['Schedule'] | null
+  /** The hours planned for the record's own work day, and for the day before. */
+  own: Hours
+  before: Hours
+}
+export type WorkLeave = {
+  startsAt: number
+  endsAt: number
+  unit: Schema['LeavePeriod']['unit']
+  name: string
+  /** The work days it was counted for. */
+  dates: string[]
+}
+export type OvertimeRequest = {
+  shiftId: string
+  kind: 'correction' | 'overtime'
+  status: 'pending' | 'approved'
+  start: number
+  end: number | null
+  originalStart: number
+  originalEnd: number | null
+}
+type Marks = Pick<Schema['Shift'], 'leftEarly' | 'leave' | 'overtime' | 'overtimeOffer'>
+
+const floor = (at: number) => Math.floor(at / minute) * minute
+/**
+ * The work day a record belongs to, by the rule missing days follow: a night worker who clocks in after
+ * midnight is still on the hours that began the evening before.
+ */
+const dayOf = ({ own, before, start }: WorkRecord) =>
+  start >= own.endsAt - 24 * 60 * minute ? own.date : before.date
+const iso = (at: number) => new Date(at).toISOString()
+
+/**
+ * The hours a record stands for. One that was over before its day's hours began is still about the evening
+ * before: a night shift entered after midnight, or extra work that ran past it.
+ */
+function hoursOf(record: WorkRecord) {
+  const { schedule, own, before, end } = record
+  if (!schedule || end === null) return own
+  const { start } = scheduleMinutes(schedule)
+  const [hour, minutes] = (schedule.flexStartFrom ?? schedule.window.start).split(':').map(Number)
+  const opens = own.startsAt + (hour * 60 + minutes - start) * minute
+  return end <= opens ? before : own
+}
+
+/** What a finished record says beside its times. `records` are all of the same member's around it. */
+export function shiftMarks(
+  record: WorkRecord,
+  records: WorkRecord[],
+  closed: Set<string>,
+  leaves: WorkLeave[],
+  requests: OvertimeRequest[],
+): Marks {
+  const { schedule } = record
+  if (record.end === null || !schedule) return {}
+  const start = floor(record.start)
+  const end = floor(record.end)
+  const hours = hoursOf(record)
+  const working = record.workdays.includes(new Date(hours.date).getUTCDay() || 7) && !closed.has(hours.date)
+  const sameDay = records.filter((other) => hoursOf(other).date === hours.date)
+  let { startsAt, endsAt } = hours
+  if (schedule.flexStartFrom) {
+    // Flexible hours keep their length and move with the day's first clock-in, as home counts them.
+    const first = Math.min(
+      ...sameDay.filter((other) => other.date === hours.date).map((other) => other.start),
+    )
+    if (Number.isFinite(first)) {
+      endsAt += floor(first) - startsAt - leaveBefore(hours, floor(first), schedule, leaves)
+      startsAt = floor(first)
+    }
+  }
+  const marks: Marks = {}
+
+  // Only the last record of the day can end it early.
+  const last = !records.some((other) => other.start > record.start && dayOf(other) === hours.date)
+  if (working && last && end > startsAt && endsAt - end > earlyLimit * minute) {
+    const { until, leave } = endAfterLeave(hours, { startsAt, endsAt }, schedule, leaves)
+    if (until - end > earlyLimit * minute) marks.leftEarly = true
+    else if (leave) marks.leave = { unit: leave.unit, leaveTypeName: leave.name }
+  }
+
+  const own = requests.filter((request) => request.shiftId === record.id)
+  const waiting = own.find((request) => request.status === 'pending')
+  const approved = own.find((request) => request.status === 'approved' && request.kind === 'overtime')
+  const shown = waiting?.kind === 'overtime' ? waiting : approved
+  if (shown?.end) {
+    // A correction approved later may have shortened the record. Overtime never counts beyond it.
+    const from = Math.max(shown.start, start)
+    const until = Math.min(shown.end, end)
+    if (until > from)
+      marks.overtime = {
+        status: shown.status,
+        startsAt: iso(from),
+        endsAt: iso(until),
+        minutes: (until - from) / minute,
+      }
+  }
+  const from = working ? Math.max(start, endsAt) : start
+  // Once approved, only time the record has gained since then is worth asking for again.
+  const gained =
+    !approved ||
+    record.end > (approved.originalEnd ?? 0) ||
+    (!working && record.start < approved.originalStart)
+  if (!waiting && gained && end - from > lateLimit * minute)
+    marks.overtimeOffer = {
+      startsAt: iso(from),
+      endsAt: iso(end),
+      ...(working ? { plannedStart: iso(startsAt), plannedEnd: iso(endsAt) } : {}),
+    }
+  return marks
+}
+
+/**
+ * How much of the planned hours approved leave had already used up at the first clock-in. A break that the
+ * leave runs into, or that led up to it, is over by then as well. Time in between without leave still counts.
+ */
+function leaveBefore(hours: Hours, first: number, schedule: Schema['Schedule'], leaves: WorkLeave[]) {
+  const shift = scheduleMinutes(schedule)
+  const local = (at: number) => shift.start + (at - hours.startsAt) / minute
+  const arrival = local(first)
+  let used = 0
+  let counted = shift.start
+  const taken = leaves
+    .map(({ startsAt, endsAt }) => ({ from: local(startsAt), to: Math.min(local(endsAt), arrival) }))
+    .filter(({ from, to }) => from < to && to > shift.start && from < shift.end)
+    .sort((a, b) => a.from - b.from)
+  for (const { from, to } of taken) {
+    used += scheduledWithin(shift, Math.max(from, counted), Math.max(to, counted))
+    counted = Math.max(counted, to)
+  }
+  for (const pause of shift.breaks)
+    if (taken.some(({ from, to }) => from <= pause.end && to >= pause.start))
+      used += overlap(shift.start, arrival, pause.start, pause.end)
+  return used * minute
+}
+
+/** The planned end once approved leave, and a break right before it, have been taken off. */
+function endAfterLeave(
+  hours: Hours,
+  planned: { startsAt: number; endsAt: number },
+  schedule: Schema['Schedule'],
+  leaves: WorkLeave[],
+) {
+  const { start, breaks } = scheduleMinutes(schedule)
+  const pauses = breaks.map((pause) => ({
+    from: hours.startsAt + (pause.start - start) * minute,
+    to: hours.startsAt + (pause.end - start) * minute,
+  }))
+  let until = planned.endsAt
+  let leave: WorkLeave | undefined
+  for (let moved = true; moved; ) {
+    moved = false
+    for (const taken of leaves) {
+      const wholeDay = taken.unit === 'day' && taken.dates.includes(hours.date)
+      const from = wholeDay ? Math.min(taken.startsAt, planned.startsAt) : taken.startsAt
+      // Leave is asked for on the published hours, which flexible ones may have moved away from.
+      if (from < until && (wholeDay || taken.endsAt >= Math.min(until, hours.endsAt))) {
+        until = from
+        leave ??= taken
+        moved = true
+      }
+    }
+    const pause = leave && pauses.find(({ from, to }) => from < until && to >= until)
+    if (pause) {
+      until = pause.from
+      moved = true
+    }
+  }
+  return { until, leave }
+}
+
+/** Adds early leaves and overtime to one member's own shifts, from the records as they are now. */
+export async function withMarks(ctx: Access, shifts: Schema['Shift'][]): Promise<Schema['Shift'][]> {
+  const finished = shifts.filter((shift) => shift.effectiveEndedAt ?? shift.endedAt)
+  if (!finished.length) return shifts
+  const ids = finished.map(({ id }) => id)
+  const hours = (date: string) => `jsonb_build_object('date',${date},
+    'startsAt',extract(epoch FROM ${scheduledStart('plan.value', date, 's.time_zone')})*1000,
+    'endsAt',extract(epoch FROM ${scheduledEnd('plan.value', date, 's.time_zone')})*1000)`
+  const { rows } = await ctx.db.query<Omit<WorkRecord, 'start' | 'end'> & { start: Date; end: Date | null }>(
+    `SELECT s.id,s.work_date::text AS date,s.effective_start AS start,s.effective_end AS "end",
+      coalesce(s.policy#>'{rules,workdays}','[]') AS workdays,plan.value AS schedule,
+      ${hours('s.work_date')} AS own,${hours('(s.work_date-1)')} AS before
+    FROM staff_shifts s
+    LEFT JOIN LATERAL (SELECT value FROM jsonb_array_elements(s.policy#>'{rules,schedules}')
+      WHERE value->>'mode'=s.mode LIMIT 1) plan ON true
+    WHERE s.tenant_id=$1 AND s.member_id=$2 AND s.work_date BETWEEN
+      (SELECT min(work_date)-1 FROM staff_shifts WHERE tenant_id=$1 AND member_id=$2 AND id=ANY($3::text[])) AND
+      (SELECT max(work_date)+1 FROM staff_shifts WHERE tenant_id=$1 AND member_id=$2 AND id=ANY($3::text[]))
+    ORDER BY s.work_date`,
+    [ctx.tenant, ctx.member, ids],
+  )
+  const records = rows.map((row) => ({ ...row, start: +row.start, end: row.end && +row.end }))
+  if (!records.length) return shifts
+  const from = dayAfter(records[0].date, -1)
+  const through = records[records.length - 1].date
+  const [closed, leaves, requests] = [
+    new Set((await daysOff(ctx, from, through)).map(({ date }) => date)),
+    await ctx.db.query<Omit<WorkLeave, 'startsAt' | 'endsAt'> & { startsAt: Date; endsAt: Date }>(
+      `SELECT l.starts_at AS "startsAt",l.ends_at AS "endsAt",l.unit,${leaveTypeNameSql} AS name,
+        ARRAY(SELECT slot->>'date' FROM jsonb_array_elements(l.portions) part,jsonb_array_elements(part->'days') slot) AS dates
+      FROM leave_requests l JOIN approvals a ON a.tenant_id=l.tenant_id AND a.id=l.approval_id
+      WHERE l.tenant_id=$1 AND l.member_id=$2 AND a.state='approved' AND l.cancelled_at IS NULL
+        AND l.starts_at<($4::date+3)::timestamptz AND l.ends_at>($3::date-2)::timestamptz
+      ORDER BY l.starts_at,l.id`,
+      [ctx.tenant, ctx.member, from, through],
+    ),
+    await ctx.db.query<
+      Pick<OvertimeRequest, 'shiftId' | 'kind' | 'status'> & {
+        start: Date
+        end: Date | null
+        originalStart: Date
+        originalEnd: Date | null
+      }
+    >(
+      `SELECT shift_id AS "shiftId",kind,status,requested_start AS start,requested_end AS "end",
+        original_start AS "originalStart",original_end AS "originalEnd"
+      FROM staff_requests WHERE tenant_id=$1 AND shift_id=ANY($2::text[])
+        AND (status='pending' OR (status='approved' AND kind='overtime'))
+      ORDER BY decided_at DESC,id`,
+      [ctx.tenant, ids],
+    ),
+  ]
+  const absent = leaves.rows.map((row) => ({ ...row, startsAt: +row.startsAt, endsAt: +row.endsAt }))
+  const asked = requests.rows.map((row) => ({
+    ...row,
+    start: +row.start,
+    end: row.end && +row.end,
+    originalStart: +row.originalStart,
+    originalEnd: row.originalEnd && +row.originalEnd,
+  }))
+  const byId = new Map(records.map((record) => [record.id, record]))
+  return shifts.map((shift) => {
+    const record = byId.get(shift.id)
+    return record ? { ...shift, ...shiftMarks(record, records, closed, absent, asked) } : shift
+  })
+}

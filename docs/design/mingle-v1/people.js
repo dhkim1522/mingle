@@ -393,6 +393,7 @@ function today(id) {
     done = id === 'today-done',
     blocked = id === 'today-blocked' || id === 'today-on-blocked',
     reviewing = id === 'today-review',
+    extra = id === 'today-overtime',
     gaps = id === 'today-gaps'
   const all = btn('전체 보기', 'company-calendar', 'arrow-right', 'link')
   const head = (name, count, end = '') => row(flex(b(name), count ? tag(count + '건', 'gray') : ''), end)
@@ -412,6 +413,7 @@ function today(id) {
     paper('디자인 자료 구입 요청', '박솔 · 320,000원', '2일 전 요청'),
     many ? '' : paper('휴가 신청 · 연차 1일', '이윤서 · 12월 22일', '어제 요청'),
     reviewing ? line(flex(box('clock-3', 'peach'), copy('근태 정정 요청', '근태 · 이윤서 · 12월 14일')), '오늘 요청', 'shift-review') : '',
+    extra ? line(flex(box('clock-3', 'peach'), copy('연장근무 신청', '근태 · 이윤서 · 12월 14일')), '오늘 요청', 'overtime-review') : '',
   ]
   const bar = (width, from, text, to) =>
     div('meter', `<i><em style="width:${width}%"></em></i>` + div('ends', small(from) + b(text) + small(to)))
@@ -435,7 +437,7 @@ function today(id) {
   )
   const todo = empty
     ? card(head('할 일'), nothing('square-check', 'lilac', '할 일이 없어요'))
-    : card(head('할 일', many ? 12 : late || reviewing || gaps ? 5 : 4), div('', rows.join('')), many ? btn('7건 더 보기', null, 'chevron-down') : '')
+    : card(head('할 일', many ? 12 : late || reviewing || extra || gaps ? 5 : 4), div('', rows.join('')), many ? btn('7건 더 보기', null, 'chevron-down') : '')
   const events = empty
     ? card(head('오늘 일정', 0, all), nothing('calendar-days', 'blue', '오늘 일정이 없어요'))
     : card(
@@ -444,6 +446,13 @@ function today(id) {
       )
   return desk('today', div('stack home', header('홈', '', '12월 15일 화요일') + punch + div('wide', todo + events))) + `<style>${TODAY_CSS}</style>`
 }
+const overtimeForm = (day, times) =>
+  stack(
+    div('panel', copy(day, times + ' · 예정 09:00 ~ 18:00')),
+    two(sel('시작', '18:00'), sel('종료', '20:10')),
+    inp('사유', '배포 전 점검', 'area'),
+    small('서지안 조직장이 승인하면 연장근무로 기록돼요.'),
+  )
 function attendance(id = 'attendance') {
   const changing = id === 'leave-changing',
     booked = changing || id === 'leave-booked',
@@ -451,25 +460,30 @@ function attendance(id = 'attendance') {
     on = id === 'on-duty' || id === 'on-duty-blocked',
     blocked = id === 'attendance-blocked' || id === 'on-duty-blocked',
     waiting = id === 'attendance-waiting',
-    done = id === 'attendance-done',
-    missed = id === 'attendance-missed'
+    over = id === 'attendance-late' || id === 'attendance-late-waiting',
+    done = id === 'attendance-done' || over,
+    missed = id === 'attendance-missed',
+    marks = id === 'attendance-marks'
   const timeBox = card(
     row(title('clock-3', '오늘의 근무'), tag(on ? '근무 중' : waiting ? '승인 대기' : done ? '퇴근 완료' : '출근 전', on ? 'mint' : waiting ? 'peach' : 'gray')),
     div(
       'clockface ' + (on ? 'mint' : 'lilac'),
       b('12월 15일 화요일') +
         '<h1>' +
-        (on ? '12:00:00' : done ? '18:30:00' : '08:52:00') +
+        (on ? '12:00:00' : over ? '20:12:00' : done ? '18:30:00' : '08:52:00') +
         '</h1>' +
         (on || waiting ? div('', on ? '09:00 출근 · 3시간 경과' : '08:52 출근 요청') : ''),
     ),
     done
       ? facts([
           ['출근', '12월 15일 오전 8:58'],
-          ['퇴근', '12월 15일 오후 6:05'],
+          ['퇴근', over ? '12월 15일 오후 8:10' : '12월 15일 오후 6:05'],
+          ...(id === 'attendance-late-waiting' ? [['연장근무', '+2시간 10분 · 승인 대기']] : []),
         ])
       : note('09:00 ~ 18:00 · 휴게 12:00 ~ 13:00', 'gray', 'calendar-days'),
-    done
+    id === 'attendance-late'
+      ? two(btn('연장근무 신청', 'overtime-request'), btn('추가 근무 기록', 'attendance'))
+      : done
       ? btn('추가 근무 기록', 'attendance')
       : main(
           on || waiting ? '퇴근하기' : '출근하기',
@@ -485,6 +499,20 @@ function attendance(id = 'attendance') {
       [14, 11, 10, 9]
         .map((d, j) =>
 {
+          if (marks) {
+            const [badge, times] = [
+              ['', '09:00 ~ 20:10'],
+              [tag('조퇴', 'peach'), '09:01 ~ 16:20'],
+              [tag('+2시간 10분', 'peach'), '09:02 ~ 20:12'],
+              ['', '09:03 ~ 14:00 · 오후 반차'],
+            ][j]
+            return go(
+              j ? 'correct-request' : 'overtime-past',
+              flex(box('clock-3', 'gray'), copy('12월 ' + d + '일 ' + ['월', '금', '목', '수'][j] + '요일', times)) +
+                flex(badge, i('chevron-right', 16)),
+              'listrow',
+            )
+          }
           const mark = !missed ? '' : j === 0 ? tag('퇴근 누락', 'peach') : j === 2 ? tag('출근 누락', 'peach') : ''
           const note = mark ? (j ? '출근 기록 없음' : '09:00 출근') : '09:0' + j + ' ~ 18:0' + j
           return go(
@@ -954,7 +982,7 @@ function people(id) {
   if (id === 'approvals-refused') return approvalsRefused()
   if (id === 'delegation') return delegationList()
   if (id === 'today' || id.startsWith('today-')) return today(id)
-  if (['attendance', 'on-duty', 'on-duty-blocked', 'attendance-done', 'leave', 'leave-changing', 'attendance-blocked', 'attendance-waiting', 'attendance-missed'].includes(id)) return attendance(id)
+  if (['attendance', 'on-duty', 'on-duty-blocked', 'attendance-done', 'attendance-late', 'attendance-late-waiting', 'attendance-marks', 'leave', 'leave-changing', 'attendance-blocked', 'attendance-waiting', 'attendance-missed'].includes(id)) return attendance(id)
   if (['hr', 'contracts', 'ledger', 'correction', 'correction-blocked'].includes(id)) return hr(id)
   if (id === 'hr-empty') return hr('hr', true)
   if (id === 'contracts-empty') return hr('contracts', true)
@@ -1113,6 +1141,47 @@ function people(id) {
           inp('처리 의견', '처리 사유 입력', 'hint'),
         ),
         footer('today', '승인', 'today', '반려'),
+      )
+    case 'overtime-review':
+      return modal(
+        today('today-overtime'),
+        'today-overtime',
+        '연장근무 신청',
+        stack(
+          person('이윤서', '제품팀 · 12월 14일 월요일', 'blue'),
+          two(
+            div('panel', copy('근무 기록', '09:00 ~ 20:10')),
+            div('panel mint', copy('연장근무', '18:00 ~ 20:10 · 2시간 10분')),
+          ),
+          div('panel', copy('사유', '배포 전 점검')),
+          inp('처리 의견', '처리 사유 입력', 'hint'),
+        ),
+        footer('today', '승인', 'today', '반려'),
+      )
+    case 'overtime-request':
+      return modal(
+        attendance('attendance-late'),
+        'attendance-late',
+        '연장근무 신청',
+        overtimeForm('12월 15일 화요일', '08:58 ~ 20:10'),
+        footer('attendance-late', '신청', 'attendance-late-waiting'),
+      )
+    case 'overtime-past':
+      return modal(
+        attendance('attendance-marks'),
+        'attendance-marks',
+        '근무 기록',
+        stack(
+          tabs(
+            [
+              ['correct-request', '시각 정정'],
+              ['overtime-past', '연장근무 신청'],
+            ],
+            'overtime-past',
+          ),
+          overtimeForm('12월 14일 월요일', '09:00 ~ 20:10'),
+        ),
+        footer('attendance-marks', '신청'),
       )
     case 'shift-gaps':
       return modal(

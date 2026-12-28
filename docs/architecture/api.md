@@ -144,11 +144,12 @@
 | [신청자](../design/review.html#107) | `GET /me/shift-corrections`, `POST /me/shifts/{id}/correction-requests` | 본인 근무의 ETag와 변경 시각·사유가 필요하다. 근무 중이면 `requestedEnd`를 생략할 수 있고, 퇴근 기록이 있거나 누락한 근무에서 생략하면 422 `INVALID_SHIFT`다. 같은 근무에 미처리 요청은 한 건만 둔다. |
 | [출근이 막힌 신청자](../design/mingle-v1/index.html#attendance-waiting) | `POST /me/shift-corrections`, `POST /me/shift-corrections/{id}/end` | 당일 막힌 기록이 있어야 하며 없으면 409 `NO_BLOCKED_SHIFT`다. 막힌 날의 현재 이전 시각만 받는다. 처리 전 퇴근 시각은 허용 IP에서만 요청에 담는다. 지금 화면은 이 요청을 새로 보내지 않고 이전에 보낸 요청만 이어 간다. 퇴근 시각이 없는 요청이 있으면 새 출근은 409 `SHIFT_REQUESTED`다. |
 | [인사 담당자](../design/review.html#108) | `GET /hr/shift-corrections`, `POST /hr/shift-corrections/{id}/decisions` | 본인 처리를 막고 담당 범위, 요청 ETag와 기준 근무 버전, 시간 순서·겹침을 다시 검사한다. |
+| [연장근무 신청자](../design/mingle-v1/index.html#overtime-request) | `POST /me/shifts/{id}/overtime-requests` | 본인 근무의 ETag, 분 단위 시작·종료와 사유가 필요하다. 근무 응답의 `overtimeOffer`가 신청할 수 있는 범위다. 범위를 벗어나면 422 `OUTSIDE_OVERTIME`, 신청할 수 없는 근무이거나 처리되지 않은 요청이 있으면 409 `CONFLICT`다. |
 | [출근을 누락한 신청자](../design/mingle-v1/index.html#correct-missed) | `GET /me/shift-days`, `POST /me/shift-days/{id}/correction-requests` | 본인의 출근 누락일만 나온다. 휴일이나 승인된 휴가가 생기면 목록에서 빠지고 요청은 404다. 출근과 퇴근 시각이 모두 필요하다. |
 | [승인자](../design/mingle-v1/index.html#shift-review) | `GET /me/shift-reviews/{id}`, `POST /me/shift-reviews/{id}/decisions` | 승인 차례이거나 담당 범위의 인사 담당자가 아니면 조회는 404, 처리는 403이다. 승인 순서는 [근태 정책](../product/policies.md#7-근태)을 따르고 처리할 때 다시 계산한다. `managed`가 false면 인사 관리 목록에는 없는 요청이므로 알림에서 승인 창을 바로 연다. |
 | [누락을 처리하는 인사 담당자](../design/mingle-v1/index.html#shift-gaps) | `GET /me/shift-gaps`, `POST /me/shift-gaps/reminders`, `POST /me/shift-gaps/{id}/resolution` | 회사 시간대의 지난주 월~일만 다룬다. 근태 정정 권한과 담당 범위를 확인하고 본인은 제외한다. 알림은 누락한 날짜와 관계없이 한 사람에게 하루 한 번이다. 처리에는 `If-Match`와 사유가 필요하다. |
 
-승인하면 정정 이력을 별도로 추가하고 근무 버전을 높인다. 최초 출퇴근은 보존한다. 막힌 출근은 막힌 당시의 근무 정책과 요청한 시각으로 근무를 만들고 요청에 연결한다. 반려하면 사유를 남기고 표시값은 유지한다. 원본이 바뀌면 이전 요청을 적용하지 않는다. 출근 시각만 요청한 뒤 본인이 퇴근한 것은 예외로, 승인하면 기록된 퇴근 시각을 보존한다. 열람과 결정의 실제 처리자를 기록한다. 홈의 `shiftReviews`와 `shiftGaps`, 정정 창의 `reviewer`도 같은 승인 순서를 쓴다. 날짜와 기간을 도는 계산은 횟수로 끝내고 사용자가 보낸 기간에는 상한을 둔다.
+승인하면 정정 이력을 별도로 추가하고 근무 버전을 높인다. 최초 출퇴근은 보존한다. 막힌 출근은 막힌 당시의 근무 정책과 요청한 시각으로 근무를 만들고 요청에 연결한다. 반려하면 사유를 남기고 표시값은 유지한다. 원본이 바뀌면 이전 요청을 적용하지 않는다. 출근 시각만 요청한 뒤 본인이 퇴근한 것은 예외로, 승인하면 기록된 퇴근 시각을 보존한다. 열람과 결정의 실제 처리자를 기록한다. 홈의 `shiftReviews`와 `shiftGaps`, 정정 창의 `reviewer`도 같은 승인 순서를 쓴다. 날짜와 기간을 도는 계산은 횟수로 끝내고 사용자가 보낸 기간에는 상한을 둔다. 연장근무는 같은 요청 목록과 결정 API를 쓰고 `overtime: true`로 구분한다. 승인해도 근무 버전, 출퇴근 시각과 정정 이력은 바뀌지 않는다. 본인 근무 응답의 `leftEarly`·`leave`·`overtime`·`overtimeOffer`는 저장하지 않고 근무 정책, 휴일, 승인된 휴가와 요청으로 조회할 때마다 계산한다.
 
 ## 결재 검토와 판단
 

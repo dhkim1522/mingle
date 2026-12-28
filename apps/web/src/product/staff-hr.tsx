@@ -513,20 +513,22 @@ function Decision({
           : { decision: 'reject', reason }
         try {
           await write('/hr/shift-corrections/' + request.id + '/decisions', body, request.etag)
-          if (request.blockedAt)
+          if (request.overtime)
+            toast.success(approve ? '연장근무를 승인했어요.' : '연장근무 신청을 반려했어요.')
+          else if (request.blockedAt)
             toast.success(approve ? '승인했어요. 출근이 기록됐어요.' : '정정 요청을 반려했어요.')
           else if (approve) toast.success('정정을 승인했어요.')
           else toast.success('정정 요청을 반려했어요.')
           done()
         } catch (e) {
-          action.setError(problem(e))
+          action.setError(problem(e, request.overtime))
         }
       }),
   )
   return (
     <Modal
       open
-      title={approve ? '근태 정정 승인' : '근태 정정 반려'}
+      title={`${request.overtime ? '연장근무' : '근태 정정'} ${approve ? '승인' : '반려'}`}
       onOpenChange={(v) => {
         if (!v && !action.busy) guard.request(done)
       }}
