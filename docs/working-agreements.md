@@ -94,6 +94,7 @@
 
 | 버전 | 확정일 | 변경 내용 | 관련 PR |
 | --- | --- | --- | --- |
+| v1.90 | 2026-12-28 | [근무 기록](design/mingle-v1/index.html#attendance-marks)의 라벨은 상태만 알리고, 연장한 시간은 출퇴근 시각 옆에 승인 여부와 관계없이 같은 주황 글자로 표시합니다. [승인 대기인 날](design/mingle-v1/index.html#overtime-waiting)도 눌러 볼 수 있고, [반려된 날](design/mingle-v1/index.html#overtime-again)은 반려 사유와 지난 신청 값을 보며 다시 신청합니다. | [#266](https://github.com/dhkim1522/mingle/pull/266) |
 | v1.89 | 2026-12-28 | 유연근무에서 승인된 휴가가 출근 가능 시간 뒤에 끝나면 휴가가 끝난 뒤 출근할 수 있습니다. [홈의 퇴근 시각](design/mingle-v1/index.html#today-on)은 출근 전에 쓴 휴가를 빼고, 하루에 여러 번 근무하면 그날 첫 출근부터 셉니다. 조퇴·연장근무와 같은 기준입니다. | [#265](https://github.com/dhkim1522/mingle/pull/265) |
 | v1.88 | 2026-12-28 | 예정보다 10분 넘게 일찍 퇴근하면 근무 기록에 [‘조퇴’](design/mingle-v1/index.html#attendance-marks)가 자동으로 붙고, 승인된 휴가로 일찍 간 날은 휴가를 대신 적습니다. 30분 넘게 늦게 퇴근하면 [퇴근 직후](design/mingle-v1/index.html#attendance-late)나 [지난 근무 기록](design/mingle-v1/index.html#overtime-past)에서 연장근무를 신청합니다. 실제 기록을 넘겨 신청할 수 없고, 근태 정정과 같은 승인자가 [승인](design/mingle-v1/index.html#overtime-review)한 시간만 `+2시간 10분`으로 남습니다. 반려해도 출퇴근 기록은 그대로이며 휴무일 근무도 같은 방식입니다. | [#264](https://github.com/dhkim1522/mingle/pull/264) |
 | v1.87 | 2026-12-28 | IP 출퇴근 제한을 켜면 [출근과 퇴근 모두 허용 IP에서만](design/mingle-v1/index.html#on-duty-blocked) 됩니다. 막히면 버튼 아래에 이유를 보여 주고 근무는 끝내지 않은 채 둡니다. 설정은 IP와 GPS 스위치로 나누고 GPS는 준비 중입니다. 버튼 이름은 출근하기·퇴근하기·추가 근무 기록으로 맞췄습니다(2026-12-26 시안, 2026-12-28 재확인). | [#263](https://github.com/dhkim1522/mingle/pull/263) |
