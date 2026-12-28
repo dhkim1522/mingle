@@ -14,6 +14,7 @@ import {
   useDiscardGuard,
   useLoad,
   useReturnRefresh,
+  StatusBadge,
 } from './controls'
 import { useFieldErrors } from './field-errors'
 
@@ -266,7 +267,7 @@ export function AttendanceNetworks({ client }: { client: Client }) {
                   <strong className="biz-list-title">{item.name}</strong>
                   <small>{item.address}</small>
                 </span>
-                {here === item && <Badge tone="success">지금 접속 중</Badge>}
+                {here === item && <StatusBadge name="지금 접속 중" />}
                 <ChevronRight size={16} />
               </Button>
             ))}

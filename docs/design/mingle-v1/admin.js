@@ -8,7 +8,7 @@ function companies() {
       div(
         'metrics',
         metric('운영 중', '2곳', 'building-2', 'mint', 'ops') +
-          metric('개설 중', '0곳', 'clock-3', 'peach', 'ops') +
+          metric('개설 중', '0곳', 'clock-3', 'blue', 'ops') +
           metric('정지', '0곳', 'circle-pause', 'pink', 'ops'),
       ) +
       card(
@@ -436,7 +436,7 @@ function memberStatus() {
     ['사용 중', '36명', 'user-round-check', 'mint'],
     ['첫 로그인 대기', '2명', 'clock-3', 'peach'],
     ['재발급 필요', '1명', 'triangle-alert', 'pink'],
-    ['이용 정지', '1명', 'lock-keyhole', 'gray'],
+    ['이용 정지', '1명', 'lock-keyhole', 'pink'],
   ]
   return div(
     'stack',

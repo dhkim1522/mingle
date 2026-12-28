@@ -14,6 +14,7 @@ description: 밍글의 화면·모바일 배치, 문구, 아이콘, 테마, 화�
 - 제품은 [실제 웹 앱](../../../apps/web/src/product/main.tsx)에서 시작한다. 업무 공간은 `workspace*`, 고객사 관리는 `admin*`, 플랫폼 운영은 `platform*`, 개인 설정은 `preferences*`다. 현행 설계서는 `docs/design/mingle-v1`, 이전 구현 예시는 `apps/web/src/previews`, 공개 페이지는 `sites`다. 캡처로 알 수 있는 것은 다시 묻지 않고 가상 계정으로 수정 전 상태를 재현한다.
 - `packages/ui`, `packages/design-tokens`, `packages/icons`, `packages/themes`를 먼저 재사용한다. 기존 값이 v1과 다르면 공통 컴포넌트의 변형이나 토큰에서 해결하고 화면마다 덮어쓰지 않는다. 요청 밖의 화면을 일괄 재설계하지 않는다. 공통 기준 변경을 요청받으면 [공통 원본](../../../docs/design/mingle-v1/design-system.js)을 고치고 `node docs/design/mingle-v1/export-guide.mjs --write` 후 `--check`로 확인한다.
 
+- 상태를 보여 주는 라벨, 아이콘, 지표의 색은 고르지 않는다. [상태별 색 조합](../../../docs/design/design-system.md#상태별-색-조합)을 읽고 [공통 코드](../../../apps/web/src/product/status-tones.ts)의 `StatusBadge`·`statusTile`에 상태 이름만 넘긴다.
 - 버튼을 새로 놓거나 옮길 때는 시안을 만들기 전에 [버튼 자리 기준](../../../docs/design/design-system.md#버튼과-동작-순서)에서 동작의 범위(화면 전체, 목록 찾기, 여러 건, 한 건, 마지막 확인)를 찾아 그 자리에 둔다. 맞는 자리가 없으면 화면마다 정하지 말고 기준에 더할 내용을 시안과 함께 확정받는다.
 
 ## 확정 절차
