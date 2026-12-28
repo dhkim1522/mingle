@@ -2396,6 +2396,8 @@ async function review(owner, large) {
         [390, true],
       ]) {
         await width(w)
+        // Coming back to the board reads its tasks again, and it is drawn only after that.
+        await expect(page.locator('.msw-board')).toBeVisible()
         // Room under a toast adds scroll distance only; the columns must not shrink and jump.
         const [plain, raised] = await page.evaluate((tall) => {
           const root = document.documentElement
