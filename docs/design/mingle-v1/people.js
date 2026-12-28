@@ -265,8 +265,8 @@ function approvals(id = 'approvals', picked) {
   const mark = (on, some) => div('tick' + (on || some ? ' on' : ''), on ? i('check', 13) : some ? i('minus', 13) : '')
   const data = {
     approvals: [
-      ['휴가 신청 · 연차 1일', '이윤서 · 제품팀', '결재 대기', 'lilac', 'document'],
-      ['디자인 자료 구입 요청', '박솔 · 디자인팀', '결재 대기', 'lilac'],
+      ['휴가 신청 · 연차 1일', '이윤서 · 제품팀', '결재 대기', 'peach', 'document'],
+      ['디자인 자료 구입 요청', '박솔 · 디자인팀', '결재 대기', 'peach'],
     ],
     // 작성 중인 문서를 맨 위에 모아 쓰다 만 기안을 바로 찾게 한다.
     sent: [
@@ -345,7 +345,7 @@ const delegationList = () =>
         'grants',
         [
           ['박솔', true, ['위임 중', 'mint'], '전체 문서', '12월 14일 09:00 ~ 12월 18일 18:00'],
-          ['이윤서', true, ['위임 예정', 'peach'], '휴가', '12월 21일 09:00 ~ 12월 23일 09:00'],
+          ['이윤서', true, ['위임 예정', 'gray'], '휴가', '12월 21일 09:00 ~ 12월 23일 09:00'],
           ['정다은', false, ['위임 중', 'mint'], '일반 기안', '12월 15일 09:00 ~ 12월 16일 18:00'],
         ]
           .map(([name, own, state, scope, when]) =>
@@ -423,7 +423,7 @@ function today(id) {
         'copy',
         b(
           (on ? '09:00 출근' : '오늘의 근무') +
-            tag(on ? '근무 중' : done ? '퇴근 완료' : '출근 전', on ? 'mint' : done ? 'gray' : 'lilac'),
+            tag(on ? '근무 중' : done ? '퇴근 완료' : '출근 전', on ? 'mint' : 'gray'),
         ),
       ),
     ) +
@@ -454,7 +454,7 @@ function attendance(id = 'attendance') {
     done = id === 'attendance-done',
     missed = id === 'attendance-missed'
   const timeBox = card(
-    row(title('clock-3', '오늘의 근무'), tag(on ? '근무 중' : waiting ? '승인 대기' : done ? '퇴근 완료' : '출근 전', on ? 'mint' : waiting ? 'peach' : 'lilac')),
+    row(title('clock-3', '오늘의 근무'), tag(on ? '근무 중' : waiting ? '승인 대기' : done ? '퇴근 완료' : '출근 전', on ? 'mint' : waiting ? 'peach' : 'gray')),
     div(
       'clockface ' + (on ? 'mint' : 'lilac'),
       b('12월 15일 화요일') +
@@ -485,7 +485,7 @@ function attendance(id = 'attendance') {
       [14, 11, 10, 9]
         .map((d, j) =>
 {
-          const mark = !missed ? '' : j === 0 ? tag('퇴근 누락', 'peach') : j === 2 ? tag('출근 누락', 'pink') : ''
+          const mark = !missed ? '' : j === 0 ? tag('퇴근 누락', 'peach') : j === 2 ? tag('출근 누락', 'peach') : ''
           const note = mark ? (j ? '출근 기록 없음' : '09:00 출근') : '09:0' + j + ' ~ 18:0' + j
           return go(
             mark && !j ? 'correct-missed' : 'correct-request',
@@ -516,15 +516,15 @@ function attendance(id = 'attendance') {
   )
   const leaveRow = (name, when, state, tone, extra) =>
     card(
-      row(flex(box('calendar-days'), copy(name, when)), tag(state, tone)),
+      row(flex(box('calendar-days', tone), copy(name, when)), tag(state, tone)),
       extra,
     )
   const leaves = id === 'leave-booked'
     ? leaveRow('연차 · 1일', '12월 29일 09:00 ~ 18:00 · 차감 기준 1일', '승인 완료', 'mint', flex(btn('날짜 변경', 'leave-change'), btn('휴가 취소', null)))
     : changing
     ? stack(
-        leaveRow('연차 · 1일', '12월 30일 · 기존 휴가 12월 29일', '결재 중', 'lilac', ''),
-        leaveRow('연차 · 1일', '12월 29일 09:00 ~ 18:00 · 차감 기준 1일', '변경 요청 중', 'lilac', flex(btn('휴가 취소', null))),
+        leaveRow('연차 · 1일', '12월 30일 · 기존 휴가 12월 29일', '결재 중', 'blue', ''),
+        leaveRow('연차 · 1일', '12월 29일 09:00 ~ 18:00 · 차감 기준 1일', '변경 요청 중', 'peach', flex(btn('휴가 취소', null))),
       )
     : div('center', box('calendar-days') + b('신청한 휴가가 없어요'))
   const leavePanel = stack(
@@ -1111,7 +1111,7 @@ function people(id) {
           div(
             '',
             [
-              ['정다온', '디자인팀 · 12월 10일', '출근 누락', 'pink', 'shift-gap-start'],
+              ['정다온', '디자인팀 · 12월 10일', '출근 누락', 'peach', 'shift-gap-start'],
               ['한가람', '제품팀 · 12월 9일', '퇴근 누락', 'peach', 'shift-gap-end'],
               ['이도윤', '제품팀 · 12월 8일', '퇴근 누락', 'peach', 'shift-gap-end'],
             ]

@@ -547,7 +547,7 @@ function boards(id = 'board') {
       go('board', flex(i('folder-closed'), '홈페이지 개편'), 'treerow') +
       btn('새 프로젝트', 'project', 'plus', 'link'),
   )
-  const deck = div(
+  const deck = `<style>.lane.lane1{background:color-mix(in srgb,#e7f0ff 74%,#fff)}.lane.lane1>.between>.flex{color:#255fbc}</style>` + div(
     'columns',
     ['할 일', '진행 중', '완료']
       .map((st, j) => {
@@ -558,7 +558,7 @@ function boards(id = 'board') {
             flex(
               i(['circle-dashed', 'circle-dot', 'circle-check'][j], 18),
               b(st),
-              tag(items.length, ['gray', 'lilac', 'mint'][j]),
+              tag(items.length, ['gray', 'blue', 'mint'][j]),
             ),
             ic('plus', 'task'),
           ) +
@@ -566,7 +566,7 @@ function boards(id = 'board') {
               .map(([t, n, d, c]) =>
                 go(
                   d === '17' ? 'detail' : null,
-                  between(tag('홈페이지 개편', j === 2 ? 'mint' : 'lilac'), i('ellipsis', 17)) +
+                  between(tag('홈페이지 개편', ['lilac', 'blue', 'mint'][j]), i('ellipsis', 17)) +
                     `<h4>${t}</h4>` +
                     between(
                       // 오늘은 12월 15일이다. 끝내지 않은 지난 업무에만 홈과 같은 라벨을 붙인다.

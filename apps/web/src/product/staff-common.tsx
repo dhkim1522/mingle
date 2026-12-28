@@ -1,9 +1,9 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, Input, Textarea } from '@mingle/ui'
+import { Button, Input, Textarea } from '@mingle/ui'
 import { WifiOff } from 'lucide-react'
 import { type ReactNode, useEffect, useRef } from 'react'
 import { ApiError, type Client } from './api'
-import { alertFor, errorMessage, stamp } from './controls'
+import { alertFor, errorMessage, StatusBadge, stamp } from './controls'
 import { MemberAvatar } from './photos'
 import { dayAt, dayLabel, wallClock } from './workspace-data'
 
@@ -250,9 +250,9 @@ export function RequestCard({
           {person && <MemberAvatar memberId={r.memberId} name={person} tone="blue" />}
           <strong>{person ?? '근무 시각 정정'}</strong>
         </div>
-        <Badge tone={r.status === 'pending' ? 'warning' : r.status === 'approved' ? 'success' : 'danger'}>
-          {{ pending: '검토 대기', approved: '승인', rejected: '반려' }[r.status]}
-        </Badge>
+        <StatusBadge
+          name={({ pending: '검토 대기', approved: '승인', rejected: '반려' } as const)[r.status]}
+        />
       </div>
       <RequestTimes request={r} zone={zone} />
       <div className="staff-stack staff-tight">

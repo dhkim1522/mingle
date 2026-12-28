@@ -10,7 +10,7 @@ import { type ApprovalForm, formIcon, formTone } from './business-form-kinds'
 import { FormOwner } from './business-form-owner'
 import { FormPreview } from './business-form-preview'
 import { routeLabel } from './business-form-settings'
-import { Loading, useLoad } from './controls'
+import { Loading, StatusBadge, useLoad } from './controls'
 
 function summary(names: PersonLabel[], form: ApprovalForm) {
   const route = routeLabel(names, form.approverIds)
@@ -101,9 +101,7 @@ export function ApprovalForms({
                   <strong className="biz-list-title">{form.name}</strong>
                   <small>{summary(names, form)}</small>
                 </span>
-                <Badge tone={form.active ? 'success' : 'neutral'}>
-                  {form.active ? '사용 중' : '사용 안 함'}
-                </Badge>
+                <StatusBadge name={form.active ? '사용 중' : '사용 안 함'} />
                 {!editable && <Badge tone="neutral">보기만</Badge>}
                 <ChevronRight size={16} />
               </button>

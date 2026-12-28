@@ -15,6 +15,7 @@ import { Popover } from 'radix-ui'
 import { type ReactElement, type ReactNode, useState } from 'react'
 import { modeLabels, nameOf, type PersonLabel } from './business-labels'
 import type { FieldControl } from './field-errors'
+import { statusTone } from './status-tones'
 
 type Person = Schema['PublicMember']
 type Team = Schema['Team']
@@ -586,7 +587,9 @@ export function RouteEditor({
                     <PersonName name={only?.displayName || full || '합의자를 선택해 주세요'} />
                     {team && <span className="mg-pick-tag">{team}</span>}
                     {(both || !usable) && (
-                      <Badge tone={usable ? 'neutral' : 'warning'}>{modeLabels[stage.mode]}</Badge>
+                      <Badge tone={usable ? 'neutral' : statusTone('확인 필요')}>
+                        {modeLabels[stage.mode]}
+                      </Badge>
                     )}
                   </span>
                   <span className="mg-pick-moves">

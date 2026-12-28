@@ -496,6 +496,8 @@ async function screens({ origin, browser, admin, week: w }) {
     await month(w[1])
     await expect(row(w[1], '퇴근 누락')).toContainText('09:00 출근')
     await month(w[0])
+    // Both kinds can still be corrected, so neither is coloured as refused.
+    await expect(row(w[0], '출근 누락').locator('.mg-badge')).toHaveAttribute('data-tone', 'warning')
     await row(w[0], '출근 누락').click()
     await expect(dialog).toContainText('기존 기록 · 출근 누락')
     await expect(dialog).toContainText('서지안 조직장이 승인하면 바뀌어요.')

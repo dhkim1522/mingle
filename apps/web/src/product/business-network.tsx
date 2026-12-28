@@ -14,6 +14,7 @@ import {
   useDiscardGuard,
   useLoad,
   useReturnRefresh,
+  StatusBadge,
 } from './controls'
 import { useFieldErrors } from './field-errors'
 
@@ -263,7 +264,7 @@ export function AttendanceNetworks({ client }: { client: Client }) {
         <div className="biz-between biz-network-switch" data-off>
           <span className="biz-heading">
             <strong>GPS 출퇴근 제한</strong>
-            <Badge tone="neutral">준비 중</Badge>
+            <StatusBadge name="준비 중" />
           </span>
           <Switch label="GPS 출퇴근 제한" checked={false} disabled onCheckedChange={() => {}} />
         </div>

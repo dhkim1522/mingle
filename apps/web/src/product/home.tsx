@@ -15,7 +15,15 @@ import {
 } from 'lucide-react'
 import { type ComponentProps, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { scheduleOf } from './business-labels'
-import { alertFor, errorMessage, Loading, useAction, useLoad, useReturnRefresh } from './controls'
+import {
+  alertFor,
+  errorMessage,
+  Loading,
+  StatusBadge,
+  useAction,
+  useLoad,
+  useReturnRefresh,
+} from './controls'
 import { dayProgress, daysBetween, dayWorked } from './home-day'
 import { CorrectionEditor } from './staff-attendance'
 import { end, start, useShiftClock } from './staff-clock'
@@ -97,15 +105,17 @@ function Punch({ clock, zone, now }: { clock: Clock; zone: string; now: string }
         ? shiftTimes(waiting.requestedStart, waiting.requestedEnd, zone, false)
         : `${wallClock(waiting.requestedStart, zone).slice(11)} 출근`
       : '오늘의 근무'
-  const [state, tone] = uncertain
-    ? ([action.busy ? '처리 중…' : '확인 필요', 'warning'] as const)
+  const state = uncertain
+    ? action.busy
+      ? '처리 중…'
+      : '확인 필요'
     : active
-      ? (['근무 중', 'success'] as const)
+      ? '근무 중'
       : waiting
-        ? (['승인 대기', 'warning'] as const)
+        ? '승인 대기'
         : finished
-          ? (['퇴근 완료', 'neutral'] as const)
-          : (['출근 전', 'accent'] as const)
+          ? '퇴근 완료'
+          : '출근 전'
   return (
     <section className="staff-panel" aria-label="오늘의 근무">
       <div className="home-punch">
@@ -114,7 +124,7 @@ function Punch({ clock, zone, now }: { clock: Clock; zone: string; now: string }
           <div className="home-text">
             <h2>
               {title}
-              <Badge tone={tone}>{state}</Badge>
+              <StatusBadge name={state} />
             </h2>
           </div>
         </div>
@@ -278,7 +288,7 @@ export function Home({
           mark={<IconTile icon={SquareCheck} />}
           title={task.title}
           note={['업무', task.projectName].filter(Boolean).join(' · ')}
-          end={late > 0 ? <Badge tone="rose">{late}일 지남</Badge> : <small>오늘까지</small>}
+          end={late > 0 ? <StatusBadge name="N일 지남">{late}일 지남</StatusBadge> : <small>오늘까지</small>}
           onClick={() =>
             follow(async () =>
               showWork({ teamId: task.teamId, task: await client.request<Task>(`/tasks/${task.id}`) }),

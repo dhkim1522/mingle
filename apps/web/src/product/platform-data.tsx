@@ -6,7 +6,7 @@ import { ApiError, type Client } from './api'
 import { downloadFile } from './files'
 import { OwnerEditor } from './platform-edit'
 import { type Collection, collections, facts, groups, results, summary } from './platform-records'
-import { Loading, stamp, useLoad, useReturnRefresh } from './controls'
+import { Loading, StatusBadge, stamp, useLoad, useReturnRefresh } from './controls'
 import { dayAt, todayIn } from './workspace-data'
 
 const activityLabels = {
@@ -81,9 +81,7 @@ export function Activity({
   const action = (item: Schema['OwnerActivity']) =>
     activityLabels[item.action] +
     (item.action !== 'accessStarted' && item.collections ? ' · ' + kinds(item) : '')
-  const badge = (item: Schema['OwnerActivity']) => (
-    <Badge tone={item.result === 'allowed' ? 'success' : 'rose'}>{results[item.result]}</Badge>
-  )
+  const badge = (item: Schema['OwnerActivity']) => <StatusBadge name={results[item.result]} />
   return (
     <div className="ma-card">
       <div className="mx-row">

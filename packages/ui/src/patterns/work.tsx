@@ -5,11 +5,11 @@ import './work.css'
 
 export type TaskStatus = 'todo' | 'doing' | 'done'
 type Tone = 'lilac' | 'mint' | 'peach' | 'blue' | 'rose'
-export const taskLabels: Record<TaskStatus, string> = {
+export const taskLabels = {
   todo: '할 일',
   doing: '진행 중',
   done: '완료',
-}
+} as const satisfies Record<TaskStatus, string>
 
 export function Mention({ name }: { name: string }) {
   return <strong className="mg-mention">@{name}</strong>

@@ -62,6 +62,7 @@ import {
   useDiscardGuard,
   useLoad,
   useReturnRefresh,
+  StatusBadge,
 } from './controls'
 import { useFieldErrors } from './field-errors'
 import { endAfter, type FieldRule } from './field-rules'
@@ -72,6 +73,7 @@ import { usePreferences } from './preferences'
 import { HR } from './staff-hr'
 import { orderable, TeamOrder } from './team-order'
 import { dayLabel } from './workspace-data'
+import { statusTile } from './status-tones'
 
 const preferencesTab = { id: 'preferences', utility: true, label: '개인 설정', icon: <Settings size={20} /> }
 const logoutTab = { id: 'logout', utility: true, label: '로그아웃', icon: <LogOut size={20} /> }
@@ -116,11 +118,11 @@ const policyLinks = [
 ] as const
 type MemberState = 'active' | 'pending' | 'expired' | 'suspended' | 'departed'
 const memberStates = [
-  { id: 'active', label: '사용 중', icon: UserRoundCheck, tone: 'mint' },
-  { id: 'pending', label: '첫 로그인 대기', icon: Clock3, tone: 'peach' },
-  { id: 'expired', label: '재발급 필요', icon: TriangleAlert, tone: 'rose' },
-  { id: 'suspended', label: '이용 정지', icon: LockKeyhole, tone: 'gray' },
-  { id: 'departed', label: '퇴사', icon: UserRoundMinus, tone: 'gray' },
+  { id: 'active', label: '사용 중', icon: UserRoundCheck },
+  { id: 'pending', label: '첫 로그인 대기', icon: Clock3 },
+  { id: 'expired', label: '재발급 필요', icon: TriangleAlert },
+  { id: 'suspended', label: '이용 정지', icon: LockKeyhole },
+  { id: 'departed', label: '퇴사', icon: UserRoundMinus },
 ] as const
 const memberState = (m: Schema['AdminMember']): MemberState =>
   m.status !== 'active' ? m.status : m.temporaryExpired ? 'expired' : m.firstLogin ? 'pending' : 'active'
@@ -516,13 +518,13 @@ function CompanyAdmin({
                         </Button>
                       </div>
                       <Metrics
-                        items={memberStates.flatMap(({ id, label, icon, tone }) =>
+                        items={memberStates.flatMap(({ id, label, icon }) =>
                           id === 'departed'
                             ? []
                             : {
                                 label,
                                 icon,
-                                tone,
+                                tone: statusTile(label),
                                 value: counts[id] + '명',
                                 note: id === 'expired' ? '임시 비밀번호 만료' : undefined,
                                 onClick: () => {
@@ -560,9 +562,7 @@ function CompanyAdmin({
                                   <strong>{title}</strong>
                                   {version && <small>최근 발행 v{version}</small>}
                                 </span>
-                                <Badge tone={version ? 'success' : 'warning'}>
-                                  {version ? '발행됨' : '미설정'}
-                                </Badge>
+                                <StatusBadge name={version ? '발행됨' : '미설정'} />
                                 <ChevronRight size={18} aria-hidden />
                               </button>
                             )
@@ -743,10 +743,10 @@ function CompanyAdmin({
                                       <b>{m.displayName}</b> {m.id === me && <Badge>나</Badge>}
                                       {extra.includes(m) && <Badge>겸직</Badge>}
                                       {m.owner && <Badge>최고관리자</Badge>}
-                                      {memberState(m) !== 'active' && (
-                                        <Badge tone={m.status === 'departed' ? 'neutral' : 'warning'}>
-                                          {memberStates.find((state) => state.id === memberState(m))?.label}
-                                        </Badge>
+                                      {memberStates.map(
+                                        ({ id, label }) =>
+                                          id !== 'active' &&
+                                          id === memberState(m) && <StatusBadge key={id} name={label} />,
                                       )}
                                       <small>
                                         {memberView === '권한' ? (

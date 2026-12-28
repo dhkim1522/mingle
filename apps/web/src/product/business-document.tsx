@@ -46,7 +46,16 @@ import {
   useRecovery,
 } from './business-recovery'
 import { evidenceMissing, LeaveForm } from './business-request'
-import { alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard } from './controls'
+import {
+  alertFor,
+  Loading,
+  read,
+  StatusBadge,
+  stamp,
+  submitted,
+  useAction,
+  useDiscardGuard,
+} from './controls'
 import { useFieldErrors } from './field-errors'
 import { Files } from './files'
 
@@ -816,7 +825,7 @@ function SubmitRoute({
 export function grantState(d: Delegation, now: number) {
   if (d.revoked) return '철회'
   if (now >= Date.parse(d.toTime)) return '종료'
-  return now < Date.parse(d.fromTime) ? '예정' : '위임 중'
+  return now < Date.parse(d.fromTime) ? '위임 예정' : '위임 중'
 }
 export function useGrantClock(delegations: Delegation[], reload: () => void) {
   const [now, setNow] = useState(Date.now)
@@ -844,7 +853,7 @@ const verdicts = {
   approved: '승인',
   rejected: '반려',
   cancelled: '취소',
-}
+} as const
 /** Whether this person may answer a step now, and the grant they would use to answer for someone else. */
 export function actorOf(
   item: Approval,
@@ -957,19 +966,7 @@ function DecisionPanel({
               <b>
                 {step.order}단계 · {nameOf(names, step.approverId)}
               </b>
-              <Badge
-                tone={
-                  step.state === 'approved'
-                    ? 'success'
-                    : step.state === 'rejected'
-                      ? 'danger'
-                      : step.state === 'active'
-                        ? 'accent'
-                        : 'neutral'
-                }
-              >
-                {verdicts[step.state]}
-              </Badge>
+              <StatusBadge name={verdicts[step.state]} />
             </div>
             <small>
               {step.mode === 'parallel' ? '병렬 합의' : '순차 결재'}

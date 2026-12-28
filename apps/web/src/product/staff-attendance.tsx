@@ -4,7 +4,17 @@ import { CalendarDays, ChevronLeft, ChevronRight, Clock3, LogIn, LogOut, WifiOff
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { Leave } from './business'
 import { scheduleOf, useWrite } from './business-common'
-import { alertFor, Loading, read, stamp, submitted, useAction, useDiscardGuard, useLoad } from './controls'
+import {
+  alertFor,
+  Loading,
+  read,
+  StatusBadge,
+  stamp,
+  submitted,
+  useAction,
+  useDiscardGuard,
+  useLoad,
+} from './controls'
 import { useFieldErrors } from './field-errors'
 import { end, start, useShiftClock } from './staff-clock'
 import {
@@ -24,6 +34,7 @@ import {
 } from './staff-common'
 import { reviewedBy, useWorkTimes } from './staff-times'
 import { monthAt, wallClock } from './workspace-data'
+import type { statusTile } from './status-tones'
 import './staff.css'
 
 function Clock({ sync, zone, since, note }: { sync: number; zone: string; since?: string; note?: string }) {
@@ -165,7 +176,7 @@ export function WorkRow({
   end,
   ...button
 }: {
-  tone: 'gray' | 'mint' | 'peach' | 'rose'
+  tone: ReturnType<typeof statusTile>
   title: string
   note: ReactNode
   end: ReactNode
@@ -215,7 +226,7 @@ function Record({
       onClick={open}
       end={
         waiting ? (
-          <Badge tone="warning">정정 검토 중</Badge>
+          <StatusBadge name="정정 검토 중" />
         ) : (
           <>
             {mark ?? <ChevronRight size={16} />}
@@ -284,11 +295,7 @@ function Timeline({ client, session, initial, revision, pending, correct }: Time
                     note={row.reason ?? '출근 기록 없음'}
                     waiting={row.state === 'requested'}
                     mark={
-                      row.state === 'absent' ? (
-                        <Badge tone="neutral">결근</Badge>
-                      ) : (
-                        <Badge tone="rose">출근 누락</Badge>
-                      )
+                      row.state === 'absent' ? <StatusBadge name="결근" /> : <StatusBadge name="출근 누락" />
                     }
                     open={() => correct({ day: row })}
                   />
@@ -313,7 +320,7 @@ function Timeline({ client, session, initial, revision, pending, correct }: Time
                   }
                   tone={!row.missed && (!until || row.correctionId) ? 'mint' : 'gray'}
                   waiting={pending.includes(row.id)}
-                  mark={row.missed && <Badge tone="warning">퇴근 누락</Badge>}
+                  mark={row.missed && <StatusBadge name="퇴근 누락" />}
                   open={() => correct({ shift: row })}
                 />
               )
@@ -370,19 +377,21 @@ function Hours(props: StaffProps & { visible: boolean }) {
               오늘의 근무
             </h2>
             <div className="staff-inline">
-              <Badge tone={uncertain || (waiting && !another) ? 'warning' : active ? 'success' : 'accent'}>
-                {uncertain
-                  ? action.busy
-                    ? '처리 중…'
-                    : '확인 필요'
-                  : active
-                    ? '근무 중'
-                    : waiting && !another
-                      ? '승인 대기'
-                      : finished
-                        ? '퇴근 완료'
-                        : '출근 전'}
-              </Badge>
+              <StatusBadge
+                name={
+                  uncertain
+                    ? action.busy
+                      ? '처리 중…'
+                      : '확인 필요'
+                    : active
+                      ? '근무 중'
+                      : waiting && !another
+                        ? '승인 대기'
+                        : finished
+                          ? '퇴근 완료'
+                          : '출근 전'
+                }
+              />
             </div>
           </div>
           <Clock

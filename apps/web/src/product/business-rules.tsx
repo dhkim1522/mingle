@@ -25,7 +25,7 @@ import {
   workLabels,
 } from './business-common'
 import { dayNames, evidenceLabels } from './business-labels'
-import { submitted, useDiscardGuard } from './controls'
+import { StatusBadge, submitted, useDiscardGuard } from './controls'
 import { lengthRule, MinutesInput } from './duration-input'
 import { useFieldErrors } from './field-errors'
 import type { FieldRule } from './field-rules'
@@ -406,7 +406,7 @@ export function WorkFields({ rules, change, fields }: Props<Work>) {
               {amount ? (
                 <Badge tone="neutral">하루 {minutes(amount)} · 휴게 제외</Badge>
               ) : (
-                <Badge tone="warning">시간표 확인 필요</Badge>
+                <StatusBadge name="확인 필요">시간표 확인 필요</StatusBadge>
               )}
             </div>
             <WindowFields

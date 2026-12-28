@@ -12,20 +12,26 @@ import {
   leaveDuration,
   period,
   RefreshNotice,
-  State,
   stateLabels,
   useBusinessData,
   useReaders,
 } from './business-common'
 import { DocumentDialog } from './business-document'
 import { LeaveForm } from './business-request'
-import { Loading, stamp } from './controls'
+import { Loading, StatusBadge, stamp } from './controls'
+import { statusTile } from './status-tones'
 import { dayAt, dayLabel, wallClock } from './workspace-data'
 
 const leaveGroups = ['전체', '진행 중', '완료'] as const
 function groupFor(status: string) {
   if (!status) return '전체'
   return ['draft', 'pending', '진행 중'].includes(status) ? '진행 중' : '완료'
+}
+
+/** What happened to this leave, over how its document stands. */
+function leaveStatus(item: Schema['Leave']) {
+  if (item.cancelledAt) return item.moved ? '날짜 변경' : '휴가 취소'
+  return item.change ? '변경 요청 중' : stateLabels[item.state]
 }
 
 export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
@@ -142,7 +148,7 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
                     <div className="biz-between">
                       <b>{entry.leaveTypeName ?? label(entry.leaveType)}</b>
                       {!isCurrent(entry) && (
-                        <Badge tone="neutral">{entry.fromDate > today ? '예정' : '기간 종료'}</Badge>
+                        <StatusBadge name={entry.fromDate > today ? '예정' : '기간 종료'} />
                       )}
                     </div>
                     <strong className="biz-total">
@@ -233,10 +239,7 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
                         show(item.approvalId)
                       }}
                     >
-                      <IconTile
-                        icon={CalendarDays}
-                        tone={item.cancelledAt ? 'gray' : item.state === 'approved' ? 'mint' : 'lilac'}
-                      />
+                      <IconTile icon={CalendarDays} tone={statusTile(leaveStatus(item))} />
                       <span className="biz-grow">
                         <b>
                           {item.leaveTypeName ?? label(item.period.leaveType)} · {leaveDuration(item)}
@@ -259,13 +262,7 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
                           </small>
                         )}
                       </span>
-                      {item.cancelledAt ? (
-                        <Badge tone="neutral">{item.moved ? '날짜 변경' : '휴가 취소'}</Badge>
-                      ) : item.change ? (
-                        <Badge tone="accent">변경 요청 중</Badge>
-                      ) : (
-                        <State state={item.state} />
-                      )}
+                      <StatusBadge name={leaveStatus(item)} />
                       <ChevronRight size={16} />
                     </button>
                     {item.cancelledAt
