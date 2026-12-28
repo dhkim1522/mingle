@@ -278,13 +278,6 @@ function Record({
 /** The work day a request is about. One from a blocked clock-in knows only when that was. */
 const dayOf = (r: Request, zone: string) =>
   r.missingDate ?? wallClock(r.originalStart ?? r.blockedAt ?? r.requestedStart, zone).slice(0, 10)
-/** Night work can be blocked after midnight, on the date after its work day. */
-const isAbout = (r: Request, day: Schema['MissingDay'], zone: string) =>
-  !r.shiftId &&
-  (dayOf(r, zone) === day.date ||
-    (!!r.blockedAt &&
-      Date.parse(r.blockedAt) >= Date.parse(day.startsAt) &&
-      Date.parse(r.blockedAt) < Date.parse(day.endsAt)))
 const waitingName = (request: Request) => (request.overtime ? '승인 대기' : '정정 검토 중')
 /** What someone asked for about one day, while it waits for an answer. */
 function WaitingRequest({
@@ -398,7 +391,9 @@ function Timeline({ client, session, initial, revision, requests, view, correct 
               const zone = session.timeZone
               if ('date' in row) {
                 const waiting =
-                  row.state === 'requested' ? pending.find((r) => isAbout(r, row, zone)) : undefined
+                  row.state === 'requested'
+                    ? pending.find((r) => !r.shiftId && dayOf(r, zone) === row.date)
+                    : undefined
                 return (
                   <Record
                     key={row.id}
