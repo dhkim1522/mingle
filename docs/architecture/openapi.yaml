@@ -2197,7 +2197,7 @@ paths:
         Csrf: []
       responses:
         '200':
-          description: 찾은 메일과 전체 건수
+          description: 찾은 메일. 첫 쪽에는 전체 건수가 함께 있다
           content:
             application/json:
               schema:
@@ -9495,11 +9495,12 @@ components:
         address:
           type: string
         reason:
-          description: notFound는 회사 도메인에 받을 수 있는 구성원이 없음, externalOff는 외부 발송이 연결되지 않음.
+          description: notFound는 회사 도메인에 받을 수 있는 구성원이 없음, externalOff는 외부 발송이 연결되지 않음, undelivered는 약 1시간 동안 다시 시도해도 전달하지 못함.
           type: string
           enum:
           - notFound
           - externalOff
+          - undelivered
       required:
       - address
       - reason
@@ -9604,10 +9605,10 @@ components:
         total:
           type: integer
           minimum: 0
+          description: 전체 건수. 첫 쪽에만 있다.
       required:
       - items
       - nextCursor
-      - total
     MailCounts:
       type: object
       additionalProperties: false

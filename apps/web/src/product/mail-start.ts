@@ -36,11 +36,11 @@ function unique(people: Recipient[], without: Recipient[] = []) {
   const seen = new Set(without.map((p) => p.address))
   return people.filter((p) => !seen.has(p.address) && seen.add(p.address))
 }
-/** The HTML original, or nothing when it is plain text or too large to pass on; then its text is used. */
+/** The HTML original, or nothing when it is plain text, cannot be shown or is too large to pass on; then its text is used. */
 function originalOf(mail: Schema['Mail']) {
   if (mail.html === undefined && mail.quote === undefined) return
   const quote = quoteOf(mail)
-  return new Blob([quote]).size > quoteLimit ? undefined : quote
+  return quote === undefined || new Blob([quote]).size > quoteLimit ? undefined : quote
 }
 /** The text under the new one. An HTML original follows as itself, so here only its heading is written. */
 function under(heading: string, mail: Schema['Mail'], quote?: string) {

@@ -32,9 +32,22 @@ function clean(html: string) {
 const plain = (text: string) =>
   text.replace(/[&<>]/g, (c) => (c === '&' ? '&amp;' : c === '<' ? '&lt;' : '&gt;'))
 
-/** The original of an answer or a forwarded mail, cleaned before it leaves with the new one. */
+/** The cleaned letter, or nothing when none is left: a page made of frames alone has no body of its own.
+ * The text of the mail stands in then. What one sender wrote never takes the app down. */
+function letterOf(html: string) {
+  try {
+    const page = clean(html)
+    if (page.body?.textContent?.trim() || page.body?.querySelector('img')) return page
+  } catch {
+    // Shown as text.
+  }
+}
+
+/** The original of an answer or a forwarded mail, cleaned before it leaves with the new one. Nothing when only
+ * its text is left. */
 export function quoteOf({ body, html, quote }: { body: string; html?: string; quote?: string }) {
-  const page = clean(html ?? quote ?? '')
+  const page = letterOf(html ?? quote ?? '')
+  if (!page) return
   const styles = [...page.head.querySelectorAll('style')].map((node) => node.outerHTML).join('')
   // What a colleague wrote is plain text, followed by what that mail was answering.
   const text = html === undefined ? `<div style="white-space:pre-wrap">${plain(body)}</div>` : ''
@@ -42,13 +55,19 @@ export function quoteOf({ body, html, quote }: { body: string; html?: string; qu
 }
 
 /** A page of its own that holds the letter. */
-export function letterPage(html: string) {
-  const page = clean(html)
+function letterPage(html: string) {
+  const page = letterOf(html)
+  if (!page) return
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="viewport" content="width=device-width"><style>html{color-scheme:light}body{margin:0;overflow-wrap:anywhere;font:15px/1.8 "Noto Sans KR Variable","Malgun Gothic",sans-serif}img,table{max-width:100%}img{height:auto}</style>${page.head.innerHTML}<style>html,body{height:auto!important;min-height:0!important}</style></head>${page.body.outerHTML}</html>`
 }
 
-export function MailHtml({ html, title = '메일 본문' }: { html: string; title?: string }) {
+/** `text` is shown when there is no letter to show. */
+export function MailHtml({ html, text = '', title }: { html: string; text?: string; title?: string }) {
   const page = useMemo(() => letterPage(html), [html])
+  if (page) return <Letter page={page} title={title} />
+  return text ? <div className="msw-mail-text">{text}</div> : null
+}
+function Letter({ page, title = '메일 본문' }: { page: string; title?: string }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [height, setHeight] = useState(120)
   const watch = useRef<ResizeObserver>(undefined)
@@ -59,9 +78,14 @@ export function MailHtml({ html, title = '메일 본문' }: { html: string; titl
     watch.current?.disconnect()
     // A wide table scrolls sideways inside the frame, so leave room for its scroll bar.
     // A letter sized by the window would grow with the frame without end, so it is followed only a few times.
+    // Every width of the app's own window, which the frame cannot change, gives an ordinary letter new ones.
     let left = 20
+    let width = window.innerWidth
     const fit = () => {
-      if (left-- > 0) setHeight(Math.ceil(body.getBoundingClientRect().height) + 18)
+      if (left > 0 && width !== window.innerWidth) left = 20
+      width = window.innerWidth
+      if (left > 0) setHeight(Math.ceil(body.getBoundingClientRect().height) + 18)
+      left--
     }
     watch.current = new ResizeObserver(fit)
     watch.current.observe(body)

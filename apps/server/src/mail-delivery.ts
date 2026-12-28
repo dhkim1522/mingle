@@ -5,6 +5,10 @@ import { roomParticipant } from './groups'
 import { type FailureReason, sendOutside } from './mail-outbound'
 import { persistEvents } from './realtime'
 
+/** A delivery that fails is tried again after 1, 2, 4, ... minutes. The seventh failure, about an hour after
+ * the first, is the last: the sender is told instead of waiting without end. */
+const maxAttempts = 7
+
 /** How long a sent mail can still be taken back. The message that offers it stays a little shorter. */
 export const undoTime = 10000
 
@@ -60,32 +64,57 @@ async function deliverNext(db: PoolClient, tenant: string, picked: (id: string) 
     recipients.map((r) => r.address),
   )
   const domains = await ownDomains(db, tenant)
-  const changed = new Set([mail.sender_id])
-  for (const { position, address } of recipients) {
-    const person = people.get(address)
-    let reason: FailureReason | null = null
-    if (person) {
-      await db.query(
-        `INSERT INTO mail_entries(tenant_id,member_id,message_id,origin,folder) VALUES($1,$2,$3,'received','inbox')
-         ON CONFLICT (tenant_id,member_id,message_id,origin) DO NOTHING`,
-        [tenant, person.id, mail.id],
-      )
-      changed.add(person.id)
-    } else if (domains.has(address.slice(address.lastIndexOf('@') + 1))) reason = 'notFound'
-    else {
-      const result = sendOutside({ messageId: mail.id, address })
-      if (!result.sent) reason = result.reason
-    }
-    await db.query(
-      `UPDATE mail_recipients SET state=$4,reason=$5,member_id=$6 WHERE tenant_id=$1 AND message_id=$2 AND position=$3`,
-      [tenant, mail.id, position, reason ? 'failed' : 'delivered', reason, person?.id],
-    )
+  const reasonFor = (address: string): FailureReason | null => {
+    if (people.has(address)) return null
+    if (domains.has(address.slice(address.lastIndexOf('@') + 1))) return 'notFound'
+    const result = sendOutside({ messageId: mail.id, address })
+    return result.sent ? null : result.reason
   }
+  // One statement each, however many recipients: the whole company waits for this lock.
+  await db.query(
+    `INSERT INTO mail_entries(tenant_id,member_id,message_id,origin,folder)
+     SELECT $1,member,$2,'received','inbox' FROM unnest($3::text[]) AS member
+     ON CONFLICT (tenant_id,member_id,message_id,origin) DO NOTHING`,
+    [tenant, mail.id, [...people.values()].map((p) => p.id)],
+  )
+  await db.query(
+    `UPDATE mail_recipients r SET state=CASE WHEN d.reason IS NULL THEN 'delivered' ELSE 'failed' END,
+       reason=d.reason,member_id=d.member_id
+     FROM unnest($3::int[],$4::text[],$5::text[]) AS d(position,reason,member_id)
+     WHERE r.tenant_id=$1 AND r.message_id=$2 AND r.position=d.position`,
+    [
+      tenant,
+      mail.id,
+      recipients.map((r) => r.position),
+      recipients.map((r) => reasonFor(r.address)),
+      recipients.map((r) => people.get(r.address)?.id ?? null),
+    ],
+  )
   await db.query("UPDATE mail_messages SET state='sent',due_at=NULL WHERE tenant_id=$1 AND id=$2", [
     tenant,
     mail.id,
   ])
+  const changed = new Set([mail.sender_id, ...[...people.values()].map((p) => p.id)])
   const events = [...changed].map((id) => mailChanged(tenant, id))
+  await persistEvents(db, tenant, events)
+  return events
+}
+/** Puts a mail that could not be delivered off, or gives it up. Returns who to tell. */
+async function postpone(db: PoolClient, tenant: string, id: string) {
+  const { rows } = await db.query<{ sender_id: string; given_up: boolean }>(
+    `UPDATE mail_messages SET attempts=attempts+1,
+       state=CASE WHEN attempts+1<$3 THEN 'queued' ELSE 'sent' END,
+       due_at=CASE WHEN attempts+1<$3 THEN clock_timestamp()+interval '1 minute'*power(2,attempts) END
+     WHERE tenant_id=$1 AND id=$2 AND state='queued' RETURNING sender_id,state='sent' AS given_up`,
+    [tenant, id, maxAttempts],
+  )
+  if (!rows[0]?.given_up) return []
+  await db.query(
+    `UPDATE mail_recipients SET state='failed',reason='undelivered'
+     WHERE tenant_id=$1 AND message_id=$2 AND state='pending'`,
+    [tenant, id],
+  )
+  const events = [mailChanged(tenant, rows[0].sender_id)]
   await persistEvents(db, tenant, events)
   return events
 }
@@ -131,13 +160,9 @@ async function deliverCompany(pool: Pool, tenant: string, delivered: (events: No
       console.error('Mail delivery postponed', (error as { code?: string }).code ?? 'UNAVAILABLE')
       if (!id) return
       // One mail that cannot be delivered must not hold back the ones behind it.
-      await transaction(pool, tenant, (db) =>
-        db.query(
-          `UPDATE mail_messages SET due_at=clock_timestamp()+interval '1 minute'
-           WHERE tenant_id=$1 AND id=$2 AND state='queued'`,
-          [tenant, id],
-        ),
-      )
+      const failed = id
+      const events = await transaction(pool, tenant, (db) => postpone(db, tenant, failed))
+      if (events.length) delivered(events)
     }
   }
 }

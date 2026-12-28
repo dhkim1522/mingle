@@ -4,7 +4,7 @@ import { storedFile } from './files'
 import { mailChanged } from './mail-delivery'
 import { mailDrafts } from './mail-drafts'
 import type { FailureReason } from './mail-outbound'
-import { deleteOrphans, openMailbox, removeFiles } from './mail-trash'
+import { deleteOrphans, openMailbox } from './mail-trash'
 
 type Entry = {
   id: string
@@ -131,19 +131,22 @@ async function search(ctx: Access) {
     OR EXISTS (SELECT 1 FROM mail_recipients r WHERE r.tenant_id=e.tenant_id AND r.message_id=e.message_id
       AND (r.kind<>'bcc' OR e.origin='sent')
       AND (strpos(lower(r.name),lower($3))>0 OR strpos(r.address,lower($3))>0)))`
-  const { rows } = await ctx.db.query<Entry>(`${found} ${older('$4', '$5')}`, [
-    ctx.tenant,
-    ctx.member,
-    keyword,
-    after,
-    limit + 1,
-  ])
-  const { total } = await one<{ total: number }>(
-    ctx.db,
-    `SELECT count(*)::int AS total FROM (${found}) hits`,
-    [ctx.tenant, ctx.member, keyword],
+  // The first page counts in the same pass over the mailbox; a later one stops as soon as it is full.
+  if (after) {
+    const { rows } = await ctx.db.query<Entry>(`${found} ${older('$4', '$5')}`, [
+      ctx.tenant,
+      ctx.member,
+      keyword,
+      after,
+      limit + 1,
+    ])
+    return ok(await page(rows))
+  }
+  const { rows } = await ctx.db.query<Entry & { total: number }>(
+    `SELECT *,count(*) OVER ()::int AS total FROM (${found}) hits ORDER BY at DESC,id DESC LIMIT $4`,
+    [ctx.tenant, ctx.member, keyword, limit + 1],
   )
-  return ok({ ...(await page(rows)), total })
+  return ok({ ...(await page(rows)), total: rows[0]?.total ?? 0 })
 }
 async function counts(ctx: Access) {
   return ok(
@@ -231,13 +234,10 @@ async function emptyTrash(ctx: Access) {
   if (!rows.length) return empty
   const messages = [...new Set(rows.map((r) => r.message_id))]
   await openMailbox(ctx.db, '*')
-  const files = await deleteOrphans(ctx.db, ctx.tenant, messages)
+  ctx.mailFilesGone = await deleteOrphans(ctx.db, ctx.tenant, messages)
   await openMailbox(ctx.db, ctx.member)
   await audit(ctx, 'mailTrashEmptied', 'mail')
   ctx.events.push(mailChanged(ctx.tenant, ctx.member))
-  // Stored files go after the commit, so a failed request never leaves a mail without its file.
-  const { tenant } = ctx
-  if (files.length) ctx.after = () => removeFiles(tenant, files)
   return empty
 }
 async function download(ctx: Access) {

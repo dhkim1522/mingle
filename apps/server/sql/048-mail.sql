@@ -14,6 +14,8 @@ CREATE TABLE mail_messages (
   state text NOT NULL CHECK (state IN ('draft','queued','sent')),
   -- When a queued mail leaves. The worker clears it in the same transaction that delivers.
   due_at timestamptz,
+  -- How often the delivery failed. After the last time the sender is told.
+  attempts integer NOT NULL DEFAULT 0 CHECK (attempts >= 0),
   version integer NOT NULL DEFAULT 1 CHECK (version > 0),
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   PRIMARY KEY (tenant_id,id),
@@ -79,9 +81,17 @@ CREATE TABLE mail_files (
 CREATE INDEX mail_files_message ON mail_files(tenant_id,message_id);
 CREATE INDEX mail_files_object ON mail_files(tenant_id,object_id);
 
+-- Stored files whose last row was deleted. Written with the deletion, so a file is only ever removed after
+-- its row is gone, and a failed removal is tried again.
+CREATE TABLE mail_purges (
+  tenant_id text NOT NULL REFERENCES tenants(id), id text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  PRIMARY KEY (tenant_id,id)
+);
+
 SELECT secure_table('mail_messages'), secure_table('mail_recipients'), secure_table('mail_entries'),
-  secure_table('mail_files');
-REVOKE ALL ON mail_messages,mail_recipients,mail_entries,mail_files FROM PUBLIC;
+  secure_table('mail_files'), secure_table('mail_purges');
+REVOKE ALL ON mail_messages,mail_recipients,mail_entries,mail_files,mail_purges FROM PUBLIC;
 
 -- The company rule above is not enough here: a mailbox belongs to one person. mingle.mailbox names that member
 -- for the transaction, and '*' is the delivery worker. Unset, no row can be read or written.
@@ -107,4 +117,17 @@ CREATE POLICY own_mail ON mail_files AS RESTRICTIVE TO mingle_runtime
   WITH CHECK (current_setting('mingle.mailbox',true)='*' OR EXISTS (
     SELECT 1 FROM mail_messages m WHERE m.tenant_id=mail_files.tenant_id AND m.id=mail_files.message_id
       AND m.sender_id=current_setting('mingle.mailbox',true)));
--- Rollback: keep the four tables. The server before this file never reads them, and queued mail waits.
+-- The checks above do not cover deleting: receiving a mail does not allow that either.
+CREATE POLICY own_deletion ON mail_messages AS RESTRICTIVE FOR DELETE TO mingle_runtime
+  USING (current_setting('mingle.mailbox',true) IN ('*',sender_id));
+CREATE POLICY own_deletion ON mail_recipients AS RESTRICTIVE FOR DELETE TO mingle_runtime
+  USING (current_setting('mingle.mailbox',true)='*' OR EXISTS (
+    SELECT 1 FROM mail_messages m WHERE m.tenant_id=mail_recipients.tenant_id AND m.id=mail_recipients.message_id
+      AND m.sender_id=current_setting('mingle.mailbox',true)));
+CREATE POLICY own_deletion ON mail_files AS RESTRICTIVE FOR DELETE TO mingle_runtime
+  USING (current_setting('mingle.mailbox',true)='*' OR EXISTS (
+    SELECT 1 FROM mail_messages m WHERE m.tenant_id=mail_files.tenant_id AND m.id=mail_files.message_id
+      AND m.sender_id=current_setting('mingle.mailbox',true)));
+CREATE POLICY every_mailbox ON mail_purges AS RESTRICTIVE TO mingle_runtime
+  USING (current_setting('mingle.mailbox',true)='*');
+-- Rollback: keep the five tables. The server before this file never reads them, and queued mail waits.

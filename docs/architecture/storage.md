@@ -133,10 +133,10 @@
 ## [048](../../apps/server/sql/048-mail.sql) 회사 메일
 
 - `mail_messages`는 메일 한 통의 제목·본문, `mail_recipients`는 받는 사람과 전달 결과, `mail_entries`는 구성원의 메일함에 놓인 한 통, `mail_files`는 첨부 정보다. 여러 명이 받아도 본문은 한 번만 저장하고, 이동·삭제는 본인의 `mail_entries`만 바꾼다. 첨부 원본은 파일 저장소에 둔다.
-- **행 보안을 한 단계 더 둔다.** 회사 조건에 더해 트랜잭션의 `mingle.mailbox`가 본인 소속 ID일 때만 읽고 쓴다. 값이 없으면 한 행도 보이지 않는다. 숨은 참조 행은 보낸 사람에게만 보인다. 전달 작업만 `*`를 쓴다.
-- 보내면 `state='queued'`와 `due_at`으로 저장하고, 전달 작업이 회사 행을 잠근 뒤 메일함에 넣고 `sent`로 바꾸는 일을 한 트랜잭션에서 한다. `(member_id, message_id, origin)` 고유 제약이 중복 전달을 막는다. 한 통이 실패하면 1분 미루고 다음 메일을 먼저 전달한다. 정지된 회사의 메일은 재개할 때까지 기다린다.
-- 전달하지 못한 수신자는 `reason`에 `notFound`(회사 도메인에 받을 구성원이 없음)나 `externalOff`(외부 발송이 연결되지 않음)를 남긴다. 외부 발송은 [한 함수](../../apps/server/src/mail-outbound.ts)만 거치며 아직 항상 실패한다.
-- 휴지통을 비우면 본인의 `mail_entries`만 지운다. 그 메일을 가진 사람이 아무도 남지 않으면 `mail_messages`와 딸린 행을 지우고, 첨부 원본은 커밋한 뒤 지운다. `queued` 메일은 비워도 남긴다.
+- **행 보안을 한 단계 더 둔다.** 회사 조건에 더해 트랜잭션의 `mingle.mailbox`가 본인 소속 ID일 때만 읽고 쓴다. 값이 없으면 한 행도 보이지 않는다. 숨은 참조 행은 보낸 사람에게만 보인다. 받은 사람은 메일과 딸린 행을 고치지도 지우지도 못한다. 전달과 정리 작업만 `*`를 쓴다.
+- 보내면 `state='queued'`와 `due_at`으로 저장하고, 전달 작업이 회사 행을 잠근 뒤 메일함에 넣고 `sent`로 바꾸는 일을 한 트랜잭션에서 한다. `(member_id, message_id, origin)` 고유 제약이 중복 전달을 막는다. 한 통이 실패하면 1·2·4분처럼 간격을 늘려 미루고 다음 메일을 먼저 전달한다. 일곱 번째(약 1시간 뒤)에도 실패하면 `sent`로 끝내고 남은 수신자를 실패로 기록해 보낸 사람에게 알린다. 정지된 회사의 메일은 재개할 때까지 기다린다.
+- 전달하지 못한 수신자는 `reason`에 `notFound`(회사 도메인에 받을 구성원이 없음), `externalOff`(외부 발송이 연결되지 않음), `undelivered`(다시 시도해도 전달하지 못함)를 남긴다. 외부 발송은 [한 함수](../../apps/server/src/mail-outbound.ts)만 거치며 아직 항상 실패한다.
+- 휴지통을 비우면 본인의 `mail_entries`만 지운다. 그 메일을 가진 사람이 아무도 남지 않으면 `mail_messages`와 딸린 행을 지운다. 첨부 원본의 ID는 같은 트랜잭션에서 `mail_purges`에 남기고 커밋한 뒤 저장소에서 지운다. 저장소의 응답을 기다리는 동안 DB 연결을 쥐지 않으며, 지우지 못한 파일은 한 시간마다 다시 시도한다. `queued` 메일은 비워도 남긴다.
 - 휴지통에 30일 넘게 있던 메일은 한 시간마다 같은 방법으로 지운다. 회사마다 한 번에 500통씩 최대 20번 처리하고 나머지는 다음 시간에 이어 지운다. 정지되거나 퇴사한 구성원의 휴지통은 되돌릴 수 없는 동안 그대로 둔다.
 - `mail_files.object_id`는 첨부 원본이다. 전달한 메일은 원본을 복사하지 않고 함께 쓰며, 원본을 쓰는 행이 하나도 남지 않을 때만 지운다.
 - `drafts` 폴더와 `draft` 상태, `version`은 임시 저장에 쓴다. 저장할 때마다 `version`을 올리고 읽은 버전과 다르면 거부한다. 임시 저장의 `address`에는 완성하지 않은 주소도 들어가며 전송할 때 형식을 확인한다. 전송하면 `due_at`을 10초 뒤로 두어 그동안 취소할 수 있다.
@@ -210,7 +210,7 @@
 | message | U(room_id, seq), U(room_id, sender_id, client_message_id). 방 잠금 안에서 순번을 배정한다. sender_id는 회사별 행위자다. |
 | project · task · task_source | 프로젝트 U(team_id, id)를 업무의 (team_id, project_id)가 참조한다. 상태·순서 조회 I(team_id, status, rank, id), 달력 I(team_id, due_on). 시작일이 있으면 같은 날이나 이후의 마감일이 필요하다. 원문 연결은 U(task_id). |
 | calendar_event | I(team_id, starts_at, id). ends_at은 starts_at보다 늦어야 한다. 기간 조회는 시작이 조회 종료보다 빠르고 종료가 조회 시작보다 늦은 일정만 포함한다. |
-| mail_messages · mail_recipients · mail_entries · mail_files | 메일함 항목 U(member_id, message_id, origin), 목록 I(member_id, folder, at, id). 수신자 U(message_id, address). 전달 대기 부분 색인 I(due_at), 휴지통 정리 부분 색인 I(trashed_at), 첨부 원본 I(object_id). 본인 메일함만 여는 행 보안을 더한다. |
+| mail_messages · mail_recipients · mail_entries · mail_files · mail_purges | 메일함 항목 U(member_id, message_id, origin), 목록 I(member_id, folder, at, id). 수신자 U(message_id, address). 전달 대기 부분 색인 I(due_at), 휴지통 정리 부분 색인 I(trashed_at), 첨부 원본 I(object_id). 본인 메일함만 여는 행 보안을 더한다. |
 
 **대화·업무 복구**　메시지 전송 결과가 불확실하면 참여 권한을 확인한 뒤 방과 본인 발신자 ID, `client_message_id`로 이미 처리된 메시지를 조회한다. 재시도 시 동일한 식별자를 사용한다.
 

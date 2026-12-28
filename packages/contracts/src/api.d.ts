@@ -3630,10 +3630,10 @@ export interface components {
         MailFailure: {
             address: string;
             /**
-             * @description notFound는 회사 도메인에 받을 수 있는 구성원이 없음, externalOff는 외부 발송이 연결되지 않음.
+             * @description notFound는 회사 도메인에 받을 수 있는 구성원이 없음, externalOff는 외부 발송이 연결되지 않음, undelivered는 약 1시간 동안 다시 시도해도 전달하지 못함.
              * @enum {string}
              */
-            reason: "notFound" | "externalOff";
+            reason: "notFound" | "externalOff" | "undelivered";
         };
         MailFile: {
             id: components["schemas"]["Id"];
@@ -3668,7 +3668,8 @@ export interface components {
         MailSearchPage: {
             items: components["schemas"]["MailItem"][];
             nextCursor: string | null;
-            total: number;
+            /** @description 전체 건수. 첫 쪽에만 있다. */
+            total?: number;
         };
         MailCounts: {
             unread: number;
@@ -9048,7 +9049,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description 찾은 메일과 전체 건수 */
+            /** @description 찾은 메일. 첫 쪽에는 전체 건수가 함께 있다 */
             200: {
                 headers: {
                     [name: string]: unknown;

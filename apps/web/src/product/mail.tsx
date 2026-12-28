@@ -100,7 +100,7 @@ function useMails(client: Client, folder: MailFolder, keyword: string | undefine
             : await client.request(`/mail/search?${query}`, { method: 'POST', body: { keyword }, signal })
         items.push(...page.items)
         next = page.nextCursor
-        total = page.total
+        total ??= page.total
         count++
       } while (next && count < pages)
       if (!signal.aborted) setState({ scope, items, next, total, pages })
@@ -265,10 +265,9 @@ export function Mail({
   }
   const applyPicked = (next: Change) =>
     void action.run(async () => {
-      await apply(
-        picked.map((m) => m.id),
-        next,
-      )
+      // What is in the trash already stays out of this deletion, so undoing it leaves that there.
+      const ids = picked.filter((m) => next !== 'trash' || m.folder !== 'trash').map((m) => m.id)
+      await apply(ids, next)
       choose(new Set())
     })
   function toggle(mail: string) {

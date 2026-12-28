@@ -136,7 +136,7 @@ export function MailReader({
             {mail.html === undefined ? (
               <div className="msw-mail-text">{mail.body}</div>
             ) : (
-              <MailHtml html={mail.html} />
+              <MailHtml html={mail.html} text={mail.body} />
             )}
             {mail.quote !== undefined && <MailHtml html={mail.quote} title="원문" />}
             {mail.files.length > 0 && (
@@ -174,6 +174,7 @@ export function MailReader({
 const reasons: Record<Schema['MailFailure']['reason'], string> = {
   notFound: '주소를 찾을 수 없어 전달하지 못했어요.',
   externalOff: '회사 밖으로는 아직 메일을 보낼 수 없어 전달하지 못했어요.',
+  undelivered: '일시적인 문제로 전달하지 못했어요.',
 }
 /** Every address that got nothing, each reason once. */
 function Failures({ failures, retry }: { failures: Schema['MailFailure'][]; retry: () => void }) {
@@ -181,7 +182,7 @@ function Failures({ failures, retry }: { failures: Schema['MailFailure'][]; retr
     <div className="msw-mail-alert">
       <Notice tone="danger" icon={CircleAlert}>
         <div>
-          {(['notFound', 'externalOff'] as const).map((reason) => {
+          {(['notFound', 'externalOff', 'undelivered'] as const).map((reason) => {
             const missed = failures.filter((f) => f.reason === reason)
             if (!missed.length) return null
             return (
@@ -192,7 +193,7 @@ function Failures({ failures, retry }: { failures: Schema['MailFailure'][]; retr
           })}
         </div>
         <Button size="sm" variant="secondary" onClick={retry}>
-          주소 고쳐 다시 전송
+          {failures.every((f) => f.reason === 'undelivered') ? '다시 전송' : '주소 고쳐 다시 전송'}
         </Button>
       </Notice>
     </div>

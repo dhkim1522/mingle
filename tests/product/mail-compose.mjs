@@ -1,27 +1,13 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { promisify } from 'node:util'
 import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { blank, settle } from './mail.mjs'
-import { clearMails, put, stored } from './mail-box.mjs'
+import { clean, clearMails, put, stored } from './mail-box.mjs'
 import { address, fixture, loginPage } from './managed-login.mjs'
 import { program, zip } from './program-files.mjs'
 
-// The hourly cleanup in a process of its own, set up as the server is, so that it finds the stored files.
-const clean = () =>
-  promisify(execFile)(
-    process.execPath,
-    [
-      '-e',
-      `const { Pool } = require('pg')
-       const pool = new Pool(require('./dist/config.js').runtimeDb())
-       require('./dist/mail-trash.js').cleanMailTrash(pool).then(() => pool.end())`,
-    ],
-    { cwd: new URL('../../apps/server', import.meta.url), env: { ...process.env, MINGLE_INSTANCE: 'test' } },
-  )
 const outside = { from: '한빛디자인 오세진', address: 'sejin@hanbit.example' }
 const button = (scope, name) => scope.getByRole('button', { name, exact: typeof name === 'string' })
 

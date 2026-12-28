@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { mkdir, rm, rmdir, writeFile } from 'node:fs/promises'
+import { setTimeout as pause } from 'node:timers/promises'
+import { promisify } from 'node:util'
 import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { fixture, localDirectory, loginPage } from './managed-login.mjs'
@@ -14,6 +18,18 @@ const letter = `안녕하세요, 김하늘 님.
 
 감사합니다.
 오세진 드림`
+/** The hourly cleanup in a process of its own, set up as the server is, so that it finds the stored files. */
+export const clean = () =>
+  promisify(execFile)(
+    process.execPath,
+    [
+      '-e',
+      `const { Pool } = require('pg')
+       const pool = new Pool(require('./dist/config.js').runtimeDb())
+       require('./dist/mail-trash.js').cleanMailTrash(pool).then(() => pool.end())`,
+    ],
+    { cwd: new URL('../../apps/server', import.meta.url), env: { ...process.env, MINGLE_INSTANCE: 'test' } },
+  )
 export const stored = (id) => localDirectory('test') + '/assets/sand/' + id
 /** Puts one mail into a member's mailbox, as if it had arrived. Files are kept as the server keeps them. */
 export async function put(db, alias, mail) {
@@ -72,7 +88,9 @@ export async function put(db, alias, mail) {
   return { id: rows[0].id, message, files: ids }
 }
 export const clearMails = (origin) =>
-  fixture(origin, (db) => db.query('TRUNCATE mail_messages,mail_recipients,mail_entries,mail_files'))
+  fixture(origin, (db) =>
+    db.query('TRUNCATE mail_messages,mail_recipients,mail_entries,mail_files,mail_purges'),
+  )
 /** The confirmed design's own mails, for the layout check. */
 export async function seedMails(origin, at) {
   const before = (hours) => new Date(Date.parse(at) - hours * 3600000).toISOString()
@@ -197,7 +215,14 @@ async function emptying(origin, { min, yun }) {
   const from = { from: '오세진', address: 'sejin@hanbit.example' }
   const { alone, shared, waiting, theirs } = await fixture(origin, async (db) => {
     const trash = { ...from, folder: 'trash', trashed: 'inbox' }
-    const alone = await put(db, 'min', { ...trash, subject: '혼자', files: [['혼자.txt', '혼자']] })
+    const alone = await put(db, 'min', {
+      ...trash,
+      subject: '혼자',
+      files: [
+        ['혼자.txt', '혼자'],
+        ['막힌.txt', '막힌'],
+      ],
+    })
     const shared = await put(db, 'min', { ...trash, subject: '함께', files: [['함께.txt', '함께']] })
     // A colleague still has the same mail.
     const { rows } = await db.query(
@@ -219,6 +244,10 @@ async function emptying(origin, { min, yun }) {
     const theirs = await put(db, 'yun', { ...trash, subject: '남의 휴지통' })
     return { alone, shared: { ...shared, other: rows[0].id }, waiting, theirs }
   })
+  // The storage refuses to remove one of the files.
+  const [removed, stuck] = alone.files.map(stored)
+  await rm(stuck)
+  await mkdir(stuck)
   const key = { 'Idempotency-Key': randomUUID() }
   await min.request('DELETE', '/mail/trash', undefined, 204, key)
   await min.request('DELETE', '/mail/trash', undefined, 204, key)
@@ -231,9 +260,55 @@ async function emptying(origin, { min, yun }) {
   const messages = left.rows.map((row) => row.id)
   assert.ok(!messages.includes(alone.message))
   assert.ok(messages.includes(shared.message))
-  await expect.poll(() => existsSync(stored(alone.files[0]))).toBe(false)
+  await expect.poll(() => existsSync(removed)).toBe(false)
+  // It is still known, and goes with the next cleanup.
+  await pause(300)
+  await rmdir(stuck)
+  await writeFile(stuck, '막힌')
+  await clean()
+  assert.equal(existsSync(stuck), false)
+  const purges = await fixture(origin, (db) => db.query('SELECT 1 FROM mail_purges'))
+  assert.equal(purges.rowCount, 0)
+  await storageDown()
   assert.equal((await yun.get(`/mail/${shared.other}/files/${shared.files[0]}`)).toString(), '함께')
   assert.equal((await yun.get('/mail/' + theirs.id)).folder, 'trash')
+}
+
+/** Waiting for the storage holds no connection, and a storage that does not answer is left alone soon. */
+async function storageDown() {
+  const { clearMailFiles } = createRequire(new URL('../../apps/server/package.json', import.meta.url))(
+    './dist/mail-trash.js',
+  )
+  let held = 0
+  let ids = ['a', 'b', 'c']
+  const written = []
+  const pool = {
+    async connect() {
+      held++
+      return {
+        async query(sql, params) {
+          if (/^\s*(DELETE|UPDATE)/.test(sql)) written.push([sql.trim().slice(0, 6), params[1]])
+          return { rows: /SELECT id FROM mail_purges/.test(sql) ? ids.map((id) => ({ id })) : [] }
+        },
+        release: () => held--,
+      }
+    },
+  }
+  await clearMailFiles(pool, 'sand', async (tenant, id) => {
+    assert.deepEqual([tenant, held], ['sand', 0])
+    if (id === 'b') throw Error('저장소')
+  })
+  assert.deepEqual(written, [
+    ['DELETE', ['a', 'c']],
+    ['UPDATE', ['b']],
+  ])
+  ids = Array.from({ length: 100 }, (_, n) => 'f' + n)
+  const asked = []
+  await clearMailFiles(pool, 'sand', async (_, id) => {
+    asked.push(id)
+    throw Error('저장소')
+  })
+  assert.deepEqual(asked, ['f0', 'f1', 'f2'])
 }
 
 // Everything a hostile letter could try. Nothing may run, load, navigate or read the product.
@@ -246,6 +321,12 @@ const hostile = (outside) => `<html><head><meta http-equiv="refresh" content="0;
 <iframe src="${outside}/frame"></iframe><form action="${outside}/form"><button>제출</button></form>
 <a id="bad" href="javascript:parent.hacked=1">나쁜 링크</a><a id="good" href="${outside}/page">좋은 링크</a>
 <div style="background-image:url(${outside}/inline.png);height:400px">아래</div></body></html>`
+
+// A letter without a body of its own, one that grows as it gets narrower, and one that grows with its frame.
+const frames = (outside) =>
+  `<html><frameset cols="50%,50%"><frame src="${outside}/left"><frame src="${outside}/right"></frameset></html>`
+const long = `<p id="long">${'폭에 따라 줄이 늘어나는 긴 글입니다. '.repeat(120)}</p>`
+const endless = '<div id="endless" style="height:100vh">창 높이만큼 긴 편지</div>'
 
 async function screens(browser, origin, keys, min) {
   const outside = 'https://tracker.hanbit.example'
@@ -261,6 +342,12 @@ async function screens(browser, origin, keys, min) {
       files: [['결과.txt', '결과입니다']],
     })
     await put(db, 'min', { ...from, subject: '꾸민 편지', body: '본문', html: hostile(outside), at: at(2) })
+    for (const [subject, html] of [
+      ['틀 편지', frames(outside)],
+      ['긴 편지', long],
+      ['창 편지', endless],
+    ])
+      await put(db, 'min', { ...from, subject, body: '글자 본문', html, read: true, at: at(4) })
     for (let index = 0; index < 60; index++)
       await put(db, 'min', { ...from, subject: '소식 ' + (10 + index), read: true, at: at(10 + index) })
     await put(db, 'min', {
@@ -315,7 +402,7 @@ async function desktop(page, min) {
   await expect(button(side, /^받은 메일/)).toHaveAccessibleName('받은 메일 안 읽음 2')
   await expect(page.locator('.msw-mail-list > li')).toHaveCount(50)
   await button(page, '더 보기').click()
-  await expect(page.locator('.msw-mail-list > li')).toHaveCount(62)
+  await expect(page.locator('.msw-mail-list > li')).toHaveCount(65)
 
   // Reading marks it read, Back returns to the same place, and the envelope undoes the mark.
   await openRow(page, '소식 65')
@@ -355,6 +442,16 @@ async function desktop(page, min) {
   assert.equal(await page.evaluate(() => window.hacked), undefined)
   await page.goBack()
 
+  // A letter that cannot be shown as it was made shows its text, and can still be answered.
+  await openRow(page, '틀 편지')
+  await expect(page.locator('.msw-mail-text')).toHaveText('글자 본문')
+  await button(page, '답장').click()
+  await expect(page.getByRole('heading', { name: '메일 쓰기' })).toBeVisible()
+  await expect(page.getByLabel('내용', { exact: true })).toHaveValue(/글자 본문$/)
+  await page.goBack()
+  await page.goBack()
+  await resizing(page)
+
   // Search covers every folder and Back leaves it.
   await page.getByRole('searchbox', { name: '메일 검색' }).fill('검수')
   await expect(page.locator('.msw-mail-list > li')).toHaveCount(2)
@@ -392,6 +489,17 @@ async function desktop(page, min) {
   const target = (await min.get('/mail?folder=inbox')).items.find((m) => m.subject === '소식 17')
   await min.request('POST', '/mail/changes', { ids: [target.id], action: 'trash' }, 204)
   await expect(row(page, '소식 17')).toHaveCount(0)
+  // Undo returns only what this deletion moved, not a mail that was in the trash before.
+  await expect(button(page, '되돌리기')).toHaveCount(0)
+  await page.getByRole('searchbox', { name: '메일 검색' }).fill('소식 1')
+  await expect(page.locator('.msw-mail-list > li')).toHaveCount(10)
+  await pick('소식 17')
+  await pick('소식 18')
+  await button(page, '삭제').click()
+  await button(page, '되돌리기').click()
+  await expect(page.getByText('메일을 삭제했어요')).toHaveCount(0)
+  await page.goBack()
+  await expect(row(page, '소식 18')).toHaveCount(1)
   await button(side, '휴지통').click()
   await expect(page.locator('.msw-mail-list > li')).toHaveCount(1)
   await button(page, '비우기').click()
@@ -402,6 +510,31 @@ async function desktop(page, min) {
   await button(dialog, '비우기').click()
   await expect(page.getByText('휴지통이 비어 있어요')).toBeVisible()
   await expect(button(page, '비우기')).toBeDisabled()
+}
+
+/** The letter follows every width without a scroll bar of its own, and one that grows with its frame stops. */
+async function resizing(page) {
+  const frame = page.locator('.msw-mail-html')
+  const spare = () =>
+    frame.evaluate((node) => node.clientHeight - node.contentDocument.body.getBoundingClientRect().height)
+  await openRow(page, '긴 편지')
+  await expect(page.frameLocator('.msw-mail-html').locator('#long')).toBeVisible()
+  for (let width = 1420; width >= 800; width -= 20) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.waitForTimeout(30)
+  }
+  await expect.poll(spare).toBeGreaterThanOrEqual(0)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goBack()
+  await openRow(page, '창 편지')
+  await expect(page.frameLocator('.msw-mail-html').locator('#endless')).toBeVisible()
+  await page.waitForTimeout(1000)
+  const { height } = await frame.boundingBox()
+  await page.setViewportSize({ width: 1300, height: 900 })
+  await page.waitForTimeout(500)
+  assert.equal((await frame.boundingBox()).height, height)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goBack()
 }
 
 async function mobile(page) {

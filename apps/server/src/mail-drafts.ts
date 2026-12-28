@@ -5,7 +5,7 @@ import { type Access, audit, check, empty, fail, ok, one, tag } from './core'
 import { findProgram, hasMacro } from './executable'
 import { isUnsafe } from './files'
 import { colleagues, mailChanged, undoTime } from './mail-delivery'
-import { openMailbox, removeFiles, unused } from './mail-trash'
+import { discard, openMailbox } from './mail-trash'
 import { putObject, removeObject } from './objects'
 import type { FileUpload } from './uploads'
 
@@ -192,11 +192,9 @@ async function detach(ctx: Access) {
     [ctx.tenant, draft.message_id, ctx.params.fileId],
   )
   await openMailbox(ctx.db, '*')
-  const files = await unused(ctx.db, ctx.tenant, [file.object_id])
+  ctx.mailFilesGone = await discard(ctx.db, ctx.tenant, [file.object_id])
   await openMailbox(ctx.db, ctx.member)
   changed(ctx)
-  const { tenant } = ctx
-  if (files.length) ctx.after = () => removeFiles(tenant, files)
   return empty
 }
 
@@ -211,7 +209,7 @@ async function send(ctx: Access) {
   if (!rows.length) fail(422, 'NO_RECIPIENT')
   if (!rows.every((row) => isEmail(row.address))) fail(422, 'INVALID_ADDRESS')
   await ctx.db.query(
-    `UPDATE mail_messages SET state='queued',due_at=clock_timestamp()+make_interval(secs=>$3),
+    `UPDATE mail_messages SET state='queued',attempts=0,due_at=clock_timestamp()+make_interval(secs=>$3),
        subject=btrim(subject),version=version+1 WHERE tenant_id=$1 AND id=$2`,
     [ctx.tenant, draft.message_id, undoTime / 1000],
   )

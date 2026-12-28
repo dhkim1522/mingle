@@ -26,7 +26,7 @@ import { route } from './contract'
 import { type Access, ApiFailure, audit, bind, empty, type Login, type Notice } from './core'
 import { expireDrafts } from './files'
 import { startMailDelivery, undoTime } from './mail-delivery'
-import { startMailCleanup } from './mail-trash'
+import { clearMailFiles, startMailCleanup } from './mail-trash'
 import { startNotificationWorker } from './notification-worker'
 import { connectDb, measure, traceLogin } from './login-timing'
 import { drainMail } from './password-mail'
@@ -203,6 +203,7 @@ class ApiController {
       if (ctx.mail) void drainMail(pool)
       // It waits until the sender can no longer take it back. A restart meanwhile leaves it to the poll.
       if (ctx.companyMail) setTimeout(() => void deliverMail(ctx.tenant), undoTime).unref()
+      if (ctx.mailFilesGone) void clearMailFiles(pool, ctx.tenant)
       if (response.download) {
         res.set({
           'Content-Type': 'application/octet-stream',

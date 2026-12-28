@@ -11,16 +11,20 @@ const rounds = 20
 export const openMailbox = (db: PoolClient, owner: string) =>
   db.query("SELECT set_config('mingle.mailbox',$1,true)", [owner])
 
-/** Of these stored files, the ones no mail uses any more. A forwarded mail shares the file of the original. */
-export async function unused(db: PoolClient, tenant: string, objects: string[]) {
-  const { rows } = await db.query<{ id: string }>(
-    `SELECT DISTINCT o.id FROM unnest($2::text[]) AS o(id)
-     WHERE NOT EXISTS (SELECT 1 FROM mail_files f WHERE f.tenant_id=$1 AND f.object_id=o.id)`,
+/**
+ * Notes the stored files, out of these, that no mail uses any more: a forwarded mail shares the file of the
+ * original. The note commits with the deletion, so a file the storage fails to remove is never forgotten.
+ */
+export async function discard(db: PoolClient, tenant: string, objects: string[]) {
+  const { rowCount } = await db.query(
+    `INSERT INTO mail_purges(tenant_id,id) SELECT DISTINCT $1,o.id FROM unnest($2::text[]) AS o(id)
+     WHERE NOT EXISTS (SELECT 1 FROM mail_files f WHERE f.tenant_id=$1 AND f.object_id=o.id)
+     ON CONFLICT DO NOTHING`,
     [tenant, objects],
   )
-  return rows.map((row) => row.id)
+  return !!rowCount
 }
-/** Deletes the mails nobody has any more and returns their stored files, which are removed after the commit.
+/** Deletes the mails nobody has any more and tells whether that left stored files to remove after the commit.
  * Needs every mailbox open, so call it only once the caller's own entries have decided which mails these are. */
 export async function deleteOrphans(db: PoolClient, tenant: string, messages: string[]) {
   const orphans = `m.tenant_id=$1 AND m.id=ANY($2::text[]) AND NOT EXISTS (SELECT 1 FROM mail_entries e
@@ -31,18 +35,73 @@ export async function deleteOrphans(db: PoolClient, tenant: string, messages: st
     [tenant, messages],
   )
   await db.query(`DELETE FROM mail_messages m WHERE ${orphans}`, [tenant, messages])
-  return unused(
+  return discard(
     db,
     tenant,
     rows.map((row) => row.object_id),
   )
 }
-export async function removeFiles(tenant: string, objects: string[]) {
-  for (const id of objects)
-    await removeObject(tenant, id).catch(() => console.error('Mail file not removed', id))
+
+async function inCompany<T>(pool: Pool, tenant: string, job: (db: PoolClient) => Promise<T>) {
+  const db = await pool.connect()
+  try {
+    await db.query('BEGIN')
+    await db.query("SELECT set_config('mingle.tenant',$1,true)", [tenant])
+    await openMailbox(db, '*')
+    const result = await job(db)
+    await db.query('COMMIT')
+    return result
+  } catch (error) {
+    await db.query('ROLLBACK').catch(() => {})
+    throw error
+  } finally {
+    db.release()
+  }
+}
+/**
+ * Removes the noted files from the storage. No connection is held while the storage answers.
+ * Two runs at once only remove the same file twice.
+ */
+export async function clearMailFiles(pool: Pool, tenant: string, remove = removeObject) {
+  const until = Date.now() + 60000
+  try {
+    for (;;) {
+      const { rows } = await inCompany(pool, tenant, (db) =>
+        db.query<{ id: string }>(
+          `SELECT id FROM mail_purges p WHERE tenant_id=$1
+             AND NOT EXISTS (SELECT 1 FROM mail_files f WHERE f.tenant_id=$1 AND f.object_id=p.id)
+           ORDER BY created_at,id LIMIT 100`,
+          [tenant],
+        ),
+      )
+      const done: string[] = []
+      const failed: string[] = []
+      for (const { id } of rows) {
+        // Storage that does not answer is left alone until the next hour.
+        if (failed.length === 3 || Date.now() > until) break
+        await remove(tenant, id).then(
+          () => done.push(id),
+          () => failed.push(id),
+        )
+      }
+      if (done.length || failed.length)
+        await inCompany(pool, tenant, async (db) => {
+          await db.query('DELETE FROM mail_purges WHERE tenant_id=$1 AND id=ANY($2::text[])', [tenant, done])
+          // Behind the others, so files that keep failing hold up none of them.
+          await db.query(
+            'UPDATE mail_purges SET created_at=clock_timestamp() WHERE tenant_id=$1 AND id=ANY($2::text[])',
+            [tenant, failed],
+          )
+        })
+      if (failed.length) console.error('Mail files not removed', failed.length)
+      if (done.length < 100) return
+    }
+  } catch {
+    console.error('Mail cleanup unavailable')
+  }
 }
 
-/** Deletes what has been in the trash too long. Returns the files to remove and whether more is left. */
+/** Deletes what has been in the trash too long. Returns whether more is left. */
 async function expire(db: PoolClient, tenant: string) {
   await db.query('SELECT 1 FROM tenants WHERE id=$1 FOR UPDATE', [tenant])
   // Nobody can restore from the mailbox of someone suspended or gone, so theirs is kept as it is.
@@ -56,39 +115,33 @@ async function expire(db: PoolClient, tenant: string) {
      RETURNING message_id`,
     [tenant, trashDays, batch],
   )
-  const files = rows.length
-    ? await deleteOrphans(
-        db,
-        tenant,
-        rows.map((row) => row.message_id),
-      )
-    : []
-  return { files, more: rows.length === batch }
+  if (rows.length)
+    await deleteOrphans(
+      db,
+      tenant,
+      rows.map((row) => row.message_id),
+    )
+  return rows.length === batch
 }
+let cleaning = false
 /** Each company has its own transactions, so one failure never stops the others. */
 export async function cleanMailTrash(pool: Pool) {
-  const db = await pool.connect().catch(() => null)
-  if (!db) return
+  if (cleaning) return
+  cleaning = true
   try {
-    for (const { id } of (await db.query<{ id: string }>('SELECT id FROM tenants')).rows)
+    for (const { id } of (await pool.query<{ id: string }>('SELECT id FROM tenants')).rows) {
       try {
-        for (let round = 0; round < rounds; round++) {
-          await db.query('BEGIN')
-          await db.query("SELECT set_config('mingle.tenant',$1,true)", [id])
-          await openMailbox(db, '*')
-          const { files, more } = await expire(db, id)
-          await db.query('COMMIT')
-          await removeFiles(id, files)
-          if (!more) break
-        }
+        for (let round = 0; round < rounds; round++)
+          if (!(await inCompany(pool, id, (db) => expire(db, id)))) break
       } catch {
-        await db.query('ROLLBACK').catch(() => {})
         console.error('Mail cleanup unavailable')
       }
+      await clearMailFiles(pool, id)
+    }
   } catch {
     console.error('Mail cleanup unavailable')
   } finally {
-    db.release()
+    cleaning = false
   }
 }
 export function startMailCleanup(pool: Pool) {

@@ -79,7 +79,8 @@ export async function mailTest(origin, keys) {
     assert.ok(!JSON.stringify([item, mail]).includes(solId))
     assert.ok(!JSON.stringify([item, mail]).includes(address('sol')))
   }
-  const search = async (client, keyword) => client.request('POST', '/mail/search', { keyword })
+  const search = async (client, keyword, query = '') =>
+    client.request('POST', '/mail/search' + query, { keyword })
   for (const word of ['박솔', address('sol')]) {
     assert.equal((await search(yun, word)).total, 0)
     assert.equal((await search(sol, word)).total, 0)
@@ -101,6 +102,12 @@ export async function mailTest(origin, keys) {
     assert.equal((await search(yun, word)).total, total, word)
   assert.equal((await search(jin, '검수')).total, 0)
   await min.request('POST', '/mail/search', { keyword: '   ' }, 422)
+  // The first page has the number of all hits; the next ones go on without counting again.
+  const hits = await search(min, '검수', '?limit=1')
+  assert.deepEqual([hits.items.length, hits.total], [1, 2])
+  const rest = await search(min, '검수', '?limit=1&cursor=' + encodeURIComponent(hits.nextCursor))
+  assert.deepEqual([rest.items.length, rest.nextCursor, 'total' in rest], [1, null, false])
+  assert.notEqual(rest.items[0].id, hits.items[0].id)
 
   // Another person's or company's mail id opens and changes nothing, alone or among one's own.
   const [received] = await folder(yun)
@@ -252,18 +259,34 @@ async function delivery(origin, { minId, yunId, yun, folder }) {
         CREATE TRIGGER break_mail BEFORE INSERT ON mail_entries FOR EACH ROW EXECUTE FUNCTION break_mail()`),
     )
     let broken
+    let hopeless
     try {
       broken = await queue('고장')
       const behind = await queue('뒤에 온 메일')
       await workers[0]('sand')
       assert.equal(await state(broken), 'queued')
       assert.equal(await state(behind), 'sent')
+      // After the last attempt it stops waiting, and the sender is told.
+      hopeless = await queue('고장')
+      await fixture(origin, (db) => db.query('UPDATE mail_messages SET attempts=6 WHERE id=$1', [hopeless]))
+      events.length = 0
+      await workers[0]('sand')
+      assert.deepEqual(
+        events.map((event) => event.audience.memberId),
+        [minId],
+      )
     } finally {
       await fixture(origin, (db) => db.query('DROP FUNCTION break_mail CASCADE'))
     }
     await fixture(origin, (db) => db.query('UPDATE mail_messages SET due_at=now() WHERE id=$1', [broken]))
     await workers[0]('sand')
     assert.equal(await state(broken), 'sent')
+    assert.equal(await state(hopeless), 'sent')
+    const { rows } = await fixture(origin, (db) =>
+      db.query('SELECT state,reason FROM mail_recipients WHERE message_id=$1', [hopeless]),
+    )
+    assert.deepEqual(rows, [{ state: 'failed', reason: 'undelivered' }])
+    assert.equal((await folder(yun)).filter((m) => m.subject === '고장').length, 1)
   } finally {
     await pool.end()
   }
@@ -356,7 +379,7 @@ async function rowSecurity({ minId, yunId, solId }) {
       await db.query('ROLLBACK')
     }
   }
-  const tables = ['mail_messages', 'mail_recipients', 'mail_entries', 'mail_files']
+  const tables = ['mail_messages', 'mail_recipients', 'mail_entries', 'mail_files', 'mail_purges']
   try {
     for (const [tenant, mailbox] of [
       ['sand', undefined],
@@ -382,6 +405,14 @@ async function rowSecurity({ minId, yunId, solId }) {
     // A recipient cannot rewrite the mail, and nobody can put one into another mailbox.
     await as('sand', yunId, () =>
       assert.rejects(db.query("UPDATE mail_messages SET body='위조'"), { code: '42501' }),
+    )
+    // Nor delete it or what belongs to it. The sender can.
+    for (const table of ['mail_recipients', 'mail_files', 'mail_messages'])
+      await as('sand', yunId, async () =>
+        assert.equal((await db.query('DELETE FROM ' + table)).rowCount, 0, table),
+      )
+    await as('sand', minId, async () =>
+      assert.ok((await db.query('DELETE FROM mail_recipients')).rowCount > 0),
     )
     await as('sand', yunId, () =>
       assert.rejects(

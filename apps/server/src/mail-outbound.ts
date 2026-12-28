@@ -1,4 +1,4 @@
-export type FailureReason = 'notFound' | 'externalOff'
+export type FailureReason = 'notFound' | 'externalOff' | 'undelivered'
 export type OutsideMail = { messageId: string; address: string }
 export type OutsideResult = { sent: true } | { sent: false; reason: FailureReason }
 
