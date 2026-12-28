@@ -96,3 +96,39 @@ test('저장 파일을 지우는 동안 DB 연결을 쥐지 않고, 응답이 �
   assert.deepEqual(asked, ['f0', 'f1', 'f2'])
   assert.equal(held, 0)
 })
+
+test('대화와 메일 첨부의 파일 검사는 트랜잭션 밖으로 넘기고 그 전에는 아무것도 저장하지 않는다', async () => {
+  const { files } = await import('../../apps/server/dist/files.js')
+  const { mailDrafts } = await import('../../apps/server/dist/mail-drafts.js')
+  const context = (op, body, written) => ({
+    op,
+    tenant: 'sand',
+    member: 'min',
+    params: { id: 'draft' },
+    query: {},
+    events: [],
+    body,
+    db: {
+      query: async (sql) => {
+        if (!/^\s*SELECT/.test(sql)) written.push(sql)
+        return { rowCount: 1, rows: [{ message_id: 'mail', count: 0, bytes: 0 }] }
+      },
+    },
+  })
+  const chat = (name) => ({ parentType: 'messageDraft', roomId: 'room', clientMessageId: 'c', name })
+  for (const [handle, op, body, refused] of [
+    [files, 'upload', chat('자료.txt'), undefined],
+    [mailDrafts, 'attachMailFile', { name: '자료.txt' }, 'UNSAFE_FILE'],
+  ]) {
+    const written = []
+    const file = Buffer.from('EICAR-STANDARD-ANTIVIRUS-TEST-FILE')
+    const handed = await handle(context(op, { ...body, file, digest: '' }, written)).then(
+      () => assert.fail(op + '가 트랜잭션 안에서 검사했습니다.'),
+      (error) => error,
+    )
+    assert.equal(handed.constructor.name, 'Preparation')
+    assert.deepEqual(written, [])
+    if (refused) await assert.rejects(handed.job(), (error) => error.code === refused)
+    else assert.equal(await handed.job(), 'unsafe')
+  }
+})
