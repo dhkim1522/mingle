@@ -3,12 +3,14 @@ import { Button, Checkbox, IconButton, IconTile, Modal, SearchField, toast } fro
 import {
   ArrowLeft,
   ChevronDown,
+  CircleAlert,
   FilePen,
   FolderInput,
   Inbox,
   type LucideIcon,
   Mail as Envelope,
   MailOpen,
+  Pencil,
   Paperclip,
   Search,
   Send,
@@ -29,16 +31,19 @@ import {
 import { flushSync } from 'react-dom'
 import { type Client, isTransient } from './api'
 import { alertFor, errorMessage, Loading, useAction, useCommand } from './controls'
+import { type Compose, MailCompose } from './mail-compose'
 import { destinations, MoveMenu } from './mail-move'
 import { MailReader } from './mail-reader'
+import { blank } from './mail-start'
 import { autoRoomName, dayAt, dayLabel, type Directory, todayIn, wallClock } from './workspace-data'
 import './mail.css'
 
 export type MailFolder = Schema['MailFolder']
 type Item = Schema['MailItem']
 type Change = Schema['MailChange']['action']
-/** What the mail screen shows: a folder's list, a search over every folder, or one mail opened from either. */
-export type MailView = { folder: MailFolder; searching: boolean; id: string }
+/** What the mail screen shows: a folder's list, a search over every folder, one mail opened from either, or one
+ * being written over any of them. */
+export type MailView = { folder: MailFolder; searching: boolean; id: string; compose?: Compose }
 export const inboxView: MailView = { folder: 'inbox', searching: false, id: '' }
 
 const folders: { id: MailFolder; name: string; icon: LucideIcon; empty: string }[] = [
@@ -139,6 +144,8 @@ export function Mail({
   refresh,
   view,
   show,
+  saved,
+  deliveries,
   back,
 }: {
   directory: Directory
@@ -146,10 +153,15 @@ export function Mail({
   refresh: (type: string) => void
   view: MailView
   show: (view: MailView) => void
+  /** The step that shows a new mail opens its draft from now on, also after Back and Forward. */
+  saved: (compose: Compose) => void
+  deliveries: { wait: (id: string) => void; forget: (id: string) => void }
   back: () => void
 }) {
   const { client } = directory
-  const { folder, searching, id } = view
+  const { folder, searching, compose } = view
+  // A draft opened from the list counts as opened from it, like a mail that is read.
+  const id = view.id || compose?.draft || (compose ? 'new' : '')
   const [text, setText] = useState('')
   const keyword = searching ? text.trim() : undefined
   const { list, growing, more, reload } = useMails(client, folder, keyword, revision)
@@ -264,6 +276,20 @@ export function Mail({
     if (!next.delete(mail)) next.add(mail)
     choose(next)
   }
+  const write = (next: Omit<Compose, 'key'>) =>
+    show({ ...view, compose: { ...next, key: crypto.randomUUID() } })
+  async function takeBack(mail: string) {
+    deliveries.forget(mail)
+    try {
+      await client.request(`/mail/drafts/${mail}/cancel`, { method: 'POST' })
+      refresh('mail.changed')
+      show({ folder: 'drafts', searching: false, id: '', compose: { key: mail, draft: mail } })
+    } catch (error) {
+      deliveries.wait(mail)
+      refresh('mail.changed')
+      toast.error(errorMessage(error))
+    }
+  }
   function openFolder(next: MailFolder) {
     if (next !== folder || searching || id) show({ folder: next, searching: false, id: '' })
   }
@@ -275,12 +301,16 @@ export function Mail({
     <div className="msw-mail" data-alone={!!id || searching}>
       <aside className="msw-side msw-mail-side">
         <h2>메일</h2>
+        <Button onClick={() => write({ start: { content: blank } })}>
+          <Pencil aria-hidden />
+          메일 쓰기
+        </Button>
         <nav aria-label="메일함">
           {folders.map(({ id: key, name, icon: Icon }) => (
             <Button
               key={key}
               variant="ghost"
-              aria-current={key === folder ? 'page' : undefined}
+              aria-current={key === folder && !compose ? 'page' : undefined}
               onClick={() => openFolder(key)}
             >
               <Icon aria-hidden />
@@ -295,15 +325,35 @@ export function Mail({
           ))}
         </nav>
       </aside>
-      {id && (
+      {compose && (
+        <MailCompose
+          key={compose.key}
+          compose={compose}
+          directory={directory}
+          revision={revision}
+          apply={apply}
+          write={write}
+          created={(draft) => saved({ key: compose.key, draft })}
+          sent={(mail) => {
+            deliveries.wait(mail)
+            refresh('mail.changed')
+            toast.success('메일을 전송했어요', {
+              action: { label: '전송 취소', onClick: () => void takeBack(mail) },
+            })
+          }}
+          back={back}
+        />
+      )}
+      {view.id && !compose && (
         <MailReader
-          key={id}
-          id={id}
+          key={view.id}
+          id={view.id}
           directory={directory}
           revision={revision}
           from={searching ? '검색 결과' : here.name}
           change={change}
           apply={apply}
+          write={write}
           back={back}
         />
       )}
@@ -451,7 +501,8 @@ export function Mail({
                     toggle={() => toggle(mail.id)}
                     open={() => {
                       scrolled.current = scroller.current?.scrollTop ?? 0
-                      show({ ...view, id: mail.id })
+                      if (mail.folder === 'drafts') write({ draft: mail.id })
+                      else show({ ...view, id: mail.id })
                     }}
                   />
                 ))}
@@ -471,6 +522,12 @@ export function Mail({
             </div>
           )}
         </div>
+        {!selecting && !searching && (
+          <Button size="lg" className="msw-mail-fab" onClick={() => write({ start: { content: blank } })}>
+            <Pencil aria-hidden />
+            쓰기
+          </Button>
+        )}
       </main>
       {emptying && (
         <EmptyTrash
@@ -580,6 +637,7 @@ function Row({
         </span>
         <span className="msw-mail-subject">
           <span>{subject}</span>
+          {mail.failed && <CircleAlert role="img" aria-label="전달하지 못한 주소 있음" />}
           {mail.hasFiles && <Paperclip role="img" aria-label="첨부파일 있음" />}
         </span>
         <time dateTime={mail.at}>{mailTime(mail.at, zone)}</time>

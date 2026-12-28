@@ -9,6 +9,8 @@ CREATE TABLE mail_messages (
   subject text NOT NULL DEFAULT '', body text NOT NULL DEFAULT '',
   -- The original HTML of a mail from outside. body always holds its text, which is what search reads.
   html text,
+  -- What a written mail answers or passes on, when the original was HTML. It follows body.
+  quote text CHECK (length(quote) <= 500000),
   state text NOT NULL CHECK (state IN ('draft','queued','sent')),
   -- When a queued mail leaves. The worker clears it in the same transaction that delivers.
   due_at timestamptz,
@@ -25,7 +27,9 @@ CREATE TABLE mail_recipients (
   tenant_id text NOT NULL, message_id text NOT NULL, position integer NOT NULL CHECK (position >= 0),
   kind text NOT NULL CHECK (kind IN ('to','cc','bcc')),
   -- The name as it was when the mail was sent.
-  name text NOT NULL, address text NOT NULL CHECK (length(address) BETWEEN 3 AND 254 AND address=lower(address)),
+  name text NOT NULL,
+  -- A draft keeps an address as typed, also an unfinished one.
+  address text NOT NULL CHECK (length(address) BETWEEN 1 AND 254 AND address=lower(address)),
   member_id text,
   state text NOT NULL DEFAULT 'pending' CHECK (state IN ('pending','delivered','failed')),
   reason text,
@@ -59,10 +63,13 @@ CREATE TABLE mail_entries (
 CREATE INDEX mail_entries_folder ON mail_entries(tenant_id,member_id,folder,at DESC,id DESC);
 CREATE INDEX mail_entries_recent ON mail_entries(tenant_id,member_id,at DESC,id DESC);
 CREATE INDEX mail_entries_message ON mail_entries(tenant_id,message_id);
+CREATE INDEX mail_entries_trashed ON mail_entries(tenant_id,trashed_at) WHERE trashed_at IS NOT NULL;
 
 -- Kept apart from attachments: that table is opened by the rules of rooms, documents and contracts.
 CREATE TABLE mail_files (
   tenant_id text NOT NULL, id text NOT NULL DEFAULT gen_random_uuid()::text, message_id text NOT NULL,
+  -- The stored file. A forwarded mail shares it, so it is removed only with the last row that names it.
+  object_id text NOT NULL,
   filename text NOT NULL, bytes integer NOT NULL CHECK (bytes BETWEEN 1 AND 20971520), digest text NOT NULL,
   state text NOT NULL CHECK (state IN ('clean','rejected','quarantined')), rejection_code text,
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
@@ -70,6 +77,7 @@ CREATE TABLE mail_files (
   FOREIGN KEY (tenant_id,message_id) REFERENCES mail_messages(tenant_id,id) ON DELETE CASCADE
 );
 CREATE INDEX mail_files_message ON mail_files(tenant_id,message_id);
+CREATE INDEX mail_files_object ON mail_files(tenant_id,object_id);
 
 SELECT secure_table('mail_messages'), secure_table('mail_recipients'), secure_table('mail_entries'),
   secure_table('mail_files');

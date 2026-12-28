@@ -5,13 +5,17 @@ import { roomParticipant } from './groups'
 import { type FailureReason, sendOutside } from './mail-outbound'
 import { persistEvents } from './realtime'
 
+/** How long a sent mail can still be taken back. The message that offers it stays a little shorter. */
+export const undoTime = 10000
+
 type Person = { address: string; id: string; name: string }
 /** Colleagues who can receive mail now. Suspended, departed and not yet signed-in people cannot. */
-export async function colleagues(db: PoolClient, tenant: string, addresses: string[]) {
+export async function colleagues(db: PoolClient, tenant: string, addresses?: string[]) {
   const { rows } = await db.query<Person>(
     `SELECT a.email AS address,m.id,m.display_name AS name FROM members m
      JOIN accounts a ON a.id=m.account_id AND a.company_id=m.tenant_id AND a.surface='app'
-     WHERE m.tenant_id=$1 AND a.email=ANY($2::text[]) AND ${roomParticipant}`,
+     WHERE m.tenant_id=$1 AND ($2::text[] IS NULL OR a.email=ANY($2::text[])) AND ${roomParticipant}
+     ORDER BY m.display_name,m.id`,
     [tenant, addresses],
   )
   return new Map(rows.map((row) => [row.address, row]))

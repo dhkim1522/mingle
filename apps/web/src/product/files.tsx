@@ -26,11 +26,14 @@ export async function attachmentProblem(file: File) {
 }
 export type RefusedFile = { key: string; name: string; sizeBytes: number; problem: string }
 /** 고른 파일을 첨부할 수 있는 것과 없는 것으로 나눈다. 없는 것도 이유와 함께 목록에 남긴다. */
-export async function sortPicked(picked: File[]) {
+export async function sortPicked(
+  picked: File[],
+  problemOf: (file: File) => Promise<string> = attachmentProblem,
+) {
   const valid: File[] = []
   const refused: RefusedFile[] = []
   for (const file of picked) {
-    const problem = await attachmentProblem(file)
+    const problem = await problemOf(file)
     if (problem) refused.push({ key: crypto.randomUUID(), name: file.name, sizeBytes: file.size, problem })
     else valid.push(file)
   }

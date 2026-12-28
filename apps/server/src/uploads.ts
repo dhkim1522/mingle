@@ -90,22 +90,36 @@ export async function receiveUpload(req: Request, res: Response, next: NextFunct
     next(error)
   }
 }
-export async function multipart(req: Request): Promise<Upload> {
+function form(req: Request) {
   if (!(req.body instanceof Form)) fail(415, 'UNSUPPORTED_MEDIA')
-  const { received } = req.body
-  if (!received) fail(400, 'BAD_REQUEST')
+  return req.body.received ?? fail(400, 'BAD_REQUEST')
+}
+export const validName = (name: string) =>
+  !!name.trim() && name.length <= 180 && !/[\\/\p{Cc}\p{Cf}]/u.test(name)
+export type FileUpload = { name: string; file: Buffer; digest: string }
+/** A file whose place is in the path: the form holds nothing but the file. */
+export function fileUpload(req: Request): FileUpload {
+  const { fields, name: sent, file, tooLarge } = form(req)
+  // macOS sends Korean names split into letters, which would not match the same name typed elsewhere.
+  const name = sent.normalize('NFC').trim()
+  if (fields.length || !validName(name) || !file.length) fail(422, 'INVALID_INPUT')
+  if (tooLarge) fail(413, 'FILE_SIZE')
+  return { name, file, digest: digest(file) }
+}
+export async function multipart(req: Request): Promise<Upload> {
+  const received = form(req)
   const { fields: sent, name, file } = received
-  const form = new Map(sent)
-  const target = String(form.get('parentType'))
+  const values = new Map(sent)
+  const target = String(values.get('parentType'))
   const fields = target === 'messageDraft' ? ['roomId', 'clientMessageId'] : ['parentId']
   if (
     !['message', 'approval', 'contractVersion', 'messageDraft'].includes(target) ||
     sent.length !== fields.length + 1 ||
-    fields.some((k) => !/^[-\w]{1,128}$/.test(form.get(k) ?? ''))
+    fields.some((k) => !/^[-\w]{1,128}$/.test(values.get(k) ?? ''))
   )
     fail(422, 'INVALID_INPUT')
   if (!name || name.length > 180 || /[\\/\p{Cc}\p{Cf}]/u.test(name) || !file.length)
     fail(422, 'INVALID_INPUT')
   if (received.tooLarge) fail(413, 'FILE_SIZE')
-  return { ...Object.fromEntries(form), name, file, digest: digest(file) } as Upload
+  return { ...Object.fromEntries(values), name, file, digest: digest(file) } as Upload
 }

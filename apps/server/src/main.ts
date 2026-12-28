@@ -25,7 +25,8 @@ import { logoMultipart } from './logo'
 import { route } from './contract'
 import { type Access, ApiFailure, audit, bind, empty, type Login, type Notice } from './core'
 import { expireDrafts } from './files'
-import { startMailDelivery } from './mail-delivery'
+import { startMailDelivery, undoTime } from './mail-delivery'
+import { startMailCleanup } from './mail-trash'
 import { startNotificationWorker } from './notification-worker'
 import { connectDb, measure, traceLogin } from './login-timing'
 import { drainMail } from './password-mail'
@@ -33,7 +34,7 @@ import { recordDenied } from './platform'
 import { connectSockets, persistEvents } from './realtime'
 import { loginSlot } from './throttle'
 import { DownloadWait, releaseAfter, TransferBudget } from './transfers'
-import { multipart, receiveUpload } from './uploads'
+import { fileUpload, multipart, receiveUpload } from './uploads'
 
 const pool = new Pool({
   ...runtimeDb(),
@@ -191,6 +192,7 @@ class ApiController {
       await db.query('BEGIN')
       const authReply = await authenticate(ctx, req, definition.access)
       if (!authReply && ctx.op === 'upload') ctx.body = await multipart(req)
+      if (!authReply && ctx.op === 'attachMailFile') ctx.body = fileUpload(req)
       if (!authReply && (ctx.op === 'uploadLogo' || ctx.op === 'setMyPhoto'))
         ctx.body = await logoMultipart(req)
       const response = authReply ?? (await run(ctx, req))
@@ -199,7 +201,8 @@ class ApiController {
       await db.query('COMMIT')
       ctx.onRollback = undefined
       if (ctx.mail) void drainMail(pool)
-      if (ctx.companyMail) void deliverMail(ctx.tenant)
+      // It waits until the sender can no longer take it back. A restart meanwhile leaves it to the poll.
+      if (ctx.companyMail) setTimeout(() => void deliverMail(ctx.tenant), undoTime).unref()
       if (response.download) {
         res.set({
           'Content-Type': 'application/octet-stream',
@@ -281,7 +284,7 @@ async function start() {
         SELECT updated_by,updated_version,updated_at FROM company_events LIMIT 0;
         SELECT pending_codes FROM operator_otp LIMIT 0;
         SELECT mail_id FROM recovery_requests LIMIT 0; SELECT due FROM account_mails LIMIT 0; SELECT personal_email_self FROM accounts LIMIT 0;
-        SELECT folder FROM mail_entries LIMIT 0; SELECT reason FROM mail_recipients LIMIT 0; SELECT state FROM mail_files LIMIT 0`)
+        SELECT folder FROM mail_entries LIMIT 0; SELECT reason FROM mail_recipients LIMIT 0; SELECT object_id FROM mail_files LIMIT 0`)
       res.json({ ready: true, release: revision })
     } catch {
       res.status(503).json({ ready: false })
@@ -302,7 +305,7 @@ async function start() {
     next()
   })
   server.post(
-    '/v1/attachments',
+    ['/v1/attachments', '/v1/mail/drafts/:id/files'],
     (req: Request, res: Response, next: NextFunction) => {
       if (!req.headers.cookie || !req.get('X-CSRF-Token') || req.headers.origin !== origin)
         return respondError(res, new ApiFailure(403, 'CSRF'))
@@ -320,6 +323,8 @@ async function start() {
     // The multipart envelope adds a little to the 1 MB image limit checked after parsing.
     express.raw({ type: 'multipart/form-data', limit: '1100kb', inflate: false }),
   )
+  // A reply carries the original letter once, when its draft is made.
+  app.use('/v1/mail/drafts', express.json({ limit: '1mb' }))
   app.use(express.json({ limit: '128kb' }))
   app.use((error: { status?: number }, _req: Request, res: Response, _next: NextFunction) => {
     if (error instanceof ApiFailure) return respondError(res, error)
@@ -360,6 +365,7 @@ async function start() {
   // In watch mode Vite owns the public loopback port and forwards the original Host and Origin.
   await app.listen(watch ? port + 3 : port, host)
   startNotificationWorker(pool)
+  startMailCleanup(pool)
   if (watch) process.send?.('ready')
   console.log('Mingle', origin)
   if (passwordLinksEnabled) setInterval(() => void drainMail(pool), 15000).unref()

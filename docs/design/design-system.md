@@ -396,9 +396,9 @@ PC에서는 왼쪽 메뉴 옆에 폭 360px의 알림 목록을 작업 위에 겹
 
 ### 메일함
 
-PC는 메일함 목록 232px 옆에 메일을 한 줄 54px 이상으로 놓고 보낸 사람 150px, 제목, 시각 순으로 둡니다. 안 읽은 메일은 굵은 글자, 보낸 사람 앞의 6px 강조색 점, 강조색 시각으로 구분합니다. 메일을 고르면 상단 바가 고른 수와 읽음·이동·삭제로 바뀝니다. 모바일은 보낸 사람과 제목을 두 줄 66px 이상으로 놓고 폴더는 제목을 눌러 바꿉니다. 메일을 길게 누르면 체크칸이 나타나고 버튼은 아이콘만 남습니다. 본문은 15px, 줄 간격 1.8, 최대 폭 760px입니다. 외부에서 받은 꾸민 본문은 스크립트와 외부 이미지를 막은 별도 틀에 흰 바탕으로 표시합니다.
+PC는 메일함 목록 232px 옆에 메일을 한 줄 54px 이상으로 놓고 보낸 사람 150px, 제목, 시각 순으로 둡니다. 안 읽은 메일은 굵은 글자, 보낸 사람 앞의 6px 강조색 점, 강조색 시각으로 구분합니다. 메일을 고르면 상단 바가 고른 수와 읽음·이동·삭제로 바뀝니다. 모바일은 보낸 사람과 제목을 두 줄 66px 이상으로 놓고 폴더는 제목을 눌러 바꿉니다. 메일을 길게 누르면 체크칸이 나타나고 버튼은 아이콘만 남습니다. 본문은 15px, 줄 간격 1.8, 최대 폭 760px입니다. 외부에서 받은 꾸민 본문은 스크립트와 외부 이미지를 막은 별도 틀에 흰 바탕으로 표시합니다. 쓰기 화면은 받는 사람·제목 줄을 54px 이상으로 놓고 이름표는 PC 76px, 모바일 62px입니다. 받는 사람은 30px 칩으로 넣고 주소 형식이 틀리면 붉게 표시합니다. 추천 목록은 PC 360px, 모바일은 줄 전체 폭입니다. 전송·첨부·저장 시각·삭제는 화면 아래에 고정합니다. 쓰기와 읽기에서는 모바일의 위아래 메뉴를 숨깁니다.
 
-[메일함](mingle-v1/index.html#mail) · [메일 읽기](mingle-v1/index.html#mail-read) · [메일 선택](mingle-v1/index.html#mail-select) · [메일 검색](mingle-v1/index.html#mail-search) · [메일 휴지통](mingle-v1/index.html#mail-trash) · [빈 메일함](mingle-v1/index.html#mail-empty)
+[메일함](mingle-v1/index.html#mail) · [메일 읽기](mingle-v1/index.html#mail-read) · [메일 선택](mingle-v1/index.html#mail-select) · [메일 검색](mingle-v1/index.html#mail-search) · [메일 휴지통](mingle-v1/index.html#mail-trash) · [빈 메일함](mingle-v1/index.html#mail-empty) · [메일 쓰기](mingle-v1/index.html#mail-write) · [받는 사람 찾기](mingle-v1/index.html#mail-write-people) · [첨부할 수 없는 파일](mingle-v1/index.html#mail-write-files) · [전송과 취소](mingle-v1/index.html#mail-sent) · [전달 실패](mingle-v1/index.html#mail-failed)
 
 ### 업무 보드
 

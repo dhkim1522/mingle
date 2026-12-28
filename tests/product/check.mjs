@@ -32,6 +32,7 @@ import { legacyLogin, managedAccounts, schema } from './managed-accounts.mjs'
 import { docker, fixture, localDirectory, testSite, testPort } from './managed-login.mjs'
 import { mailTest } from './mail.mjs'
 import { mailBox } from './mail-box.mjs'
+import { mailCompose } from './mail-compose.mjs'
 import { memberGroups } from './member-groups.mjs'
 import { messageForwards } from './message-forward.mjs'
 import { migrateLegacy } from './migration.mjs'
@@ -229,6 +230,7 @@ async function product() {
   console.log('PASS · room notices: one current notice, copies, versions, join point and isolation')
   await mailTest(origin, keys)
   await mailBox(browser, origin, keys)
+  await mailCompose(browser, origin, keys)
   console.log(
     'PASS · company mail: delivery once, blind copies, own mailbox, search, moves, failures and isolation',
   )

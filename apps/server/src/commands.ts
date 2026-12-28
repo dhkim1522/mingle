@@ -8,6 +8,7 @@ import { type Access, bind, empty, fail, ok, type Reply, seal, tenant } from './
 import { catalog, directory, members, settings } from './directory'
 import { files } from './files'
 import { mail } from './mail'
+import { replayMail } from './mail-drafts'
 import { notices } from './notices'
 import { passwordLink } from './password-links'
 import { platform } from './platform'
@@ -51,8 +52,10 @@ async function replay(ctx: Access, id: string, status: number) {
   switch (ctx.op) {
     case 'upload':
       return ok((await files({ ...ctx, op: 'getFileStatus', params: { id } })).body, 201)
-    case 'sendMail':
-      return ok((await mail({ ...ctx, op: 'getMail', params: { id } })).body, 201)
+    case 'createMailDraft':
+    case 'saveMailDraft':
+    case 'attachMailFile':
+      return replayMail(ctx, id)
     case 'readNotifications':
       return ok({ count: Number(id) })
     case 'saveNotificationSettings':
@@ -147,7 +150,7 @@ export async function run(ctx: Access, req: Request) {
   const fingerprint = seal(
     'input',
     ctx.match,
-    ['upload', 'uploadLogo', 'setMyPhoto'].includes(ctx.op)
+    ['upload', 'attachMailFile', 'uploadLogo', 'setMyPhoto'].includes(ctx.op)
       ? { ...(ctx.body as object), file: undefined }
       : ctx.body,
   )

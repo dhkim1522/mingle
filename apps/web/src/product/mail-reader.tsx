@@ -1,14 +1,18 @@
 import type { Schema } from '@mingle/contracts'
-import { Button, IconButton } from '@mingle/ui'
+import { Button, IconButton, Notice } from '@mingle/ui'
 import {
   ArrowLeft,
   ChevronDown,
+  CircleAlert,
   Download,
   File as FileIcon,
   FileImage,
   FileText,
   FolderInput,
+  Forward,
   Mail as Envelope,
+  Reply,
+  ReplyAll,
   Trash2,
 } from 'lucide-react'
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
@@ -16,7 +20,9 @@ import { alertFor, errorMessage, Loading, stamp, useAction, useLoad } from './co
 import { saveFile } from './device'
 import { fileSize } from './files'
 import { MailHtml } from './mail-html'
+import type { Compose } from './mail-compose'
 import { MoveMenu } from './mail-move'
+import { hasOthers, startFrom, type Way } from './mail-start'
 import { MemberAvatar } from './photos'
 import { avatarTone, type Directory, todayIn, wallClock } from './workspace-data'
 
@@ -38,6 +44,7 @@ export function MailReader({
   from,
   change,
   apply,
+  write,
   back,
 }: {
   id: string
@@ -47,6 +54,8 @@ export function MailReader({
   from: string
   change: (ids: string[], action: Change) => Promise<void>
   apply: (ids: string[], action: Change) => Promise<void>
+  /** Opens a mail to write that begins with this one. */
+  write: (compose: Omit<Compose, 'key'>) => void
   back: () => void
 }) {
   const { client, session } = directory
@@ -85,6 +94,7 @@ export function MailReader({
       // The reader may have left already, and going back again would leave another screen.
       if (heading.current) back()
     })
+  const answer = (way: Way) => mail && write({ start: startFrom(mail, way, directory.me, session.timeZone) })
   return (
     <main className="msw-mail-pane">
       <header className="msw-mail-bar">
@@ -114,6 +124,7 @@ export function MailReader({
       </header>
       <div className="msw-mail-scroll">
         {action.error && <div className="msw-mail-alert">{alertFor(action.error)}</div>}
+        {!!mail?.failures?.length && <Failures failures={mail.failures} retry={() => answer('resend')} />}
         {!mail ? (
           <Loading error={error} reload={reload} />
         ) : (
@@ -127,6 +138,7 @@ export function MailReader({
             ) : (
               <MailHtml html={mail.html} />
             )}
+            {mail.quote !== undefined && <MailHtml html={mail.quote} title="원문" />}
             {mail.files.length > 0 && (
               <ul className="msw-mail-files" aria-label="첨부파일">
                 {mail.files.map((file) => (
@@ -134,10 +146,56 @@ export function MailReader({
                 ))}
               </ul>
             )}
+            {mail.folder !== 'trash' && (
+              <div className="msw-mail-answer">
+                <Button variant="secondary" onClick={() => answer('reply')}>
+                  <Reply aria-hidden />
+                  답장
+                </Button>
+                {hasOthers(mail, directory.me) && (
+                  <Button variant="secondary" onClick={() => answer('replyAll')}>
+                    <ReplyAll aria-hidden />
+                    전체 답장
+                  </Button>
+                )}
+                <Button variant="secondary" onClick={() => answer('forward')}>
+                  <Forward aria-hidden />
+                  전달
+                </Button>
+              </div>
+            )}
           </article>
         )}
       </div>
     </main>
+  )
+}
+
+const reasons: Record<Schema['MailFailure']['reason'], string> = {
+  notFound: '주소를 찾을 수 없어 전달하지 못했어요.',
+  externalOff: '회사 밖으로는 아직 메일을 보낼 수 없어 전달하지 못했어요.',
+}
+/** Every address that got nothing, each reason once. */
+function Failures({ failures, retry }: { failures: Schema['MailFailure'][]; retry: () => void }) {
+  return (
+    <div className="msw-mail-alert">
+      <Notice tone="danger" icon={CircleAlert}>
+        <div>
+          {(['notFound', 'externalOff'] as const).map((reason) => {
+            const missed = failures.filter((f) => f.reason === reason)
+            if (!missed.length) return null
+            return (
+              <p key={reason}>
+                <b>{missed.map((f) => f.address).join(', ')}</b> {reasons[reason]}
+              </p>
+            )
+          })}
+        </div>
+        <Button size="sm" variant="secondary" onClick={retry}>
+          주소 고쳐 다시 전송
+        </Button>
+      </Notice>
+    </div>
   )
 }
 

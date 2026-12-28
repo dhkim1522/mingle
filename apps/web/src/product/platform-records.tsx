@@ -165,6 +165,7 @@ const events: Record<string, string> = {
   otherSessionsEnded: '다른 기기 로그아웃',
   recoveryEmailChanged: '복구 이메일 변경',
   mailSent: '메일 전송',
+  mailSendCanceled: '메일 전송 취소',
   mailTrashEmptied: '메일 휴지통 비우기',
   workTransferred: '업무 인계',
   archiveProject: '프로젝트 보관',

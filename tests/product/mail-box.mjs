@@ -14,9 +14,9 @@ const letter = `안녕하세요, 김하늘 님.
 
 감사합니다.
 오세진 드림`
-const stored = (id) => localDirectory('test') + '/assets/sand/' + id
+export const stored = (id) => localDirectory('test') + '/assets/sand/' + id
 /** Puts one mail into a member's mailbox, as if it had arrived. Files are kept as the server keeps them. */
-async function put(db, alias, mail) {
+export async function put(db, alias, mail) {
   const { from, address, subject, body = '', html = null, folder = 'inbox', read = false, files = [] } = mail
   const { at = new Date().toISOString(), origin = 'received', trashed = null, others = [] } = mail
   const message = randomUUID()
@@ -36,11 +36,19 @@ async function put(db, alias, mail) {
     ],
   )
   const to = origin === 'sent' ? others : [['김하늘', 'min@sand.mingle.test'], ...others]
-  for (const [position, [name, to_]] of to.entries())
+  for (const [position, [name, to_, reason = null]] of to.entries())
     await db.query(
-      `INSERT INTO mail_recipients(tenant_id,message_id,position,kind,name,address,state)
-       VALUES('sand',$1,$2,'to',$3,$4,$5)`,
-      [message, position, name, to_, folder === 'drafts' ? 'pending' : 'delivered'],
+      `INSERT INTO mail_recipients(tenant_id,message_id,position,kind,name,address,state,reason,member_id)
+       VALUES('sand',$1,$2,'to',$3,$4,$5,$6,(SELECT m.id FROM members m JOIN accounts a ON a.id=m.account_id
+         WHERE m.tenant_id='sand' AND a.email=$4))`,
+      [
+        message,
+        position,
+        name,
+        to_,
+        reason ? 'failed' : folder === 'drafts' ? 'pending' : 'delivered',
+        reason,
+      ],
     )
   const { rows } = await db.query(
     `INSERT INTO mail_entries(tenant_id,member_id,message_id,origin,folder,trashed_from,trashed_at,read_at,at)
@@ -55,8 +63,8 @@ async function put(db, alias, mail) {
     await mkdir(stored(''), { recursive: true })
     await writeFile(stored(id), bytes)
     await db.query(
-      `INSERT INTO mail_files(tenant_id,id,message_id,filename,bytes,digest,state,rejection_code)
-       VALUES('sand',$1,$2,$3,$4,$5,$6,CASE WHEN $6='clean' THEN NULL ELSE 'format' END)`,
+      `INSERT INTO mail_files(tenant_id,id,message_id,object_id,filename,bytes,digest,state,rejection_code)
+       VALUES('sand',$1,$2,$1,$3,$4,$5,$6,CASE WHEN $6='clean' THEN NULL ELSE 'format' END)`,
       [id, message, filename, size ?? bytes.length, createHash('sha256').update(bytes).digest('hex'), state],
     )
     ids.push(id)
@@ -119,6 +127,17 @@ export async function seedMails(origin, at) {
       subject: '시안 일정 조정 요청',
       others: [[design.from, design.address]],
       files: [pdf],
+    },
+    {
+      ...other('김하늘', 'min@sand.mingle.test'),
+      sender: 'min',
+      origin: 'sent',
+      folder: 'sent',
+      read: true,
+      age: 151,
+      subject: '소식지 인쇄 견적 문의',
+      body: '안녕하세요.\n\n소식지 200부 인쇄 견적을 부탁드립니다.\n\n감사합니다.\n김하늘 드림',
+      others: [[design.address, design.address, 'notFound']],
     },
   ]
   await fixture(origin, async (db) => {
@@ -294,9 +313,6 @@ async function desktop(page, min) {
   await button(rail, '메일').click()
   await expect(page.getByRole('heading', { name: '받은 메일' })).toBeVisible()
   await expect(button(side, /^받은 메일/)).toHaveAccessibleName('받은 메일 안 읽음 2')
-  // Nothing on the screen leads to writing, which does not exist yet.
-  for (const name of ['메일 쓰기', '쓰기', '답장', '전체 답장', '전달'])
-    await expect(button(page, name)).toHaveCount(0)
   await expect(page.locator('.msw-mail-list > li')).toHaveCount(50)
   await button(page, '더 보기').click()
   await expect(page.locator('.msw-mail-list > li')).toHaveCount(62)

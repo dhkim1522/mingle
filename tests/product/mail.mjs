@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { setTimeout as pause } from 'node:timers/promises'
 import { api } from './access.mjs'
 import { address, fixture, localDirectory, testPort } from './managed-login.mjs'
 
+export const blank = { to: [], cc: [], bcc: [], subject: '', body: '' }
 const server = createRequire(new URL('../../apps/server/package.json', import.meta.url))
 
 // Company mail without an outside provider: delivery between colleagues, blind copies, one person's own
@@ -26,16 +26,14 @@ export async function mailTest(origin, keys) {
   const folder = async (client, name = 'inbox') => (await client.get('/mail?folder=' + name)).items
   const change = (client, ids, action, status = 204) =>
     client.request('POST', '/mail/changes', { ids, action }, status)
-  const send = (input, status = 201, extra) =>
-    min.request('POST', '/mail', { to: [], subject: '', body: '', ...input }, status, extra)
-  async function settled(entry) {
-    for (let attempt = 0; attempt < 50; attempt++) {
-      const mail = await min.get('/mail/' + entry)
-      if (!mail.delivering) return mail
-      await pause(100)
-    }
-    throw Error('Mail was not delivered')
+  const write = (input, status = 201, extra) =>
+    min.request('POST', '/mail/drafts', { ...blank, ...input }, status, extra)
+  async function send(input, status = 204) {
+    const { id, etag } = await write(input)
+    const code = await min.request('POST', `/mail/drafts/${id}/send`, undefined, status, { 'If-Match': etag })
+    return status === 204 ? min.get('/mail/' + id) : code
   }
+  const settled = (entry) => settle(origin, min, entry)
 
   // One mail to a colleague, a copy and a blind copy. Repeating the request sends nothing more.
   const key = { 'Idempotency-Key': randomUUID() }
@@ -46,11 +44,19 @@ export async function mailTest(origin, keys) {
     subject: '  시안 검수 결과 ',
     body: '첫 화면 문구를 고쳤어요.\n100% 확인했습니다.',
   }
-  const sent = await send(input, 201, key)
+  const draft = await write(input, 201, key)
+  assert.equal((await write(input, 201, key)).id, draft.id)
+  await write({ ...input, subject: '다른 제목' }, 409, key)
+  const once = { 'Idempotency-Key': randomUUID(), 'If-Match': draft.etag }
+  const sending = (extra, status) =>
+    min.request('POST', `/mail/drafts/${draft.id}/send`, undefined, status, extra)
+  await Promise.all([sending(once, 204), sending(once, 204)])
+  assert.equal(await sending({ 'If-Match': draft.etag }, 404), 'NOT_FOUND')
+  const sent = await min.get('/mail/' + draft.id)
   assert.equal(sent.folder, 'sent')
   assert.equal(sent.read, true)
-  assert.equal((await send(input, 201, key)).id, sent.id)
-  await send({ ...input, subject: '다른 제목' }, 409, key)
+  assert.equal(sent.delivering, true)
+  assert.deepEqual(await folder(yun), [])
   const mine = await settled(sent.id)
   const known = (name, alias, memberId) => ({ name, address: address(alias), memberId })
   assert.deepEqual(mine.to, [known('이윤서', 'yun', yunId)])
@@ -154,14 +160,16 @@ export async function mailTest(origin, keys) {
   // Limits and input that could alter a mail header.
   assert.equal(await send({}, 422), 'NO_RECIPIENT')
   const crowd = (count) => Array.from({ length: count }, (_, i) => ({ address: `p${i}@out.example` }))
-  assert.equal(await send({ to: crowd(100), bcc: to('yun') }, 422), 'TOO_MANY_RECIPIENTS')
+  assert.equal(await write({ to: crowd(100), bcc: to('yun') }, 422), 'TOO_MANY_RECIPIENTS')
+  // An address that is not finished waits in the draft; only sending refuses it.
+  assert.equal(await send({ to: [{ address: '주소 아님' }] }, 422), 'INVALID_ADDRESS')
   for (const wrong of [
-    { to: [{ address: '주소 아님' }] },
+    { to: [{ address: 'a@out.example\r\nBcc: x@out.example' }] },
     { to: to('yun'), subject: '제목\r\nBcc: x@out.example' },
     { to: [{ address: 'a@out.example', name: '이름\n' }] },
     { to: to('yun'), body: '가'.repeat(30001) },
   ])
-    assert.equal(await send(wrong, 422), 'INVALID_INPUT')
+    assert.equal(await write(wrong, 422), 'INVALID_INPUT')
 
   // Pages follow the time order, and a cursor works only for the person and folder it was given to.
   for (const subject of ['쪽 1', '쪽 2']) await settled((await send({ to: to('yun'), subject })).id)
@@ -273,8 +281,8 @@ async function delivery(origin, { minId, yunId, yun, folder }) {
       [yunId, outside],
     )
     await db.query(
-      `INSERT INTO mail_files(tenant_id,message_id,filename,bytes,digest,state,rejection_code)
-       VALUES('sand',$1,'시안.png',10,'x','clean',NULL),('sand',$1,'설치.exe',10,'x','rejected','format')`,
+      `INSERT INTO mail_files(tenant_id,message_id,object_id,filename,bytes,digest,state,rejection_code)
+       VALUES('sand',$1,'none','시안.png',10,'x','clean',NULL),('sand',$1,'none','설치.exe',10,'x','rejected','format')`,
       [outside],
     )
   })
@@ -302,7 +310,27 @@ async function traces(origin, { minId, yunId }) {
     assert.ok(!JSON.stringify([audit, events]).includes(secret), secret)
 }
 
-function runtime() {
+/** Delivers a sent mail now, instead of waiting until it can no longer be taken back. */
+export async function settle(origin, client, entry) {
+  const pool = runtime()
+  try {
+    await fixture(origin, (db) =>
+      db.query(
+        `UPDATE mail_messages SET due_at=clock_timestamp() WHERE state='queued'
+         AND id=(SELECT message_id FROM mail_entries WHERE id=$1)`,
+        [entry],
+      ),
+    )
+    const { startMailDelivery } = server('./dist/mail-delivery.js')
+    await startMailDelivery(pool, () => {})('sand')
+  } finally {
+    await pool.end()
+  }
+  const mail = await client.get('/mail/' + entry)
+  assert.equal(mail.delivering, false)
+  return mail
+}
+export function runtime() {
   return new (server('pg').Pool)({
     host: '127.0.0.1',
     database: 'mingle',

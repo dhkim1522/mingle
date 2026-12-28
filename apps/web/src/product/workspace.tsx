@@ -55,6 +55,8 @@ import { useFieldErrors } from './field-errors'
 import { Home } from './home'
 import { Inbox, useInbox } from './inbox'
 import { inboxView, Mail, type MailView } from './mail'
+import type { Compose } from './mail-compose'
+import { useDeliveries } from './mail-sent'
 import { orgScope } from './org-scope'
 import { PeopleField } from './people-picker'
 import { MyStatus, PresenceText } from './presence'
@@ -135,10 +137,17 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
     [visit],
   )
   const [mailView, setMailView] = useState(inboxView)
+  // Also from a message shown over another screen, such as taking back a mail just sent.
   function showMail(view: MailView) {
+    inbox.close()
+    displayArea('mail')
     pushStep('mail')
     mailSteps.current.set(step.current, view)
     setMailView(view)
+  }
+  function keepMail(compose: Compose) {
+    const view = mailSteps.current.get(step.current)
+    if (view?.compose?.key === compose.key) mailSteps.current.set(step.current, { ...view, compose })
   }
   // A search or a mail always follows the list it was opened from.
   const leaveMail = () => history.back()
@@ -218,6 +227,9 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
       work: v.work + Number(all || ['task.changed', 'calendar.changed', 'leave.changed'].includes(type)),
     }))
   }, [])
+  const deliveries = useDeliveries(client, version.mail, (id) =>
+    showMail({ folder: 'sent', searching: false, id }),
+  )
   const outbox = useOutbox(client, refresh, version.directory)
   const inbox = useInbox(client, version.notices)
   // Opening a second link to the same room, team or document must still resolve the target.
@@ -734,6 +746,8 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
                   refresh={refresh}
                   view={mailView}
                   show={showMail}
+                  saved={keepMail}
+                  deliveries={deliveries}
                   back={leaveMail}
                 />
               )}

@@ -7,8 +7,8 @@ const removed =
 const policy = "default-src 'none'; img-src data:; style-src 'unsafe-inline'"
 const opens = /^(?:https?|mailto):/i
 
-/** A page of its own that holds the letter. Parsing here never runs or loads anything. */
-export function letterPage(html: string) {
+/** Parsing here never runs or loads anything. */
+function clean(html: string) {
   const page = new DOMParser().parseFromString(html, 'text/html')
   for (const node of page.querySelectorAll(removed)) node.remove()
   for (const node of page.querySelectorAll('*'))
@@ -27,10 +27,27 @@ export function letterPage(html: string) {
     link.setAttribute('target', '_blank')
     link.setAttribute('rel', 'noopener noreferrer')
   }
+  return page
+}
+const plain = (text: string) =>
+  text.replace(/[&<>]/g, (c) => (c === '&' ? '&amp;' : c === '<' ? '&lt;' : '&gt;'))
+
+/** The original of an answer or a forwarded mail, cleaned before it leaves with the new one. */
+export function quoteOf({ body, html, quote }: { body: string; html?: string; quote?: string }) {
+  const page = clean(html ?? quote ?? '')
+  const styles = [...page.head.querySelectorAll('style')].map((node) => node.outerHTML).join('')
+  // What a colleague wrote is plain text, followed by what that mail was answering.
+  const text = html === undefined ? `<div style="white-space:pre-wrap">${plain(body)}</div>` : ''
+  return `${styles}<blockquote style="margin:0;padding-left:14px;border-left:2px solid lightgray">${text}${page.body.innerHTML}</blockquote>`
+}
+
+/** A page of its own that holds the letter. */
+export function letterPage(html: string) {
+  const page = clean(html)
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="viewport" content="width=device-width"><style>html{color-scheme:light}body{margin:0;overflow-wrap:anywhere;font:15px/1.8 "Noto Sans KR Variable","Malgun Gothic",sans-serif}img,table{max-width:100%}img{height:auto}</style>${page.head.innerHTML}<style>html,body{height:auto!important;min-height:0!important}</style></head>${page.body.outerHTML}</html>`
 }
 
-export function MailHtml({ html }: { html: string }) {
+export function MailHtml({ html, title = '메일 본문' }: { html: string; title?: string }) {
   const page = useMemo(() => letterPage(html), [html])
   const frame = useRef<HTMLIFrameElement>(null)
   const [height, setHeight] = useState(120)
@@ -55,7 +72,7 @@ export function MailHtml({ html }: { html: string }) {
     <iframe
       ref={frame}
       className="msw-mail-html"
-      title="메일 본문"
+      title={title}
       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
       referrerPolicy="no-referrer"
       srcDoc={page}

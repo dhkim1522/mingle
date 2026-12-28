@@ -1,10 +1,10 @@
-import { randomUUID } from 'node:crypto'
 import type { Schema } from '@mingle/contracts'
 import { type Access, audit, empty, fail, ok, one, type Reply, same, seal } from './core'
 import { storedFile } from './files'
-import { colleagues, mailChanged } from './mail-delivery'
+import { mailChanged } from './mail-delivery'
+import { mailDrafts } from './mail-drafts'
 import type { FailureReason } from './mail-outbound'
-import { removeObject } from './objects'
+import { deleteOrphans, openMailbox, removeFiles } from './mail-trash'
 
 type Entry = {
   id: string
@@ -158,9 +158,9 @@ async function counts(ctx: Access) {
 }
 async function detail(ctx: Access, id: string): Promise<Schema['Mail']> {
   const row = await one<Entry>(ctx.db, `${entries} AND e.id=$3`, [ctx.tenant, ctx.member, id])
-  const { body, html } = await one<{ body: string; html: string | null }>(
+  const { body, html, quote } = await one<{ body: string; html: string | null; quote: string | null }>(
     ctx.db,
-    'SELECT body,html FROM mail_messages WHERE tenant_id=$1 AND id=$2',
+    'SELECT body,html,quote FROM mail_messages WHERE tenant_id=$1 AND id=$2',
     [ctx.tenant, row.message_id],
   )
   const people = (await recipients(ctx, [row])).get(row.id) ?? []
@@ -184,59 +184,11 @@ async function detail(ctx: Access, id: string): Promise<Schema['Mail']> {
     subject: row.subject,
     body,
     ...(html === null ? {} : { html }),
+    ...(quote === null ? {} : { quote }),
     files,
     at: row.at.toISOString(),
     read: row.read,
   }
-}
-
-/** The same limit covers to, cc and bcc together. */
-const maxRecipients = 100
-async function send(ctx: Access) {
-  const input = ctx.body as Schema['MailInput']
-  const chosen = new Map<string, { kind: Recipient['kind']; name: string }>()
-  // An address given twice is one recipient, in the most visible place it was given.
-  for (const kind of ['to', 'cc', 'bcc'] as const)
-    for (const { address, name } of input[kind] ?? []) {
-      const key = address.toLowerCase()
-      if (!chosen.has(key)) chosen.set(key, { kind, name: name?.trim() || key })
-    }
-  if (!chosen.size) fail(422, 'NO_RECIPIENT')
-  if (chosen.size > maxRecipients) fail(422, 'TOO_MANY_RECIPIENTS')
-  const addresses = [...chosen.keys()]
-  const people = await colleagues(ctx.db, ctx.tenant, addresses)
-  const message = randomUUID()
-  const entry = randomUUID()
-  await ctx.db.query(
-    `INSERT INTO mail_messages(tenant_id,id,sender_id,from_name,from_address,subject,body,state,due_at)
-     SELECT m.tenant_id,$3,m.id,m.display_name,a.email,$4,$5,'queued',clock_timestamp()
-     FROM members m JOIN accounts a ON a.id=m.account_id WHERE m.tenant_id=$1 AND m.id=$2`,
-    [ctx.tenant, ctx.member, message, input.subject.trim(), input.body],
-  )
-  await ctx.db.query(
-    `INSERT INTO mail_entries(tenant_id,id,member_id,message_id,origin,folder,read_at)
-     VALUES($1,$2,$3,$4,'sent','sent',clock_timestamp())`,
-    [ctx.tenant, entry, ctx.member, message],
-  )
-  await ctx.db.query(
-    `INSERT INTO mail_recipients(tenant_id,message_id,position,kind,name,address,member_id)
-     SELECT $1,$2,(r.n-1)::int,r.kind,r.name,r.address,r.member_id
-     FROM unnest($3::text[],$4::text[],$5::text[],$6::text[]) WITH ORDINALITY AS r(kind,name,address,member_id,n)`,
-    [
-      ctx.tenant,
-      message,
-      [...chosen.values()].map((r) => r.kind),
-      // A colleague always appears under the name the company knows.
-      addresses.map((a) => people.get(a)?.name ?? chosen.get(a)?.name),
-      addresses,
-      addresses.map((a) => people.get(a)?.id ?? null),
-    ],
-  )
-  // Never the subject, the text or an address: whoever reads the audit is not a recipient.
-  await audit(ctx, 'mailSent', 'mail', message)
-  ctx.companyMail = true
-  ctx.events.push(mailChanged(ctx.tenant, ctx.member))
-  return ok(await detail(ctx, entry), 201)
 }
 
 const changes: Record<Schema['MailChange']['action'], string> = {
@@ -267,11 +219,6 @@ async function update(ctx: Access) {
   return empty
 }
 
-/** Rows that the whole company shares are opened as the delivery worker does, and only after the caller's own
- * entries have decided which mails they are. */
-const mailbox = (ctx: Access, owner: string) =>
-  ctx.db.query("SELECT set_config('mingle.mailbox',$1,true)", [owner])
-
 /** Deletes this member's trash for good. The mail itself goes only when nobody has it any more. */
 async function emptyTrash(ctx: Access) {
   // A mail still waiting for delivery stays: deleting it would silently cancel the sending.
@@ -283,43 +230,33 @@ async function emptyTrash(ctx: Access) {
   )
   if (!rows.length) return empty
   const messages = [...new Set(rows.map((r) => r.message_id))]
-  await mailbox(ctx, '*')
-  const unused = `m.tenant_id=$1 AND m.id=ANY($2::text[]) AND NOT EXISTS (SELECT 1 FROM mail_entries e
-    WHERE e.tenant_id=m.tenant_id AND e.message_id=m.id)`
-  const { rows: files } = await ctx.db.query<{ id: string }>(
-    `SELECT f.id FROM mail_files f JOIN mail_messages m ON m.tenant_id=f.tenant_id AND m.id=f.message_id
-     WHERE ${unused} AND f.state='clean'`,
-    [ctx.tenant, messages],
-  )
-  await ctx.db.query(`DELETE FROM mail_messages m WHERE ${unused}`, [ctx.tenant, messages])
-  await mailbox(ctx, ctx.member)
+  await openMailbox(ctx.db, '*')
+  const files = await deleteOrphans(ctx.db, ctx.tenant, messages)
+  await openMailbox(ctx.db, ctx.member)
   await audit(ctx, 'mailTrashEmptied', 'mail')
   ctx.events.push(mailChanged(ctx.tenant, ctx.member))
   // Stored files go after the commit, so a failed request never leaves a mail without its file.
   const { tenant } = ctx
-  if (files.length)
-    ctx.after = async () => {
-      for (const { id } of files) await removeObject(tenant, id)
-    }
+  if (files.length) ctx.after = () => removeFiles(tenant, files)
   return empty
 }
 async function download(ctx: Access) {
   const { id, fileId } = ctx.params
-  const file = await one<{ id: string; filename: string; bytes: number; digest: string }>(
+  const file = await one<{ id: string; object_id: string; filename: string; bytes: number; digest: string }>(
     ctx.db,
-    `SELECT f.id,f.filename,f.bytes,f.digest FROM mail_files f
+    `SELECT f.id,f.object_id,f.filename,f.bytes,f.digest FROM mail_files f
      JOIN mail_entries e ON e.tenant_id=f.tenant_id AND e.message_id=f.message_id
      WHERE e.tenant_id=$1 AND e.member_id=$2 AND e.id=$3 AND f.id=$4 AND f.state='clean'`,
     [ctx.tenant, ctx.member, id, fileId],
   )
-  const bytes = await storedFile(ctx, file)
+  const bytes = await storedFile(ctx, { ...file, id: file.object_id })
   await audit(ctx, 'downloaded', 'mail', file.id)
   return { status: 200, download: { bytes, name: file.filename } }
 }
 
 export async function mail(ctx: Access): Promise<Reply> {
   // Row security opens only this member's mail for the rest of the transaction.
-  await mailbox(ctx, ctx.member)
+  await openMailbox(ctx.db, ctx.member)
   switch (ctx.op) {
     case 'listMail':
       return list(ctx)
@@ -329,8 +266,6 @@ export async function mail(ctx: Access): Promise<Reply> {
       return counts(ctx)
     case 'getMail':
       return ok(await detail(ctx, ctx.params.id))
-    case 'sendMail':
-      return send(ctx)
     case 'changeMail':
       return update(ctx)
     case 'emptyMailTrash':
@@ -338,6 +273,6 @@ export async function mail(ctx: Access): Promise<Reply> {
     case 'getMailFile':
       return download(ctx)
     default:
-      return fail(404, 'NOT_FOUND')
+      return mailDrafts(ctx)
   }
 }

@@ -26,7 +26,10 @@ type Row = {
 // Every format but programs is accepted. Recognising malware is left to the scanner in screening.ts.
 async function inspect({ name, file }: Upload): Promise<Schema['Attachment']['rejectionCode']> {
   if (await findProgram(name, file.length, (start, end) => file.subarray(start, end))) return 'format'
-  if (file.includes('EICAR-STANDARD-ANTIVIRUS-TEST-FILE') || !(await safeContent(file))) return 'unsafe'
+  if (await isUnsafe(file)) return 'unsafe'
+}
+export async function isUnsafe(file: Buffer) {
+  return file.includes('EICAR-STANDARD-ANTIVIRUS-TEST-FILE') || !(await safeContent(file))
 }
 function item(row: Row): Schema['Attachment'] {
   return {
