@@ -222,7 +222,6 @@ export function WorkRow({
   title: string
   note: ReactNode
   end: ReactNode
-  disabled?: boolean
   onClick: () => void
 }) {
   return (
@@ -276,6 +275,16 @@ function Record({
   )
 }
 
+/** The work day a request is about. One from a blocked clock-in knows only when that was. */
+const dayOf = (r: Request, zone: string) =>
+  r.missingDate ?? wallClock(r.originalStart ?? r.blockedAt ?? r.requestedStart, zone).slice(0, 10)
+/** Night work can be blocked after midnight, on the date after its work day. */
+const isAbout = (r: Request, day: Schema['MissingDay'], zone: string) =>
+  !r.shiftId &&
+  (dayOf(r, zone) === day.date ||
+    (!!r.blockedAt &&
+      Date.parse(r.blockedAt) >= Date.parse(day.startsAt) &&
+      Date.parse(r.blockedAt) < Date.parse(day.endsAt)))
 const waitingName = (request: Request) => (request.overtime ? '승인 대기' : '정정 검토 중')
 /** What someone asked for about one day, while it waits for an answer. */
 function WaitingRequest({
@@ -289,14 +298,16 @@ function WaitingRequest({
   zone: string
   close: () => void
 }) {
-  const day = r.missingDate ?? wallClock(r.originalStart ?? r.requestedStart, zone).slice(0, 10)
+  const day = dayOf(r, zone)
   // A time asked for on another day than the record has to say so.
   const moved = wallClock(r.requestedStart, zone).slice(0, 10) !== day
   const asked = r.requestedEnd
     ? shiftTimes(r.requestedStart, r.requestedEnd, zone, moved)
     : clockedIn(r.requestedStart, zone, moved)
   const before = !r.originalStart
-    ? '출근 누락'
+    ? r.missingDate
+      ? '출근 누락'
+      : '출근 기록 없음'
     : r.requestedEnd
       ? recorded(r.originalStart, r.originalEnd, zone, false)
       : clockedIn(r.originalStart, zone, false)
@@ -387,7 +398,7 @@ function Timeline({ client, session, initial, revision, requests, view, correct 
               const zone = session.timeZone
               if ('date' in row) {
                 const waiting =
-                  row.state === 'requested' ? pending.find((r) => r.missingDate === row.date) : undefined
+                  row.state === 'requested' ? pending.find((r) => isAbout(r, row, zone)) : undefined
                 return (
                   <Record
                     key={row.id}
@@ -415,7 +426,7 @@ function Timeline({ client, session, initial, revision, requests, view, correct 
               const waiting = pending.find((r) => r.shiftId === row.id)
               // Approved time stays on the day even when asking for more was turned down.
               const refused = row.overtime ? undefined : refusedOf(requests, row)
-              const over = row.overtime?.minutes ?? (refused && minutesOf(refused))
+              const over = row.overtime?.minutes ?? (refused && minutesOf(refused, row.overtimeOffer))
               return (
                 <Record
                   key={row.id}

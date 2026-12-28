@@ -330,7 +330,7 @@
   gap: var(--list-gap);
   min-height: 60px;
 }
-.staff-records button.staff-row:hover:not(:disabled) {
+.staff-records button.staff-row:hover {
   color: var(--accent-ink);
 }
 .staff-records .staff-grow {
@@ -379,9 +379,6 @@
 }
 .staff-person-list button[aria-pressed="true"] > svg {
   color: var(--accent-ink);
-}
-.staff-records button.staff-row:disabled {
-  opacity: 1;
 }
 @media (max-width: 1040px) {
   .staff-people {

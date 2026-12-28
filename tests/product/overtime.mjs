@@ -430,8 +430,40 @@ export async function overtimeLayout({ page, origin, inspect }) {
         decidedAt: new Date().toISOString(),
         decisionReason: '저녁 식사 30분을 빼고 신청해 주세요.',
       },
+      // Turned down before a correction made the record end at 19:00.
+      {
+        ...request,
+        id: 'shortened',
+        shiftId: '2026-12-07',
+        status: 'rejected',
+        requestedStart: seoul('2026-12-07', '18:00'),
+        requestedEnd: seoul('2026-12-07', '20:10'),
+        decisionReason: '기록 확인',
+      },
+      // An older request from outside the office has the blocked time instead of the missing day.
+      {
+        ...request,
+        id: 'blocked',
+        shiftId: undefined,
+        overtime: undefined,
+        originalStart: null,
+        originalEnd: null,
+        blockedAt: seoul('2026-12-04', '08:52'),
+        requestedStart: seoul('2026-12-04', '08:52'),
+        requestedEnd: seoul('2026-12-04', '18:00'),
+        reason: '휴대폰으로 접속',
+      },
     ]),
-    '/me/shift-days?*': list([]),
+    '/me/shift-days?*': list([
+      {
+        ...id,
+        id: 'blocked',
+        date: '2026-12-04',
+        startsAt: seoul('2026-12-04', '09:00'),
+        endsAt: seoul('2026-12-04', '18:00'),
+        state: 'requested',
+      },
+    ]),
     '/me/shifts?*': list([
       shift('2026-12-15', '08:58', '20:10', { overtime: overtime('2026-12-15', 'pending') }),
       shift('2026-12-14', '09:00', '20:10', { overtimeOffer: offer('2026-12-14') }),
@@ -439,6 +471,9 @@ export async function overtimeLayout({ page, origin, inspect }) {
       shift('2026-12-10', '09:02', '20:12', { overtime: overtime('2026-12-10', 'approved') }),
       shift('2026-12-09', '09:03', '14:00', { leave: { unit: 'halfDay', leaveTypeName: '연차' } }),
       shift('2026-12-08', '09:02', '20:10', { overtimeOffer: offer('2026-12-08') }),
+      shift('2026-12-07', '09:00', '19:00', {
+        overtimeOffer: { ...offer('2026-12-07'), endsAt: seoul('2026-12-07', '19:00') },
+      }),
     ]),
   }
   for (const [path, change] of Object.entries(routes))
@@ -485,6 +520,10 @@ export async function overtimeLayout({ page, origin, inspect }) {
   await btn(/12월 8일 화요일/).click()
   await expect(dialog.getByLabel('종료')).toHaveValue('19:30')
   await inspect('overtime-again')
+  await shut()
+  await expect(btn(/12월 7일 월요일/).locator('.staff-over')).toHaveText('+1시간')
+  await btn(/12월 4일 금요일/).click()
+  await expect(dialog).toContainText('휴대폰으로 접속')
   await shut()
   asked = true
   await page.reload()

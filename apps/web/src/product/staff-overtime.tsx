@@ -33,8 +33,13 @@ export function leaveText({ unit, leaveTypeName }: NonNullable<Shift['leave']>, 
 }
 
 type Request = Schema['CorrectionRequest']
-export const minutesOf = ({ requestedStart, requestedEnd }: Request) =>
-  requestedEnd ? (Date.parse(requestedEnd) - Date.parse(requestedStart)) / 60_000 : 0
+/** What was asked for, and only the part still `within` the record if that has changed since. */
+export function minutesOf({ requestedStart, requestedEnd }: Request, within?: Shift['overtimeOffer']) {
+  if (!requestedEnd) return 0
+  const from = Math.max(Date.parse(requestedStart), Date.parse(within?.startsAt ?? requestedStart))
+  const until = Math.min(Date.parse(requestedEnd), Date.parse(within?.endsAt ?? requestedEnd))
+  return Math.max(0, (until - from) / 60_000)
+}
 /** The last overtime request of a day that can be asked for again, when it was turned down. Newest come first. */
 export function refusedOf(requests: Request[], shift: Shift) {
   const last = shift.overtimeOffer && requests.find((r) => r.overtime && r.shiftId === shift.id)
