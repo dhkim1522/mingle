@@ -94,6 +94,10 @@ export function useDraft(
       } catch (problem) {
         if (!isTransient(problem)) pending.current = undefined
         const next = stateAfter(problem)
+        // An earlier try made the mail and another tab has changed it since. This text becomes its own mail.
+        if (creating && next === 'conflict') continue
+        // Only what was sent is refused: what was changed meanwhile may be fine.
+        if (next === 'refused' && edits.current !== mark) continue
         if (next === 'refused') {
           refused.current = mark
           explain(errorMessage(problem))

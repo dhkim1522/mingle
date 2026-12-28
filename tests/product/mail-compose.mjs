@@ -254,6 +254,7 @@ async function screens(browser, origin, keys, people) {
   await refusedText(page, origin, people)
   await refusedFiles(page)
   await failing(page, origin, people)
+  await lostCreation(page, people)
   await answers(page, origin, people)
   await twoTabs(page, context, origin, people)
   await phone(page, origin)
@@ -338,6 +339,26 @@ async function refusedText(page, origin, { min }) {
   await button(page, 'p100@out.example 빼기').click()
   await saved(page)
   await expect(page.getByText('받는 사람은 모두 100명까지 넣을 수 있어요')).toHaveCount(0)
+  // What is changed while the refusal is still on its way is saved without another change.
+  let answerNow
+  const held = new Promise((resolve) => {
+    answerNow = resolve
+  })
+  await page.route('**/mail/drafts/*', async (route) => {
+    const response = await route.fetch()
+    await held
+    await route.fulfill({ response })
+  })
+  const asked = page.waitForRequest((r) => r.method() === 'PUT' && r.postData().includes('p101@'))
+  await field(page, '받는 사람').fill('p101@out.example,')
+  await page.keyboard.press('Enter')
+  await asked
+  await button(page, 'p101@out.example 빼기').click()
+  await page.waitForTimeout(1200)
+  answerNow()
+  await saved(page)
+  await page.unroute('**/mail/drafts/*')
+  await expect(page.getByText('받는 사람은 모두 100명까지 넣을 수 있어요')).toHaveCount(0)
   // It can also be thrown away as it is.
   await field(page, '받는 사람').fill('p100@out.example,')
   await page.keyboard.press('Enter')
@@ -397,6 +418,44 @@ async function failing(page, origin, { min }) {
   await button(page.getByRole('navigation', { name: '메일함' }), '보낸 메일').click()
   await expect(page.getByRole('img', { name: '전달하지 못한 주소 있음' })).toHaveCount(1)
   assert.equal((await min.get('/mail/' + sent.id)).failures.length, 2)
+  // Someone who did get it can still be answered.
+  await fixture(origin, (db) =>
+    db.query("UPDATE mail_recipients SET state='delivered',reason=NULL WHERE address LIKE 'nobody@%'"),
+  )
+  await openRow(page, '외부 견적')
+  await expect(page.getByText('sejin@hanbit.example 회사 밖으로는 아직')).toBeVisible()
+  for (const name of ['답장', '전달']) await expect(button(page, name)).toBeVisible()
+  await page.goBack()
+}
+
+/** The first save arrived but its answer did not, and another tab changed that mail: both texts are kept. */
+async function lostCreation(page, { min }) {
+  let made
+  const arrived = new Promise((resolve) => {
+    made = resolve
+  })
+  await page.route('**/mail/drafts', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    await route.fetch()
+    await route.abort()
+    made()
+  })
+  await button(page, '메일 쓰기').click()
+  await field(page, '내용').fill('여기서 쓴 글')
+  await arrived
+  await expect(page.getByText('저장하지 못했어요')).toBeVisible()
+  const [first] = (await min.get('/mail?folder=drafts')).items
+  const draft = await min.get('/mail/drafts/' + first.id)
+  await min.request('PUT', '/mail/drafts/' + first.id, { ...blank, body: '다른 창의 글' }, 200, at(draft))
+  await page.unroute('**/mail/drafts')
+  await expect(page.locator('.msw-mail-pane').getByText('저장하지 못했어요')).toHaveCount(0, {
+    timeout: 15000,
+  })
+  await saved(page)
+  const { items } = await min.get('/mail?folder=drafts')
+  const texts = await Promise.all(items.map(async ({ id }) => (await min.get('/mail/drafts/' + id)).body))
+  assert.deepEqual(texts.sort(), ['다른 창의 글', '여기서 쓴 글'])
+  await page.goBack()
 }
 
 async function answers(page, origin, { min, yun, sol }) {
