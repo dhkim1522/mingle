@@ -2,7 +2,6 @@ import { type Access, fail, tag, type Reply } from './core'
 import { gapOperations, gaps, replayGaps } from './shift-gaps'
 import { corrections, hours, replayHours, requests, shiftList } from './staff-hours'
 import { history, personnel, records, replayPersonnel, versions } from './staff-records'
-export { canSeeCorrection } from './staff-hours'
 export { contractFile } from './staff-records'
 
 const hourOperations = new Set([
@@ -42,7 +41,7 @@ export async function staffRows(ctx: Access, collection: string, id?: string): P
   const { memberId, teamId } = ctx.query
   switch (collection) {
     case 'shifts':
-      return (await shiftList(ctx, memberId, id)).map(wrap)
+      return (await shiftList(ctx, memberId, id)).map(({ plannedStart, plannedEnd, ...shift }) => wrap(shift))
     case 'corrections':
       return (await corrections(ctx, memberId, id)).map(wrap)
     case 'correctionRequests':

@@ -87,7 +87,7 @@ test('a yearly closure stops at the last day a date can hold', async () => {
     endsOn: '2026-12-31',
     yearly: true,
   }
-  const db = { query: async (sql) => ({ rows: sql.includes('company_closures') ? [closure] : [] }) }
+  const db = { query: async () => ({ rows: [{ working: [], closures: [closure] }] }) }
   const days = await daysOff({ tenant: 'sand', db }, '9999-12-30', '9999-12-31')
   assert.deepEqual(
     days.map(({ date }) => date),

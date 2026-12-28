@@ -1,7 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import { canSeeBusinessNotice } from './business'
 import type { Access } from './core'
-import { canSeeCorrection } from './staff'
+import { visibleCorrections } from './review-line'
 
 type Alert = Schema['Notification']
 type Row = Alert & { detail: Partial<Alert> }
@@ -60,7 +60,7 @@ export async function list(ctx: Access, owner = false, id?: string) {
       LEFT JOIN LATERAL (
         SELECT to_char(day,'FMMM"월 "FMDD"일 "') || label || CASE WHEN settled<=n.created_at THEN ' 처리' ELSE '' END AS subject
         FROM (SELECT s.work_date AS day,'퇴근 누락' AS label,(SELECT x.decided_at FROM staff_corrections x
-              WHERE x.tenant_id=s.tenant_id AND x.shift_id=s.id AND x.request_id IS NULL ORDER BY x.decided_at LIMIT 1) AS settled
+              WHERE x.tenant_id=s.tenant_id AND x.shift_id=s.id AND x.request_ref IS NULL ORDER BY x.decided_at LIMIT 1) AS settled
             FROM staff_shifts s WHERE s.tenant_id=n.tenant_id AND s.id=n.target_id AND s.member_id=n.member_id
           UNION ALL SELECT d.work_date,'출근 누락',d.resolved_at FROM staff_missing_days d
             WHERE d.tenant_id=n.tenant_id AND d.id=n.target_id AND d.member_id=n.member_id) gap
@@ -77,6 +77,10 @@ export async function list(ctx: Access, owner = false, id?: string) {
   )
   const visible: Alert[] = []
   const decisions = new Map<string, boolean>()
+  const corrections = await visibleCorrections(
+    ctx,
+    owner ? [] : rows.filter((row) => row.kind === 'correction').map((row) => row.targetId),
+  )
   for (const { detail, category, ...row } of rows) {
     if (owner) {
       visible.push(row)
@@ -87,9 +91,7 @@ export async function list(ctx: Access, owner = false, id?: string) {
       const key = kind + ':' + targetId
       const allowed =
         decisions.get(key) ??
-        (kind === 'correction'
-          ? await canSeeCorrection(ctx, targetId)
-          : await canSeeBusinessNotice(ctx, kind, targetId))
+        (kind === 'correction' ? corrections.has(targetId) : await canSeeBusinessNotice(ctx, kind, targetId))
       decisions.set(key, allowed)
       if (!allowed) continue
     }

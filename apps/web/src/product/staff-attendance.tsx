@@ -100,14 +100,16 @@ export function CorrectionEditor({
   // Work in progress has no clock-out to correct yet.
   const working = !!shift && !after && !shift.missed
   const day = missing?.date ?? wallClock(before ?? '', zone).slice(0, 10)
-  const planned = missing && wallClock(missing.endsAt, zone)
   const times = useWorkTimes({
     fields,
     zone,
     day,
-    nightEnd: planned && planned.slice(0, 10) > day ? planned.slice(11) : undefined,
     startsAt: before,
     endsAt: after,
+    recordedAt: before,
+    planned: missing
+      ? { start: missing.startsAt, end: missing.endsAt }
+      : { start: shift?.plannedStart, end: shift?.plannedEnd },
     ask: working ? 'start' : 'both',
   })
   const submit = submitted(

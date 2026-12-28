@@ -401,10 +401,10 @@ async function gaps({ origin, admin, member, lead, hr, hr2, scoped, peer, nightW
   const fixed = await member.get('/me/shifts/' + forgotten.id)
   assert.deepEqual([fixed.endedAt, fixed.effectiveEndedAt, fixed.missed], [null, fill.endedAt, undefined])
   const { rows } = await fixture(origin, (db) =>
-    db.query('SELECT reason,request_id,actor_id FROM staff_corrections WHERE shift_id=$1', [forgotten.id]),
+    db.query('SELECT reason,request_ref,actor_id FROM staff_corrections WHERE shift_id=$1', [forgotten.id]),
   )
   assert.equal(rows.length, 1)
-  assert.deepEqual([rows[0].reason, rows[0].request_id], [fill.reason, null])
+  assert.deepEqual([rows[0].reason, rows[0].request_ref], [fill.reason, null])
   assert.ok([hr.id, hr2.id].includes(rows[0].actor_id))
   const told = (await alerts(member)).filter((item) => item.subject).map((item) => item.subject)
   assert.deepEqual(told, [`${label(fri)} 퇴근 누락 처리`, `${label(fri)} 퇴근 누락`])
@@ -568,6 +568,211 @@ async function screens({ origin, browser, admin, week: w }) {
   }
 }
 
+async function smallCompany(origin, operator, keys, name) {
+  const admin = await freshCompany(origin, operator, keys.owner, name)
+  const team = await admin.post('/admin/teams', { name: '제품팀' })
+  const publish = (rules) =>
+    admin.request(
+      'PUT',
+      '/admin/policies/work',
+      { rules, reason: '누락 시험 정책', effectiveFrom: today() },
+      200,
+      { 'If-Match': '"v0"' },
+    )
+  const begin = async (from) => {
+    await longAgo(origin, admin.tenantId)
+    await settleFrom(origin, admin, from)
+  }
+  return { admin, team, publish, begin }
+}
+const range = (w) => `?from=${w[0]}&to=${next(w[6])}`
+const openPage = async (browser, origin, person, width = 1440) => {
+  const page = await browser.newPage({ viewport: { width, height: 900 } })
+  page.setDefaultTimeout(8000)
+  await loginPage(page, origin, { [person.email]: person.password }, person.email)
+  return page
+}
+
+// One reminder a day for a person, whichever of their days it was about and whatever happened since.
+async function reminders({ origin, operator, keys, week: w }) {
+  const { admin, team, publish, begin } = await smallCompany(origin, operator, keys, '알림')
+  await publish(week)
+  const member = await admin.colleague('yun', '이윤서', [team.id])
+  const other = await admin.colleague('peer', '한가람', [team.id])
+  const hr = await admin.colleague('hr', '인사', [team.id], { hrAll: true })
+  await begin(w[0])
+  const send = async () => (await hr.post('/me/shift-gaps/reminders', undefined, 200)).count
+  const settle = async (user, date) => {
+    const { items } = await hr.get('/me/shift-gaps')
+    const gap = items.find((item) => item.memberId === user.id && item.date === date)
+    await hr.post(
+      `/me/shift-gaps/${gap.id}/resolution`,
+      { result: 'absent', reason: '결근' },
+      204,
+      match(gap),
+    )
+  }
+  const subjects = async (user) => (await alerts(user)).map((item) => item.subject)
+  // Being told that a day was filled in is no reminder of the others.
+  await settle(other, w[4])
+  const { people } = await hr.get('/me/shift-gaps')
+  const sent = await Promise.all([send(), send()])
+  assert.equal(sent[0] + sent[1], people, 'two presses at once reach each person once')
+  assert.deepEqual(await subjects(member), [`${label(w[4])} 출근 누락`])
+  assert.deepEqual(await subjects(other), [`${label(w[3])} 출근 누락`, `${label(w[4])} 출근 누락 처리`])
+  // The day it named is asked for, or filled in by a manager. The older ones wait until tomorrow.
+  const { items } = await member.get('/me/shift-days' + range(w))
+  const named = items.find((item) => item.date === w[4])
+  await member.post(
+    `/me/shift-days/${named.id}/correction-requests`,
+    { requestedStart: seoul(w[4], '09:00'), requestedEnd: seoul(w[4], '18:00'), reason: '근무' },
+    201,
+    match(named),
+  )
+  assert.equal(await send(), 0)
+  await settle(other, w[3])
+  assert.equal(await send(), 0)
+  assert.equal((await subjects(member)).length, 1)
+  // Yesterday's reminder does not hold back today's.
+  await fixture(origin, (db) =>
+    db.query("UPDATE notices SET created_at=created_at-interval '1 day' WHERE member_id=$1", [member.id]),
+  )
+  assert.equal(await send(), 1)
+}
+
+// A night worker who clocked in after midnight: last night's record, corrected on the right day, and tonight's absence.
+async function nightWork({ origin, browser, operator, keys, week: w }) {
+  const { admin, team, publish, begin } = await smallCompany(origin, operator, keys, '야간')
+  await publish(night)
+  const worker = await admin.colleague('night', '야간', [team.id])
+  const lead = await admin.colleague('lead', '서지안', [team.id], { leadTeamIds: [team.id] })
+  await begin(w[0])
+  const [mon, tue, wed] = w
+  const days = async () =>
+    (await worker.get('/me/shift-days' + range(w))).items.map(({ date }) => date).sort()
+  await pastShift(origin, worker, tue, '00:30', '07:00')
+  const open = [tue, wed, w[3], w[4]]
+  assert.deepEqual(await days(), open, 'the record stands for Monday night, not for Tuesday night')
+  // Nothing changes when the days are checked with the record already there.
+  await fixture(origin, (db) =>
+    db.query('DELETE FROM staff_missing_days WHERE tenant_id=$1', [admin.tenantId]),
+  )
+  await settleFrom(origin, admin, mon)
+  assert.deepEqual(await days(), open)
+
+  const page = await openPage(browser, origin, worker)
+  const phone = await openPage(browser, origin, lead, 390)
+  try {
+    const dialog = page.getByRole('dialog')
+    await page.getByRole('button', { name: '근태', exact: true }).click()
+    if (tue.slice(0, 7) !== today().slice(0, 7))
+      await page.getByRole('button', { name: '이전 달', exact: true }).click()
+    await page.getByRole('button', { name: new RegExp(`${label(tue)} .*00:30 ~ 07:00`) }).click()
+    // Ten minutes before the plan is still the same night.
+    await dialog.getByLabel('출근 시각').fill('21:50')
+    await expect(dialog.getByText(`출근 시각 · ${label(mon)}`)).toBeVisible()
+    await expect(dialog.getByText('다음 날')).toHaveCount(0)
+    await dialog.getByLabel('정정 사유').fill('출근 버튼을 늦게 누름')
+    await dialog.getByRole('button', { name: '정정 요청', exact: true }).click()
+    await expect(dialog).toHaveCount(0)
+    const [asked] = (await worker.get('/me/shift-corrections')).items
+    assert.deepEqual([asked.requestedStart, asked.requestedEnd], [seoul(mon, '21:50'), seoul(tue, '07:00')])
+
+    // The approver sees both dates, because the start is on another day than the record.
+    await phone.reload()
+    await phone.getByRole('button', { name: /근태 정정 요청/ }).click()
+    const review = phone.getByRole('dialog', { name: '근태 정정 요청' })
+    await expect(review).toContainText(`${label(mon)} 21:50 ~ `)
+    await expect(review).toContainText(`${label(tue)} 07:00`)
+    await review.getByRole('button', { name: '승인', exact: true }).click()
+    await expect(review).toHaveCount(0)
+  } finally {
+    await page.close()
+    await phone.close()
+  }
+  assert.deepEqual(await days(), open, 'the corrected record still stands for Monday night')
+}
+
+// HR of one team who leads another: each notice opens where that request can be decided.
+async function links({ origin, browser, operator, keys, week: w }) {
+  const { admin, team, publish, begin } = await smallCompany(origin, operator, keys, '겸임')
+  await publish(week)
+  const other = await admin.post('/admin/teams', { name: '운영팀' })
+  const led = await admin.colleague('led', '이윤서', [other.id])
+  const managed = await admin.colleague('managed', '한가람', [team.id])
+  const both = await admin.colleague('both', '민하늘', [other.id], {
+    hrTeamIds: [team.id],
+    leadTeamIds: [other.id],
+  })
+  await begin(w[0])
+  const asked = []
+  for (const user of [led, managed]) {
+    const { items } = await user.get('/me/shift-days' + range(w))
+    const body = { requestedStart: seoul(w[4], '09:00'), requestedEnd: seoul(w[4], '18:00'), reason: '근무' }
+    asked.push(
+      await user.post(`/me/shift-days/${items[0].id}/correction-requests`, body, 201, match(items[0])),
+    )
+  }
+  const page = await openPage(browser, origin, both)
+  try {
+    const dialog = page.getByRole('dialog')
+    const notice = async (name) => {
+      const inbox = page.getByRole('region', { name: '알림 목록' })
+      if (!(await inbox.isVisible())) await page.getByRole('button', { name: /^알림/ }).first().click()
+      await inbox
+        .getByRole('button', { name: new RegExp(`^근태 정정 요청.*${name}`) })
+        .first()
+        .click()
+    }
+    await notice('한가람')
+    await expect(dialog.getByRole('button', { name: '인사 관리 보기', exact: true })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await notice('이윤서')
+    await dialog.getByRole('button', { name: '승인', exact: true }).click()
+    await expect(dialog).toHaveCount(0)
+  } finally {
+    await page.close()
+  }
+  const states = await Promise.all(
+    asked.map(async (request, at) => {
+      const { items } = await [led, managed][at].get('/me/shift-corrections')
+      return items.find((item) => item.id === request.id).status
+    }),
+  )
+  assert.deepEqual(states, ['approved', 'pending'])
+}
+
+// A server from 047 answers with request_id and its contract refuses an empty one.
+async function rollback({ origin, operator, keys, week: w }) {
+  const { admin, team, publish, begin } = await smallCompany(origin, operator, keys, '복구')
+  await publish(week)
+  const member = await admin.colleague('yun', '이윤서', [team.id])
+  const hr = await admin.colleague('hr', '인사', [team.id], { hrAll: true })
+  await begin(w[0])
+  const shift = await pastShift(origin, member, w[4], '09:00')
+  const gap = (await hr.get('/me/shift-gaps')).items.find((item) => item.id === shift.id)
+  const fill = { result: 'worked', endedAt: seoul(w[4], '18:00'), reason: '퇴근 버튼을 누르지 않고 퇴근' }
+  await hr.post(`/me/shift-gaps/${gap.id}/resolution`, fill, 204, match(gap))
+  await fixture(origin, async (db) => {
+    const { rows } = await db.query('SELECT id,request_id FROM staff_corrections WHERE shift_id=$1', [
+      shift.id,
+    ])
+    assert.equal(rows.length, 1)
+    assert.equal(rows[0].request_id, rows[0].id)
+    // A request that does not exist is still refused.
+    await assert.rejects(
+      db.query(
+        `INSERT INTO staff_corrections(tenant_id,shift_id,request_id,actor_id,reason,previous_start,started_at,ended_at,decided_at)
+        SELECT tenant_id,shift_id,'nowhere',actor_id,reason,previous_start,started_at,ended_at,decided_at
+        FROM staff_corrections WHERE shift_id=$1`,
+        [shift.id],
+      ),
+      { code: '23503' },
+    )
+  })
+}
+
 /** 출퇴근 누락: 판정, 정정 승인자 순서, 인사 담당자의 처리. 한 회사에서 지난주를 되돌려 확인한다. */
 export async function missedShiftsTest(origin, keys, browser) {
   const operator = api(origin, 'platform')
@@ -614,6 +819,11 @@ export async function missedShiftsTest(origin, keys, browser) {
   await requests(context)
   await gaps(context)
   await screens(context)
+  const fresh = { origin, browser, operator, keys, week: context.week }
+  await reminders(fresh)
+  await nightWork(fresh)
+  await links(fresh)
+  await rollback(fresh)
 }
 
 /** The same screens with made-up answers, so every width shows the people and days of the design. */
@@ -672,7 +882,7 @@ export async function missedShiftsLayout({ page, origin, inspect }) {
     '/me/home': (now) => ({
       ...now,
       shiftGaps: period,
-      shiftReviews: [{ request, displayName: '이윤서', teamName: '제품팀' }],
+      shiftReviews: [{ request, displayName: '이윤서', teamName: '제품팀', managed: false }],
     }),
     '/me/shift-gaps': () => ({ ...period, items }),
     '/me/shifts/current': (now) => ({ ...now, reviewer: { role: 'lead', name: '서지안' } }),

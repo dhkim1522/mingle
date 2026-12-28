@@ -183,6 +183,9 @@ export function RequestTimes({
   zone: string
   dated?: boolean
 }) {
+  // Beside one day, a time asked for on another day has to say so.
+  const recordedDay = r.missingDate ?? wallClock(r.originalStart ?? r.requestedStart, zone).slice(0, 10)
+  const moved = wallClock(r.requestedStart, zone).slice(0, 10) !== recordedDay
   const day = dated ? `${dayLabel(r.missingDate ?? wallClock(r.requestedStart, zone))} ` : ''
   return (
     <div className="staff-pair">
@@ -205,8 +208,8 @@ export function RequestTimes({
         <strong>정정 요청</strong>
         <span>
           {r.requestedEnd
-            ? shiftTimes(r.requestedStart, r.requestedEnd, zone, dated)
-            : clockedIn(r.requestedStart, zone, dated && !r.blockedAt)}
+            ? shiftTimes(r.requestedStart, r.requestedEnd, zone, dated || moved)
+            : clockedIn(r.requestedStart, zone, (dated || moved) && !r.blockedAt)}
         </span>
       </div>
     </div>

@@ -138,15 +138,15 @@ function Resolve({
   const [absent, setAbsent] = useState(false)
   const zone = session.timeZone
   const missedIn = gap.kind === 'clockIn'
-  const planned = gap.endsAt && wallClock(gap.endsAt, zone)
   const times = useWorkTimes({
     fields,
     zone,
     day: missedIn ? gap.date : wallClock(gap.startsAt, zone).slice(0, 10),
-    nightEnd: missedIn && planned && planned.slice(0, 10) > gap.date ? planned.slice(11) : undefined,
     startsAt: gap.startsAt,
     endsAt: gap.endsAt,
-    ...(missedIn ? { labels: { start: '출근', end: '퇴근' } } : { ask: 'end' }),
+    ...(missedIn
+      ? { planned: { start: gap.startsAt, end: gap.endsAt }, labels: { start: '출근', end: '퇴근' } }
+      : { recordedAt: gap.startsAt, ask: 'end' }),
   })
   const submit = submitted(
     (values) =>

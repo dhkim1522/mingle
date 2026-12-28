@@ -77,7 +77,7 @@ type Props = {
 }
 type Info = { id: string } & (
   | { policy: Schema['Policies'] }
-  | { correction: Schema['CorrectionRequest'] }
+  | { correction: Schema['CorrectionRequest']; managed?: boolean }
   | { review: Schema['ShiftReview'] }
 )
 
@@ -206,9 +206,8 @@ export function Inbox({
   onSettings,
   data,
 }: Props) {
-  const { client, session, me } = directory
+  const { client, session } = directory
   // HR continues in its own list. Anyone else decides in the window that opens.
-  const manages = session.menus.includes('hr') && session.hrPermissions.includes('attendance')
   const grants = useRows<Schema['Delegation']>(
     client,
     data.rows?.some((item) => item.kind === 'approval') ? '/me/delegations' : '',
@@ -322,8 +321,8 @@ export function Inbox({
           signal,
         })
         return setDetail(
-          manages || review.request.status !== 'pending'
-            ? { id, correction: review.request }
+          review.managed || review.request.status !== 'pending'
+            ? { id, correction: review.request, managed: review.managed }
             : { id, review },
         )
       }
@@ -564,7 +563,7 @@ export function Inbox({
                 person={memberLabel(directory, detail.correction.memberId)}
                 zone={session.timeZone}
               >
-                {manages && detail.correction.memberId !== me && detail.correction.status === 'pending' && (
+                {detail.managed && detail.correction.status === 'pending' && (
                   <Button variant="secondary" onClick={() => onReview(detail.correction.id)}>
                     인사 관리 보기
                   </Button>
