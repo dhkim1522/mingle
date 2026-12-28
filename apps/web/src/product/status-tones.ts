@@ -20,7 +20,6 @@ export const statusNames = {
     '출근 누락',
     '퇴근 누락',
     '조퇴',
-    '+N시간',
   ],
   blue: ['진행 중', '결재 중', '개설 중', '처리 중…'],
   success: [

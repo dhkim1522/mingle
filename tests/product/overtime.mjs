@@ -194,7 +194,7 @@ async function requests({
   assert.equal((await lead.get('/me/shifts/' + own.id)).overtime.minutes, 120)
 }
 
-async function screens({ origin, browser, admin, team, week: [mon, tue, wed, thu] }) {
+async function screens({ origin, browser, admin, team, week: [mon, tue, wed, thu, fri] }) {
   const user = await admin.colleague('screen', '이윤서', [team.id])
   const lead = await admin.colleague('screenlead', '서지안', [team.id], { leadTeamIds: [team.id] })
   await longAgo(origin, admin.tenantId)
@@ -239,7 +239,7 @@ async function screens({ origin, browser, admin, team, week: [mon, tue, wed, thu
     await row(mon).click()
     await expect(dialog).toHaveAccessibleName('근무 기록')
     await expect(btn('연장근무 신청', dialog)).toHaveAttribute('aria-pressed', 'true')
-    await expect(dialog).toContainText('08:58 ~ 20:10 · 예정 09:00 ~ 18:00')
+    await expect(dialog).toContainText(/근무 08:58 ~ 20:10\s*예정 09:00 ~ 18:00/)
     await expect(dialog).toContainText('서지안 조직장이 승인하면 연장근무로 기록돼요.')
     await expect(dialog.getByLabel('시작')).toHaveValue('18:00')
     await expect(dialog.getByLabel('종료')).toHaveValue('20:10')
@@ -262,8 +262,14 @@ async function screens({ origin, browser, admin, team, week: [mon, tue, wed, thu
     await dialog.getByLabel('종료').fill('20:00')
     await btn('신청', dialog).click()
     await expect(dialog).toHaveCount(0)
-    await expect(row(mon)).toContainText('+2시간 · 승인 대기')
-    await expect(row(mon)).toBeDisabled()
+    await expect(row(mon).locator('.staff-over')).toHaveText('+2시간')
+    await expect(row(mon).getByText('승인 대기', { exact: true })).toBeVisible()
+    await row(mon).click()
+    await expect(dialog).toHaveAccessibleName('연장근무 신청')
+    await expect(dialog).toContainText('18:00 ~ 20:00')
+    await expect(dialog).toContainText('분기 정산 마감')
+    await expect(dialog).toContainText('서지안 조직장')
+    await page.keyboard.press('Escape')
     await expect(page.getByText('내 정정 요청')).toHaveCount(0)
 
     await phone.reload()
@@ -280,6 +286,19 @@ async function screens({ origin, browser, admin, team, week: [mon, tue, wed, thu
     await expect(row(mon)).not.toContainText('승인 대기')
     await expect(row(mon)).toContainText('+2시간')
     await expect(row(mon)).toBeEnabled()
+    // A refused day says so, and asking again starts from the reason and what was asked for before.
+    const again = await pastShift(origin, user, fri, '09:00', '20:00')
+    const turned = await user.post(ask(again), body(fri, '18:00', '19:30'), 201, match(again))
+    await lead.post(decide(turned), { decision: 'reject', reason: '저녁 식사 제외' }, 200, match(turned))
+    await month(fri)
+    await expect(row(fri).locator('.staff-over')).toHaveText('+1시간 30분')
+    await expect(row(fri).getByText('반려', { exact: true })).toBeVisible()
+    await row(fri).click()
+    await expect(dialog).toContainText('저녁 식사 제외')
+    await expect(dialog.getByLabel('종료')).toHaveValue('19:30')
+    await expect(dialog.getByLabel('사유')).toHaveValue(turned.reason)
+    await page.keyboard.press('Escape')
+    await month(mon)
     // The record changed while the lead was reading: what to ask for again is overtime, not a correction.
     const changed = await pastShift(origin, user, thu, '09:00', '19:00')
     await user.post(ask(changed), body(thu, '18:00', '19:00'), 201, match(changed))
@@ -397,14 +416,64 @@ export async function overtimeLayout({ page, origin, inspect }) {
       ),
       reviewer: { role: 'lead', name: '서지안' },
     }),
-    '/me/shift-corrections': list([]),
-    '/me/shift-days?*': list([]),
+    '/me/shift-corrections': list([
+      { ...request, id: 'waiting', shiftId: '2026-12-15' },
+      {
+        ...request,
+        id: 'refused',
+        shiftId: '2026-12-08',
+        status: 'rejected',
+        originalStart: seoul('2026-12-08', '09:02'),
+        originalEnd: seoul('2026-12-08', '20:10'),
+        requestedStart: seoul('2026-12-08', '18:00'),
+        requestedEnd: seoul('2026-12-08', '19:30'),
+        decidedAt: new Date().toISOString(),
+        decisionReason: '저녁 식사 30분을 빼고 신청해 주세요.',
+      },
+      // Turned down before a correction made the record end at 19:00.
+      {
+        ...request,
+        id: 'shortened',
+        shiftId: '2026-12-07',
+        status: 'rejected',
+        requestedStart: seoul('2026-12-07', '18:00'),
+        requestedEnd: seoul('2026-12-07', '20:10'),
+        decisionReason: '기록 확인',
+      },
+      // An older request from outside the office has the blocked time instead of the missing day.
+      {
+        ...request,
+        id: 'blocked',
+        shiftId: undefined,
+        overtime: undefined,
+        originalStart: null,
+        originalEnd: null,
+        blockedAt: seoul('2026-12-04', '08:52'),
+        requestedStart: seoul('2026-12-04', '08:52'),
+        requestedEnd: seoul('2026-12-04', '18:00'),
+        reason: '휴대폰으로 접속',
+      },
+    ]),
+    '/me/shift-days?*': list([
+      {
+        ...id,
+        id: 'blocked',
+        date: '2026-12-04',
+        startsAt: seoul('2026-12-04', '09:00'),
+        endsAt: seoul('2026-12-04', '18:00'),
+        state: 'requested',
+      },
+    ]),
     '/me/shifts?*': list([
       shift('2026-12-15', '08:58', '20:10', { overtime: overtime('2026-12-15', 'pending') }),
       shift('2026-12-14', '09:00', '20:10', { overtimeOffer: offer('2026-12-14') }),
       shift('2026-12-11', '09:01', '16:20', { leftEarly: true }),
       shift('2026-12-10', '09:02', '20:12', { overtime: overtime('2026-12-10', 'approved') }),
       shift('2026-12-09', '09:03', '14:00', { leave: { unit: 'halfDay', leaveTypeName: '연차' } }),
+      shift('2026-12-08', '09:02', '20:10', { overtimeOffer: offer('2026-12-08') }),
+      shift('2026-12-07', '09:00', '19:00', {
+        overtimeOffer: { ...offer('2026-12-07'), endsAt: seoul('2026-12-07', '19:00') },
+      }),
     ]),
   }
   for (const [path, change] of Object.entries(routes))
@@ -443,6 +512,18 @@ export async function overtimeLayout({ page, origin, inspect }) {
   await btn(/12월 14일 월요일/).click()
   await expect(dialog).toHaveAccessibleName('근무 기록')
   await inspect('overtime-past')
+  await shut()
+  await btn(/12월 15일 화요일/).click()
+  await expect(dialog).toContainText('서지안 조직장')
+  await inspect('overtime-waiting')
+  await shut()
+  await btn(/12월 8일 화요일/).click()
+  await expect(dialog.getByLabel('종료')).toHaveValue('19:30')
+  await inspect('overtime-again')
+  await shut()
+  await expect(btn(/12월 7일 월요일/).locator('.staff-over')).toHaveText('+1시간')
+  await btn(/12월 4일 금요일/).click()
+  await expect(dialog).toContainText('휴대폰으로 접속')
   await shut()
   asked = true
   await page.reload()
