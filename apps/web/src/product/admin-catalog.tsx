@@ -2,6 +2,7 @@ import type { Schema } from '@mingle/contracts'
 import { Badge, Button, EmptyState, IconTile, Modal, SearchField, Tabs } from '@mingle/ui'
 import { ChevronRight, Pencil, UserRoundCheck } from 'lucide-react'
 import { useState } from 'react'
+import { StatusBadge } from './controls'
 import { MemberAvatar } from './photos'
 
 type Member = Schema['AdminMember']
@@ -146,15 +147,17 @@ export function CatalogView({
                     />
                     <div className="mx-grow">
                       <b>{m.displayName}</b>{' '}
-                      {m.status === 'suspended' ? (
-                        <Badge tone="warning">정지</Badge>
-                      ) : m.temporaryExpired ? (
-                        <Badge tone="warning">재발급 필요</Badge>
-                      ) : m.firstLogin ? (
-                        <Badge tone="warning">첫 로그인 대기</Badge>
-                      ) : (
-                        <Badge tone="success">사용 중</Badge>
-                      )}
+                      <StatusBadge
+                        name={
+                          m.status === 'suspended'
+                            ? '정지'
+                            : m.temporaryExpired
+                              ? '재발급 필요'
+                              : m.firstLogin
+                                ? '첫 로그인 대기'
+                                : '사용 중'
+                        }
+                      />
                       <small>{names(m.teamIds)}</small>
                     </div>
                     {editable(m) && (

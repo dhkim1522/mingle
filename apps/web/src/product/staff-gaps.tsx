@@ -3,13 +3,23 @@ import { Badge, Button, Input, Modal, Radio, toast } from '@mingle/ui'
 import { ChevronRight } from 'lucide-react'
 import { type ReactNode, useCallback, useState } from 'react'
 import { useWrite } from './business-common'
-import { alertFor, Loading, read, submitted, useAction, useDiscardGuard, useLoad } from './controls'
+import {
+  alertFor,
+  Loading,
+  read,
+  StatusBadge,
+  submitted,
+  useAction,
+  useDiscardGuard,
+  useLoad,
+} from './controls'
 import { useFieldErrors } from './field-errors'
 import { MemberAvatar } from './photos'
 import { WorkRow } from './staff-attendance'
 import { dayName, problem, RequestTimes, type StaffProps, Submit } from './staff-common'
 import { useWorkTimes } from './staff-times'
 import { dayLabel, wallClock } from './workspace-data'
+import { statusTile } from './status-tones'
 
 type Gap = Schema['ShiftGap']
 
@@ -114,10 +124,7 @@ export function ShiftReviewDialog({
   )
 }
 
-const kinds = {
-  clockIn: { label: '출근 누락', tone: 'rose' },
-  clockOut: { label: '퇴근 누락', tone: 'peach' },
-} as const
+const kinds = { clockIn: '출근 누락', clockOut: '퇴근 누락' } as const
 
 const codes = {
   INVALID_SHIFT: ['end', '퇴근 시각은 출근 시각보다 늦고 지금보다 이른 시각으로 입력해 주세요.'],
@@ -167,7 +174,7 @@ function Resolve({
             }
         try {
           await write(`/me/shift-gaps/${gap.id}/resolution`, body, gap.etag)
-          toast.success(`${gap.displayName}님의 ${kinds[gap.kind].label}을 처리했어요.`)
+          toast.success(`${gap.displayName}님의 ${kinds[gap.kind]}을 처리했어요.`)
           saved()
         } catch (e) {
           if (!absent && fields.fromApi(e, codes)) return
@@ -189,7 +196,7 @@ function Resolve({
   return (
     <Modal
       open
-      title={`${kinds[gap.kind].label} 처리`}
+      title={`${kinds[gap.kind]} 처리`}
       onOpenChange={(open) => {
         if (!open && !action.busy) guard.request(close)
       }}
@@ -267,16 +274,16 @@ export function ShiftGapsDialog(props: StaffProps & { close: () => void }) {
         </div>
         <div className="staff-list staff-gaps">
           {data.items.map((item) => {
-            const { label, tone } = kinds[item.kind]
+            const status = kinds[item.kind]
             return (
               <WorkRow
                 key={item.id}
-                tone={tone}
+                tone={statusTile(status)}
                 title={item.displayName}
                 note={[item.teamName, dayLabel(item.date)].filter(Boolean).join(' · ')}
                 end={
                   <>
-                    <Badge tone={tone === 'peach' ? 'warning' : tone}>{label}</Badge>
+                    <StatusBadge name={status} />
                     <ChevronRight size={16} />
                   </>
                 }

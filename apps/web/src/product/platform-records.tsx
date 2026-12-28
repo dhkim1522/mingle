@@ -56,7 +56,7 @@ export const groups: Record<string, Collection[]> = {
   설정: ['settings', 'audit'],
 }
 
-export const results = { allowed: '성공', denied: '거부', failed: '실패' }
+export const results = { allowed: '성공', denied: '거부', failed: '실패' } as const
 const phase = {
   draft: '임시 저장',
   pending: '검토 중',

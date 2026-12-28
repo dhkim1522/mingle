@@ -1,14 +1,15 @@
 import { type ComponentProps, useCallback, useState } from 'react'
 import type { Schema } from '@mingle/contracts'
-import { Avatar, Badge, Button, IconTile, Input, Modal, Notice, toast } from '@mingle/ui'
+import { Avatar, Button, IconTile, Input, Modal, Notice, toast } from '@mingle/ui'
 import { KeyRound, Mail, MonitorSmartphone } from 'lucide-react'
 import { usePhoto } from './photos'
 import { usePreferences } from './preferences'
 import type { Client } from './api'
-import { alertFor, Loading, submitted, useAction, useLoad } from './controls'
+import { alertFor, Loading, StatusBadge, submitted, useAction, useLoad } from './controls'
 import { useFieldErrors } from './field-errors'
 import { checkNewPassword, passwordCodes, passwordFieldRules } from './password-rules'
 import { RecoveryEmail } from './recovery-email'
+import { type StatusName } from './status-tones'
 
 type Props = {
   client: Client
@@ -22,7 +23,7 @@ type Props = {
 type Row = {
   label: string
   note?: string
-  badge?: string
+  badge?: StatusName
   tile: Pick<ComponentProps<typeof IconTile>, 'icon' | 'tone'>
   disabled?: boolean
   onOpen: () => void
@@ -202,7 +203,7 @@ export function AccountSecurity({ client, company, name, photoId, onClose, onCha
                   <strong>{label}</strong>
                   {note && <small>{note}</small>}
                 </span>
-                {badge && <Badge tone="warning">{badge}</Badge>}
+                {badge && <StatusBadge name={badge} />}
               </button>
             ))}
           </div>

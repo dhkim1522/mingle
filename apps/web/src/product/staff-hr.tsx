@@ -25,6 +25,7 @@ import {
   useDiscardGuard,
   useLoad,
   useReturnRefresh,
+  StatusBadge,
 } from './controls'
 import { useEditConflict } from './edit-conflict'
 import { each, type Versioned } from './edit-merge'
@@ -444,7 +445,7 @@ function Profile(
         <>
           {canRead && !ready && (
             <div>
-              <Badge tone="warning">인사 정보 미등록</Badge>
+              <StatusBadge name="인사 정보 미등록" />
             </div>
           )}
           <Ledger {...props} />

@@ -105,9 +105,9 @@ export function OrgTree({ nodes, selectedId, onSelect }: OrgTreeProps) {
 
 const decisions = {
   submitted: ['상신', 'neutral'],
-  pending: ['결재 대기', 'accent'],
+  pending: ['결재 대기', 'warning'],
   approved: ['승인', 'success'],
-  rejected: ['반려', 'danger'],
+  rejected: ['반려', 'rose'],
   waiting: ['순서 대기', 'neutral'],
 } as const
 
@@ -143,7 +143,7 @@ export function ApprovalLine({ steps }: { steps: readonly ApprovalStep[] }) {
 const attendanceStates = {
   before: {
     label: '출근 전',
-    tone: 'accent',
+    tone: 'neutral',
     title: '현장에서 업무를 시작해요',
     hint: '오늘 근무할 장소를 확인해 주세요.',
     icon: Clock3,
@@ -161,7 +161,7 @@ const attendanceStates = {
   },
   done: {
     label: '퇴근 완료',
-    tone: 'success',
+    tone: 'neutral',
     title: '오늘의 기록을 확인해 주세요',
     hint: '출근과 퇴근 시각을 모두 기록했어요.',
     icon: CircleCheck,

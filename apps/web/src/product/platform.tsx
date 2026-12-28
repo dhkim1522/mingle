@@ -62,12 +62,14 @@ import {
   useDiscardGuard,
   useLoad,
   useReturnRefresh,
+  StatusBadge,
 } from './controls'
 import { FieldRejected, useFieldErrors } from './field-errors'
 import { accountId, companyCode } from './field-rules'
 import { AccountName, IssuedAccounts } from './issued-accounts'
 import { Activity, ScopedData } from './platform-data'
 import { Preferences, usePreferences } from './preferences'
+import { statusTile } from './status-tones'
 
 type Tenant = Schema['Tenant']
 type Props = { onLeave: () => void; announce: () => void }
@@ -91,7 +93,7 @@ const tenantCodes = {
 const ownerCheck = {
   INVALID_CREDENTIALS: ['password', '플랫폼 운영자 비밀번호가 맞지 않아요. 다시 입력해 주세요.'],
 } as const
-const states = { active: '운영 중', suspended: '정지', provisioning: '개설 중' }
+const states = { active: '운영 중', suspended: '정지', provisioning: '개설 중' } as const
 const preferencesTab = { id: 'preferences', utility: true, label: '개인 설정', icon: <Settings size={20} /> }
 const accountTab = { id: 'security', utility: true, label: '계정 보안', icon: <UserRound size={20} /> }
 const menu = [
@@ -169,9 +171,7 @@ function CompanyName({ tenant }: { tenant: Tenant }) {
         <strong>{tenant.name}</strong>
         <small>{tenant.domain}</small>
       </span>
-      <Badge tone={tenant.state === 'active' ? 'success' : tenant.state === 'suspended' ? 'rose' : 'warning'}>
-        {states[tenant.state]}
-      </Badge>
+      <StatusBadge name={states[tenant.state]} />
     </div>
   )
 }
@@ -584,21 +584,21 @@ function Console({
                 {
                   label: '운영 중',
                   icon: Building2,
-                  tone: 'mint',
+                  tone: statusTile('운영 중'),
                   value: count('active') + '곳',
                   onClick: () => toggleState('active'),
                 },
                 {
                   label: '개설 중',
                   icon: Clock3,
-                  tone: 'peach',
+                  tone: statusTile('개설 중'),
                   value: count('provisioning') + '곳',
                   onClick: () => toggleState('provisioning'),
                 },
                 {
                   label: '정지',
                   icon: CirclePause,
-                  tone: 'rose',
+                  tone: statusTile('정지'),
                   value: count('suspended') + '곳',
                   onClick: () => toggleState('suspended'),
                 },
@@ -643,12 +643,7 @@ function Console({
                       <span className="ma-tenant-meta">
                         {themes[t.theme].name} · {t.timeZone}
                       </span>
-                      <Badge
-                        tone={t.state === 'active' ? 'success' : t.state === 'suspended' ? 'rose' : 'warning'}
-                      >
-                        {states[t.state]}
-                      </Badge>{' '}
-                      <ChevronRight size={18} aria-hidden />
+                      <StatusBadge name={states[t.state]} /> <ChevronRight size={18} aria-hidden />
                     </button>
                   ))}
                 </div>
