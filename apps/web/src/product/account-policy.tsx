@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, IconTile, Input, Modal, Notice, toast } from '@mingle/ui'
+import { Button, IconTile, Input, Modal, Notice, toast } from '@mingle/ui'
 import {
   ChevronRight,
   ImageIcon,
@@ -14,7 +14,7 @@ import { type ComponentProps, useState } from 'react'
 import { MemberAvatar } from './photos'
 import type { Client } from './api'
 import { useAsking } from './company-logo'
-import { alertFor, CopyButton, read, submitted, useAction } from './controls'
+import { alertFor, CopyButton, read, StatusBadge, submitted, useAction } from './controls'
 import { useFieldErrors } from './field-errors'
 import { cleanDomain } from './field-rules'
 import { asPerson, PeopleField } from './people-picker'
@@ -46,14 +46,14 @@ export function DomainRow({
       <dd>
         {domainVerified && customDomain ? (
           <>
-            {customDomain} <Badge tone="success">인증 완료</Badge>
+            {customDomain} <StatusBadge name="인증 완료" />
           </>
         ) : (
           <>
             {domain}
             {customDomain && (
               <small>
-                {customDomain} <Badge tone="warning">인증 대기</Badge>
+                {customDomain} <StatusBadge name="인증 대기" />
               </small>
             )}
           </>
@@ -214,17 +214,19 @@ export function MemberProfile({ member, teams }: { member: Member; teams: Schema
       <div className="mx-grow">
         <div className="mx-inline">
           <strong>{member.displayName}</strong>
-          <Badge tone={member.status === 'active' && !member.firstLogin ? 'success' : 'warning'}>
-            {member.status === 'departed'
-              ? '퇴사'
-              : member.status === 'suspended'
-                ? '이용 정지'
-                : member.temporaryExpired
-                  ? '재발급 필요'
-                  : member.firstLogin
-                    ? '첫 로그인 대기'
-                    : '사용 중'}
-          </Badge>
+          <StatusBadge
+            name={
+              member.status === 'departed'
+                ? '퇴사'
+                : member.status === 'suspended'
+                  ? '이용 정지'
+                  : member.temporaryExpired
+                    ? '재발급 필요'
+                    : member.firstLogin
+                      ? '첫 로그인 대기'
+                      : '사용 중'
+            }
+          />
         </div>
         <span>
           {names || '소속 조직 없음'}

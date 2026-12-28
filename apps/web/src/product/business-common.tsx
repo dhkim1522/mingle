@@ -3,7 +3,7 @@ import { Badge, Button, Notice } from '@mingle/ui'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { minutes, modeLabels, nameOf, type PersonLabel, unitLabels } from './business-labels'
-import { errorMessage } from './controls'
+import { errorMessage, StatusBadge } from './controls'
 import type { FieldControl, useFieldErrors } from './field-errors'
 import type { FieldRule } from './field-rules'
 import { dayAt, dayLabel, periodLabel, wallClock } from './workspace-data'
@@ -52,17 +52,9 @@ export const stateLabels = {
   rejected: '반려',
   withdrawn: '회수',
   systemClosed: '결재 종료',
-}
-const stateTones = {
-  draft: 'neutral',
-  pending: 'accent',
-  approved: 'success',
-  rejected: 'rose',
-  withdrawn: 'neutral',
-  systemClosed: 'warning',
 } as const
 export function State({ state }: { state: Approval['state'] }) {
-  return <Badge tone={stateTones[state]}>{stateLabels[state]}</Badge>
+  return <StatusBadge name={stateLabels[state]} />
 }
 export function period(start: string, end: string, zone: string) {
   const from = wallClock(start, zone)

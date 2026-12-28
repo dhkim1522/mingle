@@ -4,7 +4,7 @@ import { ChevronRight, Pencil, Plus, UsersRound } from 'lucide-react'
 import { useState } from 'react'
 import { MemberAvatar } from './photos'
 import type { Client } from './api'
-import { alertFor, read, submitted } from './controls'
+import { alertFor, read, StatusBadge, submitted } from './controls'
 import { useFieldErrors } from './field-errors'
 import { asPerson, PeopleField } from './people-picker'
 
@@ -134,7 +134,7 @@ export function GroupsPanel({
                     />
                     <div className="mx-grow">
                       <b>{m.displayName}</b> {m.id === current.leaderId && <Badge>그룹장</Badge>}
-                      {m.status === 'suspended' && <Badge tone="warning">정지</Badge>}
+                      {m.status === 'suspended' && <StatusBadge name="정지" />}
                       <small>{teamNames(m, names)}</small>
                     </div>
                   </div>

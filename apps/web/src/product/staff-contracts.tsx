@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, EmptyState, IconTile, Input, Modal, Notice, toast } from '@mingle/ui'
+import { Button, EmptyState, IconTile, Input, Modal, Notice, toast } from '@mingle/ui'
 import { Files as Copies, FileText, Plus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useWrite } from './business-common'
@@ -13,6 +13,7 @@ import {
   useDiscardGuard,
   useLoad,
   useReturnRefresh,
+  StatusBadge,
 } from './controls'
 import { useFieldErrors } from './field-errors'
 import { endAfter } from './field-rules'
@@ -27,13 +28,6 @@ const states = {
   active: '현재 적용',
   superseded: '대체됨',
   ended: '종료',
-}
-const tones = {
-  pendingFile: 'warning',
-  scheduled: 'accent',
-  active: 'success',
-  superseded: 'neutral',
-  ended: 'neutral',
 } as const
 const endOrder = '종료일은 시작일과 같거나 이후로 선택해 주세요.'
 // Server rejections that blame one field of the contract form.
@@ -155,7 +149,7 @@ function VersionInfo({ row, session, actorName }: Registration & { row: Contract
             버전 {row.version} · {row.title}
           </b>
         </div>
-        <Badge tone={tones[row.status]}>{states[row.status]}</Badge>
+        <StatusBadge name={states[row.status]} />
       </div>
       <small>
         {dayLabel(row.validFrom, true)} ~ {row.validTo ? dayLabel(row.validTo, true) : '종료일 미정'}

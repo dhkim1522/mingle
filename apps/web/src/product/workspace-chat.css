@@ -333,7 +333,7 @@ button.msw-counterpart:hover {
   text-align: end;
 }
 .msw-message-actions .msw-send-failed {
-  color: var(--danger);
+  color: var(--rose);
   border-radius: 50%;
 }
 .msw-message-actions .msw-send-failed:is(:hover, :focus-visible, [data-state="open"]) {

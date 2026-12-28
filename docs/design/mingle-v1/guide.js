@@ -55,15 +55,18 @@ function guide() {
   const palette = `${subtitle('기본 색상', '색상표에서 원하는 색을 누르면 HEX 값이 복사됩니다.')}${colors(d.colors)}
     ${subtitle('상태별 색 조합')}
     ${table(
-      ['상태 예시', '글자', '바탕', '쓰임'],
-      Object.values(d.tones).map(([, example, fg, bg, use]) => [
+      ['색상 예시', '글자', '바탕', '뜻', '상태'],
+      Object.entries(d.tones).map(([tone, [, example, fg, bg, use]]) => [
         `<span class="ds-tag" style="color:${fg};background:${bg}">${example}</span>`,
         paint(fg),
         paint(bg),
         use,
+        d.statuses[tone] ?? '-',
       ]),
       'ds-tones',
     )}
+    ${subtitle(d.statusOrder.title, d.statusOrder.body)}<ol>${items(d.statusOrder.items, (text) => `<li>${text}</li>`)}</ol>
+    ${subtitle(d.statusRules.title)}<ul>${items(d.statusRules.items, (text) => `<li>${text}</li>`)}</ul>
     ${subtitle('테마와 개인 강조색', d.themesRule)}<div class="ds-themes">${colors(d.themes)}</div>${refs('theme', 'settings', 'history')}`
   const space = `${subtitle('간격', '막대는 PC와 모바일의 여백을 같은 배율로 보여 줍니다.')}
     ${table(

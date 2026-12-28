@@ -616,7 +616,7 @@
   gap: 8px;
 }
 .msw-mail-subject > svg.lucide-circle-alert {
-  color: var(--danger);
+  color: var(--rose);
 }
 @media (max-width: 1000px) {
   .msw-mail > .msw-mail-side {
