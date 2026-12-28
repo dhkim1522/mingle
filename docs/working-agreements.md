@@ -94,6 +94,7 @@
 
 | 버전 | 확정일 | 변경 내용 | 관련 PR |
 | --- | --- | --- | --- |
+| v1.86 | 2026-12-28 | 일정, 근무 정책, 알림 설정, 근태의 시각 칸을 [공통 시각 칸](design/mingle-v1/index.html#correct-time)으로 통일했습니다. PC는 930, 2010처럼 숫자만 쳐도 되고, 칸을 누르면 30분 간격 목록이 열립니다. 항상 24시간으로 표시합니다. 읽을 수 없는 값은 지우지 않고 칸 아래에 알립니다. 휴대폰은 기기의 시각 선택기를 그대로 씁니다. | [#262](https://github.com/dhkim1522/mingle/pull/262) |
 | v1.85 | 2026-12-28 | [상태별 색](design/design-system.md#상태별-색-조합)을 뜻 하나씩으로 정합니다. 핑크는 거절·막힘·기한 지남, 피치는 확인·처리 필요나 예정과 다름, 블루는 진행 중, 민트는 정상·완료, 그레이는 지금 할 일 없음입니다. 라일락은 상태에 쓰지 않습니다. 같은 상태는 모든 화면에서 같은 색이고 `design` 검사로 지킵니다. | [#261](https://github.com/dhkim1522/mingle/pull/261) |
 | v1.84 | 2026-12-28 | 결재 양식에 [조직장 자동 지정](design/mingle-v1/index.html#approval-form-lead)을 둡니다. 켜면 기안자의 주 소속부터 위로 조직장을 최대 두 명 찾아 순서대로 결재하고, [기안자는 참조자만 고칩니다](design/mingle-v1/index.html#route-form-lead). 정할 수 없으면 기안자가 직접 고르며, 금액별 결재선이 먼저입니다. 기존 양식과 기본 양식은 꺼진 상태로 둡니다. | [#259](https://github.com/dhkim1522/mingle/pull/259) |
 | v1.83 | 2026-12-28 | [메일 쓰기](design/mingle-v1/index.html#mail-write)는 저장할 수 없는 내용이면 이유를 보여 주고, 고치면 다시 저장합니다. 모바일 쓰기 버튼은 [메일함](design/mingle-v1/index.html#mail)과 [빈 메일함](design/mingle-v1/index.html#mail-empty)에 두고 휴지통에는 두지 않습니다. [전달 실패](design/mingle-v1/index.html#mail-failed) 화면에서는 아무에게도 전달하지 못했을 때 답장과 전달을 뺍니다. | [#258](https://github.com/dhkim1522/mingle/pull/258) |

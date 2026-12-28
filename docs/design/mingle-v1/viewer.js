@@ -241,6 +241,7 @@ const pathways = {
   'attendance-waiting': ['correction-blocked', 'attendance'],
   'on-duty': ['on-duty-blocked', 'correct-start', 'attendance-done'],
   attendance: ['on-duty', 'attendance-blocked', 'attendance-missed', 'correct-request', 'leave'],
+  'correct-request': ['correct-time'],
   'attendance-missed': ['correct-missed', 'today-review'],
   'today-review': ['shift-review'],
   'today-gaps': ['shift-gaps'],

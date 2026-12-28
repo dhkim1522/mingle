@@ -7,6 +7,7 @@ import {
   IconButton,
   IconTile,
   Input,
+  TimeInput,
   Modal,
   Notice,
   Tabs,
@@ -912,13 +913,12 @@ function CompanyEventEditor({
               <div className="msw-two">
                 <label htmlFor="msw-company-start">
                   시작 시간
-                  <Input
-                    type="time"
+                  <TimeInput
                     id="msw-company-start"
                     name="start"
                     defaultValue={start.slice(11)}
-                    onChange={(e) => {
-                      if (keepLength(e.currentTarget, endInput.current)) fields.clear('end')
+                    onChange={(_, start) => {
+                      if (keepLength(start, endInput.current)) fields.clear('end')
                     }}
                     {...fields.field('start')}
                   />
@@ -926,9 +926,8 @@ function CompanyEventEditor({
                 </label>
                 <label htmlFor="msw-company-end">
                   종료 시간
-                  <Input
+                  <TimeInput
                     ref={endInput}
-                    type="time"
                     id="msw-company-end"
                     name="end"
                     defaultValue={end.slice(11)}

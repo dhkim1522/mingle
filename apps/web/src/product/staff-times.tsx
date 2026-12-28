@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Input } from '@mingle/ui'
+import { TimeInput } from '@mingle/ui'
 import { useState } from 'react'
 import type { useFieldErrors } from './field-errors'
 import { workTimes } from './shift-times'
@@ -59,12 +59,11 @@ export function useWorkTimes({
     <label htmlFor={`staff-${key}`}>
       {label}
       {other(key)}
-      <Input
-        type="time"
+      <TimeInput
         id={`staff-${key}`}
         name={key}
         value={typed[key]}
-        onChange={(event) => type({ ...typed, [key]: event.target.value })}
+        onChange={(value) => type((now) => ({ ...now, [key]: value }))}
         {...fields.field(
           key,
           key === 'end'
