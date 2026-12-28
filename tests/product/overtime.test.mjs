@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { shiftMarks } from '../../apps/server/dist/overtime.js'
+import { activePlan, shiftMarks } from '../../apps/server/dist/overtime.js'
 
 const at = (date, time) => Date.parse(`${date}T${time}+09:00`)
 const next = (date, days = 1) => new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10)
@@ -235,4 +235,21 @@ test('다음 날의 다른 근무는 전날의 조퇴를 지우지 않는다', (
   const first = record('22:00', at(tue, '02:00'), { schedule: night })
   assert.deepEqual(marks(first, { others: [record('03:00', '07:00', options)] }), {})
   assert.deepEqual(marks(first, { others: [record('08:00', '12:00', options)] }), { leftEarly: true })
+})
+
+test('근무 중에도 판정과 같은 예정 시각을 준다', () => {
+  const plan = (one, others = [], leaves = []) => {
+    const { startsAt, endsAt } = activePlan(one, [one, ...others], leaves)
+    return [clock(startsAt), clock(endsAt)]
+  }
+  for (const [name, leaves, from, until] of flexible)
+    assert.deepEqual(plan(record(from, null, { schedule: wide }), [], leaves), [from, until], name)
+  assert.deepEqual(plan(record('09:40', null)), ['09:00', '18:00'])
+  // A second shift of the day still counts from the first clock-in.
+  const morning = record('09:00', '11:00', { schedule: wide, id: 'two' })
+  assert.deepEqual(plan(record('13:00', null, { schedule: wide }), [morning]), ['09:00', '18:00'])
+  // After midnight a night worker is still on the hours that began the evening before.
+  const late = activePlan(record('00:30', null, { schedule: night }), [], [])
+  assert.deepEqual([late.startsAt, late.endsAt], [at(next(mon, -1), '22:00'), at(mon, '07:00')])
+  assert.equal(activePlan({ ...record('09:00', null), schedule: null }, [], []), null)
 })

@@ -24,6 +24,7 @@ import { driveScreens, driveShareScreens, driveShareTest, driveTest } from './dr
 import { editConflicts } from './edit-conflicts.mjs'
 import { formOwnerTest } from './form-owner.mjs'
 import { formRouteTest } from './form-route.mjs'
+import { flexClockTest } from './flex-clock.mjs'
 import { formerNames } from './former-names.mjs'
 import { holidaysTest, workEveryDay } from './holidays.mjs'
 import { homeTest } from './home.mjs'
@@ -200,6 +201,8 @@ async function product() {
   console.log("PASS · home: clock-in, forgotten clock-out, today's work, approvals, schedule and isolation")
   await overtimeTest(origin, keys, browser)
   console.log('PASS · early leave and overtime: marks, requests, decisions, corrections, leave and isolation')
+  await flexClockTest(origin, keys, browser)
+  console.log('PASS · flexible hours: clock-in after approved leave and the planned end on home')
   await staffTest(origin, keys, browser)
   console.log('PASS · attendance, correction, HR scope and contract versions')
   await attendanceNetworkTest(origin, keys, browser)

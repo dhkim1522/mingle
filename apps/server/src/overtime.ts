@@ -63,6 +63,31 @@ function hoursOf(record: WorkRecord) {
   return end <= opens ? before : own
 }
 
+/** The planned start and end of a day. Home, early leaves and overtime all count from these. */
+function planOn(hours: Hours, schedule: Schema['Schedule'], records: WorkRecord[], leaves: WorkLeave[]) {
+  const { startsAt, endsAt } = hours
+  if (!schedule.flexStartFrom) return { startsAt, endsAt }
+  // Flexible hours keep their length and move with the day's first clock-in.
+  const first = floor(
+    Math.min(
+      ...records
+        .filter((other) => other.date === hours.date && hoursOf(other).date === hours.date)
+        .map((other) => other.start),
+    ),
+  )
+  if (!Number.isFinite(first)) return { startsAt, endsAt }
+  return {
+    startsAt: first,
+    endsAt: endsAt + first - startsAt - leaveBefore(hours, first, schedule, leaves),
+  }
+}
+
+/** The planned hours of a record still in progress. */
+export function activePlan(record: WorkRecord, records: WorkRecord[], leaves: WorkLeave[]) {
+  const { schedule, own, before } = record
+  return schedule && planOn(dayOf(record) === own.date ? own : before, schedule, records, leaves)
+}
+
 /** What a finished record says beside its times. `records` are all of the same member's around it. */
 export function shiftMarks(
   record: WorkRecord,
@@ -77,18 +102,7 @@ export function shiftMarks(
   const end = floor(record.end)
   const hours = hoursOf(record)
   const working = record.workdays.includes(new Date(hours.date).getUTCDay() || 7) && !closed.has(hours.date)
-  const sameDay = records.filter((other) => hoursOf(other).date === hours.date)
-  let { startsAt, endsAt } = hours
-  if (schedule.flexStartFrom) {
-    // Flexible hours keep their length and move with the day's first clock-in, as home counts them.
-    const first = Math.min(
-      ...sameDay.filter((other) => other.date === hours.date).map((other) => other.start),
-    )
-    if (Number.isFinite(first)) {
-      endsAt += floor(first) - startsAt - leaveBefore(hours, floor(first), schedule, leaves)
-      startsAt = floor(first)
-    }
-  }
+  const { startsAt, endsAt } = planOn(hours, schedule, records, leaves)
   const marks: Marks = {}
 
   // Only the last record of the day can end it early.
@@ -189,11 +203,8 @@ function endAfterLeave(
   return { until, leave }
 }
 
-/** Adds early leaves and overtime to one member's own shifts, from the records as they are now. */
-export async function withMarks(ctx: Access, shifts: Schema['Shift'][]): Promise<Schema['Shift'][]> {
-  const finished = shifts.filter((shift) => shift.effectiveEndedAt ?? shift.endedAt)
-  if (!finished.length) return shifts
-  const ids = finished.map(({ id }) => id)
+/** The member's own records around the given ones, from the day before the first to the day after the last. */
+async function recordsAround(ctx: Access, ids: string[]): Promise<WorkRecord[]> {
   const hours = (date: string) => `jsonb_build_object('date',${date},
     'startsAt',extract(epoch FROM ${scheduledStart('plan.value', date, 's.time_zone')})*1000,
     'endsAt',extract(epoch FROM ${scheduledEnd('plan.value', date, 's.time_zone')})*1000)`
@@ -210,21 +221,49 @@ export async function withMarks(ctx: Access, shifts: Schema['Shift'][]): Promise
     ORDER BY s.work_date`,
     [ctx.tenant, ctx.member, ids],
   )
-  const records = rows.map((row) => ({ ...row, start: +row.start, end: row.end && +row.end }))
-  if (!records.length) return shifts
-  const from = dayAfter(records[0].date, -1)
-  const through = records[records.length - 1].date
-  const [closed, leaves, requests] = [
-    new Set((await daysOff(ctx, from, through)).map(({ date }) => date)),
-    await ctx.db.query<Omit<WorkLeave, 'startsAt' | 'endsAt'> & { startsAt: Date; endsAt: Date }>(
-      `SELECT l.starts_at AS "startsAt",l.ends_at AS "endsAt",l.unit,${leaveTypeNameSql} AS name,
+  return rows.map((row) => ({ ...row, start: +row.start, end: row.end && +row.end }))
+}
+
+/** The member's own approved leave that may touch the work days from `from` to `through`. */
+async function approvedLeaves(ctx: Access, from: string, through: string): Promise<WorkLeave[]> {
+  const { rows } = await ctx.db.query<
+    Omit<WorkLeave, 'startsAt' | 'endsAt'> & { startsAt: Date; endsAt: Date }
+  >(
+    `SELECT l.starts_at AS "startsAt",l.ends_at AS "endsAt",l.unit,${leaveTypeNameSql} AS name,
         ARRAY(SELECT slot->>'date' FROM jsonb_array_elements(l.portions) part,jsonb_array_elements(part->'days') slot) AS dates
       FROM leave_requests l JOIN approvals a ON a.tenant_id=l.tenant_id AND a.id=l.approval_id
       WHERE l.tenant_id=$1 AND l.member_id=$2 AND a.state='approved' AND l.cancelled_at IS NULL
         AND l.starts_at<($4::date+3)::timestamptz AND l.ends_at>($3::date-2)::timestamptz
       ORDER BY l.starts_at,l.id`,
-      [ctx.tenant, ctx.member, from, through],
-    ),
+    [ctx.tenant, ctx.member, from, through],
+  )
+  return rows.map((row) => ({ ...row, startsAt: +row.startsAt, endsAt: +row.endsAt }))
+}
+
+/** When the shift in progress is planned to start and end. */
+export async function activeHours(ctx: Access, id: string) {
+  const records = await recordsAround(ctx, [id])
+  const record = records.find((one) => one.id === id)
+  if (!record) return undefined
+  const leaves = record.schedule?.flexStartFrom
+    ? await approvedLeaves(ctx, dayAfter(record.date, -1), record.date)
+    : []
+  const plan = activePlan(record, records, leaves)
+  return plan ? { startsAt: iso(plan.startsAt), endsAt: iso(plan.endsAt) } : undefined
+}
+
+/** Adds early leaves and overtime to one member's own shifts, from the records as they are now. */
+export async function withMarks(ctx: Access, shifts: Schema['Shift'][]): Promise<Schema['Shift'][]> {
+  const finished = shifts.filter((shift) => shift.effectiveEndedAt ?? shift.endedAt)
+  if (!finished.length) return shifts
+  const ids = finished.map(({ id }) => id)
+  const records = await recordsAround(ctx, ids)
+  if (!records.length) return shifts
+  const from = dayAfter(records[0].date, -1)
+  const through = records[records.length - 1].date
+  const [closed, leaves, requests] = [
+    new Set((await daysOff(ctx, from, through)).map(({ date }) => date)),
+    await approvedLeaves(ctx, from, through),
     await ctx.db.query<
       Pick<OvertimeRequest, 'shiftId' | 'kind' | 'status'> & {
         start: Date
@@ -241,7 +280,6 @@ export async function withMarks(ctx: Access, shifts: Schema['Shift'][]): Promise
       [ctx.tenant, ids],
     ),
   ]
-  const absent = leaves.rows.map((row) => ({ ...row, startsAt: +row.startsAt, endsAt: +row.endsAt }))
   const asked = requests.rows.map((row) => ({
     ...row,
     start: +row.start,
@@ -252,6 +290,6 @@ export async function withMarks(ctx: Access, shifts: Schema['Shift'][]): Promise
   const byId = new Map(records.map((record) => [record.id, record]))
   return shifts.map((shift) => {
     const record = byId.get(shift.id)
-    return record ? { ...shift, ...shiftMarks(record, records, closed, absent, asked) } : shift
+    return record ? { ...shift, ...shiftMarks(record, records, closed, leaves, asked) } : shift
   })
 }

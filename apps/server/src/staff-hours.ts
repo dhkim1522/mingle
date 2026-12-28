@@ -18,7 +18,7 @@ import {
 } from './core'
 import { missedRequest, missedShift } from './missed-shift'
 import { missingDays, myMissingDays, scheduledEnd, scheduledStart } from './missing-days'
-import { withMarks } from './overtime'
+import { activeHours, withMarks } from './overtime'
 import { presenceChanged } from './presence'
 import {
   asLine,
@@ -175,9 +175,11 @@ async function current(ctx: Access): Promise<Schema['CurrentShift']> {
   const active = rows.find((row) => !row.effectiveEndedAt && !row.missed)
   const latest = rows.find((row) => row.effectiveEndedAt)
   const { role, people } = reviewers(asLine(line), ctx.member)
+  const hours = active && (await activeHours(ctx, active.id))
   const [completed = null] = latest ? await withMarks(ctx, [asShift(latest)]) : []
   return {
     active: active ? asShift(active) : null,
+    ...(hours ? { activeHours: hours } : {}),
     latestCompleted: completed,
     missed: rows.filter((row) => row.missed && !row.requested).map(asShift),
     ...(blockedAt ? { blockedAt: blockedAt.toISOString() } : {}),
@@ -218,6 +220,28 @@ export async function checkInterval(
   if (result.rowCount) fail(409, 'SHIFT_OVERLAP')
 }
 
+/**
+ * Whether approved leave kept the member away past the last arrival time and is over by now. Leave is asked
+ * for on the published hours, so it cannot begin before them even when the last arrival time does.
+ */
+async function backFromLeave(
+  ctx: Access,
+  schedule: Schema['Schedule'],
+  date: string,
+  timeZone: string,
+  now: Date,
+) {
+  const { rowCount } = await ctx.db.query(
+    `SELECT 1 FROM leave_requests l JOIN approvals a ON a.tenant_id=l.tenant_id AND a.id=l.approval_id,
+      (SELECT ($3::date+($4::jsonb->>'flexStartTo')::time) AT TIME ZONE $5 AS at,
+        ${scheduledStart('$4::jsonb', '$3::date', '$5')} AS opens) latest
+    WHERE l.tenant_id=$1 AND l.member_id=$2 AND a.state='approved' AND l.cancelled_at IS NULL
+      AND l.starts_at<=greatest(latest.at,latest.opens) AND l.ends_at>latest.at AND l.ends_at<=$6 LIMIT 1`,
+    [ctx.tenant, ctx.member, date, JSON.stringify(schedule), timeZone, now],
+  )
+  return !!rowCount
+}
+
 async function clockIn(ctx: Access) {
   const { mode, location, workPolicyVersion } = ctx.body as Schema['ClockIn']
   const { timeZone } = await tenant(ctx)
@@ -243,7 +267,7 @@ async function clockIn(ctx: Access) {
     (!schedule.flexStartFrom ||
       !schedule.flexStartTo ||
       time < schedule.flexStartFrom ||
-      time > schedule.flexStartTo)
+      (time > schedule.flexStartTo && !(await backFromLeave(ctx, schedule, date, timeZone, now))))
   )
     fail(422, 'FLEX_WINDOW')
   await checkInterval(ctx, ctx.member, now.toISOString(), null)

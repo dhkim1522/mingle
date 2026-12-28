@@ -123,7 +123,7 @@
 
 ## 근무와 휴가
 
-- [출근](../design/review.html#91) 때 근무 정책을 고정한다. `location`은 `office`만 받고 다른 값은 422 `INVALID_SHIFT`로 거절한다. 이전 정책의 `enabledLocations`에 `office`가 없어도 출근할 수 있다. 유연근무의 출근 허용 구간은 양 끝을 포함하는 안이다. [응답 유실](../design/review.html#94) 때는 `GET /me/shifts/current`로 진행 중인 근무와 최근 종료 기록을 확인하고 필요하면 ID로 조회한다. 자정을 넘겨도 같은 근무이며 미확정 명령만 기존 키로 재시도한다.
+- [출근](../design/review.html#91) 때 근무 정책을 고정한다. `location`은 `office`만 받고 다른 값은 422 `INVALID_SHIFT`로 거절한다. 이전 정책의 `enabledLocations`에 `office`가 없어도 출근할 수 있다. 유연근무의 출근 허용 구간은 양 끝을 포함하는 안이며 벗어나면 422 `FLEX_WINDOW`다. 허용 구간의 끝에 걸친 승인된 휴가가 있으면 그 휴가가 끝난 뒤의 출근은 받는다. 진행 중인 근무의 예정 시각은 `GET /me/shifts/current`의 `activeHours`로 주고 화면에서 다시 계산하지 않는다. [응답 유실](../design/review.html#94) 때는 `GET /me/shifts/current`로 진행 중인 근무와 최근 종료 기록을 확인하고 필요하면 ID로 조회한다. 자정을 넘겨도 같은 근무이며 미확정 명령만 기존 키로 재시도한다.
 - [출퇴근 제한](../design/mingle-v1/index.html#attendance-check)이 켜져 있으면 출근, 퇴근(`POST /me/shifts/{id}/end`), 승인 대기 요청의 퇴근(`POST /me/shift-corrections/{id}/end`)에서 접속 IP를 검사한다. IP는 서버가 정한 접속원만 쓰고 본문이나 클라이언트가 보낸 헤더는 믿지 않는다. 허용 IP가 아니면 셋 다 422 `OUTSIDE_OFFICE`다. 출근은 거절된 명령과 별도 트랜잭션으로 당일 첫 막힌 시각을 남기고, `GET /me/shifts/current`의 `blockedAt`이 그 시각이다. 퇴근은 아무것도 바꾸지 않고 근무와 요청을 열린 채로 둔다. 거절은 명령 키에 남지 않아 허용 IP에서 같은 키로 다시 보내면 처리하고, 이미 저장된 퇴근은 어디서 다시 보내도 같은 결과를 반환한다. 정정 요청과 승인은 검사하지 않는다. 허용 IP는 직원 응답에 넣지 않는다.
 - 휴가 및 위임은 시작 포함, 끝 제외다. 화면에서 마지막 날을 포함해 입력하면 다음 날 0시로 바꾼다. 휴가 사용 기간은 회계연도 또는 입사일 기준이며 경계를 넘으면 기간별로 나눈다. 휴게를 뺀 480분 근무일 예시에서 하루·반차·반반차는 480·240·120분이다.
 - [휴일](../product/policies.md#휴일)은 서버의 `daysOff`가 회사별로 한 번에 계산한다. `GET /company/calendar`의 `holidays`, `GET /me/policies`의 `work.daysOff`(어제부터 7일 뒤까지), 휴가의 `workdays`와 차감이 모두 이 목록을 쓴다. 야간 근무는 시작한 날짜로 판단한다. 휴일을 바꾸면 회사 안에 `calendar.changed`를 보낸다.
