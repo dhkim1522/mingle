@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Schema } from '@mingle/contracts'
 import { isEmail } from './contract'
-import { type Access, audit, check, empty, fail, ok, one, tag } from './core'
+import { type Access, audit, check, empty, fail, ok, one, prepare, tag } from './core'
 import { findProgram, hasMacro } from './executable'
 import { isUnsafe } from './files'
 import { colleagues, mailChanged, undoTime } from './mail-delivery'
@@ -28,12 +28,13 @@ const find = (ctx: Access) =>
   )
 const changed = (ctx: Access) => ctx.events.push(mailChanged(ctx.tenant, ctx.member))
 
-async function shown(ctx: Access, draft: Draft): Promise<Schema['MailDraft']> {
+/** The HTML original never changes and can be long, so it is left out for a client that has it. */
+async function shown(ctx: Access, draft: Draft, original = true): Promise<Schema['MailDraft']> {
   const keys = [ctx.tenant, draft.message_id]
   const text = await one<{ subject: string; body: string; quote: string | null }>(
     ctx.db,
-    'SELECT subject,body,quote FROM mail_messages WHERE tenant_id=$1 AND id=$2',
-    keys,
+    'SELECT subject,body,CASE WHEN $3 THEN quote END AS quote FROM mail_messages WHERE tenant_id=$1 AND id=$2',
+    [...keys, original],
   )
   const { rows: people } = await ctx.db.query<
     Schema['MailPerson'] & { kind: (typeof kinds)[number]; member_id: string | null }
@@ -148,7 +149,7 @@ async function save(ctx: Access) {
   ])
   await address(ctx, draft.message_id, input)
   changed(ctx)
-  return ok(await shown(ctx, await find(ctx)))
+  return ok(await shown(ctx, await find(ctx), false))
 }
 
 async function refuse({ name, file }: FileUpload) {
@@ -170,7 +171,7 @@ async function attach(ctx: Access) {
   )
   if (count >= maxFiles) fail(409, 'MAIL_FILE_COUNT')
   if (bytes + input.file.length > maxFilesBytes) fail(409, 'MAIL_FILE_SIZE')
-  await refuse(input)
+  prepare(ctx, () => refuse(input))
   const id = randomUUID()
   await ctx.db.query(
     `INSERT INTO mail_files(tenant_id,id,message_id,object_id,filename,bytes,digest,state)
@@ -232,6 +233,8 @@ async function cancel(ctx: Access) {
      WHERE e.tenant_id=$1 AND e.member_id=$2 AND e.id=$3 AND e.origin='sent'`,
     [ctx.tenant, ctx.member, ctx.params.id],
   )
+  // Taken back already: only the answer to that was lost.
+  if (entry.state === 'draft') return empty
   if (entry.state !== 'queued') fail(409, 'MAIL_DELIVERED')
   await ctx.db.query(
     `UPDATE mail_messages SET state='draft',due_at=NULL,version=version+1 WHERE tenant_id=$1 AND id=$2`,
@@ -264,7 +267,7 @@ export async function mailDrafts(ctx: Access) {
     case 'createMailDraft':
       return create(ctx)
     case 'getMailDraft':
-      return ok(await shown(ctx, await find(ctx)))
+      return ok(await shown(ctx, await find(ctx), ctx.query.quote !== 'false'))
     case 'saveMailDraft':
       return save(ctx)
     case 'attachMailFile':
@@ -289,8 +292,9 @@ export async function replayMail(ctx: Access, id: string) {
   }
   ctx.params.id = id
   const draft = await find(ctx)
+  const created = ctx.op === 'createMailDraft'
   // Another tab may have saved since. Its text must not pass for the one this client sent.
-  const saved = ctx.op === 'createMailDraft' ? 1 : Number(ctx.match?.match(/\d+/)?.[0]) + 1
+  const saved = created ? 1 : Number(ctx.match?.match(/\d+/)?.[0]) + 1
   if (draft.version !== saved) fail(412, 'VERSION_CONFLICT')
-  return ok(await shown(ctx, draft), ctx.op === 'createMailDraft' ? 201 : 200)
+  return ok(await shown(ctx, draft, created), created ? 201 : 200)
 }

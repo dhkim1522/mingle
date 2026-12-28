@@ -8,7 +8,12 @@ type Draft = Schema['MailDraft']
 type Saving = { mark: number; body: unknown; etag?: string; key: string }
 /** A mail as it stands in this tab. Kept whole when it could not be saved, so it can be opened again. */
 export type Unsaved = Start & { id?: string; etag?: string; pending?: Saving }
-type State = 'ready' | 'saving' | 'failed' | 'conflict' | 'gone'
+/** 'failed' is tried again by itself; 'refused' waits for a change, because the same text is refused again. */
+type State = 'ready' | 'saving' | 'failed' | 'refused' | 'conflict' | 'gone'
+const stateAfter = (problem: unknown): State => {
+  if (!(problem instanceof ApiError) || isTransient(problem)) return 'failed'
+  return problem.status === 412 ? 'conflict' : problem.status === 404 ? 'gone' : 'refused'
+}
 
 const inputOf = ({ to, cc, bcc, subject, body }: Content) => {
   const people = (list: Content['to']) => list.map(({ address, name }) => ({ address, name }))
@@ -30,6 +35,7 @@ export function useDraft(
   const [loaded, setLoaded] = useState(!draft)
   const [error, report] = useState('')
   const [state, setState] = useState<State>('ready')
+  const [reason, explain] = useState('')
   const [savedAt, setSavedAt] = useState<string>()
   const [attempt, retry] = useState(0)
   const id = useRef(draft ?? start?.id)
@@ -39,6 +45,7 @@ export function useDraft(
   // Counts the changes made here and how many of them the server has.
   const edits = useRef(start?.id || start?.pending ? 1 : 0)
   const stored = useRef(0)
+  const refused = useRef(-1)
   const saving = useRef<Promise<void>>(undefined)
   const finished = useRef(false)
 
@@ -48,7 +55,8 @@ export function useDraft(
     stored.current = edits.current
     setContent(latest.current)
     setFiles(next.files)
-    setQuote(next.quote)
+    // It never changes, so it comes only with the first answer.
+    if (next.quote !== undefined) setQuote(next.quote)
     setSavedAt(next.savedAt)
     setLoaded(true)
     setState('ready')
@@ -85,8 +93,16 @@ export function useDraft(
         }
       } catch (problem) {
         if (!isTransient(problem)) pending.current = undefined
-        const status = problem instanceof ApiError ? problem.status : 0
-        setState(status === 412 ? 'conflict' : status === 404 ? 'gone' : 'failed')
+        const next = stateAfter(problem)
+        // An earlier try made the mail and another tab has changed it since. This text becomes its own mail.
+        if (creating && next === 'conflict') continue
+        // Only what was sent is refused: what was changed meanwhile may be fine.
+        if (next === 'refused' && edits.current !== mark) continue
+        if (next === 'refused') {
+          refused.current = mark
+          explain(errorMessage(problem))
+        }
+        setState(next)
         throw problem
       }
     }
@@ -113,7 +129,7 @@ export function useDraft(
   const stuck = state === 'conflict' || state === 'gone'
   const dirty = () => edits.current !== stored.current && !finished.current
   const autosave = useEffectEvent(() => {
-    if (dirty() && !stuck) void save().catch(() => {})
+    if (dirty() && !stuck && edits.current !== refused.current) void save().catch(() => {})
   })
   // biome-ignore lint/correctness/useExhaustiveDependencies: every change starts the wait again.
   useEffect(() => {
@@ -136,8 +152,8 @@ export function useDraft(
   const left = useEffectEvent(() => {
     if (!dirty() || stuck) return
     void save().catch((problem) => {
-      const status = problem instanceof ApiError ? problem.status : 0
-      if (status === 412 || status === 404 || (problem as Error).name === 'AbortError') return
+      if (['conflict', 'gone'].includes(stateAfter(problem)) || (problem as Error).name === 'AbortError')
+        return
       events.lost({
         ...start,
         content: latest.current,
@@ -171,7 +187,8 @@ export function useDraft(
       etag.current === before &&
       !(loaded && dirty())
     try {
-      const next = await client.request<Draft>('/mail/drafts/' + id.current, { signal })
+      const known = loaded ? '?quote=false' : ''
+      const next = await client.request<Draft>('/mail/drafts/' + id.current + known, { signal })
       if (!same()) return
       if (next.etag !== before) take(next)
       else setFiles(next.files)
@@ -195,6 +212,8 @@ export function useDraft(
     loaded,
     error,
     state,
+    /** Why the server does not take this mail as it is. */
+    reason: state === 'refused' ? reason : '',
     savedAt,
     edit,
     save,
@@ -207,7 +226,7 @@ export function useDraft(
     /** Gives up what was typed here for what the other tab saved. */
     async takeLatest() {
       pending.current = undefined
-      take(await client.request<Draft>('/mail/drafts/' + id.current))
+      take(await client.request<Draft>(`/mail/drafts/${id.current}?quote=false`))
     },
     id: () => id.current,
     etag: () => etag.current,

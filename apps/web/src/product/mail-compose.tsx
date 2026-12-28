@@ -137,7 +137,7 @@ export function MailCompose({
       // Files that come along with a forwarded mail get their own ids once the draft exists.
       const own = saved
         ? file
-        : (await client.request<Schema['MailDraft']>('/mail/drafts/' + target)).files[at]
+        : (await client.request<Schema['MailDraft']>(`/mail/drafts/${target}?quote=false`)).files[at]
       await client.request(`/mail/drafts/${target}/files/${own.id}`, { method: 'DELETE' })
       draft.setFiles((old) => old.filter((f) => f.id !== own.id))
     })
@@ -175,10 +175,11 @@ export function MailCompose({
   const discard = () =>
     void action.run(async () => {
       if (draft.touched()) {
-        const target = await draft.ensure()
+        // What the server refuses can still be thrown away, as it was saved last.
+        const target = state === 'refused' ? draft.id() : await draft.ensure()
         draft.finish()
         try {
-          await apply([target], 'trash')
+          if (target) await apply([target], 'trash')
         } catch (error) {
           draft.finish(false)
           throw error
@@ -222,7 +223,9 @@ export function MailCompose({
           }}
         >
           <div className="msw-mail-scroll">
-            {action.error && <div className="msw-mail-alert">{alertFor(action.error)}</div>}
+            {(action.error || draft.reason) && (
+              <div className="msw-mail-alert">{alertFor(action.error || draft.reason)}</div>
+            )}
             {state === 'conflict' && (
               <div className="msw-mail-alert">
                 <Notice tone="danger">
@@ -319,7 +322,7 @@ export function MailCompose({
               disabled={stopped}
               onFiles={(picked) => void attach(picked)}
             />
-            {state === 'failed' ? (
+            {state === 'failed' || state === 'refused' ? (
               <small role="alert">저장하지 못했어요</small>
             ) : (
               <small>

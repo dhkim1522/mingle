@@ -1461,7 +1461,7 @@ const MAIL_CSS = `<style>
 .mail-send{display:flex;align-items:center;gap:8px;margin-top:auto;padding:14px 28px;border-top:1px solid var(--stroke)}.mail-send .btn{min-width:104px}.mail-send>small{margin-left:auto}
 .mail-fail{display:flex;align-items:center;gap:10px;margin:14px 28px 0;padding:11px 14px;border-radius:13px;background:#ffebf0;color:#b7304c;font-size:13px;font-weight:500}.mail-fail>span{flex:1}.mail-fail>svg{flex:none}
 .mail-toast{position:absolute;z-index:4;right:0;bottom:24px;left:0;display:flex;align-items:center;gap:10px;width:max-content;min-height:50px;margin:auto;padding:0 14px;border:1px solid #afe3d0;border-radius:12px;background:#dff6ee;color:#08745f;font-weight:550;box-shadow:0 14px 40px #2221472b}.mail-toast b{padding:5px 9px;border-radius:8px;background:#ffffffb3}
-@media(max-width:700px){.mail-fab{position:absolute;z-index:3;right:16px;bottom:88px;display:block}.mail-fab .btn{border-radius:99px}.mail-form{padding:0 16px}.mail-field{grid-template-columns:62px minmax(0,1fr) auto}.mail-find{left:0;width:100%}.mail-body{padding:16px}.mail-body+.mail-files{padding:0 16px}.mail-send{padding:12px 16px}.mail-fail{flex-wrap:wrap;margin:12px 16px 0}.mail-fail>span{flex-basis:calc(100% - 28px)}.mail-fail .btn{margin-left:28px}.mail-toast{right:16px;bottom:88px;left:16px;width:auto}.mail-toast span{flex:1}
+@media(max-width:700px){.mail-fab{position:absolute;z-index:3;right:16px;bottom:100px;display:block}.mail-form{padding:0 16px}.mail-field{grid-template-columns:62px minmax(0,1fr) auto}.mail-find{left:0;width:100%}.mail-body{padding:16px}.mail-body+.mail-files{padding:0 16px}.mail-send{padding:12px 16px}.mail-fail{flex-wrap:wrap;margin:12px 16px 0}.mail-fail>span{flex-basis:calc(100% - 28px)}.mail-fail .btn{margin-left:28px}.mail-toast{right:16px;bottom:88px;left:16px;width:auto}.mail-toast span{flex:1}
 .mailbox .body{grid-template-columns:1fr;flex:1;align-content:start}.mail-side,.mail-bar .pc-only{display:none!important}.mail-bar{min-height:62px;padding:0 16px}.mail-bar h3{display:flex;align-items:center;gap:6px;font-size:18px}.mail-bar .phone-only{display:flex}.mail-lines{padding:4px 8px}
 .mail-line{grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-content:center;min-height:66px;padding:11px 10px}.mail-line .mail-tick{display:none}.mail-line .who{grid-area:1/1}.mail-line time{grid-area:1/2;font-size:12px}.mail-line .sub{grid-area:2/1/3/3}
 .picking .mail-line{grid-template-columns:18px minmax(0,1fr) auto}.picking .mail-tick{display:inline-flex;grid-area:1/1/3/2}.picking .who{grid-area:1/2}.picking time{grid-area:1/3}.picking .sub{grid-area:2/2/3/4}
@@ -1571,7 +1571,6 @@ function mails(id) {
             'mail-letter',
             '<p>안녕하세요, 오세진 님.</p><p>보내주신 시안 잘 받았습니다. 첫 화면 문구는 이대로 진행하고, 신청 버튼은 조금 더 위로 올려 주세요.</p><p>김하늘 드림</p>',
           ),
-          answers(),
         ),
       'alone',
     )
@@ -1618,7 +1617,9 @@ function mails(id) {
   const sent =
     id === 'mail-sent'
       ? div('mail-toast', i('circle-check', 18), '<span>메일을 전송했어요</span>', go('mail-write', '<b>전송 취소</b>'))
-      : write
+      : trash
+        ? ''
+        : write
   return page(
     bar,
     lines(trash ? [['오름마켓', '주말 할인 소식', '12월 20일'], ['최은호', '점검 시간 확인', '12월 18일']] : list) + sent,

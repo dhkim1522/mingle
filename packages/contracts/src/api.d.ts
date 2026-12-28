@@ -852,7 +852,7 @@ export interface paths {
         get: operations["getMailDraft"];
         /**
          * 임시 저장본 고치기
-         * @description 받는 사람·제목·본문을 통째로 바꾼다. 그 사이 다른 창에서 저장했으면 412이며 어느 쪽 내용도 바뀌지 않는다. 받는 사람·참조·숨은 참조를 합쳐 100명을 넘으면 422 TOO_MANY_RECIPIENTS다. 여러 칸에 적힌 같은 주소는 한 번만 저장한다.
+         * @description 받는 사람·제목·본문을 통째로 바꾼다. 그 사이 다른 창에서 저장했으면 412이며 어느 쪽 내용도 바뀌지 않는다. 받는 사람·참조·숨은 참조를 합쳐 100명을 넘으면 422 TOO_MANY_RECIPIENTS다. 여러 칸에 적힌 같은 주소는 한 번만 저장한다. 바뀌지 않는 quote는 응답에 넣지 않는다.
          */
         put: operations["saveMailDraft"];
         post?: never;
@@ -933,7 +933,7 @@ export interface paths {
         put?: never;
         /**
          * 전송 취소
-         * @description 아직 전달하지 않은 메일을 임시 저장으로 되돌린다. 이미 전달했으면 409 MAIL_DELIVERED다.
+         * @description 아직 전달하지 않은 메일을 임시 저장으로 되돌린다. 이미 임시 저장으로 돌아온 메일이면 그대로 성공한다. 이미 전달했으면 409 MAIL_DELIVERED다.
          */
         post: operations["cancelMailSend"];
         delete?: never;
@@ -9438,7 +9438,10 @@ export interface operations {
     };
     getMailDraft: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 이미 읽은 HTML 원문을 다시 받지 않을 때 false로 보낸다. 원문은 만든 뒤 바뀌지 않는다. */
+                quote?: "false";
+            };
             header: {
                 /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
                 "X-Membership-Id": components["parameters"]["Context"];

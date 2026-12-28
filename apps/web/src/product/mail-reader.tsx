@@ -146,7 +146,7 @@ export function MailReader({
                 ))}
               </ul>
             )}
-            {mail.folder !== 'trash' && (
+            {mail.folder !== 'trash' && reached(mail) && (
               <div className="msw-mail-answer">
                 <Button variant="secondary" onClick={() => answer('reply')}>
                   <Reply aria-hidden />
@@ -176,6 +176,9 @@ const reasons: Record<Schema['MailFailure']['reason'], string> = {
   externalOff: '회사 밖으로는 아직 메일을 보낼 수 없어 전달하지 못했어요.',
   undelivered: '일시적인 문제로 전달하지 못했어요.',
 }
+/** Whether anyone has the mail. If nobody does, only sending it again makes sense. */
+const reached = ({ to, cc, bcc = [], failures = [] }: Schema['Mail']) =>
+  !failures.length || failures.length < to.length + cc.length + bcc.length
 /** Every address that got nothing, each reason once. */
 function Failures({ failures, retry }: { failures: Schema['MailFailure'][]; retry: () => void }) {
   return (
