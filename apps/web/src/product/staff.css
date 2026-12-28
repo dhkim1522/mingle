@@ -198,6 +198,12 @@
 .staff-original {
   display: block;
 }
+.staff-over {
+  display: inline-block;
+  color: var(--peach);
+  font-weight: 650;
+  white-space: nowrap;
+}
 .staff-gaps > button {
   width: 100%;
   text-align: left;
@@ -281,6 +287,7 @@
   font-weight: 650;
   text-align: right;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .staff-time {
   display: grid;
@@ -323,7 +330,7 @@
   gap: var(--list-gap);
   min-height: 60px;
 }
-.staff-records button.staff-row:hover:not(:disabled) {
+.staff-records button.staff-row:hover {
   color: var(--accent-ink);
 }
 .staff-records .staff-grow {
@@ -372,9 +379,6 @@
 }
 .staff-person-list button[aria-pressed="true"] > svg {
   color: var(--accent-ink);
-}
-.staff-records button.staff-row:disabled {
-  opacity: 1;
 }
 @media (max-width: 1040px) {
   .staff-people {

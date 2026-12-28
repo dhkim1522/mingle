@@ -516,7 +516,12 @@ async function screens({ origin, browser, admin, week: w }) {
     await dialog.getByLabel('정정 사유').fill('출근 버튼을 누르지 않고 근무')
     await btn('정정 요청', dialog).click()
     await expect(dialog).toHaveCount(0)
-    await expect(row(w[0], '정정 검토 중')).toBeDisabled()
+    // The waiting day opens what was asked for instead of another form.
+    await row(w[0], '정정 검토 중').click()
+    await expect(dialog).toContainText('출근 버튼을 누르지 않고 근무')
+    await expect(dialog).toContainText('09:00 ~ 18:00')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
 
     // The lead has no HR menu and decides from home.
     const second = await open(lead, 390)

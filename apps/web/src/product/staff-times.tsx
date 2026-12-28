@@ -15,8 +15,10 @@ type Known = {
   planned?: { start?: string; end?: string }
 }
 
-export const reviewedBy = ({ role, name }: Schema['ShiftReviewer']) =>
-  role === 'lead' ? `${name ? `${name} ` : ''}조직장이` : role === 'hr' ? '인사 담당자가' : '최고관리자가'
+export const reviewerName = ({ role, name }: Schema['ShiftReviewer']) =>
+  role === 'lead' ? `${name ? `${name} ` : ''}조직장` : role === 'hr' ? '인사 담당자' : '최고관리자'
+export const reviewedBy = (reviewer: Schema['ShiftReviewer']) =>
+  reviewerName(reviewer) + (reviewer.role === 'lead' ? '이' : '가')
 
 /** Clock-in and clock-out of one work day. Only the times are typed; the day follows from them. */
 export function useWorkTimes({

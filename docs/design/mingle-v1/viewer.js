@@ -243,7 +243,7 @@ const pathways = {
   attendance: ['on-duty', 'attendance-blocked', 'attendance-missed', 'attendance-marks', 'correct-request', 'leave'],
   'attendance-late': ['overtime-request', 'attendance-late-waiting'],
   'attendance-late-waiting': ['today-overtime', 'attendance-marks'],
-  'attendance-marks': ['overtime-past', 'attendance-late'],
+  'attendance-marks': ['overtime-past', 'overtime-waiting', 'overtime-again', 'attendance-late'],
   'today-overtime': ['overtime-review'],
   'correct-request': ['correct-time'],
   'attendance-missed': ['correct-missed', 'today-review'],
