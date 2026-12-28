@@ -57,6 +57,7 @@
 
 - 근무를 확정할 때 기준 근무시간을 넘은 만큼 승인 요청이 생긴다. 사유를 필수로 할 수 있고, 반려하면 근무 기록이 삭제된다(2026-12-28 확인). 조퇴는 이 두 도움말에 없다. — [연장근무 등록](https://guide.flex.team/en/articles/10300862-how-do-i-register-and-manage-overtime-holiday-night-work-and-field-business-trip-work), [근무 승인](https://guide.flex.team/en/articles/10283516-work-policy-approval-settings)
 - 웹의 주간 요약은 초과분을 주황색 `+2:00`으로, 앱은 분홍색 ‘초과 6시간 15분’으로 보여 준다(2024-12 화면 그림, 2026-12-28 확인). — [근무 등록](https://guide.flex.team/ko/articles/10289236), [앱](https://guide.flex.team/ko/articles/10294052)
+- 앱 달력에서 날짜를 누르면 근무와 승인 요청이 다른 줄로 나온다. 승인 상태는 요청 상세 맨 위의 ‘완료’ 라벨이고, 연장 시간은 그 아래 ‘요청 내용’에 따로 있다(2024-11 화면 그림, 2026-12-28 확인). 반려된 요청의 모습은 확인 못 함. — [앱](https://guide.flex.team/ko/articles/10294052)
 - 웹의 시각 칸은 누르면 15분 간격 목록이 열리고 `오전 9:00`으로 표시한다. 앱은 시와 분을 돌려 고른다(화면 그림). 목록 밖 시각을 직접 칠 수 있는지는 확인 못 함. — [근무 등록](https://guide.flex.team/ko/articles/10289236), [앱](https://guide.flex.team/ko/articles/10294052)
 
 ## 회사 정보 설정

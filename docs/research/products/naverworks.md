@@ -22,6 +22,7 @@
 - 퇴근 시각이 기준에 들면 조퇴로 자동 표시하고 회사가 켜고 끈다. 일부 근무 방식에서는 오후 반차와 시간 단위 부재를 조퇴로 보지 않는다(2026-12-28, 도움말 요약으로 확인). — [출퇴근 현황](https://help.worksmobile.com/ko/admin-guides/manage-service/attendance/attendance-status/), [근무 방식](https://help.worksmobile.com/ko/admin-guides/manage-service/attendance/work-method/)
 - 정해 둔 고정 연장시간은 자동으로 인정하고, 그 밖은 ‘근무 결과 신청’이 승인되면 근로시간에 반영한다(2026-12-28, 도움말 요약으로 확인). — [근무 방식](https://help.worksmobile.com/ko/admin-guides/manage-service/attendance/work-method/)
 - 근태의 시각 칸은 화살표 없는 24시간 `14:43` 글자 칸이다(2023-07 화면 그림, 2026-12-28 확인). 누를 때 목록이 열리는지는 확인 못 함. — [근태 관리](https://help.worksmobile.com/ko/use-guides/my-work/pc-web/manage-atendence/)
+- 본인의 출퇴근 현황 표는 날짜, 출근, 퇴근, 휴게를 열로 나누고 결재 상태는 없다. 상태는 결재 문서함의 ‘상태’ 열에 ‘완료’처럼 한 단어로 적고, 반려된 문서도 ‘완료’ 문서함에 있다(화면 그림, 2026-12-28 확인). — [근태 관리](https://help.worksmobile.com/ko/use-guides/my-work/manage-atendence/), [문서 조회](https://help.worksmobile.com/ko/use-guides/approval/view-document/)
 - 출퇴근 현황은 ‘연장’ 열에 `06:16`처럼 적고, 근로 시간 그래프의 연장은 빨간색이다(화면 그림, 2026-12-28 확인). — [출퇴근 현황](https://help.worksmobile.com/ko/admin-guides/manage-service/attendance/attendance-status/)
 
 ## 화면 모드
