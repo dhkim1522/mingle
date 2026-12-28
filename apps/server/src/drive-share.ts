@@ -5,9 +5,10 @@ import { cleanName, item, type Row, select, shown, type Space, spaces, view } fr
 /**
  * The shared folders the caller may open now, worked out from their teams at this moment. Leaving a team,
  * or being taken off the folder, therefore counts from the next request on.
+ * With `trashed`, those that were deleted whole and would open again when restored.
  * The one who made a folder manages it. When they are no longer here, those who may edit it do.
  */
-export async function shares(ctx: Access): Promise<Space[]> {
+export async function shares(ctx: Access, trashed = false): Promise<Space[]> {
   const { rows } = await ctx.db.query<Space>(
     `WITH RECURSIVE memberships(id) AS (
        SELECT team_id FROM team_members WHERE tenant_id=$1 AND member_id=$2
@@ -21,9 +22,9 @@ export async function shares(ctx: Access): Promise<Space[]> {
        (i.created_by=$2 OR (c.status<>'active' AND coalesce(r.edit,false))) AS manage
      FROM drive_items i JOIN members c ON c.tenant_id=i.tenant_id AND c.id=i.created_by
      LEFT JOIN roles r ON r.folder_id=i.id
-     WHERE i.tenant_id=$1 AND i.owner_id IS NULL AND i.parent_id IS NULL AND i.trash_id IS NULL
+     WHERE i.tenant_id=$1 AND i.owner_id IS NULL AND i.parent_id IS NULL AND (i.trash_id IS NOT NULL)=$3
        AND (i.created_by=$2 OR r.folder_id IS NOT NULL)`,
-    [ctx.tenant, ctx.member],
+    [ctx.tenant, ctx.member, trashed],
   )
   return rows
 }
@@ -85,6 +86,8 @@ export async function updateShare(ctx: Access) {
   if (!space?.manage) fail(403, 'FORBIDDEN')
   check(ctx, row.version)
   await save(ctx, row.id, (ctx.body as Schema['DriveShareUpdate']).sharedWith)
+  // The one looking after it for someone who left stays, or nobody would.
+  if (!(await spaces(ctx)).some((one) => one.id === row.space && one.manage)) fail(422, 'DRIVE_SHARE_SELF')
   await ctx.db.query('UPDATE drive_items SET version=version+1 WHERE tenant_id=$1 AND id=$2', [
     ctx.tenant,
     row.id,

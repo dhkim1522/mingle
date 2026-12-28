@@ -23,8 +23,8 @@ import {
 } from './config'
 import { logoMultipart } from './logo'
 import { route } from './contract'
-import { type Access, ApiFailure, audit, bind, empty, type Login, type Notice } from './core'
-import { startDriveCleanup } from './drive-trash'
+import { type Access, ApiFailure, audit, bind, empty, type Login, type Notice, Preparation } from './core'
+import { clearStored, startDriveCleanup } from './drive-trash'
 import { expireDrafts } from './files'
 import { startAttendanceDays } from './attendance-worker'
 import { startNotificationWorker } from './notification-worker'
@@ -144,6 +144,16 @@ class ApiController {
           attempt--
           continue
         }
+        if (error instanceof Preparation) {
+          try {
+            res.locals.prepared = { result: await error.job() }
+          } catch (failure) {
+            return respondError(res, failure)
+          }
+          if (res.closed || res.destroyed) return
+          attempt--
+          continue
+        }
         // A PostgreSQL deadlock rolls the transaction back. No response or event has been sent.
         if ((error as { code?: string }).code !== '40P01' || attempt === 2) return respondError(res, error)
       }
@@ -186,6 +196,7 @@ class ApiController {
         res.locals.held = true
         releaseAfter(res, free)
       },
+      prepared: res.locals.prepared,
     }
     try {
       await db.query('BEGIN')
@@ -200,6 +211,7 @@ class ApiController {
       await db.query('COMMIT')
       ctx.onRollback = undefined
       if (ctx.mail) void drainMail(pool)
+      if (ctx.purged) void clearStored(pool, ctx.tenant)
       if (response.download) {
         res.set({
           'Content-Type': 'application/octet-stream',

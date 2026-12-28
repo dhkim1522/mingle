@@ -2129,7 +2129,7 @@ export interface paths {
         put?: never;
         /**
          * 다른 폴더로 이동
-         * @description 폴더는 안에 든 것까지 한 번에 옮긴다. 자기 자신이나 하위 폴더로 옮기면 422 DRIVE_LOOP다. 공유 폴더로 옮길 때 화면이 보여 준 공유 대상의 shareEtag가 달라졌으면 409 DRIVE_SHARE_CHANGED다. 공유 폴더 자체는 옮기지 못한다. 같은 이름이 있으면 이름 뒤에 (1)을 붙인다.
+         * @description 폴더는 안에 든 것까지 한 번에 옮긴다. 자기 자신이나 하위 폴더로 옮기면 422 DRIVE_LOOP, 옮긴 뒤 폴더가 100단계를 넘으면 422 DRIVE_DEPTH다. 공유 폴더로 옮길 때 화면이 보여 준 공유 대상의 shareEtag가 달라졌으면 409 DRIVE_SHARE_CHANGED다. 공유 폴더 자체는 옮기지 못한다. 같은 이름이 있으면 이름 뒤에 (1)을 붙인다.
          */
         post: operations["moveDriveItem"];
         delete?: never;
@@ -2209,7 +2209,7 @@ export interface paths {
         get?: never;
         /**
          * 함께 쓰는 사람 변경
-         * @description 보낸 목록으로 바꾼다. 빠진 사람은 다음 요청부터 열 수 없다. 만든 사람만 바꾸며, 그 사람이 정지되거나 퇴사했으면 편집할 수 있는 사람이 바꾼다.
+         * @description 보낸 목록으로 바꾼다. 빠진 사람은 다음 요청부터 열 수 없다. 만든 사람만 바꾸며, 그 사람이 정지되거나 퇴사했으면 편집할 수 있는 사람이 바꾼다. 이때 자신의 편집 권한을 빼면 422 DRIVE_SHARE_SELF다.
          */
         put: operations["updateDriveShare"];
         post?: never;
@@ -2231,7 +2231,7 @@ export interface paths {
         put?: never;
         /**
          * 새 폴더
-         * @description 같은 이름이 있으면 409 DRIVE_NAME이다.
+         * @description 같은 이름이 있으면 409 DRIVE_NAME, 폴더가 100단계를 넘으면 422 DRIVE_DEPTH다.
          */
         post: operations["createDriveFolder"];
         delete?: never;
@@ -2324,13 +2324,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 내가 삭제한 항목 */
+        /**
+         * 복원할 수 있는 삭제 항목
+         * @description 내가 삭제한 항목과, 내가 관리하는 공유 폴더에서 누구든 삭제한 항목. 편집 권한을 잃은 공유 폴더의 항목은 넣지 않는다.
+         */
         get: operations["listDriveTrash"];
         put?: never;
         post?: never;
         /**
          * 휴지통 비우기
-         * @description 목록에 보이는 내 항목만 완전히 삭제한다. 되돌릴 수 없다.
+         * @description 내 드라이브와 내가 관리하는 공유 폴더의 항목만 완전히 삭제한다. 관리하지 않는 공유 폴더의 항목은 목록에 남는다. 되돌릴 수 없다.
          */
         delete: operations["emptyDriveTrash"];
         options?: never;
@@ -4882,7 +4885,7 @@ export interface components {
             /** @description 공유 폴더에 있으면 true */
             shared: boolean;
             /**
-             * @description 공유 폴더 자체는 manage일 때만 이름 변경·삭제·함께 쓰는 사람 변경을 할 수 있다.
+             * @description 공유 폴더 자체는 manage일 때만 이름 변경·삭제·함께 쓰는 사람 변경을 할 수 있다. 휴지통에서는 manage인 공유 폴더 항목만 완전히 삭제할 수 있고 edit이면 복원만 한다.
              * @enum {string}
              */
             access: "view" | "edit" | "manage";

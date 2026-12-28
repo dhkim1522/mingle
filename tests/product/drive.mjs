@@ -17,6 +17,10 @@ export const picture = (() => {
   image.data.fill(160)
   return PNG.sync.write(image)
 })()
+/** Small to send, slow to paint: an SVG under the name of a picture. */
+const heavyDrawing = Buffer.from(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480"><filter id="f">${'<feTurbulence baseFrequency="0.9" numOctaves="9"/>'.repeat(100)}</filter><rect width="480" height="480" filter="url(#f)"/></svg>`,
+)
 function oldOffice(part) {
   const file = Buffer.alloc(2048)
   file.write('d0cf11e0a1b11ae1', 'hex')
@@ -186,6 +190,13 @@ export async function driveTest(origin, keys) {
   assert.equal(photo.hasPreview, true)
   assert.equal((await ga.get(`/drive/files/${photo.id}/preview`)).toString('latin1', 8, 12), 'WEBP')
   assert.equal((await ga.upload('깨진 그림.png', text())).hasPreview, false)
+  // A drawing that takes long to paint is only stored, and nobody in the company waits for it.
+  const begun = performance.now()
+  const heavy = ga.upload('무거운 그림.png', heavyDrawing)
+  await pause(200)
+  await na.folder('기다리지 않음')
+  assert.ok(performance.now() - begun < 3000)
+  assert.equal((await heavy).hasPreview, false)
 
   // Renaming and moving check the version the person saw, and never make a loop.
   const renamed = await ga.rename(once, '두 번.txt')
@@ -413,8 +424,25 @@ export async function driveShareTest(origin, keys) {
   // Leaving the team closes the folder, also for what they had thrown away there.
   const old = await da.upload('옛 시안.txt', text(), folder.id)
   await da.trash(old)
-  assert.equal((await leader.trashed()).length, 0)
-  assert.equal((await da.trashed())[0].parentName, '디자인 자료')
+  // The one who manages the folder finds it too, and can bring it back.
+  assert.deepEqual(
+    (await leader.trashed()).map((one) => [one.id, one.access]),
+    [[old.id, 'manage']],
+  )
+  assert.deepEqual(await ga.trashed(), [])
+  await ga.restore(old, 404)
+  assert.deepEqual(
+    [(await da.trashed())[0].parentName, (await da.trashed())[0].access],
+    ['디자인 자료', 'edit'],
+  )
+  // Only the one who manages it can delete it for good.
+  const own = await da.upload('내 휴지통.txt')
+  await da.trash(own)
+  await da.empty()
+  assert.deepEqual(
+    (await da.trashed()).map((one) => one.id),
+    [old.id],
+  )
   await patch(da.id, { teamIds: [] })
   await signIn(da)
   await closed(da, folder, draft)
@@ -422,7 +450,8 @@ export async function driveShareTest(origin, keys) {
   await da.restore(old, 404)
   await patch(da.id, { teamIds: [below.id] })
   await signIn(da)
-  assert.equal((await da.restore(old)).parentId, folder.id)
+  assert.equal((await leader.restore(old)).parentId, folder.id)
+  assert.deepEqual(await da.trashed(), [])
 
   // Thrown away whole: gone for everyone, back as it was.
   await leader.trash(folder)
@@ -444,9 +473,82 @@ export async function driveShareTest(origin, keys) {
   const taken = (await na.shares())[0]
   assert.equal(taken.access, 'manage')
   await ra.people(taken, [], 403)
+  // Someone has to look after it, so the one who does can not step down.
+  for (const less of [[], [member(na.id)], [member(ra.id, 'edit')]])
+    assert.equal(await na.people(taken, less, 422), 'DRIVE_SHARE_SELF')
   await na.people(taken, [member(na.id, 'edit')])
   await ra.content(form, 404)
   assert.equal(await leader.people(folder, [member(ga.id)], 422), 'INVALID_INPUT')
+
+  // Suspended: the one who may edit looks after the folder and deletes it. Back again: only the maker may empty it.
+  const back = {
+    status: 'active',
+    teamIds: [],
+    roles: { admin: false, hrAll: false, hrTeamIds: [], leadTeamIds: [] },
+  }
+  const lent = await ra.share('맡긴 자료', [member(na.id, 'edit')])
+  const lentFile = await ra.upload('맡긴 시안.txt', text(), lent.id)
+  await patch(ra.id, { status: 'suspended' })
+  await na.trash((await na.shares()).find((one) => one.id === lent.id))
+  assert.equal((await na.trashed())[0].access, 'manage')
+  await patch(ra.id, back)
+  await signIn(ra)
+  assert.equal((await na.trashed())[0].access, 'edit')
+  await na.empty()
+  assert.deepEqual(
+    (await ra.trashed()).map((one) => [one.id, one.access]),
+    [[lent.id, 'manage']],
+  )
+  assert.equal((await ra.restore(lent)).id, lent.id)
+  await ra.content(lentFile)
+  // Taken off the folder after deleting something: the maker still finds it.
+  await na.trash((await na.get('/drive/items?folderId=' + lent.id)).items[0])
+  await ra.people(
+    (await ra.shares()).find((one) => one.id === lent.id),
+    [],
+  )
+  assert.deepEqual(await na.trashed(), [])
+  await na.restore(lentFile, 404)
+  await na.empty()
+  // With nobody who could restore it, it is kept past the 30 days.
+  const past = (id) =>
+    fixture(origin, (db) =>
+      db.query("UPDATE drive_items SET trashed_at=now()-interval '31 days' WHERE trash_id=$1", [id]),
+    )
+  await past(lentFile.id)
+  await patch(ra.id, { status: 'suspended' })
+  cleanDrives()
+  await patch(ra.id, back)
+  await signIn(ra)
+  assert.equal((await ra.restore(lentFile)).parentId, lent.id)
+
+  // Folders go 100 deep, however they get there.
+  let end = (await ra.folder('깊은 폴더')).id
+  await fixture(origin, (db) =>
+    db.query(
+      `WITH RECURSIVE n(i) AS (SELECT 2 UNION ALL SELECT i+1 FROM n WHERE i<99)
+       INSERT INTO drive_items(tenant_id,id,space,owner_id,parent_id,kind,name,created_by)
+       SELECT d.tenant_id,d.id||'-'||i,d.space,d.owner_id,CASE i WHEN 2 THEN d.id ELSE d.id||'-'||(i-1) END,'folder','폴더',d.created_by
+       FROM drive_items d,n WHERE d.id=$1`,
+      [end],
+    ),
+  )
+  end += '-99'
+  const pair = await ra.folder('둘')
+  const pairInside = await ra.folder('안', pair.id)
+  assert.equal(await ra.move(pair, end, 422), 'DRIVE_DEPTH')
+  const last = await ra.move(pairInside, end)
+  assert.equal(await ra.folder('101단계', last.id, 422), 'DRIVE_DEPTH')
+  await ra.upload('가장 깊은 파일.txt', text(), last.id)
+  // Its place moved down meanwhile, so it comes back at the top.
+  await ra.trash(last)
+  const again = await ra.folder('다시', end)
+  await ra.trash(again)
+  await ra.move(pair, end)
+  await fixture(origin, (db) =>
+    db.query('UPDATE drive_items SET parent_id=$2 WHERE id=$1', [again.id, pair.id]),
+  )
+  assert.equal((await ra.restore(again)).parentId, null)
 
   // Emptying the trash after deleting a shared folder removes everything that was in it.
   const { tenant } = await fixture(
@@ -608,6 +710,14 @@ export async function driveScreens(browser, origin, keys) {
     await loginPage(page, origin, { [me.email]: me.password }, me.email)
     await button('드라이브').click()
     await expect(main.getByText('파일이 없어요')).toBeVisible()
+    // A name macOS sends in split letters counts as it reads.
+    const korean = '값'.repeat(100) + '.txt'
+    await add([korean.normalize('NFD'), text()])
+    await expect(row(korean)).toBeVisible()
+    await menu(korean, '삭제')
+    await expect(row(korean)).toHaveCount(0)
+    await me.empty()
+    await button('닫기', box).click()
 
     // A lost connection can be tried again, a program can not, and a running upload can be stopped.
     let lost = true

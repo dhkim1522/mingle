@@ -245,7 +245,8 @@ export function Drive({ directory, uploads }: { directory: Directory; uploads: D
             {place === 'trash' ? (
               <Button
                 variant="secondary"
-                disabled={!list.rows?.length}
+                // What others manage can be restored from here, but not deleted for good.
+                disabled={!list.rows?.some((item) => !item.shared || item.access === 'manage')}
                 onClick={() => open({ kind: 'empty' })}
               >
                 비우기

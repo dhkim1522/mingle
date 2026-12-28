@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto'
 import type { Schema } from '@mingle/contracts'
 import type { Request } from 'express'
 import sharp from 'sharp'
-import { type Access, change, check, fail, one, tenant } from './core'
+import { type Access, change, check, fail, one, prepare, tenant } from './core'
+import { decoding } from './pictures'
 import { safeContent } from './screening'
 
 export type LogoInput = { name: string; mime: string; file: Buffer; digest: string }
@@ -57,7 +58,7 @@ export class LogoFile {
     if (format === 'png' && file.toString('hex', file.length - 8) !== '49454e44ae426082')
       fail(422, 'LOGO_FORMAT')
     if (format === 'jpeg' && file.toString('hex', file.length - 2) !== 'ffd9') fail(422, 'LOGO_FORMAT')
-    const decoder = sharp(file, { limitInputPixels: 4096 * 4096, failOn: 'warning' })
+    const decoder = sharp(file, { limitInputPixels: 4096 * 4096, failOn: 'warning' }).timeout({ seconds: 5 })
     const metadata = await decoder.metadata().catch(() => fail(422, 'LOGO_FORMAT'))
     const { width, height } = metadata
     if (metadata.format !== format || (metadata.pages ?? 1) !== 1) fail(422, 'LOGO_FORMAT')
@@ -86,8 +87,11 @@ async function bump(ctx: Access) {
 }
 export async function uploadLogo(ctx: Access) {
   const input = ctx.body as LogoInput
-  const image = await new LogoFile(input).inspect()
-  if (!(await safeContent(input.file))) fail(422, 'LOGO_FORMAT')
+  const image = prepare(ctx, async () => {
+    const found = await decoding(() => new LogoFile(input).inspect())
+    if (!(await safeContent(input.file))) fail(422, 'LOGO_FORMAT')
+    return found ?? fail(503, 'UPLOAD_BUSY')
+  })
   const version = await bump(ctx)
   const { id } = await one<{ id: string }>(
     ctx.db,

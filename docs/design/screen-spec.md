@@ -127,7 +127,7 @@
 | [내 드라이브](mingle-v1/index.html#drive) · [카드 보기](mingle-v1/index.html#drive-cards) · [빈 폴더](mingle-v1/index.html#drive-empty) | 기본은 목록이고 고른 보기를 기기에 기억한다. 폴더를 누르면 열리고 파일을 누르면 내려받는다. 파일 미리보기 화면은 두지 않는다. PC 왼쪽 아래에 회사 용량을 보여 준다. 다른 사람이 바꾼 내용은 화면으로 돌아올 때 다시 불러온다. |
 | [파일 메뉴](mingle-v1/index.html#drive-menu) · [이동](mingle-v1/index.html#drive-move) | 내려받기·이름 변경·이동·삭제를 메뉴에 모은다. 보기 권한이면 내려받기만 남는다. 옮긴 뒤 볼 수 있는 사람이 달라지면 버튼 위에 ‘공개 대상’을 한 줄로 알린다. 자기 자신이나 하위 폴더는 고를 수 없다. |
 | [파일 올리기](mingle-v1/index.html#drive-upload) | 여러 파일의 진행과 결과를 오른쪽 아래에서 보여 준다. 올리는 중 취소, 연결이 끊긴 파일만 다시 시도할 수 있고 다른 화면으로 옮겨도 이어진다. 올릴 수 없는 파일은 이유를 그 줄에 적는다. |
-| [검색](mingle-v1/index.html#drive-search) · [휴지통](mingle-v1/index.html#drive-trash) | 볼 수 있는 폴더 전체에서 이름으로 찾고 위치를 보여 준다. 삭제는 묻지 않고 30일 안에 되돌린다. ‘비우기’만 되돌릴 수 없어 한 번 확인한다. |
+| [검색](mingle-v1/index.html#drive-search) · [휴지통](mingle-v1/index.html#drive-trash) | 볼 수 있는 폴더 전체에서 이름으로 찾고 위치를 보여 준다. 삭제는 묻지 않고 30일 안에 되돌린다. ‘비우기’만 되돌릴 수 없어 한 번 확인한다. 휴지통에는 내가 삭제한 항목과 내가 관리하는 공유 폴더의 항목이 있고, 관리하지 않는 공유 폴더의 항목은 복원만 할 수 있어 비워도 남는다. |
 | [공유 폴더](mingle-v1/index.html#drive-shared) → [폴더 안](mingle-v1/index.html#drive-shared-folder) | 함께 쓰는 사람과 올린 사람을 보여 준다. 공유에서 빠지면 목록과 열린 폴더에서 바로 막는다. |
 | [공유 폴더 만들기](mingle-v1/index.html#drive-share-new) · [함께 쓰는 사람](mingle-v1/index.html#drive-share-edit) | 구성원·팀·전체 구성원을 한 칸에서 고르고 편집이나 보기를 정한다. 만든 사람만 바꾸며 다른 사람에게는 목록만 보인다. |
 

@@ -1,12 +1,13 @@
 import type { Schema } from '@mingle/contracts'
 import sharp from 'sharp'
-import { type Access, audit, check, empty, fail, ok, one, page, type Reply, tag } from './core'
+import { type Access, audit, check, empty, fail, ok, one, prepare, page, type Reply, tag } from './core'
 import { createShare, listShares, shares, updateShare } from './drive-share'
 import { emptyTrash, restore, trash, trashList } from './drive-trash'
 import { findProgram, hasMacro } from './executable'
 import { isUnsafe } from './files'
 import { getObject, putObject, removeObject } from './objects'
 import { safeContent } from './screening'
+import { decoding, pictureFormat } from './pictures'
 import { digest, type DriveUpload, validName } from './uploads'
 
 // Every read and write starts from the spaces the caller may open now, so a folder that was
@@ -58,6 +59,8 @@ const order = `ORDER BY i.kind DESC,i.updated_at DESC,i.name,i.id`
 
 /** The top of a shared folder is changed only by those who manage it; what is inside by everyone who may edit. */
 function access(row: Row, space?: Space): Schema['DriveItem']['access'] {
+  // In the trash: whoever sees it may restore it, but only the one who manages the folder deletes it for good.
+  if (row.trash_id) return space?.manage ? 'manage' : 'edit'
   if (row.space === 'share:' + row.id) return space?.manage ? 'manage' : 'view'
   return space?.edit ? 'edit' : 'view'
 }
@@ -111,6 +114,24 @@ export const tree = `WITH RECURSIVE tree(id) AS (
     UNION SELECT c.id FROM drive_items c JOIN tree ON c.parent_id=tree.id
       WHERE c.tenant_id=$1 AND c.trash_id IS NULL)`
 
+// Far more than anyone needs, and few enough that every path and list of folders stays small.
+const maxDepth = 100
+/** Whether a new folder, or `row` with all the folders in it, still fits under `parent`. */
+export async function fits(ctx: Access, parent: string | null, row?: Row) {
+  const { levels } = await one<{ levels: number }>(
+    ctx.db,
+    `WITH RECURSIVE up(id,n) AS (SELECT $2::text,1 WHERE $2::text IS NOT NULL
+       UNION ALL SELECT p.parent_id,up.n+1 FROM drive_items p JOIN up ON p.id=up.id
+         WHERE p.tenant_id=$1 AND p.parent_id IS NOT NULL),
+     down(id,n) AS (SELECT $3::text,1
+       UNION ALL SELECT c.id,down.n+1 FROM drive_items c JOIN down ON c.parent_id=down.id
+         WHERE c.tenant_id=$1 AND c.kind='folder' AND c.trash_id IS NOT DISTINCT FROM $4)
+     SELECT (SELECT coalesce(max(n),0) FROM up)+(SELECT max(n) FROM down) AS levels`,
+    [ctx.tenant, parent, row?.id, row?.trash_id],
+  )
+  return row?.kind === 'file' || levels <= maxDepth
+}
+
 function numbered(name: string, file: boolean, n: number) {
   if (!n) return name
   const dot = file ? name.lastIndexOf('.') : -1
@@ -154,6 +175,7 @@ async function refuse(name: string, file: Buffer = Buffer.alloc(0)) {
 async function createFolder(ctx: Access) {
   const input = ctx.body as Schema['DriveFolderInput']
   const at = await place(ctx, input.folderId)
+  if (!(await fits(ctx, at.parent))) fail(422, 'DRIVE_DEPTH')
   const name = await unusedName(ctx, at, input.name)
   const { id } = await one<{ id: string }>(
     ctx.db,
@@ -176,14 +198,20 @@ async function usage(ctx: Access): Promise<Schema['DriveUsage']> {
 const pictures = /\.(?:png|jpe?g|webp|gif)$/i
 /** A small copy for the card view. A picture that can not be read shows its icon instead. */
 async function thumbnail({ name, file }: DriveUpload) {
-  if (!pictures.test(name)) return
-  return sharp(file, { limitInputPixels: 50_000_000 })
-    .rotate()
-    .resize(480, 360, { fit: 'inside', withoutEnlargement: true })
-    .webp({ quality: 75 })
-    .timeout({ seconds: 10 })
-    .toBuffer()
-    .catch(() => undefined)
+  const format = pictures.test(name) && pictureFormat(file)
+  if (!format) return
+  return decoding(async () => {
+    // A JPEG is made small while it is read. The others are held whole first.
+    const image = sharp(file, { limitInputPixels: format === 'jpeg' ? 50_000_000 : 24_000_000 })
+    if ((await image.metadata()).format !== format) return
+    const small = await image
+      .rotate()
+      .resize(480, 360, { fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 75 })
+      .timeout({ seconds: 5 })
+      .toBuffer()
+    return small.length <= 262144 ? small : undefined
+  }).catch(() => undefined)
 }
 async function upload(ctx: Access) {
   const input = ctx.body as DriveUpload
@@ -191,8 +219,11 @@ async function upload(ctx: Access) {
   // Writes of one company wait for each other, so two uploads can not both take the last space.
   const { usedBytes, limitBytes } = await usage(ctx)
   if (usedBytes + input.file.length > limitBytes) fail(409, 'DRIVE_FULL')
-  await refuse(input.name, input.file)
-  if (await isUnsafe(input.file)) fail(422, 'UNSAFE_FILE')
+  const preview = prepare(ctx, async () => {
+    await refuse(input.name, input.file)
+    if (await isUnsafe(input.file)) fail(422, 'UNSAFE_FILE')
+    return thumbnail(input)
+  })
   const name = await freeName(ctx, at, input.name, true)
   const { id } = await one<{ id: string }>(
     ctx.db,
@@ -200,8 +231,7 @@ async function upload(ctx: Access) {
      VALUES($1,$2,$3,$4,'file',$5,$6,$7,$8) RETURNING id`,
     [ctx.tenant, at.space, ownerOf(at.space), at.parent, name, input.file.length, input.digest, ctx.member],
   )
-  const preview = await thumbnail(input)
-  if (preview && preview.length <= 262144)
+  if (preview)
     await ctx.db.query('INSERT INTO drive_previews(tenant_id,item_id,content) VALUES($1,$2,$3)', [
       ctx.tenant,
       id,
@@ -259,6 +289,7 @@ async function move(ctx: Access) {
   const { rows } = await ctx.db.query<{ id: string }>(`${tree} SELECT id FROM tree`, [ctx.tenant, row.id])
   const ids = rows.map((one) => one.id)
   if (at.parent && ids.includes(at.parent)) fail(422, 'DRIVE_LOOP')
+  if (!(await fits(ctx, at.parent, row))) fail(422, 'DRIVE_DEPTH')
   const name = await freeName(ctx, at, row.name, row.kind === 'file')
   // What was deleted from inside stays where it was deleted, out of sight of the new place.
   if (at.space !== row.space)

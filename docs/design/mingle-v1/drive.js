@@ -26,6 +26,15 @@ const DRIVE_CSS = `<style>
 @media(max-width:700px){.drv .body{grid-template-columns:1fr;align-content:start;flex:1}.dv-side,.dv-pc{display:none!important}.dv-bar{min-height:62px;padding:0 16px}.dv-bar .flex{gap:2px}.dv-crumb{font-size:18px}.dv-table{padding:4px 8px}.dv-table .dv-row,.dv-table.own .dv-row{grid-template-columns:minmax(0,1fr) 36px;min-height:62px;padding:0 8px}.dv-row>.dv-pc,.dv-row.head{display:none}.dv-cards{grid-template-columns:1fr 1fr;gap:10px;padding:14px 16px 0}.dv-card.dir{padding:8px 4px 8px 10px;gap:8px}.dv-pic{height:96px}.dv-cap{padding:10px 2px 10px 12px;gap:0}.dv-box{position:fixed;left:12px;right:12px;bottom:92px;width:auto}}
 @media(min-width:701px){.dv-phone{display:none!important}}
 </style>`
+// 휴대폰에서만 다른 두 화면. 메뉴는 아래에서 올라오고, 검색은 위·아래 막대 없이 화면 전체를 쓴다.
+const DRIVE_SHEET = `<style>
+@media(max-width:700px){.dv-bar,.dv-tabs,.dv-table,.dv-float,.drv .mobiletop,.drv .mobilebottom{filter:blur(3px)}.drv::after{content:"";position:fixed;inset:0;z-index:20;background:#22214738}.drv .dv-main>.dv-menu{position:fixed;z-index:21;inset:auto 0 0!important;width:auto;padding:16px 18px 18px;border:0;border-radius:24px 24px 0 0}.dv-menu>div{min-height:50px;padding:0 6px;font-size:15px}}
+</style>`
+const DRIVE_FIND = `<style>
+.dv-bar .search{min-height:42px;padding-block:0;color:var(--ink)}.dv-bar .search .iconbtn{margin-left:auto;width:32px;height:32px;min-height:0}
+@media(max-width:700px){.drv .mobiletop,.drv .mobilebottom,.dv-tabs,.dv-float{display:none!important}.dv-bar{gap:8px;padding:10px 16px 10px 6px}.dv-bar .flex{flex:1}.dv-bar .search{flex:1;min-width:0}}
+@media(min-width:701px){.dv-bar .search{width:512px}}
+</style>`
 const driveKinds = {
   folder: ['folder-closed', 'lilac'],
   doc: ['file-text', 'blue'],
@@ -91,7 +100,7 @@ const driveCards = (rows) =>
       ),
     )
     .join('')
-function drivePage(place, body, { path = [], actions, find = true, cards = false } = {}) {
+function drivePage(place, body, { path = [], bar, actions, find = true, cards = false } = {}) {
   const at = drivePlaces.find(([id]) => id === place)
   const crumbs = [[at[1], place], ...path.map((name) => [name])]
   const side = div(
@@ -125,10 +134,10 @@ function drivePage(place, body, { path = [], actions, find = true, cards = false
       side +
         div(
           'dv-main',
-          div('dv-bar', crumb, flex(tools, add)),
+          bar ?? div('dv-bar', crumb, flex(tools, add)),
           phoneOnly(div('dv-tabs', tabs(drivePlaces.map(([id, name]) => [id, name]), place))),
           body,
-          place === 'drive-trash' ? '' : phoneOnly(div('dv-float', main('올리기', 'drive-upload', 'upload'))),
+          place === 'drive-trash' || (place === 'drive-shared' && !path.length) ? '' : phoneOnly(div('dv-float', main('올리기', 'drive-upload', 'upload'))),
         ),
       'drv',
     ) + DRIVE_CSS
@@ -203,10 +212,12 @@ function drive(id) {
         div('dv-none', box('hard-drive', 'lilac', 22), b('파일이 없어요'), pcOnly(btn('올리기', 'drive-upload', 'upload'))),
       )
     case 'drive-menu':
-      return drivePage(
-        'drive',
-        driveTable(driveMine, '', { on: 2 }) +
-          `<div class="dv-menu" style="right:28px;top:${innerWidth > 700 ? 284 : 316}px">${div('', i('download', 17), '내려받기')}${div('', i('pencil', 17), '이름 변경')}${go('drive-move', i('folder-input', 17) + '이동')}${div('sep')}${go('drive-trash', i('trash-2', 17) + '삭제', 'red')}</div>`,
+      return (
+        drivePage(
+          'drive',
+          driveTable(driveMine, '', { on: 2 }) +
+          `<div class="dv-menu" style="right:28px;top:284px">${div('', i('download', 17), '내려받기')}${div('', i('pencil', 17), '이름 변경')}${go('drive-move', i('folder-input', 17) + '이동')}${div('sep')}${go('drive-trash', i('trash-2', 17) + '삭제', 'red')}</div>`,
+        ) + DRIVE_SHEET
       )
     case 'drive-upload':
       return driveList(
@@ -221,22 +232,24 @@ function drive(id) {
       )
     case 'drive-search':
       return (
-        desk(
+        drivePage(
           'drive',
-          `<div class="dv-main" style="grid-column:1/-1">${div(
-            'dv-bar',
-            flex(ic('arrow-left', 'drive'), div('search', i('search', 17), '출시', ic('x', 'drive'))),
-            muted('3건'),
-          )}${driveTable(
+          driveTable(
             [
               ['folder', '신규 서비스 출시', '어제', '—', '공유 폴더'],
               ['doc', '출시 준비 회의록.pdf', '오늘', '420KB', '내 드라이브'],
               ['doc', '출시 안내문.pdf', '오늘', '3.4MB', '신규 서비스 출시'],
             ],
             '위치',
-          )}</div>`,
-          'drv',
-        ) + DRIVE_CSS
+          ),
+          {
+            bar: div(
+              'dv-bar',
+              flex(ic('arrow-left', 'drive'), div('search', i('search', 17), '출시', ic('x', 'drive'))),
+              muted('3건'),
+            ),
+          },
+        ) + DRIVE_FIND
       )
     case 'drive-trash':
       return drivePage(

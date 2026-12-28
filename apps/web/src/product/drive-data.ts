@@ -84,7 +84,8 @@ const limit = 20 * 1024 * 1024
 export async function uploadProblem(file: File) {
   if (!file.size) return '빈 파일은 올릴 수 없어요'
   if (file.size > limit) return '20MB까지 올릴 수 있어요'
-  if (file.name.length > 180) return '이름이 180자를 넘어요'
+  // Counted as the server stores it: macOS splits each Korean letter into its parts.
+  if (file.name.normalize('NFC').trim().length > 180) return '이름이 180자를 넘어요'
   const read = async (start: number, end: number) =>
     new Uint8Array(await file.slice(start, end).arrayBuffer())
   try {

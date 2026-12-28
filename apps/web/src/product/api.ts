@@ -59,6 +59,8 @@ const hints: Record<string, string> = {
   DRIVE_FULL: '회사 용량이 가득 찼어요.',
   DRIVE_SHARE_CHANGED: '함께 쓰는 사람이 바뀌었어요. 확인하고 다시 옮겨 주세요.',
   DRIVE_LOOP: '폴더를 자기 안으로 옮길 수 없어요.',
+  DRIVE_DEPTH: '폴더는 100단계까지 만들 수 있어요.',
+  DRIVE_SHARE_SELF: '내 편집 권한은 해제할 수 없어요.',
   PROGRAM_FILE: '실행 파일은 올릴 수 없어요',
   PROGRAM_IN_ZIP: '압축 안에 실행 파일이 있어요',
   MACRO_FILE: '매크로가 든 문서는 올릴 수 없어요',
