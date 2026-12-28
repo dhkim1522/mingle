@@ -12,7 +12,7 @@ const guide =
   'docs/design/design-system.md#상태별-색-조합을 보고 색을 고치거나, 새 상태면 표와 status-tones.ts에 넣으세요'
 const bookTones = { rose: 'pink', warning: 'peach', blue: 'blue', success: 'mint', neutral: 'gray' }
 const toneOf = new Map(Object.entries(statusNames).flatMap(([tone, names]) => names.map((n) => [n, tone])))
-const nameOf = (text) => text.replace(/^\d+일 지남$/, 'N일 지남').replace(/^\+\d+시간.*$/, '+N시간')
+const nameOf = (text) => text.replace(/^\d+일 지남$/, 'N일 지남')
 
 // Labels that are not a status. Their colour tells kinds apart, so it is chosen where they are used.
 const kinds = {

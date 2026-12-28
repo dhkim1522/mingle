@@ -198,6 +198,12 @@
 .staff-original {
   display: block;
 }
+.staff-over {
+  display: inline-block;
+  color: var(--peach);
+  font-weight: 650;
+  white-space: nowrap;
+}
 .staff-gaps > button {
   width: 100%;
   text-align: left;
@@ -281,6 +287,7 @@
   font-weight: 650;
   text-align: right;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .staff-time {
   display: grid;

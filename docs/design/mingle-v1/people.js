@@ -446,10 +446,12 @@ function today(id) {
       )
   return desk('today', div('stack home', header('홈', '', '12월 15일 화요일') + punch + div('wide', todo + events))) + `<style>${TODAY_CSS}</style>`
 }
-const overtimeForm = (day, times) =>
+const extra = (time) => ` <b style="color:#a45214;font-size:inherit">+${time}</b>`
+const overtimeForm = (day, times, until = '20:10', refused = '') =>
   stack(
-    div('panel', copy(day, times + ' · 예정 09:00 ~ 18:00')),
-    two(sel('시작', '18:00'), sel('종료', '20:10')),
+    div('panel', copy(day, '근무 ' + times) + small('예정 09:00 ~ 18:00')),
+    refused ? div('panel', copy('반려 사유', refused)) : '',
+    two(sel('시작', '18:00'), sel('종료', until)),
     inp('사유', '배포 전 점검', 'area'),
     small('서지안 조직장이 승인하면 연장근무로 기록돼요.'),
   )
@@ -496,19 +498,21 @@ function attendance(id = 'attendance') {
     between(b('근무 기록'), flex(ic('chevron-left'), '2026년 12월', ic('chevron-right'))),
     div(
       '',
-      [14, 11, 10, 9]
+      (marks ? [14, 11, 10, 9, 8, 7] : [14, 11, 10, 9])
         .map((d, j) =>
 {
           if (marks) {
-            const [badge, times] = [
-              ['', '09:00 ~ 20:10'],
-              [tag('조퇴', 'peach'), '09:01 ~ 16:20'],
-              [tag('+2시간 10분', 'peach'), '09:02 ~ 20:12'],
-              ['', '09:03 ~ 14:00 · 오후 반차'],
+            const [badge, times, open] = [
+              ['', '09:00 ~ 20:10', 'overtime-past'],
+              [tag('승인 대기', 'peach'), '09:01 ~ 20:10' + extra('2시간 10분'), 'overtime-waiting'],
+              [tag('반려', 'pink'), '09:02 ~ 19:32' + extra('1시간 30분'), 'overtime-again'],
+              ['', '09:00 ~ 19:00' + extra('1시간'), 'correct-request'],
+              [tag('조퇴', 'peach'), '09:01 ~ 16:20', 'correct-request'],
+              ['', '09:03 ~ 14:00 · 오후 반차', 'correct-request'],
             ][j]
             return go(
-              j ? 'correct-request' : 'overtime-past',
-              flex(box('clock-3', 'gray'), copy('12월 ' + d + '일 ' + ['월', '금', '목', '수'][j] + '요일', times)) +
+              open,
+              flex(box('clock-3', 'gray'), copy('12월 ' + d + '일 ' + '월금목수화월'[j] + '요일', times)) +
                 flex(badge, i('chevron-right', 16)),
               'listrow',
             )
@@ -518,7 +522,7 @@ function attendance(id = 'attendance') {
           return go(
             mark && !j ? 'correct-missed' : 'correct-request',
             flex(box('clock-3', 'gray'), copy('12월 ' + d + '일 ' + ['월', '금', '목', '수'][j] + '요일', note)) +
-              flex(mark || i('chevron-right', 16)),
+              flex(mark, i('chevron-right', 16)),
             'listrow',
           )
         })
@@ -1180,6 +1184,38 @@ function people(id) {
             'overtime-past',
           ),
           overtimeForm('12월 14일 월요일', '09:00 ~ 20:10'),
+        ),
+        footer('attendance-marks', '신청'),
+      )
+    case 'overtime-waiting':
+      return modal(
+        attendance('attendance-marks'),
+        'attendance-marks',
+        '연장근무 신청',
+        stack(
+          between(b('12월 11일 금요일'), tag('승인 대기', 'peach')),
+          facts([
+            ['신청 시각', '18:00 ~ 20:10'],
+            ['연장 시간', '2시간 10분'],
+            ['사유', '배포 전 점검'],
+            ['승인할 사람', '서지안 조직장'],
+          ]),
+        ),
+      )
+    case 'overtime-again':
+      return modal(
+        attendance('attendance-marks'),
+        'attendance-marks',
+        '근무 기록',
+        stack(
+          tabs(
+            [
+              ['correct-request', '시각 정정'],
+              ['overtime-again', '연장근무 신청'],
+            ],
+            'overtime-again',
+          ),
+          overtimeForm('12월 10일 목요일', '09:02 ~ 19:32', '19:30', '저녁 식사 30분을 빼고 신청해 주세요.'),
         ),
         footer('attendance-marks', '신청'),
       )

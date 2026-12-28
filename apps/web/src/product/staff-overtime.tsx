@@ -32,19 +32,30 @@ export function leaveText({ unit, leaveTypeName }: NonNullable<Shift['leave']>, 
   return from.slice(0, 10) === until.slice(0, 10) && from.slice(11) < '12:00' ? '오후 반차' : '반차'
 }
 
+type Request = Schema['CorrectionRequest']
+export const minutesOf = ({ requestedStart, requestedEnd }: Request) =>
+  requestedEnd ? (Date.parse(requestedEnd) - Date.parse(requestedStart)) / 60_000 : 0
+/** The last overtime request of a day that can be asked for again, when it was turned down. Newest come first. */
+export function refusedOf(requests: Request[], shift: Shift) {
+  const last = shift.overtimeOffer && requests.find((r) => r.overtime && r.shiftId === shift.id)
+  return last?.status === 'rejected' ? last : undefined
+}
+
 export type OvertimeProps = StaffProps & {
   shift: Shift
   offer: NonNullable<Shift['overtimeOffer']>
+  refused?: Request
   reviewer: Schema['ShiftReviewer']
   saved: () => void
   close: () => void
 }
-/** Everything but the reason is filled in. The times can only be made shorter than the record. */
+/** Everything but the reason is filled in, and after a refusal that is too. The times can only be made shorter. */
 export function OvertimeForm({
   client,
   session,
   shift,
   offer,
+  refused,
   reviewer,
   saved,
   close,
@@ -57,7 +68,18 @@ export function OvertimeForm({
   const day = wallClock(start(shift), zone).slice(0, 10)
   const from = wallClock(offer.startsAt, zone)
   const until = wallClock(offer.endsAt, zone)
-  const [typed, type] = useState({ start: from.slice(11), end: until.slice(11) })
+  const [typed, type] = useState(() => {
+    // Times asked for against an older record may no longer fit this one.
+    const again =
+      refused?.requestedEnd &&
+      Date.parse(refused.originalStart ?? '') === Date.parse(start(shift)) &&
+      Date.parse(refused.originalEnd ?? '') === Date.parse(end(shift) ?? '') &&
+      Date.parse(refused.requestedStart) >= Date.parse(offer.startsAt) &&
+      Date.parse(refused.requestedEnd) <= Date.parse(offer.endsAt)
+        ? [wallClock(refused.requestedStart, zone), wallClock(refused.requestedEnd, zone)]
+        : [from, until]
+    return { start: again[0].slice(11), end: again[1].slice(11) }
+  })
   // Only one day puts a typed time inside the offered hours. A full day apart, the start takes the first.
   const wall = (key: 'start' | 'end', time: string) => {
     const days = [from.slice(0, 10), dayAt(from.slice(0, 10), 1)]
@@ -119,18 +141,27 @@ export function OvertimeForm({
     <form className="staff-form" noValidate onChangeCapture={guard.markEdited} onSubmit={submit}>
       <div className="staff-summary">
         <strong>{dayName(day)}</strong>
-        <small>
-          {shiftTimes(start(shift), end(shift) ?? null, zone, false)}
-          {offer.plannedStart &&
-            offer.plannedEnd &&
-            ` · 예정 ${shiftTimes(offer.plannedStart, offer.plannedEnd, zone, false)}`}
-        </small>
+        <small>근무 {shiftTimes(start(shift), end(shift) ?? null, zone, false)}</small>
+        {offer.plannedStart && offer.plannedEnd && (
+          <small>예정 {shiftTimes(offer.plannedStart, offer.plannedEnd, zone, false)}</small>
+        )}
       </div>
+      {refused?.decisionReason && (
+        <div className="staff-summary">
+          <strong>반려 사유</strong>
+          <small className="staff-plain">{refused.decisionReason}</small>
+        </div>
+      )}
       <div className="staff-pair staff-times">
         {time('start', '시작')}
         {time('end', '종료')}
       </div>
-      <Reason label="사유" field={fields.field('reason', { limit: 1000 })} error={fields.message('reason')} />
+      <Reason
+        label="사유"
+        value={refused?.reason}
+        field={fields.field('reason', { limit: 1000 })}
+        error={fields.message('reason')}
+      />
       <small className="mx-muted">{reviewedBy(reviewer)} 승인하면 연장근무로 기록돼요.</small>
       <Submit label="신청" {...action} refresh={close} cancel={() => guard.request(close)} />
     </form>
