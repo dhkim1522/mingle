@@ -181,6 +181,14 @@ export async function formRouteTest(browser, origin, keys) {
   await setLeads(spare, team)
   assert.equal(await act(author, moved, 'submit', { stages: reviewed.stages }, 409), 'ROUTE_CHANGED')
   assert.equal((await author.get('/approvals/' + moved.id)).state, 'draft')
+  // Nobody leads any more: the reviewed person must not be filed as the author's own choice.
+  for (const person of [spare, boss, chief]) await setLeads(person)
+  const alone = { stages: seq(lead), source: 'lead' }
+  assert.equal(await act(author, moved, 'submit', alone, 409), 'ROUTE_CHANGED')
+  assert.equal((await author.get('/approvals/' + moved.id)).state, 'draft')
+  await setLeads(chief, company)
+  await setLeads(boss, division)
+  await setLeads(spare, team)
   // The draft saved earlier follows whoever leads now. Once filed, the route stays.
   let filed = await act(author, moved, 'submit', { stages: seq(spare, boss), referenceIds: [loner.id] })
   await setLeads(spare)

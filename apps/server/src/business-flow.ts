@@ -107,6 +107,9 @@ export async function submit(ctx: Access) {
   if (doc.kind === 'general') await requireNoRecovery(ctx, doc.id)
   const result = await route(ctx, doc)
   if (ctx.op === 'previewApprovalRoute') return ok(result)
+  // Leads who can no longer be settled would otherwise file as people the author chose.
+  const { source } = ctx.body as Schema['Submit']
+  if (source && source !== result.source) fail(409, 'ROUTE_CHANGED')
   await ctx.db.query(
     `UPDATE approvals SET state='pending',version=version+1,policy_version=$3,reference_ids=$4,submitted_at=clock_timestamp(),
        updated_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2`,

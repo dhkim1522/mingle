@@ -595,7 +595,8 @@ function SubmitRoute({
     void flow.run(async () => {
       lock(true)
       try {
-        if (preview) saved(await send<Approval>(`${path}/submit`, body, item.etag))
+        if (preview)
+          saved(await send<Approval>(`${path}/submit`, { ...body, source: preview.source }, item.etag))
         else {
           const response = await send<Schema['RoutePreview']>(`${path}/route-preview`, body, item.etag)
           // The leads can no longer be settled, or now can. Show the route again before sending it.

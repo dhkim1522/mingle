@@ -5125,6 +5125,11 @@ export interface components {
             policyVersion: number;
             stages?: components["schemas"]["StageInput"][];
             referenceIds?: components["schemas"]["Id"][];
+            /**
+             * @description 결재선 검토에서 받은 source. 상신할 때 보내며, 그사이 결재자를 정하는 방식이 달라졌으면 409 ROUTE_CHANGED로 거부한다. 빼면 비교하지 않는다.
+             * @enum {string}
+             */
+            source?: "policy" | "author" | "lead";
         };
         Step: {
             id: components["schemas"]["Id"];
