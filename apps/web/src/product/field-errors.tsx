@@ -30,6 +30,8 @@ if (typeof document !== 'undefined') {
  */
 export function useFieldErrors<K extends string>(scope: string) {
   const [errors, setErrors] = useState<Partial<Record<K, string>>>({})
+  /** Which inputs of a field hold a time that cannot be read, by their place on the page. */
+  const [misread, setMisread] = useState<Partial<Record<K, string>>>({})
   const [edited, setEdited] = useState<{ key: K }>()
   const focusFirst = useRef(false)
   const rejected = useRef(new Set<string>())
@@ -44,12 +46,19 @@ export function useFieldErrors<K extends string>(scope: string) {
   }
   /** Whether a time was typed that cannot be read. While typing, only for what can never become one. */
   const unread = (key: K, left: boolean) =>
-    inputsOf(key).some(
-      (input) =>
-        input.dataset.time !== undefined && (left ? timeIn(input) === undefined : notTime(input.value)),
+    inputsOf(key).flatMap((input, place) =>
+      input.dataset.time !== undefined && (left ? timeIn(input) === undefined : notTime(input.value))
+        ? [place]
+        : [],
     )
   const problem = (key: K, value: string, left: boolean) =>
-    unread(key, left) ? timeIssue : broken(rules.get(key), value, left, typedIn)
+    misreadAt(key, left) ? timeIssue : broken(rules.get(key), value, left, typedIn)
+  /** Notes the inputs to mark. True when there is one. */
+  function misreadAt(key: K, left: boolean) {
+    const places = unread(key, left).join()
+    setMisread((current) => ((current[key] ?? '') === places ? current : { ...current, [key]: places }))
+    return !!places
+  }
   const paired = (key: K) => [...rules].filter(([, rule]) => rule.with?.includes(key)).map(([other]) => other)
 
   useLayoutEffect(() => {
@@ -135,7 +144,7 @@ export function useFieldErrors<K extends string>(scope: string) {
     check(found: Found<K>) {
       const next: Partial<Record<K, string>> = {}
       for (const key of Object.keys(found) as K[]) {
-        const message = unread(key, true) ? timeIssue : found[key]
+        const message = misreadAt(key, true) ? timeIssue : found[key]
         if (typeof message === 'string' && message) next[key] = message
       }
       for (const key of rules.keys()) {
@@ -169,6 +178,10 @@ export function useFieldErrors<K extends string>(scope: string) {
     clear,
     has(key: K) {
       return Boolean(errors[key])
+    },
+    /** The inputs of a field that caused its error by holding no time, counted from 0. */
+    misread(key: K) {
+      return errors[key] === timeIssue && misread[key] ? misread[key].split(',').map(Number) : []
     },
     /** Props for the control: its rule, the error state and the reason as its description. */
     field(key: K, rule: FieldRule<K> = {}) {

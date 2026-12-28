@@ -47,6 +47,7 @@ export async function timeInput(browser, origin, keys) {
       await schedule(page, scene)
       await correction(page, scene)
       await quietHours(page, scene)
+      if (!touch) for (const slip of policySlips) await slip(manager)
       await policy(manager, scene)
     } finally {
       await page.context().close()
@@ -113,13 +114,12 @@ async function schedule(page, { touch }) {
     await expect(dialog).toBeVisible()
   }
   await enter(end, '1145', '11:45', touch)
-  await page.keyboard.press('Tab')
   await expect(end).not.toHaveAttribute('aria-invalid')
   await shot(page, 'schedule')
   const saved = page.waitForResponse(
     (response) => response.request().method() === 'POST' && response.url().endsWith('/v1/company/events'),
   )
-  await button(dialog, '등록').click()
+  await press(page, button(dialog, '등록'))
   const response = await saved
   assert.equal(response.status(), 201)
   const body = response.request().postDataJSON()
@@ -154,7 +154,7 @@ async function correction(page, { touch, first }) {
     await enter(end, '2570')
     await page.keyboard.press('Tab')
     await dialog.getByLabel('정정 사유').fill('회의가 길어짐')
-    await button(dialog, '정정 요청').click()
+    await press(page, button(dialog, '정정 요청'))
     await expect(dialog.locator('.mg-field-error')).toHaveText(wrong)
     await expect(end).toBeFocused()
     await shot(page, 'correction-error')
@@ -163,9 +163,8 @@ async function correction(page, { touch, first }) {
   await enter(start, '852', '08:52', touch)
   await page.keyboard.press('Tab')
   await enter(end, '2010', '20:10', touch)
-  await page.keyboard.press('Tab')
   const saved = page.waitForResponse((response) => response.url().endsWith('/correction-requests'))
-  await button(dialog, '정정 요청').click()
+  await press(page, button(dialog, '정정 요청'))
   const response = await saved
   assert.equal(response.status(), 201)
   const body = response.request().postDataJSON()
@@ -175,7 +174,7 @@ async function correction(page, { touch, first }) {
 
 async function quietHours(page, { origin, touch }) {
   const dialog = page.getByRole('dialog')
-  const save = () => button(dialog, '저장').click()
+  const save = () => press(page, button(dialog, '저장'))
   await button(page, '알림').click()
   await button(page, '알림 설정').click()
   await dialog.getByRole('switch', { name: '이 기기 푸시 알림' }).click()
@@ -197,9 +196,13 @@ async function quietHours(page, { origin, touch }) {
     // Letters can never be a time, so they are reported while typing.
     await start.fill('밤')
     await expect(start).toHaveAttribute('aria-invalid', 'true')
+    // A shorter period takes the ‘다음 날’ line away while the switch below or beside it is pressed.
+    await enter(start, '7')
+    await press(page, dialog.getByRole('button', { name: '토요일', exact: true }))
+    await expect(start).toHaveValue('07:00')
+    await dialog.getByRole('button', { name: '토요일', exact: true }).click()
     await enter(start, '2145')
     await expect(start).not.toHaveAttribute('aria-invalid')
-    await page.keyboard.press('Escape')
   } else {
     await end.fill('07:30')
     await start.fill('21:45')
@@ -217,6 +220,95 @@ async function quietHours(page, { origin, touch }) {
   assert.deepEqual([options.start, options.end], ['21:45', '07:30'])
   await expect(dialog).toHaveCount(0)
 }
+
+/** Presses a button with a real mouse. Nothing may move between the press and the release. */
+async function press(page, target) {
+  if (await page.getByRole('listbox').count()) await page.keyboard.press('Escape')
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await target.scrollIntoViewIfNeeded()
+  const before = await target.boundingBox()
+  // The upper edge is the first to slip away when a line appears above.
+  await page.mouse.move(before.x + before.width / 2, before.y + 5)
+  await page.mouse.down()
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  const during = await target.boundingBox()
+  await page.mouse.up()
+  assert.deepEqual(during, before, 'the page moved under the pointer')
+}
+async function openPolicy(page, mode) {
+  await page.reload()
+  await button(page, '근태 설정').first().click()
+  await page.getByRole('radio', { name: mode, exact: true }).check()
+  const removals = page.getByRole('button', { name: /^휴게 \d+ 삭제$/ })
+  while (await removals.count()) await removals.first().click()
+}
+const named = (page, name) => page.getByLabel(new RegExp(`^${name}`))
+async function onlyWrong(page, name) {
+  await expect(named(page, name)).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.locator('[aria-invalid="true"]')).toHaveCount(1)
+  await expect(page.locator('.mg-field-error')).toHaveText(wrong)
+}
+
+// Mistakes in the work schedule, where several times share one reason. Nothing is saved here.
+export const policySlips = [
+  async function pressAfterTyping(page) {
+    const review = button(page, '변경 검토')
+    for (const width of [1440, 900]) {
+      await page.setViewportSize({ width, height: 900 })
+      await openPolicy(page, '고정 출퇴근')
+      await named(page, '근무 시작').fill('22:00')
+      await named(page, '근무 종료').fill('23:00')
+      await enter(named(page, '근무 종료'), '600')
+      await press(page, button(page, '휴게 추가'))
+      await expect(named(page, '휴게 1 시작')).toHaveCount(1)
+      await expect(page.getByText('다음 날 06:00에 끝나요.', { exact: true })).toBeVisible()
+      // The review button stands under the schedule on a narrow window. It sees the time just typed.
+      await openPolicy(page, '고정 출퇴근')
+      await named(page, '근무 시작').fill('22:00')
+      await named(page, '근무 종료').fill('23:00')
+      await enter(named(page, '근무 종료'), '600')
+      await press(page, review)
+      await expect(page.getByText('적용 시작일을 선택해 주세요.')).toBeVisible()
+      await expect(named(page, '근무 종료')).toHaveValue('06:00')
+    }
+    await page.setViewportSize({ width: 1440, height: 900 })
+  },
+  async function markOnlyTheWrongTime(page) {
+    await openPolicy(page, '시차·유연근무')
+    await named(page, '근무 시작').fill('09:00')
+    await named(page, '근무 종료').fill('18:00')
+    for (const name of ['근무 종료', '근무 시작']) {
+      await named(page, name).fill('밤')
+      await onlyWrong(page, name)
+      await page.keyboard.press('Tab')
+      await onlyWrong(page, name)
+      await named(page, name).fill(name === '근무 시작' ? '09:00' : '18:00')
+      await expect(page.locator('.mg-field-error')).toHaveCount(0)
+    }
+    await named(page, '가장 이른 출근').fill('08:00')
+    await named(page, '가장 늦은 출근').fill('오전')
+    await onlyWrong(page, '가장 늦은 출근')
+    await named(page, '가장 늦은 출근').fill('10:00')
+    // An empty neighbour is not blamed for what was typed beside it.
+    await button(page, '휴게 추가').click()
+    await named(page, '휴게 1 종료').fill('밤')
+    await onlyWrong(page, '휴게 1 종료')
+    await page.keyboard.press('Tab')
+    await onlyWrong(page, '휴게 1 종료')
+  },
+  async function removeAWrongBreak(page) {
+    await openPolicy(page, '고정 출퇴근')
+    await button(page, '휴게 추가').click()
+    await button(page, '휴게 추가').click()
+    await enter(named(page, '휴게 1 시작'), '2570')
+    await press(page, button(page, '휴게 1 삭제'))
+    await expect(named(page, '휴게 2 시작')).toHaveCount(0)
+    await expect(named(page, '휴게 1 시작')).toHaveValue('')
+    // Typing goes on in the same field while its row is saved again and again.
+    await enter(named(page, '휴게 1 시작'), '12:00')
+    await expect(named(page, '휴게 1 시작')).toBeFocused()
+  },
+]
 
 async function policy(page, { touch }) {
   const dialog = page.getByRole('dialog')

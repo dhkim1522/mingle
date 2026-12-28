@@ -40,6 +40,33 @@ export function TimeInput({ onChange, ...props }: Props) {
   return <TypedTime onChange={onChange} {...props} />
 }
 
+// A press starts here and ends with its release. Leaving a field in between must not move the page.
+let pressing = false
+if (typeof document !== 'undefined') {
+  document.addEventListener('mousedown', () => (pressing = true), true)
+  for (const type of ['mouseup', 'keydown', 'dragend'])
+    document.addEventListener(type, () => (pressing = false), true)
+}
+/**
+ * Runs the job at once, or when the button now held down is released. The target of the click is settled by
+ * then, and its handlers have not run yet: nothing slips from under the pointer and saving sees the new value.
+ */
+function afterPress(job: () => void) {
+  if (!pressing) return job()
+  const done = new AbortController()
+  // A native list or a drag can swallow the release, so whatever comes next counts as well.
+  for (const type of ['mouseup', 'dragend', 'keydown', 'mousedown', 'change', 'pointermove'])
+    document.addEventListener(
+      type,
+      (event) => {
+        if (event.type === 'pointermove' && (event as PointerEvent).buttons) return
+        done.abort()
+        job()
+      },
+      { capture: true, signal: done.signal },
+    )
+}
+
 function TypedTime({ value, defaultValue, onChange, ref, className = '', ...props }: Props) {
   const id = useId()
   const input = useRef<HTMLInputElement>(null)
@@ -77,6 +104,11 @@ function TypedTime({ value, defaultValue, onChange, ref, className = '', ...prop
     tell(time ?? '')
     return time !== undefined
   }
+  // The form may have been drawn again between the press and its release.
+  const latest = useRef(settle)
+  useLayoutEffect(() => {
+    latest.current = settle
+  })
   function show() {
     if (open || props.readOnly || props.disabled) return
     setText(input.current?.value ?? '')
@@ -169,7 +201,7 @@ function TypedTime({ value, defaultValue, onChange, ref, className = '', ...prop
           onBlurCapture={(event) => {
             // Another window took the focus: typing goes on when this one is back. The list closes by itself,
             // after a dialog around it has seen that the press outside was meant for the list.
-            if (document.activeElement !== event.currentTarget) settle()
+            if (document.activeElement !== event.currentTarget) afterPress(() => latest.current())
             // The rules of the form look at the field after it was put in order.
             props.onBlurCapture?.(event)
           }}
