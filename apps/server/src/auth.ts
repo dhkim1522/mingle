@@ -199,6 +199,7 @@ const sessionReaders = [
   'issueSocketTicket',
   'searchMessages',
   'searchMessageRooms',
+  'searchMail',
   'searchDrive',
 ]
 export async function authenticate(ctx: Access, req: Request, access: string) {
@@ -356,6 +357,7 @@ function session(ctx: MemberContext): Schema['Session'] {
     menus: [
       'home',
       'chat',
+      'mail',
       'tasks',
       'calendar',
       'drive',

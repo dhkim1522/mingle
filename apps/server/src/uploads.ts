@@ -96,6 +96,16 @@ function form(req: Request) {
 }
 export const validName = (name: string) =>
   !!name.trim() && name.length <= 180 && !/[\\/\p{Cc}\p{Cf}]/u.test(name)
+export type FileUpload = { name: string; file: Buffer; digest: string }
+/** A file whose place is in the path: the form holds nothing but the file. */
+export function fileUpload(req: Request): FileUpload {
+  const { fields, name: sent, file, tooLarge } = form(req)
+  // macOS sends Korean names split into letters, which would not match the same name typed elsewhere.
+  const name = sent.normalize('NFC').trim()
+  if (fields.length || !validName(name) || !file.length) fail(422, 'INVALID_INPUT')
+  if (tooLarge) fail(413, 'FILE_SIZE')
+  return { name, file, digest: digest(file) }
+}
 export type DriveUpload = { folderId?: string; name: string; file: Buffer; digest: string }
 /** A file for the drive: the file itself and the folder it goes to, or no folder for the top. */
 export function driveUpload(req: Request): DriveUpload {

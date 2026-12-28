@@ -14,6 +14,8 @@
 
 - **다우오피스** 화면 이동과 팝업 중 선택. — [사용자 안내서 96쪽](https://daouoffice.com/cloud_guide/etc/daouoffice_member.pdf#page=96)
 - **Gmail** 오른쪽 아래 창. — [메일 쓰기](https://support.google.com/mail/answer/9259768?hl=en)
+- **Gmail** 한 통에 수신자 500명까지(2026-12-28 확인). — [발송 한도](https://support.google.com/mail/answer/22839?hl=en)
+- **네이버웍스** 첨부 합계 상한은 관리자가 25MB 안에서 정함(요약만 봄, 2026-12-28). 수신자 한도는 확인 못 함. — [메일 설정](https://help.worksmobile.com/ko/admin-guides/manage-service/mail/mail-settings/)
 - **Gmail** 5~30초 안에 보내기 취소. — [보내기 취소](https://support.google.com/mail/answer/2819488?hl=ko)
 - **다우오피스** 받은 메일에서 실패 사유 확인. — [사용자 안내서 57쪽](https://daouoffice.com/cloud_guide/etc/daouoffice_member.pdf#page=57)
 

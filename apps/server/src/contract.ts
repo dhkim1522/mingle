@@ -38,6 +38,8 @@ const spec: Contract = JSON.parse(readFileSync(resolve(root, 'dist/openapi.json'
 const ajv = new Ajv({ strict: false, ownProperties: true, validateFormats: true })
 addFormats(ajv)
 ajv.addFormat('password', true)
+/** The same rule as `format: email` in the contract. */
+export const isEmail = ajv.compile<string>({ type: 'string', format: 'email', maxLength: 254 })
 ajv.addSchema({ components: { schemas: spec.components.schemas } }, 'urn:mingle:contract')
 function validator(schema: Definition) {
   const check = schema.$ref ? ajv.getSchema('urn:mingle:contract' + schema.$ref) : ajv.compile(schema)
@@ -88,7 +90,9 @@ export function route(req: Request) {
     if (!p.validate(p.schema.type === 'integer' ? Number(value) : value)) fail(400, 'BAD_REQUEST')
   }
   const validate = payload(def.requestBody)
-  if (!['upload', 'uploadDriveFile', 'uploadLogo', 'setMyPhoto'].includes(def.operationId)) {
+  if (
+    !['upload', 'uploadDriveFile', 'attachMailFile', 'uploadLogo', 'setMyPhoto'].includes(def.operationId)
+  ) {
     if (def.requestBody && !req.is('application/json')) fail(415, 'UNSUPPORTED_MEDIA')
     if (validate ? !validate(req.body) : def.requestBody || req.body !== undefined) fail(422, 'INVALID_INPUT')
   }

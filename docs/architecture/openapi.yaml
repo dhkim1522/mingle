@@ -1772,6 +1772,610 @@ paths:
       - $ref: '#/components/parameters/pathid'
       - $ref: '#/components/parameters/Context'
       - $ref: '#/components/parameters/Key'
+  /mail:
+    get:
+      tags:
+      - 메일
+      operationId: listMail
+      summary: 내 메일함 한 곳의 목록
+      description: 본인 메일만 최신순으로 반환한다. 받은 메일에는 숨은 참조 수신자가 있다는 사실도 담지 않는다.
+      security:
+      - Session: []
+      responses:
+        '200':
+          description: 메일 목록과 다음 페이지 커서
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MailPage'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - name: folder
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/MailFolder'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+  /mail/people:
+    get:
+      tags:
+      - 메일
+      operationId: listMailPeople
+      summary: 메일을 받을 수 있는 회사 구성원
+      description: 받는 사람 칸의 추천 목록에 쓴다. 첫 로그인을 마친 활성 구성원의 이름과 메일 주소만 반환한다. 정지되거나 퇴사한 구성원은 없다.
+      security:
+      - Session: []
+      responses:
+        '200':
+          description: 구성원과 메일 주소
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MailPeople'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+  /mail/drafts:
+    post:
+      tags:
+      - 메일
+      operationId: createMailDraft
+      summary: 임시 저장 만들기
+      description: 쓰기 시작한 메일을 임시 저장에 만든다. quote는 답장·전달하는 HTML 원문이며 만들 때 한 번만 받는다. filesFrom에 본인 메일함의 메일을 적으면 그 메일의 첨부를 함께 붙인다. 완성하지 않은 주소도 저장하고 전송할 때 검사한다.
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '201':
+          description: 만든 임시 저장본
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MailDraft'
+          headers:
+            ETag:
+              required: true
+              description: 임시 저장본의 강한 검증자
+              schema:
+                $ref: '#/components/schemas/ETag'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MailDraftStart'
+  /mail/drafts/{id}:
+    get:
+      tags:
+      - 메일
+      operationId: getMailDraft
+      summary: 임시 저장본 열기
+      description: 본인이 쓰고 있는 메일만 연다. 전송했거나 삭제한 메일은 404다.
+      security:
+      - Session: []
+      responses:
+        '200':
+          description: 임시 저장본
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MailDraft'
+          headers:
+            ETag:
+              required: true
+              description: 임시 저장본의 강한 검증자
+              schema:
+                $ref: '#/components/schemas/ETag'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+    put:
+      tags:
+      - 메일
+      operationId: saveMailDraft
+      summary: 임시 저장본 고치기
+      description: 받는 사람·제목·본문을 통째로 바꾼다. 그 사이 다른 창에서 저장했으면 412이며 어느 쪽 내용도 바뀌지 않는다. 받는 사람·참조·숨은 참조를 합쳐 100명을 넘으면 422 TOO_MANY_RECIPIENTS다. 여러 칸에 적힌 같은 주소는 한 번만 저장한다.
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          description: 저장한 임시 저장본
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MailDraft'
+          headers:
+            ETag:
+              required: true
+              description: 임시 저장본의 강한 검증자
+              schema:
+                $ref: '#/components/schemas/ETag'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '412':
+          $ref: '#/components/responses/Error412'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '428':
+          $ref: '#/components/responses/Error428'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Match'
+      - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MailDraftInput'
+  /mail/drafts/{id}/files:
+    post:
+      tags:
+      - 메일
+      operationId: attachMailFile
+      summary: 임시 저장본에 첨부
+      description: 파일당 20MB, 한 통에 20개(409 MAIL_FILE_COUNT)와 합계 25MB(409 MAIL_FILE_SIZE)까지다. 실행 파일(PROGRAM_FILE, PROGRAM_IN_ZIP), 매크로 문서(MACRO_FILE), 위험한 파일(UNSAFE_FILE)은 422로 거부한다. 첨부는 임시 저장본의 버전을 바꾸지 않는다.
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '201':
+          description: 첨부한 파일
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MailFile'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '413':
+          $ref: '#/components/responses/Error413'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/MailFileUpload'
+  /mail/drafts/{id}/files/{fileId}:
+    delete:
+      tags:
+      - 메일
+      operationId: detachMailFile
+      summary: 임시 저장본에서 첨부 빼기
+      description: 다른 메일과 함께 쓰는 원본은 남긴다.
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '204':
+          description: 첨부 뺌
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - name: fileId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+  /mail/drafts/{id}/send:
+    post:
+      tags:
+      - 메일
+      operationId: sendMailDraft
+      summary: 메일 전송
+      description: 확인한 버전 그대로 보낸 메일함으로 옮기고 10초 뒤 전달한다. 같은 임시 저장본은 한 번만 전송된다. 같은 회사의 첫 로그인을 마친 활성 구성원에게는 밍글 안에서 전달한다. 전달하지 못한 주소는 보낸 사람의 failures에만 남는다. 외부 발송이 연결되지 않은 동안 회사 밖 주소는 externalOff로 실패한다. 받는 사람이 없으면 422 NO_RECIPIENT, 형식이 틀린 주소가 있으면 422 INVALID_ADDRESS다.
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '204':
+          description: 전송 대기
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '412':
+          $ref: '#/components/responses/Error412'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '428':
+          $ref: '#/components/responses/Error428'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Match'
+      - $ref: '#/components/parameters/Key'
+  /mail/drafts/{id}/cancel:
+    post:
+      tags:
+      - 메일
+      operationId: cancelMailSend
+      summary: 전송 취소
+      description: 아직 전달하지 않은 메일을 임시 저장으로 되돌린다. 이미 전달했으면 409 MAIL_DELIVERED다.
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '204':
+          description: 임시 저장으로 되돌림
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+  /mail/counts:
+    get:
+      tags:
+      - 메일
+      operationId: getMailCounts
+      summary: 안 읽은 받은 메일과 임시 저장 건수
+      description: 본인 메일함만 센다.
+      security:
+      - Session: []
+      responses:
+        '200':
+          description: 메일함 옆에 표시할 건수
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MailCounts'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+  /mail/search:
+    post:
+      tags:
+      - 메일
+      operationId: searchMail
+      summary: 내 모든 메일함에서 검색
+      description: 검색어는 본문으로만 전송한다. 제목·본문·보낸 사람·받는 사람·참조에서 찾고 읽음 상태는 바꾸지 않는다. 숨은 참조는 본인이 보낸 메일에서만 찾는다.
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          description: 찾은 메일. 첫 쪽에는 전체 건수가 함께 있다
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MailSearchPage'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MailSearch'
+  /mail/changes:
+    post:
+      tags:
+      - 메일
+      operationId: changeMail
+      summary: 고른 메일의 읽음 표시·이동·삭제·복원
+      description: 고른 메일을 모두 바꾸거나 하나도 바꾸지 않는다. 내 메일이 아닌 ID가 하나라도 있으면 404다. 본인이 보낸 메일은 받은 메일함이나 스팸으로 옮길 수 없어 422 INVALID_MOVE다. trash는 휴지통으로 옮기고 restore는 옮기기 전 메일함으로 되돌린다.
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '204':
+          description: 변경 완료
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MailChange'
+  /mail/trash:
+    delete:
+      tags:
+      - 메일
+      operationId: emptyMailTrash
+      summary: 내 휴지통 비우기
+      description: 본인 휴지통의 메일을 모두 영구 삭제한다. 다른 사람의 메일함에 있는 같은 메일은 그대로다. 아직 전달을 기다리는 메일은 휴지통에 남긴다. 되돌릴 수 없다.
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '204':
+          description: 비우기 완료
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+  /mail/{id}:
+    get:
+      tags:
+      - 메일
+      operationId: getMail
+      summary: 메일 한 통 읽기
+      description: 본인 메일함에 있는 메일만 연다. 읽음 표시는 바꾸지 않는다. bcc, delivering, failures는 보낸 메일에만 있다. html과 quote는 스크립트와 외부 요청을 막은 틀 안에서만 표시한다.
+      security:
+      - Session: []
+      responses:
+        '200':
+          description: 메일 내용
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Mail'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+  /mail/{id}/files/{fileId}:
+    get:
+      tags:
+      - 메일
+      operationId: getMailFile
+      summary: 메일 첨부 내려받기
+      description: 본인 메일함에 있는 메일의 첨부만 내려받는다. 메일과 첨부가 짝이 맞지 않거나 검사를 통과하지 못한 파일은 404다. 내려받을 때 내용을 다시 검사하고 감사에 기록한다.
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/Download'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - name: fileId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/Id'
+      - $ref: '#/components/parameters/Context'
   /messages/search:
     post:
       tags:
@@ -8750,6 +9354,7 @@ components:
             enum:
             - home
             - chat
+            - mail
             - tasks
             - calendar
             - drive
@@ -9708,6 +10313,407 @@ components:
       required:
       - id
       - roomIds
+    MailFolder:
+      type: string
+      enum:
+      - inbox
+      - sent
+      - drafts
+      - spam
+      - trash
+    MailAddress:
+      type: object
+      additionalProperties: false
+      properties:
+        address:
+          description: 임시 저장에는 완성하지 않은 주소도 적힌 그대로 둔다.
+          type: string
+          minLength: 1
+          maxLength: 254
+          pattern: ^[^\x00-\x1f\x7f]+$
+        name:
+          description: 회사 밖 주소에만 쓴다. 같은 회사 구성원은 서버가 아는 이름으로 바꾼다.
+          type: string
+          maxLength: 254
+          pattern: ^[^\x00-\x1f\x7f]*$
+      required:
+      - address
+    MailDraftInput:
+      type: object
+      additionalProperties: false
+      properties:
+        to:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/MailAddress'
+        cc:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/MailAddress'
+        bcc:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/MailAddress'
+        subject:
+          type: string
+          maxLength: 200
+          pattern: ^[^\x00-\x1f\x7f]*$
+        body:
+          type: string
+          maxLength: 30000
+          pattern: ^[^\x00]*$
+      required:
+      - to
+      - cc
+      - bcc
+      - subject
+      - body
+    MailDraftStart:
+      type: object
+      additionalProperties: false
+      properties:
+        to:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/MailAddress'
+        cc:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/MailAddress'
+        bcc:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/MailAddress'
+        subject:
+          type: string
+          maxLength: 200
+          pattern: ^[^\x00-\x1f\x7f]*$
+        body:
+          type: string
+          maxLength: 30000
+          pattern: ^[^\x00]*$
+        quote:
+          description: 답장·전달하는 HTML 원문. 스크립트와 외부 주소를 뺀 뒤 보낸다.
+          type: string
+          minLength: 1
+          maxLength: 500000
+          pattern: ^[^\x00]*$
+        filesFrom:
+          description: 첨부를 함께 붙일 본인 메일함의 메일.
+          allOf:
+          - $ref: '#/components/schemas/Id'
+      required:
+      - to
+      - cc
+      - bcc
+      - subject
+      - body
+    MailDraft:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        etag:
+          $ref: '#/components/schemas/ETag'
+        to:
+          type: array
+          items:
+            $ref: '#/components/schemas/MailPerson'
+        cc:
+          type: array
+          items:
+            $ref: '#/components/schemas/MailPerson'
+        bcc:
+          type: array
+          items:
+            $ref: '#/components/schemas/MailPerson'
+        subject:
+          type: string
+        body:
+          type: string
+        quote:
+          description: 본문 아래에 붙는 HTML 원문. 스크립트와 외부 요청을 막은 틀 안에서만 표시한다.
+          type: string
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/MailFile'
+        savedAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - etag
+      - to
+      - cc
+      - bcc
+      - subject
+      - body
+      - files
+      - savedAt
+    MailPeople:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MailPerson'
+      required:
+      - items
+    MailFileUpload:
+      type: object
+      additionalProperties: false
+      properties:
+        file:
+          type: string
+          format: binary
+      required:
+      - file
+    MailPerson:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          description: 보낼 때의 이름. 이름이 없는 외부 주소는 주소와 같다.
+          type: string
+        address:
+          type: string
+        memberId:
+          description: 같은 회사 구성원일 때만 있다.
+          allOf:
+          - $ref: '#/components/schemas/Id'
+      required:
+      - name
+      - address
+    MailFailure:
+      type: object
+      additionalProperties: false
+      properties:
+        address:
+          type: string
+        reason:
+          description: notFound는 회사 도메인에 받을 수 있는 구성원이 없음, externalOff는 외부 발송이 연결되지 않음, undelivered는 약 1시간 동안 다시 시도해도 전달하지 못함.
+          type: string
+          enum:
+          - notFound
+          - externalOff
+          - undelivered
+      required:
+      - address
+      - reason
+    MailFile:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        name:
+          type: string
+        sizeBytes:
+          type: integer
+          minimum: 1
+      required:
+      - id
+      - name
+      - sizeBytes
+    MailItem:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        folder:
+          $ref: '#/components/schemas/MailFolder'
+        sent:
+          description: 본인이 쓴 메일이면 true. 휴지통과 검색 결과에서 받은 메일과 구분한다.
+          type: boolean
+        from:
+          $ref: '#/components/schemas/MailPerson'
+        to:
+          description: 받는 사람부터 최대 3명. 받은 메일에는 숨은 참조를 넣지 않는다.
+          type: array
+          items:
+            $ref: '#/components/schemas/MailPerson'
+        recipientCount:
+          description: 볼 수 있는 수신자 수. 받은 메일에는 숨은 참조를 세지 않는다.
+          type: integer
+          minimum: 0
+        subject:
+          type: string
+        at:
+          type: string
+          format: date-time
+        read:
+          type: boolean
+        hasFiles:
+          type: boolean
+        failed:
+          description: 본인이 보낸 메일 가운데 전달하지 못한 주소가 있으면 true.
+          type: boolean
+      required:
+      - id
+      - folder
+      - sent
+      - from
+      - to
+      - recipientCount
+      - subject
+      - at
+      - read
+      - hasFiles
+      - failed
+    MailPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MailItem'
+        nextCursor:
+          type:
+          - string
+          - 'null'
+      required:
+      - items
+      - nextCursor
+    MailSearch:
+      type: object
+      additionalProperties: false
+      properties:
+        keyword:
+          type: string
+          minLength: 1
+          maxLength: 100
+      required:
+      - keyword
+    MailSearchPage:
+      type: object
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MailItem'
+        nextCursor:
+          type:
+          - string
+          - 'null'
+        total:
+          type: integer
+          minimum: 0
+          description: 전체 건수. 첫 쪽에만 있다.
+      required:
+      - items
+      - nextCursor
+    MailCounts:
+      type: object
+      additionalProperties: false
+      properties:
+        unread:
+          type: integer
+          minimum: 0
+        drafts:
+          type: integer
+          minimum: 0
+      required:
+      - unread
+      - drafts
+    MailChange:
+      type: object
+      additionalProperties: false
+      properties:
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Id'
+        action:
+          type: string
+          enum:
+          - read
+          - unread
+          - inbox
+          - spam
+          - trash
+          - restore
+      required:
+      - ids
+      - action
+    Mail:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        folder:
+          $ref: '#/components/schemas/MailFolder'
+        sent:
+          description: 본인이 쓴 메일이면 true.
+          type: boolean
+        from:
+          $ref: '#/components/schemas/MailPerson'
+        to:
+          type: array
+          items:
+            $ref: '#/components/schemas/MailPerson'
+        cc:
+          type: array
+          items:
+            $ref: '#/components/schemas/MailPerson'
+        bcc:
+          description: 본인이 보낸 메일에만 있다.
+          type: array
+          items:
+            $ref: '#/components/schemas/MailPerson'
+        delivering:
+          description: 전달을 기다리는 동안 true. 본인이 보낸 메일에만 있다.
+          type: boolean
+        failures:
+          description: 전달하지 못한 주소와 이유. 본인이 보낸 메일에만 있다.
+          type: array
+          items:
+            $ref: '#/components/schemas/MailFailure'
+        subject:
+          type: string
+        body:
+          type: string
+        html:
+          description: 회사 밖에서 받은 메일의 원문. 정화하지 않았다.
+          type: string
+        quote:
+          description: 회사 안에서 쓴 메일이 답장·전달한 HTML 원문. body 아래에 이어진다.
+          type: string
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/MailFile'
+        at:
+          type: string
+          format: date-time
+        read:
+          type: boolean
+      required:
+      - id
+      - folder
+      - sent
+      - from
+      - to
+      - cc
+      - subject
+      - body
+      - files
+      - at
+      - read
     MessageSearch:
       type: object
       additionalProperties: false
@@ -14586,6 +15592,7 @@ components:
           - presence.changed
           - groups.changed
           - organization.changed
+          - mail.changed
           - session.revoked
         resourceId:
           $ref: '#/components/schemas/Id'
@@ -17115,6 +18122,7 @@ tags:
 - name: 계정
 - name: 업무 공간
 - name: 대화
+- name: 메일
 - name: 팀 업무
 - name: 회사 관리
 - name: 회사 정책

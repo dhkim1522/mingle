@@ -24,6 +24,7 @@ import {
   HardDrive,
   House,
   LockKeyhole,
+  Mail as MailIcon,
   Menu,
   MessagesSquare,
   Network,
@@ -56,6 +57,9 @@ import { useDriveUploads } from './drive-upload'
 import { useFieldErrors } from './field-errors'
 import { Home } from './home'
 import { Inbox, useInbox } from './inbox'
+import { inboxView, Mail, type MailView } from './mail'
+import type { Compose } from './mail-compose'
+import { useDeliveries } from './mail-sent'
 import { orgScope } from './org-scope'
 import { PeopleField } from './people-picker'
 import { MyStatus, PresenceText } from './presence'
@@ -102,6 +106,7 @@ const withoutPresence = (member: Member): Member => ({ ...member, presence: unde
 const views = [
   { id: 'home', text: '홈', icon: House },
   { id: 'chat', text: '대화', icon: MessagesSquare },
+  { id: 'mail', text: '메일', icon: MailIcon },
   { id: 'tasks', text: '업무', icon: Columns3 },
   { id: 'calendar', text: '일정', icon: CalendarDays },
   { id: 'drive', text: '드라이브', icon: HardDrive },
@@ -112,7 +117,7 @@ const views = [
 
 type Area = (typeof views)[number]['id']
 // The phone's bottom bar has five places. The rest are under 더보기.
-const extras: readonly Area[] = ['calendar', 'drive', 'directory', 'attendance']
+const extras: readonly Area[] = ['mail', 'calendar', 'drive', 'directory', 'attendance']
 
 // Browser history has only a per-mount nonce, step and screen type.
 // Keep room IDs in this session's memory, outside URLs and history state.
@@ -123,18 +128,39 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
   const [visit] = useState(() => crypto.randomUUID())
   const step = useRef(0)
   const roomSteps = useRef(new Map<number, string>())
+  // Which mail folder, search or mail each step showed, so Back returns through them.
+  const mailSteps = useRef(new Map<number, MailView>())
   const pushStep = useCallback(
     (next: Area, room = false) => {
-      for (const index of roomSteps.current.keys()) {
-        if (index > step.current) roomSteps.current.delete(index)
-      }
+      for (const steps of [roomSteps.current, mailSteps.current])
+        for (const index of steps.keys()) {
+          if (index > step.current) steps.delete(index)
+        }
       history.pushState({ visit, area: next, step: ++step.current, room }, '', '/app')
     },
     [visit],
   )
+  const [mailView, setMailView] = useState(inboxView)
+  // Also from a message shown over another screen, such as taking back a mail just sent.
+  function showMail(view: MailView) {
+    inbox.close()
+    displayArea('mail')
+    pushStep('mail')
+    mailSteps.current.set(step.current, view)
+    setMailView(view)
+  }
+  function keepMail(compose: Compose) {
+    const view = mailSteps.current.get(step.current)
+    if (view?.compose?.key === compose.key) mailSteps.current.set(step.current, { ...view, compose })
+  }
+  // A search or a mail always follows the list it was opened from.
+  const leaveMail = () => history.back()
   function setArea(next: Area) {
     inbox.close()
-    if (next !== area) pushStep(next)
+    if (next !== area) {
+      pushStep(next)
+      setMailView(inboxView)
+    }
     displayArea(next)
   }
   // A phone reaches the remaining menus here too. The rail's own button opens just the person's part.
@@ -166,7 +192,15 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
   const [roomDialog, setRoomDialog] = useState<Member | 'new' | GroupRoom>()
   const [convert, setConvert] = useState<{ id?: string; line?: string }>()
   const [created, setCreated] = useState<Schema['Task']>()
-  const [version, update] = useState({ directory: 0, chat: 0, work: 0, notices: 0, presence: 0, groups: 0 })
+  const [version, update] = useState({
+    directory: 0,
+    chat: 0,
+    work: 0,
+    notices: 0,
+    presence: 0,
+    groups: 0,
+    mail: 0,
+  })
   const refresh = useCallback((type: string) => {
     if (['ready', 'approval.changed', 'leave.changed', 'settings.changed'].includes(type))
       window.dispatchEvent(new Event('mingle:business'))
@@ -183,15 +217,23 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
       }))
       return
     }
+    if (type === 'mail.changed') {
+      update((v) => ({ ...v, mail: v.mail + 1 }))
+      return
+    }
     update((v) => ({
       ...v,
       notices: v.notices + 1,
+      mail: v.mail + Number(all),
       presence: v.presence + Number(type === 'calendar.changed' || type === 'leave.changed'),
       directory: v.directory + Number(all),
       chat: v.chat + Number(all || type === 'room.changed'),
       work: v.work + Number(all || ['task.changed', 'calendar.changed', 'leave.changed'].includes(type)),
     }))
   }, [])
+  const deliveries = useDeliveries(client, version.mail, (id) =>
+    showMail({ folder: 'sent', searching: false, id }),
+  )
   const outbox = useOutbox(client, refresh, version.directory)
   const uploads = useDriveUploads(client)
   const inbox = useInbox(client, version.notices)
@@ -217,6 +259,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
       const next = known ? state.area : initial
       const fromRoom = roomSteps.current.has(step.current)
       step.current = known ? state.step : 0
+      setMailView((known && mailSteps.current.get(step.current)) || inboxView)
       const room = known && state.room ? roomSteps.current.get(step.current) : undefined
       if (next === 'chat' && (room || fromRoom || window.matchMedia('(max-width: 700px)').matches)) {
         setRoomId(room ?? '')
@@ -590,6 +633,12 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
                   알림
                 </Button>
               )}
+              {active.some((view) => view.id === 'mail') && (
+                <Button variant="secondary" onClick={() => openFromMenu(() => setArea('mail'))}>
+                  <MailIcon size={18} />
+                  메일
+                </Button>
+              )}
               {active.some((view) => view.id === 'calendar') && (
                 <Button variant="secondary" onClick={() => openFromMenu(() => openCalendar())}>
                   <CalendarDays size={18} />
@@ -704,6 +753,18 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
                 <main className="msw-section">
                   <Attendance key={linkVisit} client={client} session={session} />
                 </main>
+              )}
+              {area === 'mail' && (
+                <Mail
+                  directory={directory}
+                  revision={version.mail}
+                  refresh={refresh}
+                  view={mailView}
+                  show={showMail}
+                  saved={keepMail}
+                  deliveries={deliveries}
+                  back={leaveMail}
+                />
               )}
               {area === 'drive' && <Drive directory={directory} uploads={uploads} />}
               {area === 'directory' && (

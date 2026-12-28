@@ -129,6 +129,14 @@ export async function attachmentRows(ctx: Access, id?: string) {
   )
   return rows.map((r) => ({ id: r.id, etag: tag(1), value: item(r) }))
 }
+/** The stored bytes, unchanged since the upload and screened again. The caller has checked who may read them. */
+export async function storedFile(ctx: Access, row: Pick<Row, 'id' | 'bytes' | 'digest'>) {
+  ctx.hold?.(row.bytes)
+  const bytes = await getObject(ctx.tenant, row.id)
+  if (bytes.length !== row.bytes || digest(bytes) !== row.digest) fail(503, 'CORRUPT_OBJECT')
+  if (!(await safeContent(bytes))) fail(409, 'FILE_BLOCKED')
+  return bytes
+}
 export async function files(ctx: Access) {
   if (ctx.op === 'upload') return upload(ctx)
   const id = ctx.params.id
@@ -143,10 +151,7 @@ export async function files(ctx: Access) {
   if (ctx.surface !== 'platform') await authorize(ctx, row)
   if (ctx.op === 'getFileStatus') return ok(item(row))
   if (row.state !== 'clean') fail(409, 'FILE_BLOCKED')
-  ctx.hold?.(row.bytes)
-  const bytes = await getObject(ctx.tenant, id)
-  if (bytes.length !== row.bytes || digest(bytes) !== row.digest) fail(503, 'CORRUPT_OBJECT')
-  if (!(await safeContent(bytes))) fail(409, 'FILE_BLOCKED')
+  const bytes = await storedFile(ctx, row)
   await audit(ctx, 'downloaded', 'attachments', id)
   if (ctx.surface === 'platform')
     await record(ctx, 'downloaded', { reason: ctx.auth.scope_reason, collection: 'attachments' })

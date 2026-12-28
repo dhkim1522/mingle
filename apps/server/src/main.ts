@@ -27,6 +27,8 @@ import { type Access, ApiFailure, audit, bind, empty, type Login, type Notice, P
 import { clearStored, startDriveCleanup } from './drive-trash'
 import { expireDrafts } from './files'
 import { startAttendanceDays } from './attendance-worker'
+import { startMailDelivery, undoTime } from './mail-delivery'
+import { clearMailFiles, startMailCleanup } from './mail-trash'
 import { startNotificationWorker } from './notification-worker'
 import { connectDb, measure, traceLogin } from './login-timing'
 import { drainMail } from './password-mail'
@@ -34,7 +36,7 @@ import { recordDenied } from './platform'
 import { connectSockets, persistEvents } from './realtime'
 import { loginSlot } from './throttle'
 import { DownloadWait, releaseAfter, TransferBudget } from './transfers'
-import { driveUpload, multipart, receiveUpload } from './uploads'
+import { driveUpload, fileUpload, multipart, receiveUpload } from './uploads'
 
 const pool = new Pool({
   ...runtimeDb(),
@@ -44,6 +46,7 @@ const pool = new Pool({
 })
 pool.on('error', () => console.error('Database connection interrupted'))
 let notify: (events: Notice[]) => void
+let deliverMail: (tenant: string) => Promise<void>
 function respondError(res: Response, error: unknown) {
   const code = (error as { code?: string })?.code
   const issue =
@@ -202,6 +205,7 @@ class ApiController {
       await db.query('BEGIN')
       const authReply = await authenticate(ctx, req, definition.access)
       if (!authReply && ctx.op === 'upload') ctx.body = await multipart(req)
+      if (!authReply && ctx.op === 'attachMailFile') ctx.body = fileUpload(req)
       if (!authReply && ctx.op === 'uploadDriveFile') ctx.body = driveUpload(req)
       if (!authReply && (ctx.op === 'uploadLogo' || ctx.op === 'setMyPhoto'))
         ctx.body = await logoMultipart(req)
@@ -211,6 +215,9 @@ class ApiController {
       await db.query('COMMIT')
       ctx.onRollback = undefined
       if (ctx.mail) void drainMail(pool)
+      // It waits until the sender can no longer take it back. A restart meanwhile leaves it to the poll.
+      if (ctx.companyMail) setTimeout(() => void deliverMail(ctx.tenant), undoTime).unref()
+      if (ctx.mailFilesGone) void clearMailFiles(pool, ctx.tenant)
       if (ctx.purged) void clearStored(pool, ctx.tenant)
       if (response.download) {
         res.set({
@@ -294,6 +301,7 @@ async function start() {
         SELECT updated_by,updated_version,updated_at FROM company_events LIMIT 0;
         SELECT pending_codes FROM operator_otp LIMIT 0;
         SELECT mail_id FROM recovery_requests LIMIT 0; SELECT due FROM account_mails LIMIT 0; SELECT personal_email_self FROM accounts LIMIT 0;
+        SELECT folder FROM mail_entries LIMIT 0; SELECT reason FROM mail_recipients LIMIT 0; SELECT object_id FROM mail_files LIMIT 0;
         SELECT drive_limit FROM tenants LIMIT 0; SELECT trash_id FROM drive_items LIMIT 0; SELECT id FROM drive_purges LIMIT 0; SELECT role FROM drive_shares LIMIT 0`)
       res.json({ ready: true, release: revision })
     } catch {
@@ -315,7 +323,7 @@ async function start() {
     next()
   })
   server.post(
-    ['/v1/attachments', '/v1/drive/files'],
+    ['/v1/attachments', '/v1/drive/files', '/v1/mail/drafts/:id/files'],
     (req: Request, res: Response, next: NextFunction) => {
       if (!req.headers.cookie || !req.get('X-CSRF-Token') || req.headers.origin !== origin)
         return respondError(res, new ApiFailure(403, 'CSRF'))
@@ -333,6 +341,8 @@ async function start() {
     // The multipart envelope adds a little to the 1 MB image limit checked after parsing.
     express.raw({ type: 'multipart/form-data', limit: '1100kb', inflate: false }),
   )
+  // A reply carries the original letter once, when its draft is made.
+  app.use('/v1/mail/drafts', express.json({ limit: '1mb' }))
   app.use(express.json({ limit: '128kb' }))
   app.use((error: { status?: number }, _req: Request, res: Response, _next: NextFunction) => {
     if (error instanceof ApiFailure) return respondError(res, error)
@@ -369,9 +379,11 @@ async function start() {
   )
   server.get(['/signup', '/invite', '/reset'], (_req: Request, res: Response) => res.redirect(302, '/login'))
   notify = connectSockets(app.getHttpServer(), pool)
+  deliverMail = startMailDelivery(pool, notify)
   // In watch mode Vite owns the public loopback port and forwards the original Host and Origin.
   await app.listen(watch ? port + 3 : port, host)
   startNotificationWorker(pool)
+  startMailCleanup(pool)
   startDriveCleanup(pool)
   startAttendanceDays(pool)
   if (watch) process.send?.('ready')

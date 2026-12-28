@@ -94,6 +94,7 @@
 
 | 버전 | 확정일 | 변경 내용 | 관련 PR |
 | --- | --- | --- | --- |
+| v1.82 | 2026-12-28 | [회사 메일](design/mingle-v1/index.html#mail)에서 메일을 읽고 찾고 옮기며, 휴지통 메일은 30일 뒤 자동으로 삭제합니다. [메일 쓰기](design/mingle-v1/index.html#mail-write)는 받는 사람을 추천하고 자동으로 임시 저장하며 실행 파일과 매크로 문서를 막습니다. [전송](design/mingle-v1/index.html#mail-sent)한 뒤 10초 안에 취소할 수 있고, [전달하지 못한 주소](design/mingle-v1/index.html#mail-failed)는 보낸 사람에게 알립니다. | [#257](https://github.com/dhkim1522/mingle/pull/257) |
 | v1.81 | 2026-12-28 | PC 왼쪽 메뉴와 모바일 더보기에 [드라이브](design/mingle-v1/index.html#drive)를 넣습니다. 내 드라이브에 파일과 폴더를 보관하고, [공유 폴더](design/mingle-v1/index.html#drive-shared)는 구성원·팀·전체 구성원에게 편집이나 보기 권한으로 공유합니다. 같은 이름의 파일은 (1)을 붙여 따로 저장하고 휴지통은 30일 보관합니다. 실행 파일과 매크로 문서는 막고, 퇴사자의 내 드라이브는 접근만 막고 보관합니다. | [#256](https://github.com/dhkim1522/mingle/pull/256) |
 | v1.80 | 2026-12-28 | 근무일에 출퇴근 기록이 빠지면 [근무 기록](design/mingle-v1/index.html#attendance-missed)에 누락으로 표시하고 정정을 요청합니다. 정정은 조직장, 상위 조직장, 인사 담당자 순으로 [승인](design/mingle-v1/index.html#shift-review)합니다. 인사 담당자는 홈에서 [지난주 누락](design/mingle-v1/index.html#shift-gaps)을 보고 알림을 보내거나 사유를 남기고 처리합니다. 휴일과 승인된 휴가인 날은 누락이 아닙니다. | [#255](https://github.com/dhkim1522/mingle/pull/255) |
 | v1.79 | 2026-12-28 | 회사 설정을 ‘회사 정보’와 [휴일](design/mingle-v1/index.html#holidays) 탭으로 나눕니다. 연도별 공휴일과 대체공휴일을 미리 채우고 근무하는 날은 끕니다. [회사 휴무일](design/mingle-v1/index.html#closure-add)은 매년 반복할 수 있습니다. 휴일은 [일정](design/mingle-v1/index.html#company-calendar)에 붉은 날짜와 이름으로 보이고 예정 근무와 휴가 차감에서 빠지며, 결재 중이거나 승인된 휴가는 바뀌지 않습니다. | [#254](https://github.com/dhkim1522/mingle/pull/254) |

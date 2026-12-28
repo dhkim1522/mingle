@@ -712,6 +712,20 @@ export async function migrateLegacy(origin) {
           }
           await db.query('ROLLBACK TO SAVEPOINT start_only')
         }
+        if (upgrades[version].some((name) => name.endsWith('-mail.sql'))) {
+          // The new mail tables start empty, and a mail can only name people of its own company.
+          const write = (sender) =>
+            db.query(
+              `INSERT INTO mail_messages(tenant_id,sender_id,from_name,from_address,state)
+               VALUES('sand',$1,'김하늘','min@sand.mingle.test','sent')`,
+              [sender],
+            )
+          assert.equal((await db.query('SELECT 1 FROM mail_messages')).rowCount, 0)
+          await db.query('SAVEPOINT mail')
+          await write('staff1')
+          await assert.rejects(write('staff3'), { code: '23503' })
+          await db.query('ROLLBACK TO SAVEPOINT mail')
+        }
         const counts = await db.query(
           'SELECT (SELECT count(*)::int FROM tenants) companies, (SELECT count(*)::int FROM tasks) tasks',
         )

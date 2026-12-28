@@ -6,6 +6,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { api } from './access.mjs'
+import { put } from './mail-box.mjs'
 import { docker, fixture, localDirectory, testPort, testSite } from './managed-login.mjs'
 import { registration } from './notifications.mjs'
 
@@ -126,10 +127,14 @@ async function fingerprint(db, tables, tenant) {
 }
 
 async function files(db, read) {
-  const { rows: items } = await db.query(`SELECT id,digest,bytes,contract_version FROM attachments
+  // Mails that share a stored file name it once each.
+  const { rows: items } =
+    await db.query(`SELECT id,digest,bytes,contract_version,false AS mail FROM attachments
     WHERE tenant_id='sand' AND state='clean' AND draft_key IS NULL
-    UNION ALL SELECT id,digest,bytes,NULL FROM drive_items WHERE tenant_id='sand' AND kind='file'`)
+    UNION ALL SELECT id,digest,bytes,NULL,false FROM drive_items WHERE tenant_id='sand' AND kind='file'
+    UNION SELECT object_id,digest,bytes,NULL,true FROM mail_files WHERE tenant_id='sand' AND state='clean'`)
   assert.ok(items.some((item) => item.contract_version))
+  assert.ok(items.some((item) => item.mail))
   const result = new Map()
   for (const { id, bytes, digest: hash } of items) {
     assert.match(id, /^[a-zA-Z0-9_-]+$/)
@@ -285,6 +290,12 @@ async function snapshotWithPush(db, keys) {
 export async function restore(keys) {
   await fixture(origin, async (db) => {
     const organizations = await fingerprint(db, ['teams'], 'sand')
+    await put(db, 'min', {
+      from: '오세진',
+      address: 'sejin@hanbit.example',
+      subject: '복원할 메일',
+      files: [['시안.txt', '복원할 첨부']],
+    })
     const started = performance.now()
     assert.ok((await db.query('SELECT 1 FROM sessions LIMIT 1')).rowCount)
     assert.ok((await db.query('SELECT 1 FROM realtime_events LIMIT 1')).rowCount)

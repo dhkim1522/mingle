@@ -39,7 +39,13 @@ export function appearanceIssues(landing = false) {
         ? heading.dataset.direct === 'true'
           ? 'name'
           : 'room'
-        : 'page'
+        : heading.closest('.msw-mail-read')
+          ? 'intro'
+          : heading.matches('.msw-mail-chosen')
+            ? 'name'
+            : heading.closest('.msw-mail-bar')
+              ? 'room'
+              : 'page'
     match('font-size', style.fontSize, token('font-' + role))
     match('line-height', style.lineHeight, token('font-' + role) * token('leading-' + role))
     match('font-weight', style.fontWeight, token('weight-' + role))
@@ -142,6 +148,8 @@ export function appearanceIssues(landing = false) {
       if (control.matches('.mg-tabs button, .msw-contact > .mg-icon, .mg-icon.mx-edit')) size = 16
       if (control.matches('.mg-navigation > button'))
         size = control.matches('.msw-rail > button') ? 22 : token('icon-nav')
+      // On a phone the actions for chosen mails are icons without words.
+      if (control.matches('.msw-mail-tools > .mg-btn') && innerWidth <= 700) size = token('icon-action')
       match('width', style.width, size)
       match('height', style.height, size)
     },

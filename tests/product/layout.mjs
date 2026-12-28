@@ -14,6 +14,7 @@ import { homeLayout } from './home.mjs'
 import { missedShiftsLayout } from './missed-shifts.mjs'
 import { checkLanding } from './landing.mjs'
 import { address, appCode, forgetOperator, localDirectory, testSite } from './managed-login.mjs'
+import { clearMails, seedMails } from './mail-box.mjs'
 import { seedNotifications, simulatePush } from './notifications.mjs'
 import { choosePeople, leaveForm, peopleField, peopleList } from './people.mjs'
 import { fixDisplayTime, visualInstant } from './visual-fixture.mjs'
@@ -210,9 +211,9 @@ async function review(owner, large) {
         }
         if (w === 1440) {
           const rail = page.getByRole('navigation', { name: '주 메뉴' })
-          await expect(rail.getByRole('button').nth(3)).toHaveAccessibleName('일정')
-          await expect(rail.getByRole('button').nth(8)).toHaveAccessibleName('알림')
-          await expect(rail.getByRole('button')).toHaveCount(11)
+          await expect(rail.getByRole('button').nth(4)).toHaveAccessibleName('일정')
+          await expect(rail.getByRole('button').nth(9)).toHaveAccessibleName('알림')
+          await expect(rail.getByRole('button')).toHaveCount(12)
           await expect(btn('새 기안')).toBeVisible()
         }
         if (w <= 700) {
@@ -2456,6 +2457,68 @@ async function review(owner, large) {
       await click('오늘')
       await width(1440)
       await item('event', '새 일정', true)
+      if (sampleNotifications) {
+        await clearMails(origin)
+        await item('mail-empty', '메일')
+        await expect(page.getByText('받은 메일이 없어요')).toBeVisible()
+        await seedMails(origin, visual ? visualInstant : new Date().toISOString())
+        await click('홈')
+        await item('mail', '메일')
+        await page.locator('.msw-mail-row').first().click()
+        await page.locator('.msw-mail-read').waitFor()
+        await inspect('mail-read')
+        await page.locator('.msw-mail-people').getByRole('button').click()
+        await inspect('mail-read-people')
+        await click('안 읽음으로 표시')
+        for (const n of [1, 3])
+          await page.locator('.msw-mail-list').getByRole('checkbox').nth(n).press('Space')
+        await inspect('mail-select')
+        await click('선택 취소')
+        await page.getByRole('searchbox', { name: '메일 검색' }).fill('시안')
+        await expect(page.locator('.msw-mail-list > li')).toHaveCount(3)
+        await inspect('mail-search')
+        await page.goBack()
+        await page.getByRole('navigation', { name: '메일함' }).getByRole('button', { name: '휴지통' }).click()
+        await expect(page.getByText('주말 할인 소식')).toBeVisible()
+        await inspect('mail-trash')
+        await item('mail-trash-confirm', '비우기', true)
+        await width(390)
+        await click('휴지통, 메일함 선택')
+        await page.getByRole('menu').waitFor()
+        await inspect('mail-folders')
+        await page.keyboard.press('Escape')
+        await width(1440)
+        await page
+          .getByRole('navigation', { name: '메일함' })
+          .getByRole('button', { name: '보낸 메일' })
+          .click()
+        await page.locator('.msw-mail-row').filter({ hasText: '소식지 인쇄' }).click()
+        await page.getByRole('button', { name: '주소 고쳐 다시 전송' }).waitFor()
+        await inspect('mail-failed')
+        await item('mail-write', '메일 쓰기')
+        await page.getByLabel('받는 사람', { exact: true }).fill('이윤서')
+        await page.keyboard.press('Enter')
+        await click('참조 · 숨은 참조')
+        await page.getByLabel('숨은 참조', { exact: true }).fill('박')
+        await page.getByRole('option').first().waitFor()
+        await inspect('mail-write-people')
+        await page.getByLabel('숨은 참조', { exact: true }).fill('')
+        await page.getByLabel('참조', { exact: true }).fill('확인할 주소')
+        await page.getByLabel('제목', { exact: true }).fill('소식지 인쇄 견적')
+        await page.getByLabel('내용', { exact: true }).fill('견적서를 보냅니다.')
+        await page.locator('.msw-mail-send input[type=file]').setInputFiles([
+          { name: '설치도구.exe', mimeType: 'application/octet-stream', buffer: Buffer.from('MZ') },
+          { name: '견적서.txt', mimeType: 'text/plain', buffer: Buffer.from('견적') },
+        ])
+        await page.getByText('실행 파일은 첨부할 수 없어요').waitFor()
+        await page.getByText(/저장됨$/).waitFor()
+        await click('견적서.txt 제거')
+        await expect(page.getByRole('button', { name: '견적서.txt 제거' })).toHaveCount(0)
+        await inspect('mail-write-files')
+        await page.locator('.msw-mail-send').getByRole('button', { name: '삭제', exact: true }).click()
+        await page.getByText('메일을 삭제했어요').waitFor()
+        await click('알림 닫기')
+      }
       await item('company-calendar', '일정')
       await expect(page.getByRole('checkbox', { name: '외근·미팅' })).toBeChecked()
       if (!visual) {
