@@ -517,9 +517,9 @@ async function phone(page, origin) {
   await page.reload()
   await button(page, '더보기').click()
   await button(page, '메일').click()
-  // As confirmed, an empty mailbox and the trash have no button to write.
+  // Someone without a single mail can still write one. The trash has no button to write.
   await expect(page.getByText('받은 메일이 없어요')).toBeVisible()
-  await expect(button(page, '쓰기')).toHaveCount(0)
+  await expect(button(page, '쓰기')).toBeVisible()
   await fixture(origin, async (db) => {
     await put(db, 'min', { ...outside, subject: '받은 메일' })
     await put(db, 'min', { ...outside, subject: '지운 메일', folder: 'trash', trashed: 'inbox' })

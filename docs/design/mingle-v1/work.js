@@ -1613,7 +1613,7 @@ function mails(id) {
     `<h3>${name}<span class="phone-only">${i('chevron-down', 18)}</span></h3>` +
     flex(pc(search('메일 검색', 'mail-search')), phone(ic('search', 'mail-search')), trash ? btn('비우기', null, '', 'soft') : '')
   const write = div('mail-fab', btn('쓰기', 'mail-write', 'pencil', 'primary'))
-  if (none) return page(bar, div('mail-none', box('inbox', 'lilac', 22) + b('받은 메일이 없어요')))
+  if (none) return page(bar, div('mail-none', box('inbox', 'lilac', 22) + b('받은 메일이 없어요')) + write)
   const sent =
     id === 'mail-sent'
       ? div('mail-toast', i('circle-check', 18), '<span>메일을 전송했어요</span>', go('mail-write', '<b>전송 취소</b>'))

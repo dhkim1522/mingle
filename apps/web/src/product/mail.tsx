@@ -521,7 +521,7 @@ export function Mail({
             </div>
           )}
         </div>
-        {!selecting && !searching && folder !== 'trash' && items.length > 0 && (
+        {!selecting && !searching && folder !== 'trash' && (
           <Button className="msw-mail-fab" onClick={() => write({ start: { content: blank } })}>
             <Pencil aria-hidden />
             쓰기
