@@ -27,6 +27,7 @@
 - **Google Drive** 30일 뒤 영구 삭제, 휴지통도 용량에 포함. — [삭제·복원](https://support.google.com/drive/answer/2375102)
 - **네이버웍스** 같은 이름을 올리면 PC는 덮어쓰고 버전 이력에 남김, 모바일은 이름 뒤에 (1), (2)를 붙여 따로 저장. — [버전 이력](https://help.worksmobile.com/ko/use-guides/drive/manage-file-folder/revision/)
 - **Google Drive** 같은 이름이면 새 버전으로 합치고, 올린 뒤 따로 두기를 고를 수 있음. — [2016년 공지](https://workspaceupdates.googleblog.com/2016/09/improving-deduplication-flow-when.html)
+- **Google Drive** 내 드라이브의 폴더는 100단계, 공유 드라이브는 20단계까지. 2026-12-28에 검색 요약만 봄. — [저장·올리기 한도](https://knowledge.workspace.google.com/admin/drive/storage-and-upload-limits-for-google-workspace)
 
 ## 폴더 공유와 권한
 
