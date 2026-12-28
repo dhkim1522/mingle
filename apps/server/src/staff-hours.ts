@@ -281,6 +281,8 @@ async function clockOut(ctx: Access) {
   check(ctx, row.version)
   // Ending a missed shift now would record the whole night. It is corrected instead.
   if (row.endedAt || row.effectiveEndedAt || row.missed) fail(409, 'SHIFT_CLOSED')
+  // The shift stays open. Ended elsewhere, it is corrected once it counts as missed.
+  if (await outsideOffice(ctx)) fail(422, 'OUTSIDE_OFFICE')
   const now = new Date().toISOString()
   await checkInterval(ctx, ctx.member, row.effectiveStartedAt ?? row.startedAt, now, row.id)
   await ctx.db.query(
@@ -517,11 +519,12 @@ async function requestMissingDay(ctx: Access) {
   return ok((await requests(ctx, ctx.member, id))[0], 201)
 }
 
-// Clock-out is never limited. Until a reviewer decides, its time is added to the request.
+// Until a reviewer decides, the clock-out is added to the request, under the same limit as any other.
 async function endBlockedShift(ctx: Access) {
   const row = (await requests(ctx, ctx.member, ctx.params.id))[0] ?? fail(404, 'NOT_FOUND')
   check(ctx, row.version)
   if (!row.blockedAt || row.status !== 'pending' || row.requestedEnd || row.missed) fail(409, 'SHIFT_CLOSED')
+  if (await outsideOffice(ctx)) fail(422, 'OUTSIDE_OFFICE')
   const now = new Date().toISOString()
   await checkInterval(ctx, ctx.member, row.requestedStart, now)
   await ctx.db.query(

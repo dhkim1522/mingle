@@ -25,9 +25,9 @@ import {
   useReturnRefresh,
 } from './controls'
 import { dayProgress, daysBetween, dayWorked } from './home-day'
-import { BlockedEditor, CorrectionEditor } from './staff-attendance'
+import { CorrectionEditor } from './staff-attendance'
 import { end, start, useShiftClock } from './staff-clock'
-import { type Shift, type StaffProps, shiftTimes } from './staff-common'
+import { OutsideNote, type Shift, type StaffProps, shiftTimes } from './staff-common'
 import { ShiftGapsDialog, ShiftReviewDialog, weekLabel } from './staff-gaps'
 import { dayLabel, periodLabel, type Schedule, type Task, wallClock } from './workspace-data'
 import type { WorkDestination } from './workspace-tasks'
@@ -72,19 +72,15 @@ function Nothing({ icon, tone, children }: { icon: LucideIcon; tone: 'lilac' | '
   )
 }
 
-function Punch({ clock, zone, now, ask }: { clock: Clock; zone: string; now: string; ask: () => void }) {
-  const { action, blocks, checked } = clock
-  const note = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (blocks) note.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
-  }, [blocks])
+function Punch({ clock, zone, now }: { clock: Clock; zone: string; now: string }) {
+  const { action, checked } = clock
   if (!clock.data)
     return (
       <section className="staff-panel" aria-label="오늘의 근무">
         <Loading error={clock.error} reload={clock.reload} />
       </section>
     )
-  const { data, finished, uncertain, waiting } = clock
+  const { data, finished, leaving, refused, uncertain, waiting } = clock
   const { snapshot, work } = data
   const { active } = snapshot
   const kept = active ?? finished
@@ -101,8 +97,7 @@ function Punch({ clock, zone, now, ask }: { clock: Clock; zone: string; now: str
           workdays: work?.workdays,
           daysOff: work?.daysOff,
         })
-  const leaving = !!active || (!!waiting && !waiting.requestedEnd)
-  const blocked = !active && !finished && !waiting && snapshot.blockedAt
+  const pressable = leaving || (work && !waiting && !finished)
   const title = active
     ? `${wallClock(start(active), zone).slice(11)} 출근`
     : waiting
@@ -150,13 +145,8 @@ function Punch({ clock, zone, now, ask }: { clock: Clock; zone: string; now: str
             {checked ? '다시 기록' : '다시 확인'}
           </Button>
         ) : (
-          (leaving || (work && !waiting && !finished)) && (
-            <Button
-              variant={leaving ? 'secondary' : 'primary'}
-              loading={action.busy}
-              disabled={clock.reloading}
-              onClick={clock.record}
-            >
+          pressable && (
+            <Button loading={action.busy} disabled={clock.reloading} onClick={clock.record}>
               {leaving ? <LogOut size={17} /> : <LogIn size={17} />}
               {leaving ? '퇴근하기' : '출근하기'}
             </Button>
@@ -174,15 +164,7 @@ function Punch({ clock, zone, now, ask }: { clock: Clock; zone: string; now: str
         <Notice tone="warning">적용할 근무 정책이 없어요. 관리자에게 설정을 요청해 주세요.</Notice>
       )}
       {action.error && alertFor('근무 기록을 저장하지 못했어요. ' + action.error)}
-      {blocked && !uncertain && (
-        <div className="home-blocked" role="alert" ref={note}>
-          <WifiOff size={18} />
-          <span>회사 인터넷에 연결해야 출근할 수 있어요.</span>
-          <Button variant="secondary" size="sm" onClick={ask}>
-            정정 요청
-          </Button>
-        </div>
-      )}
+      {refused && pressable && !uncertain && <OutsideNote key={refused.press} leaving={leaving} />}
     </section>
   )
 }
@@ -214,11 +196,10 @@ export function Home({
 }) {
   const zone = session.timeZone
   const [correction, correct] = useState<Shift>()
-  const [asking, ask] = useState(false)
   const [reviewing, review] = useState<Schema['ShiftReview']>()
   const [gaps, showGaps] = useState(false)
   const [all, showAll] = useState(false)
-  const clock = useShiftClock({ client, session, editing: !!correction || asking })
+  const clock = useShiftClock({ client, session, editing: !!correction })
   const { data, error, reload } = useLoad(
     useCallback((signal: AbortSignal) => client.request<HomeData>('/me/home', { signal }), [client]),
     { keepOnReload: true, keepOnError: true, revision: String(revision) },
@@ -353,7 +334,7 @@ export function Home({
         <Loading />
       ) : (
         <>
-          <Punch clock={clock} zone={zone} now={now} ask={() => ask(true)} />
+          <Punch clock={clock} zone={zone} now={now} />
           {!data || !rows ? (
             <Loading error={error} reload={reload} />
           ) : (
@@ -441,23 +422,6 @@ export function Home({
           close={() => {
             showGaps(false)
             reload()
-          }}
-        />
-      )}
-      {asking && clock.data?.snapshot.blockedAt && (
-        <BlockedEditor
-          client={client}
-          session={session}
-          blockedAt={clock.data.snapshot.blockedAt}
-          reviewer={clock.data.snapshot.reviewer}
-          close={() => {
-            ask(false)
-            clock.refresh()
-          }}
-          saved={() => {
-            ask(false)
-            clock.settled()
-            toast.success('정정을 요청했어요.')
           }}
         />
       )}

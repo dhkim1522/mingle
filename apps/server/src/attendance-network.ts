@@ -79,7 +79,7 @@ async function rules(ctx: Access): Promise<Rules> {
   return rows[0] ?? { enabled: false, networks: [], version: 1 }
 }
 
-/** True when the company limits office clock-ins and this connection is not a registered one. */
+/** True when the company limits clock-ins and clock-outs and this connection is not a registered one. */
 export async function outsideOffice(ctx: Access) {
   const { enabled, networks } = await rules(ctx)
   const address = plain(ctx.source)
