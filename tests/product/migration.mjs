@@ -737,6 +737,53 @@ export async function migrateLegacy(origin) {
             { tenant_id: 'sand', on: false, version: 1 },
           ])
         }
+        if (version === '053') {
+          // Requests from before are corrections, and one that was approved keeps its history.
+          const { rows } = await db.query(
+            "SELECT tenant_id,kind FROM staff_requests WHERE id='before' ORDER BY tenant_id",
+          )
+          assert.deepEqual(rows, [
+            { tenant_id: 'moon', kind: 'correction' },
+            { tenant_id: 'sand', kind: 'correction' },
+          ])
+          await db.query('SAVEPOINT overtime')
+          await db.query(`INSERT INTO staff_shifts(tenant_id,id,member_id,mode,location,work_policy_version,policy,
+              time_zone,work_date,started_at,ended_at,effective_start,effective_end)
+            SELECT 'sand','late','staff1','fixed','office',1,'{}','Asia/Seoul','2026-12-16',s,e,s,e
+            FROM (VALUES ('2026-12-16T00:00:20Z'::timestamptz,'2026-12-16T11:10:40Z'::timestamptz)) w(s,e)`)
+          const overtime = (
+            from,
+            until,
+            tenant = 'sand',
+          ) => `INSERT INTO staff_requests(tenant_id,id,member_id,kind,
+              shift_id,shift_version,original_start,original_end,requested_start,requested_end,reason)
+            VALUES('${tenant}','late','staff1','overtime','late',1,'2026-12-16T00:00:20Z','2026-12-16T11:10:40Z',
+              '2026-12-16T${from}Z','2026-12-16T${until}Z','업무 마감')`
+          // An older server that takes it for a correction would overwrite the record with it.
+          const correction = (
+            id,
+          ) => `INSERT INTO staff_corrections(tenant_id,shift_id,request_id,actor_id,reason,
+              previous_start,previous_end,started_at,ended_at,decided_at)
+            SELECT tenant_id,shift_id,id,member_id,reason,original_start,original_end,requested_start,requested_end,now()
+            FROM staff_requests WHERE tenant_id='sand' AND id='${id}'`
+          const refused = async (text, code) => {
+            await db.query('SAVEPOINT refused')
+            await assert.rejects(
+              db.query(text).then(() => db.query('SET CONSTRAINTS ALL IMMEDIATE')),
+              { code },
+              text,
+            )
+            await db.query('ROLLBACK TO SAVEPOINT refused')
+          }
+          await refused(overtime('09:00', '11:11'), '23514')
+          await refused(overtime('09:00', '11:10', 'moon'), '23503')
+          // A day off counts from the first minute, which had begun already.
+          await db.query(overtime('00:00', '11:10'))
+          await refused(correction('late'), '23503')
+          await refused(overtime('09:00', '11:10').replace("'late'", "'second'"), '23505')
+          await db.query(correction('before'))
+          await db.query('ROLLBACK TO SAVEPOINT overtime')
+        }
         const counts = await db.query(
           'SELECT (SELECT count(*)::int FROM tenants) companies, (SELECT count(*)::int FROM tasks) tasks',
         )

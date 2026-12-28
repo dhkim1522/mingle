@@ -3238,6 +3238,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/shifts/{id}/overtime-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 본인 근무의 연장근무 신청
+         * @description 끝난 근무의 ETag가 필요하다. 근무의 overtimeOffer 안에서 분 단위 시각만 받고, 벗어나면 OUTSIDE_OVERTIME이다. overtimeOffer가 없으면 CONFLICT다. 정정 요청과 합쳐 같은 근무에 미처리 요청은 한 건만 둔다. 승인해도 출퇴근 시각은 바뀌지 않는다.
+         */
+        post: operations["requestOvertime"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/shift-corrections": {
         parameters: {
             query?: never;
@@ -3836,6 +3856,11 @@ export interface components {
              * @constant
              */
             mention?: true;
+            /**
+             * @description 근태 알림이 연장근무 신청에서 왔으면 true.
+             * @constant
+             */
+            overtime?: true;
             /** @description 결재 요청 알림은 올린 사람, 승인·반려된 결재 알림은 마지막으로 처리한 사람의 이름. 근태 정정은 승인자에게 신청한 사람, 신청한 사람에게 처리한 사람의 이름. */
             person?: string;
             /**
@@ -4818,6 +4843,34 @@ export interface components {
              * @description 이 근무를 기록한 날의 근무표상 종료.
              */
             plannedEnd?: string;
+            /** @description 예정된 퇴근보다 10분 넘게 일찍 끝난 근무면 true. 승인된 휴가로 설명되거나 같은 날 뒤에 다른 근무가 있으면 제공하지 않는다. 이 칸부터 아래는 본인의 목록, 한 건, 현재 근무 조회에만 있다. */
+            leftEarly?: boolean;
+            /** @description 일찍 끝났지만 조퇴가 아닌 이유가 된 승인된 휴가. */
+            leave?: {
+                unit: components["schemas"]["LeaveUnit"];
+                leaveTypeName: string;
+            };
+            /** @description 신청한 연장근무. 승인을 기다리는 신청이 있으면 그 신청이고, 없으면 마지막으로 승인된 시간 중 지금 근무 기록 안에 드는 부분이다. */
+            overtime?: {
+                /** @enum {string} */
+                status: "pending" | "approved";
+                /** Format: date-time */
+                startsAt: string;
+                /** Format: date-time */
+                endsAt: string;
+                minutes: number;
+            };
+            /** @description 연장근무로 신청할 수 있는 시간. 예정보다 30분 넘게 늦게 끝났고 미처리 요청이나 이미 승인된 시간이 없을 때만 있다. 휴일과 휴무일이면 근무 전체이고 plannedStart와 plannedEnd가 없다. */
+            overtimeOffer?: {
+                /** Format: date-time */
+                startsAt: string;
+                /** Format: date-time */
+                endsAt: string;
+                /** Format: date-time */
+                plannedStart?: string;
+                /** Format: date-time */
+                plannedEnd?: string;
+            };
         };
         ShiftPage: {
             items: components["schemas"]["Shift"][];
@@ -6450,6 +6503,8 @@ export interface components {
             originalEnd: string | null;
             /** @description 막힌 출근 요청이 퇴근 없이 지난 근무일로 넘어갔으면 true. 새 출근을 막지 않는다. */
             missed?: boolean;
+            /** @description 연장근무 신청이면 true. original은 신청할 때의 근무 기록, requested는 연장근무로 신청한 시간이다. 승인해도 근무 기록은 바뀌지 않는다. */
+            overtime?: boolean;
         } & (unknown & unknown & unknown);
         /** @description 지금 정정을 요청하면 받을 사람. 조직장, 상위 조직장, 인사 담당자, 최고관리자 순이다. */
         ShiftReviewer: {
@@ -6562,6 +6617,20 @@ export interface components {
              * @description 근무 중이면 생략해 출근 시각만 요청한다. 퇴근 기록이 있거나 누락한 근무는 필수다.
              */
             requestedEnd?: string;
+            reason: string;
+        };
+        /**
+         * @example {
+         *       "startsAt": "2027-01-06T18:00:00+09:00",
+         *       "endsAt": "2027-01-06T20:10:00+09:00",
+         *       "reason": "배포 전 점검"
+         *     }
+         */
+        RequestOvertime: {
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
             reason: string;
         };
         /**
@@ -14660,6 +14729,43 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["RequestCorrection"];
+            };
+        };
+        responses: {
+            201: components["responses"]["CorrectionRequestWithTagCreated"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    requestOvertime: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestOvertime"];
             };
         };
         responses: {

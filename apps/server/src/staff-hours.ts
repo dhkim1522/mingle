@@ -18,6 +18,7 @@ import {
 } from './core'
 import { missedRequest, missedShift } from './missed-shift'
 import { missingDays, myMissingDays, scheduledEnd, scheduledStart } from './missing-days'
+import { withMarks } from './overtime'
 import { presenceChanged } from './presence'
 import {
   asLine,
@@ -174,9 +175,10 @@ async function current(ctx: Access): Promise<Schema['CurrentShift']> {
   const active = rows.find((row) => !row.effectiveEndedAt && !row.missed)
   const latest = rows.find((row) => row.effectiveEndedAt)
   const { role, people } = reviewers(asLine(line), ctx.member)
+  const [completed = null] = latest ? await withMarks(ctx, [asShift(latest)]) : []
   return {
     active: active ? asShift(active) : null,
-    latestCompleted: latest ? asShift(latest) : null,
+    latestCompleted: completed,
     missed: rows.filter((row) => row.missed && !row.requested).map(asShift),
     ...(blockedAt ? { blockedAt: blockedAt.toISOString() } : {}),
     reviewer: { role, ...(people.length === 1 ? { name: people[0].name } : {}) },
@@ -309,6 +311,7 @@ type RequestRow = Omit<
   | 'blockedAt'
   | 'missed'
   | 'missingDate'
+  | 'overtime'
 > & {
   shiftId: string | null
   shiftVersion: number | null
@@ -321,6 +324,7 @@ type RequestRow = Omit<
   requestedAt: Date
   decidedAt: Date | null
   missed: boolean
+  overtime: boolean
 }
 export async function requests(
   ctx: Access,
@@ -335,16 +339,17 @@ export async function requests(
     CASE WHEN day_id IS NOT NULL THEN blocked_shift->>'workDate' END AS "missingDate",original_start AS "originalStart",original_end AS "originalEnd",
     requested_start AS "requestedStart",requested_end AS "requestedEnd",reason,requested_at AS "requestedAt",status,
     decided_at AS "decidedAt",decided_by AS "decidedBy",decision_reason AS "decisionReason",
-    ${missedRequest} AS missed
+    ${missedRequest} AS missed,kind='overtime' AS overtime
     FROM staff_requests WHERE tenant_id=$1 AND ($2::text IS NULL OR member_id=$2)
     AND ($3::text IS NULL OR id=$3) AND ($4::text[] IS NULL OR member_id=ANY($4))
     AND ($5::text IS NULL OR status=$5) ORDER BY requested_at DESC,id`,
     [ctx.tenant, memberId, id, allowed, status],
   )
   return rows.map(
-    ({ missed, ...row }): CorrectionRequest => ({
+    ({ missed, overtime, ...row }): CorrectionRequest => ({
       ...row,
       ...(missed ? { missed } : {}),
+      ...(overtime ? { overtime } : {}),
       etag: tag(row.version),
       shiftId: row.shiftId ?? undefined,
       shiftVersion: row.shiftVersion ?? undefined,
@@ -434,6 +439,37 @@ async function requestCorrection(ctx: Access) {
       end,
       requestedStart,
       requestedEnd,
+      clean(input.reason, 1000),
+    ],
+  )
+  await notifyReviewers(ctx, id)
+  return ok((await requests(ctx, ctx.member, id))[0], 201)
+}
+
+// The record itself never changes for overtime. Approval only says which part of it counts.
+async function requestOvertime(ctx: Access) {
+  const input = ctx.body as Schema['RequestOvertime']
+  const [shift] = await withMarks(ctx, [await byId(ctx, ctx.params.id)])
+  check(ctx, shift.version)
+  // Asked for already, not finished, or not later than planned.
+  const offer = shift.overtimeOffer ?? fail(409, 'CONFLICT')
+  const from = Date.parse(input.startsAt)
+  const until = Date.parse(input.endsAt)
+  if (!(from < until) || from % 60_000 || until % 60_000) fail(422, 'INVALID_SHIFT')
+  if (from < Date.parse(offer.startsAt) || until > Date.parse(offer.endsAt)) fail(422, 'OUTSIDE_OVERTIME')
+  const { id } = await one<{ id: string }>(
+    ctx.db,
+    `INSERT INTO staff_requests(tenant_id,member_id,kind,shift_id,shift_version,original_start,original_end,
+      requested_start,requested_end,reason) VALUES($1,$2,'overtime',$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
+    [
+      ctx.tenant,
+      ctx.member,
+      shift.id,
+      shift.version,
+      shift.effectiveStartedAt ?? shift.startedAt,
+      shift.effectiveEndedAt ?? shift.endedAt,
+      new Date(from),
+      new Date(until),
       clean(input.reason, 1000),
     ],
   )
@@ -574,7 +610,7 @@ async function decision(ctx: Access) {
   const end = row.requestedEnd ?? ended
   if (approve && shift) {
     if (shift.version !== (row.shiftVersion ?? 0) + (ended ? 1 : 0)) fail(409, 'SHIFT_CHANGED')
-    await checkInterval(ctx, row.memberId, row.requestedStart, end, shift.id, shift.missed)
+    if (!row.overtime) await checkInterval(ctx, row.memberId, row.requestedStart, end, shift.id, shift.missed)
   }
   const now = new Date()
   const created = approve && !shift ? await createBlockedShift(ctx, row) : null
@@ -583,7 +619,7 @@ async function decision(ctx: Access) {
     decided_by=$5,decision_reason=$6,shift_id=coalesce($7,shift_id) WHERE tenant_id=$1 AND id=$2`,
     [ctx.tenant, row.id, approve ? 'approved' : 'rejected', now, ctx.member, note, created],
   )
-  if (approve && shift) {
+  if (approve && shift && !row.overtime) {
     const { id } = await one<{ id: string }>(
       ctx.db,
       `INSERT INTO staff_corrections(tenant_id,shift_id,request_id,actor_id,
@@ -619,10 +655,11 @@ export async function hours(ctx: Access): Promise<Reply> {
     case 'listShifts': {
       const { from, to } = ctx.query
       if (from >= to) fail(422, 'INVALID_INPUT')
-      return ok(page(ctx, await shiftList(ctx, ctx.member, undefined, { from, to })))
+      const listed = page(ctx, await shiftList(ctx, ctx.member, undefined, { from, to }))
+      return ok({ ...listed, items: await withMarks(ctx, listed.items) })
     }
     case 'getShift':
-      return ok(await byId(ctx, ctx.params.id))
+      return ok((await withMarks(ctx, [await byId(ctx, ctx.params.id)]))[0])
     case 'getCurrentShift':
       return ok(await current(ctx))
     case 'clockIn':
@@ -631,6 +668,8 @@ export async function hours(ctx: Access): Promise<Reply> {
       return clockOut(ctx)
     case 'requestCorrection':
       return requestCorrection(ctx)
+    case 'requestOvertime':
+      return requestOvertime(ctx)
     case 'requestBlockedShift':
       return requestBlockedShift(ctx)
     case 'endBlockedShift':
@@ -664,7 +703,13 @@ export async function replayHours(ctx: Access, id: string): Promise<Reply> {
   const decision = ctx.op === 'decideCorrection' || ctx.op === 'decideShiftReview'
   if (
     decision ||
-    ['requestCorrection', 'requestBlockedShift', 'requestMissingDay', 'endBlockedShift'].includes(ctx.op)
+    [
+      'requestCorrection',
+      'requestOvertime',
+      'requestBlockedShift',
+      'requestMissingDay',
+      'endBlockedShift',
+    ].includes(ctx.op)
   ) {
     const row = (await requests(ctx, decision ? undefined : ctx.member, id))[0] ?? fail(404, 'NOT_FOUND')
     if (decision) await requireReview(ctx, row.memberId)

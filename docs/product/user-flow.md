@@ -45,6 +45,7 @@
 - **웹**　[출근 전](../design/review.html#33)에서 출근한 뒤 [근무 중](../design/review.html#5) 화면의 시각을 확인한다. 퇴근 후 [하루 기록](../design/review.html#47)에 두 시각이 함께 보인다.
 - **모바일 웹**　휴대폰에서 [출근](../design/review.html#91)하고 [진행 중인 근무](../design/review.html#92)를 확인한 뒤 [퇴근](../design/review.html#93)한다. [응답이 끊겼다면](../design/review.html#94) 현재 근무를 다시 확인한다. 다른 기기에서 같은 근무를 중복 생성하지 않는다.
 - **근태 정정**　실제 종료 시각이 18:30인데 18:08로 기록한 가상 사례다. 구성원은 [정정 요청](../design/review.html#107)에 시각과 사유를 적고, 해당 구성원의 [인사 담당자](../design/review.html#108)는 원본을 대조해 승인하거나 사유와 함께 반려한다. 본인 신청은 직접 처리하지 않는다.
+- **연장근무**　18:00 퇴근 예정인데 20:10에 퇴근한 가상 사례다. 근태의 [‘연장근무 신청’](../design/mingle-v1/index.html#attendance-late)에서 채워진 시각을 확인하고 사유만 쓴다. 조직장은 홈의 할 일에서 [승인하거나 반려](../design/mingle-v1/index.html#overtime-review)한다. 당일에 신청하지 못했으면 [근무 기록](../design/mingle-v1/index.html#overtime-past)에서 그날을 눌러 신청한다.
 
 ## 5. 휴가와 일반 기안의 결재 결과를 비교한다
 

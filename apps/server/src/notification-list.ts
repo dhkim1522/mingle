@@ -27,6 +27,7 @@ export async function list(ctx: Access, owner = false, id?: string) {
           'project',CASE WHEN p.id IS NOT NULL AND t.id IS NULL THEN true END,
           'subject',coalesce(t.title,p.name,forgotten.subject,CASE WHEN cancelled.id IS NOT NULL THEN '취소됨 · ' || e.title ELSE e.title END,team.name,a.title,
              CASE WHEN m.id IS NOT NULL THEN concat_ws(' · ',r.name,person.display_name) END),
+          'overtime',CASE WHEN c.kind='overtime' THEN true END,
           'result',CASE WHEN decided.display_name IS NOT NULL THEN a.state WHEN c.member_id=n.member_id THEN c.status END,
           'person',CASE WHEN n.category='approvalRequest' THEN author.display_name
              ELSE coalesce(decided.display_name,corrected.display_name) END

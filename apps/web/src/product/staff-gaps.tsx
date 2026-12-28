@@ -63,7 +63,15 @@ export function ShiftReviewDialog({
         : { decision: 'reject', reason: text }
       try {
         await write(`/me/shift-reviews/${request.id}/decisions`, body, request.etag)
-        toast.success(approve ? '정정을 승인했어요.' : '정정 요청을 반려했어요.')
+        toast.success(
+          request.overtime
+            ? approve
+              ? '연장근무를 승인했어요.'
+              : '연장근무 신청을 반려했어요.'
+            : approve
+              ? '정정을 승인했어요.'
+              : '정정 요청을 반려했어요.',
+        )
         done()
       } catch (e) {
         action.setError(problem(e))
@@ -72,7 +80,7 @@ export function ShiftReviewDialog({
   return (
     <Modal
       open
-      title="근태 정정 요청"
+      title={request.overtime ? '연장근무 신청' : '근태 정정 요청'}
       onOpenChange={(open) => {
         if (!open && !action.busy) guard.request(done)
       }}
@@ -91,7 +99,7 @@ export function ShiftReviewDialog({
         />
         <RequestTimes request={request} zone={zone} dated={false} />
         <div className="staff-summary">
-          <strong>정정 사유</strong>
+          <strong>{request.overtime ? '사유' : '정정 사유'}</strong>
           <p className="staff-plain">{request.reason}</p>
         </div>
         <label htmlFor="shift-review-reason">

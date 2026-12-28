@@ -12,6 +12,7 @@ import { fieldsHold } from './field-alignment.mjs'
 import { formOwnerLayout } from './form-owner.mjs'
 import { homeLayout, press } from './home.mjs'
 import { missedShiftsLayout } from './missed-shifts.mjs'
+import { overtimeLayout } from './overtime.mjs'
 import { checkLanding } from './landing.mjs'
 import { address, appCode, forgetOperator, localDirectory, testSite } from './managed-login.mjs'
 import { clearMails, seedMails } from './mail-box.mjs'
@@ -1602,6 +1603,7 @@ async function review(owner, large) {
       await item('today')
       await homeLayout({ page, origin, inspect })
       if (!visual) await missedShiftsLayout({ page, origin, inspect })
+      if (!visual) await overtimeLayout({ page, origin, inspect })
       await item('start', '대화')
       await item('new-room', '새 대화', true)
       // One checklist decides the kind; a second person opens the optional room name.
