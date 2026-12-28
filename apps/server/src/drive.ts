@@ -201,9 +201,11 @@ async function thumbnail({ name, file }: DriveUpload) {
   const format = pictures.test(name) && pictureFormat(file)
   if (!format) return
   return decoding(async () => {
-    // A JPEG is made small while it is read. The others are held whole first.
-    const image = sharp(file, { limitInputPixels: format === 'jpeg' ? 50_000_000 : 24_000_000 })
-    if ((await image.metadata()).format !== format) return
+    const image = sharp(file, { limitInputPixels: 50_000_000 })
+    const head = await image.metadata()
+    if (head.format !== format) return
+    // A plain JPEG is made small while it is read. A progressive one and the others are held whole first.
+    if ((format !== 'jpeg' || head.isProgressive) && head.width * head.height > 24_000_000) return
     const small = await image
       .rotate()
       .resize(480, 360, { fit: 'inside', withoutEnlargement: true })
