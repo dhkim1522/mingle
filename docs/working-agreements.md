@@ -94,6 +94,7 @@
 
 | 버전 | 확정일 | 변경 내용 | 관련 PR |
 | --- | --- | --- | --- |
+| v1.84 | 2026-12-28 | 결재 양식에 [조직장 자동 지정](design/mingle-v1/index.html#approval-form-lead)을 둡니다. 켜면 기안자의 주 소속부터 위로 조직장을 최대 두 명 찾아 순서대로 결재하고, [기안자는 참조자만 고칩니다](design/mingle-v1/index.html#route-form-lead). 정할 수 없으면 기안자가 직접 고르며, 금액별 결재선이 먼저입니다. 기존 양식과 기본 양식은 꺼진 상태로 둡니다. | [#259](https://github.com/dhkim1522/mingle/pull/259) |
 | v1.83 | 2026-12-28 | [메일 쓰기](design/mingle-v1/index.html#mail-write)는 저장할 수 없는 내용이면 이유를 보여 주고, 고치면 다시 저장합니다. 모바일 쓰기 버튼은 [메일함](design/mingle-v1/index.html#mail)과 [빈 메일함](design/mingle-v1/index.html#mail-empty)에 두고 휴지통에는 두지 않습니다. [전달 실패](design/mingle-v1/index.html#mail-failed) 화면에서는 아무에게도 전달하지 못했을 때 답장과 전달을 뺍니다. | [#258](https://github.com/dhkim1522/mingle/pull/258) |
 | v1.82 | 2026-12-28 | [회사 메일](design/mingle-v1/index.html#mail)에서 메일을 읽고 찾고 옮기며, 휴지통 메일은 30일 뒤 자동으로 삭제합니다. [메일 쓰기](design/mingle-v1/index.html#mail-write)는 받는 사람을 추천하고 자동으로 임시 저장하며 실행 파일과 매크로 문서를 막습니다. [전송](design/mingle-v1/index.html#mail-sent)한 뒤 10초 안에 취소할 수 있고, [전달하지 못한 주소](design/mingle-v1/index.html#mail-failed)는 보낸 사람에게 알립니다. | [#257](https://github.com/dhkim1522/mingle/pull/257) |
 | v1.81 | 2026-12-28 | PC 왼쪽 메뉴와 모바일 더보기에 [드라이브](design/mingle-v1/index.html#drive)를 넣습니다. 내 드라이브에 파일과 폴더를 보관하고, [공유 폴더](design/mingle-v1/index.html#drive-shared)는 구성원·팀·전체 구성원에게 편집이나 보기 권한으로 공유합니다. 같은 이름의 파일은 (1)을 붙여 따로 저장하고 휴지통은 30일 보관합니다. 실행 파일과 매크로 문서는 막고, 퇴사자의 내 드라이브는 접근만 막고 보관합니다. | [#256](https://github.com/dhkim1522/mingle/pull/256) |

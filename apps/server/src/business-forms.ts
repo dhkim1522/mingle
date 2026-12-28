@@ -10,7 +10,8 @@ type Values = Schema['FormValues']
 export type Snapshot = Schema['FormSnapshot']
 
 const MAX_FORMS = 100
-const select = `SELECT id,version,name,description,fields,approver_ids AS "approverIds",reference_ids AS "referenceIds",
+const select = `SELECT id,version,name,description,fields,approver_ids AS "approverIds",
+  lead_route AS "leadRoute",reference_ids AS "referenceIds",
   active,updated_at AS "updatedAt" FROM approval_forms`
 
 type Row = Omit<Form, 'etag' | 'updatedAt' | 'description'> & { description: string | null; updatedAt: Date }
@@ -147,17 +148,25 @@ async function validInput(ctx: Access, current?: Form) {
   const description = input.description?.trim() || null
   if (description && ([...description].length > 200 || description.includes('\0'))) fail(422, 'INVALID_INPUT')
   if (input.approverIds.some((id) => input.referenceIds.includes(id))) fail(422, 'INVALID_ROUTE')
+  // An older app leaves this out, which must not switch it off.
+  const leadRoute = input.leadRoute ?? current?.leadRoute ?? false
   const onlyDeactivating =
     current?.active &&
     !input.active &&
     name === current.name &&
     description === (current.description ?? null) &&
     isDeepStrictEqual(fields, current.fields) &&
+    leadRoute === current.leadRoute &&
     isDeepStrictEqual(input.approverIds, current.approverIds) &&
     isDeepStrictEqual(input.referenceIds, current.referenceIds)
-  if (!onlyDeactivating && !(await activeMembers(ctx, [...input.approverIds, ...input.referenceIds])))
+  // While the leads approve, the kept approvers are out of sight and unused. One who has left must not
+  // block saving; switching the leads off checks everyone again.
+  const approvers = leadRoute
+    ? input.approverIds.filter((id) => !current?.approverIds.includes(id))
+    : input.approverIds
+  if (!onlyDeactivating && !(await activeMembers(ctx, [...approvers, ...input.referenceIds])))
     fail(409, 'APPROVER_UNAVAILABLE')
-  return { ...input, name, description, fields }
+  return { ...input, name, description, fields, leadRoute }
 }
 
 async function unique(ctx: Access, name: string, id?: string) {
@@ -170,8 +179,8 @@ async function unique(ctx: Access, name: string, id?: string) {
 
 async function insert(ctx: Access, input: Awaited<ReturnType<typeof validInput>>, author = ctx.member) {
   const { rows } = await ctx.db.query<{ id: string }>(
-    `INSERT INTO approval_forms(tenant_id,name,description,fields,approver_ids,reference_ids,active,created_by)
-     VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+    `INSERT INTO approval_forms(tenant_id,name,description,fields,approver_ids,reference_ids,active,created_by,lead_route)
+     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`,
     [
       ctx.tenant,
       input.name,
@@ -181,6 +190,7 @@ async function insert(ctx: Access, input: Awaited<ReturnType<typeof validInput>>
       input.referenceIds,
       input.active,
       author,
+      input.leadRoute,
     ],
   )
   await audit(ctx, 'created', 'approvalForms', rows[0].id)
@@ -342,15 +352,57 @@ export async function addDefaultForms(ctx: Access, author?: string) {
         approverIds: [],
         referenceIds: [],
         active: false,
+        leadRoute: false,
       } as Awaited<ReturnType<typeof validInput>>,
       author,
     )
 }
 
+/**
+ * The leads who approve this member's documents: from the main team upwards, two at most, never the member
+ * and nobody twice. Empty when that is not settled, and then the author chooses.
+ */
+export async function leadApprovers(ctx: Access): Promise<string[]> {
+  const { rows } = await ctx.db.query<{ leads: string[] }>(
+    `WITH RECURSIVE line AS (
+       SELECT t.id,t.parent_id,1 AS step,ARRAY[t.id] AS seen
+         FROM team_members tm JOIN teams t ON t.tenant_id=tm.tenant_id AND t.id=tm.team_id
+        WHERE tm.tenant_id=$1 AND tm.member_id=$2 AND tm.is_primary
+       UNION ALL
+       SELECT t.id,t.parent_id,line.step+1,line.seen||t.id
+         FROM line JOIN teams t ON t.tenant_id=$1 AND t.id=line.parent_id WHERE t.id<>ALL(line.seen))
+     SELECT array_agg(m.id) AS leads FROM line
+       JOIN members m ON m.tenant_id=$1 AND m.status='active' AND (m.roles->'leadTeamIds') ? line.id
+       JOIN accounts a ON a.id=m.account_id AND a.company_id=m.tenant_id
+        AND a.surface='app' AND NOT a.archived AND a.temporary_until IS NULL
+      GROUP BY line.step ORDER BY line.step`,
+    [ctx.tenant, ctx.member],
+  )
+  const found: string[] = []
+  for (const { leads } of rows) {
+    // Nobody is picked arbitrarily between several leads of one team.
+    if (leads.length > 1) return []
+    if (leads[0] !== ctx.member && !found.includes(leads[0])) found.push(leads[0])
+    if (found.length === 2) break
+  }
+  return found
+}
+/** The fixed stages of a document whose form lets the leads approve. */
+export async function leadStages(ctx: Access, form?: Snapshot): Promise<Schema['StageInput'][] | undefined> {
+  const latest = form && (await forms(ctx, { id: form.id }))[0]
+  // A changed form is refused by requireComplete.
+  if (!latest?.leadRoute || latest.version !== form?.version) return undefined
+  const leads = await leadApprovers(ctx)
+  return leads.length ? leads.map((id) => ({ mode: 'sequential', approverIds: [id] })) : undefined
+}
+
 export async function approvalForms(ctx: Access) {
   switch (ctx.op) {
-    case 'listApprovalForms':
-      return ok({ items: await forms(ctx, { activeOnly: true }) })
+    case 'listApprovalForms': {
+      const items = await forms(ctx, { activeOnly: true })
+      const leadApproverIds = items.some((f) => f.leadRoute) ? await leadApprovers(ctx) : []
+      return ok({ items, leadApproverIds })
+    }
     case 'listManagedApprovalForms':
       return ok({ items: await forms(ctx), owner: (await formOwner(ctx)).owner })
     case 'changeApprovalFormOwner':
@@ -378,7 +430,7 @@ export async function approvalForms(ctx: Access) {
       const input = await validInput(ctx, current)
       await unique(ctx, input.name, current.id)
       await ctx.db.query(
-        `UPDATE approval_forms SET name=$3,description=$4,fields=$5,approver_ids=$6,reference_ids=$7,active=$8,
+        `UPDATE approval_forms SET name=$3,description=$4,fields=$5,approver_ids=$6,reference_ids=$7,active=$8,lead_route=$9,
            version=version+1,updated_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2`,
         [
           ctx.tenant,
@@ -389,6 +441,7 @@ export async function approvalForms(ctx: Access) {
           input.approverIds,
           input.referenceIds,
           input.active,
+          input.leadRoute,
         ],
       )
       await audit(

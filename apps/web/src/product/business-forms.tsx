@@ -16,7 +16,13 @@ function summary(names: PersonLabel[], form: ApprovalForm) {
   const route = routeLabel(names, form.approverIds)
   return [
     `입력 항목 ${form.fields.length}개`,
-    !form.active ? '새 기안에서 숨김' : route ? `기본 결재선 ${route}` : '기본 결재선 없음',
+    !form.active
+      ? '새 기안에서 숨김'
+      : form.leadRoute
+        ? '조직장 자동 지정'
+        : route
+          ? `기본 결재선 ${route}`
+          : '기본 결재선 없음',
   ].join(' · ')
 }
 

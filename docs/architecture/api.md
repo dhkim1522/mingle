@@ -104,7 +104,7 @@
 | `POST /admin/closures`, `PUT·DELETE /admin/closures/{id}` | 회사 휴무일. `endsOn`은 마지막 쉬는 날이다. 수정과 삭제에는 `If-Match`가 필요하다. 시작 연도가 `years`를 벗어나면 422 `CLOSURE_YEAR`다. |
 | `GET·PUT /admin/policies/leave` | 하루·반차·반반차·시간 단위와 휴가 종류를 정한다. 팀을 선택하거나 회사 전체를 지정한다. 실제 근무 예정 분에서 휴게를 제외해 계산하고 반올림 기준이 없으면 나누어떨어지지 않는 신청은 거부한다. |
 | `GET·PUT /admin/policies/approval` | 순차·병렬·대결 및 위임·참조 및 열람·금액별 결재선의 허용 범위를 정한다. 금액은 원 단위, 구간은 하한 포함·상한 제외다. 빈 구간과 중첩을 막는다. |
-| `GET·POST /admin/approval-forms`, `PUT /admin/approval-forms/{id}` | 목록에 양식 담당자(`owner`)를 함께 담는다. 생성·수정은 담당자만 할 수 있고 다른 관리자는 403 `FORM_OWNER_REQUIRED`다. |
+| `GET·POST /admin/approval-forms`, `PUT /admin/approval-forms/{id}` | 목록에 양식 담당자(`owner`)를 함께 담는다. 생성·수정은 담당자만 할 수 있고 다른 관리자는 403 `FORM_OWNER_REQUIRED`다. `leadRoute`는 조직장 자동 지정이다. 수정 요청에서 빼면 저장된 값을 유지한다. |
 | `PUT /admin/approval-form-owner` | 최고관리자가 양식 담당자를 바꾼다. 같은 회사의 활성 관리자가 아니면 409 `FORM_OWNER_UNAVAILABLE`이다. |
 
 ### 발행 전 검토와 충돌
@@ -152,7 +152,7 @@
 
 ## 결재 검토와 판단
 
-[초안 검토](../design/review.html#100)는 `POST /approvals/{id}/route-preview`에 문서 ETag와 제안 결재선을 보내 처리한다. 금액 정책은 서버가 적용한다. 예를 들어 경계가 100만 원이면 999,999원은 첫 구간, 1,000,000원은 다음 구간이다. 검토만으로는 상신되지 않는다. 상신 시 문서·정책·결재자를 재검사하고 경로와 본문을 고정한다.
+[초안 검토](../design/review.html#100)는 `POST /approvals/{id}/route-preview`에 문서 ETag와 제안 결재선을 보내 처리한다. 금액 정책은 서버가 적용한다. 예를 들어 경계가 100만 원이면 999,999원은 첫 구간, 1,000,000원은 다음 구간이다. `leadRoute`를 켠 양식은 기안자의 주 소속부터 찾은 조직장 최대 두 명이 결재자가 된다. 구성원용 `GET /approval-forms`가 본인의 결재자를 `leadApproverIds`로 미리 알려 주고, 정할 수 없으면 빈 배열이다. 미리보기와 상신은 다시 계산해 요청한 `stages`가 다르면 409 `ROUTE_CHANGED`로 거부한다. 조직장을 정할 수 없으면 요청한 `stages`를 쓴다. 검토만으로는 상신되지 않는다. 상신 시 문서·정책·결재자를 재검사하고 경로와 본문을 고정한다.
 
 - 순차 단계는 한 명이다. [병렬 합의](../design/review.html#97)는 서로 다른 두 명 이상으로 한 명이라도 반려하면 종결하고 전원이 승인하면 다음 단계로 간다. [결재함](../design/review.html#96)의 [참조·열람 문서](../design/review.html#112)는 읽기 전용이며 판단 수에 포함하지 않는다.
 - [위임](../design/review.html#98)은 시작 포함, 끝 제외다. [대결](../design/review.html#99) 시점에 위임 범위와 유효성을 다시 확인하고 원 결재자와 실제 판단자를 모두 기록한다. 동시에 두 사람이 처리해도 한 번만 반영한다.

@@ -23,6 +23,7 @@ import { companyCalendar } from './company-calendar.mjs'
 import { driveScreens, driveShareScreens, driveShareTest, driveTest } from './drive.mjs'
 import { editConflicts } from './edit-conflicts.mjs'
 import { formOwnerTest } from './form-owner.mjs'
+import { formRouteTest } from './form-route.mjs'
 import { formerNames } from './former-names.mjs'
 import { holidaysTest, workEveryDay } from './holidays.mjs'
 import { homeTest } from './home.mjs'
@@ -285,6 +286,10 @@ async function product() {
   console.log('PASS · approval alerts name the outcome and the person')
   await approveTogether(browser, origin, keys)
   console.log('PASS · answering several documents together, refused and lost answers, delegated documents')
+  await formRouteTest(browser, origin, keys)
+  console.log(
+    'PASS · forms approved by the leads above the author: fixed route, changes, fallback, isolation',
+  )
   await formerNames(browser, origin, keys)
   console.log('PASS · real names of departed and suspended members on what they left, company isolation')
   await editConflicts(browser, origin, keys)

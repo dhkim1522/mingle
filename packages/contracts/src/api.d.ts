@@ -3051,7 +3051,7 @@ export interface paths {
         put?: never;
         /**
          * 상신 전 선택한 결재선과 적용 대상 확인
-         * @description 본인 초안의 금액과 적용 정책으로 경로를 계산하되 상신하지 않는다. 금액별 결재선이 결정되면 임의의 경로로 덮어쓸 수 없다. 다른 금액대와 불필요한 조직 정보를 숨긴다.
+         * @description 본인 초안의 금액과 적용 정책으로 경로를 계산하되 상신하지 않는다. 금액별 결재선이 결정되면 임의의 경로로 덮어쓸 수 없다. 조직장 자동 지정을 켠 양식은 서버가 계산한 결재자와 요청의 stages가 다르면 409 ROUTE_CHANGED로 거부한다. 다른 금액대와 불필요한 조직 정보를 숨긴다.
          */
         post: operations["previewApprovalRoute"];
         delete?: never;
@@ -5039,6 +5039,8 @@ export interface components {
             fields: components["schemas"]["FormField"][];
             /** @description 순서대로 한 명씩 결재하는 기본 결재선이다. 비어 있으면 기안자가 직접 지정한다. */
             approverIds: components["schemas"]["Id"][];
+            /** @description 조직장 자동 지정. 켜면 approverIds는 보관만 하고 기안자의 소속 조직장과 상위 조직장이 결재한다. 빼면 저장된 값을 유지하고 새 양식은 false다. */
+            leadRoute?: boolean;
             referenceIds: components["schemas"]["Id"][];
             active: boolean;
         };
@@ -5050,6 +5052,7 @@ export interface components {
             description?: string;
             fields: components["schemas"]["FormField"][];
             approverIds: components["schemas"]["Id"][];
+            leadRoute: boolean;
             referenceIds: components["schemas"]["Id"][];
             active: boolean;
             /** Format: date-time */
@@ -5065,10 +5068,11 @@ export interface components {
         ApprovalFormOwnerInput: {
             membershipId: components["schemas"]["Id"];
         };
-        /** @description owner는 관리자용 목록 조회에만 담는다. */
+        /** @description owner는 관리자용 목록 조회에만 담는다. leadApproverIds는 구성원용 목록 조회에만 담으며, leadRoute를 켠 양식에서 본인의 문서를 결재할 조직장을 순서대로 적는다. 정할 수 없으면 비어 있다. */
         ApprovalFormList: {
             items: components["schemas"]["ApprovalForm"][];
             owner?: components["schemas"]["ApprovalFormOwner"];
+            leadApproverIds?: components["schemas"]["Id"][];
         };
         /** @description 문서를 마지막으로 저장할 때의 양식이다. 상신 후에는 바뀌지 않는다. */
         FormSnapshot: {
@@ -5121,6 +5125,11 @@ export interface components {
             policyVersion: number;
             stages?: components["schemas"]["StageInput"][];
             referenceIds?: components["schemas"]["Id"][];
+            /**
+             * @description 결재선 검토에서 받은 source. 상신할 때 보내며, 그사이 결재자를 정하는 방식이 달라졌으면 409 ROUTE_CHANGED로 거부한다. 빼면 비교하지 않는다.
+             * @enum {string}
+             */
+            source?: "policy" | "author" | "lead";
         };
         Step: {
             id: components["schemas"]["Id"];
@@ -6327,7 +6336,7 @@ export interface components {
             stages: components["schemas"]["StageInput"][];
             referenceIds: components["schemas"]["Id"][];
             /** @enum {string} */
-            source: "policy" | "author";
+            source: "policy" | "author" | "lead";
         };
         /** @description 기록이 없으면 해당 값은 null이다. 마지막 퇴근이 지난 근무일이면 오늘의 출근으로 간주하지 않는다. */
         CurrentShift: {

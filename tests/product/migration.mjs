@@ -726,6 +726,17 @@ export async function migrateLegacy(origin) {
           await assert.rejects(write('staff3'), { code: '23503' })
           await db.query('ROLLBACK TO SAVEPOINT mail')
         }
+        if (version === '052') {
+          // No existing form lets the leads approve, and drafts written with it stay valid.
+          const { rows } = await db.query(
+            `SELECT tenant_id,bool_or(lead_route) AS on,max(version) AS version FROM approval_forms
+              GROUP BY tenant_id ORDER BY tenant_id`,
+          )
+          assert.deepEqual(rows, [
+            { tenant_id: 'moon', on: false, version: 1 },
+            { tenant_id: 'sand', on: false, version: 1 },
+          ])
+        }
         const counts = await db.query(
           'SELECT (SELECT count(*)::int FROM tenants) companies, (SELECT count(*)::int FROM tasks) tasks',
         )

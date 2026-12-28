@@ -1,7 +1,14 @@
 import { isDeepStrictEqual } from 'node:util'
 import type { Schema } from '@mingle/contracts'
 import { type Approval, authorizeStep, editable, getApproval, notifyApproval } from './business-documents'
-import { cleanValues, formAmount, requireComplete, type Snapshot, snapshotFor } from './business-forms'
+import {
+  cleanValues,
+  formAmount,
+  leadStages,
+  requireComplete,
+  type Snapshot,
+  snapshotFor,
+} from './business-forms'
 import { finalizeLeave, reviewLeave } from './business-leave'
 import { activeMembers, approvalRules } from './business-policy'
 import { clearRecovery, requireNoRecovery } from './business-recovery'
@@ -63,6 +70,12 @@ async function route(ctx: Access, doc: Approval): Promise<Schema['RoutePreview']
     if (!rule || (stages && !isDeepStrictEqual(stages, rule.stages))) fail(422, 'INVALID_ROUTE')
     stages = rule.stages
   }
+  const leads = !automatic && enabledModes.includes('sequential') && (await leadStages(ctx, doc.form))
+  if (leads) {
+    // The author saw other approvers: someone changed post, or the request was altered.
+    if (stages && !isDeepStrictEqual(stages, leads)) fail(409, 'ROUTE_CHANGED')
+    stages = leads
+  }
   const referenceIds = input.referenceIds ?? []
   if (
     !stages?.length ||
@@ -79,7 +92,12 @@ async function route(ctx: Access, doc: Approval): Promise<Schema['RoutePreview']
   if (!(await activeMembers(ctx, [...approvers, ...referenceIds]))) fail(409, 'APPROVER_UNAVAILABLE')
   if (doc.leave) await reviewLeave(ctx, doc.leave, doc.attachmentIds.length)
   await requireComplete(ctx, doc)
-  return { stages, referenceIds, policyVersion: policy.version, source: automatic ? 'policy' : 'author' }
+  return {
+    stages,
+    referenceIds,
+    policyVersion: policy.version,
+    source: automatic ? 'policy' : leads ? 'lead' : 'author',
+  }
 }
 
 export async function submit(ctx: Access) {
@@ -89,6 +107,9 @@ export async function submit(ctx: Access) {
   if (doc.kind === 'general') await requireNoRecovery(ctx, doc.id)
   const result = await route(ctx, doc)
   if (ctx.op === 'previewApprovalRoute') return ok(result)
+  // Leads who can no longer be settled would otherwise file as people the author chose.
+  const { source } = ctx.body as Schema['Submit']
+  if (source && source !== result.source) fail(409, 'ROUTE_CHANGED')
   await ctx.db.query(
     `UPDATE approvals SET state='pending',version=version+1,policy_version=$3,reference_ids=$4,submitted_at=clock_timestamp(),
        updated_at=clock_timestamp() WHERE tenant_id=$1 AND id=$2`,

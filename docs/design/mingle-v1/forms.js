@@ -35,7 +35,7 @@ function formList(state = '') {
         'policy',
         card(
           (view ? note('결재 양식은 담당자 박솔님만 고칠 수 있어요.', 'peach') : '') +
-            row(flex(b('결재 양식'), tag('8개')), view ? '' : main('새 양식', 'approval-form-new', 'plus')),
+            row(flex(b('결재 양식'), tag('7개')), view ? '' : main('새 양식', 'approval-form-new', 'plus')),
           list,
         ) +
           card(
@@ -230,10 +230,14 @@ const canvasItem = (field, state = '', error = '') =>
       formControl(field) +
       (error ? small(error) : ''),
   )
-const formSettings = (fresh = false) =>
+const formSettings = (fresh = false, lead = false) =>
   stack(
     inp('양식 설명 (선택)', fresh ? '' : '비용 정산이나 대금 지급을 요청해요.'),
-    sel(fresh ? '기본 결재자 (선택)' : counted('기본 결재자 (선택)', 2), fresh ? '선택 안 함' : '정다은 → 김하늘'),
+    go(
+      fresh ? null : lead ? 'approval-form-settings' : 'approval-form-lead',
+      togg('조직장 자동 지정', '소속 조직장과 상위 조직장이 차례로 승인해요.', lead),
+    ),
+    lead ? '' : sel(fresh ? '기본 결재자 (선택)' : counted('기본 결재자 (선택)', 2), fresh ? '선택 안 함' : '정다은 → 김하늘'),
     sel(fresh ? '기본 참조자 (선택)' : counted('기본 참조자 (선택)', 1), fresh ? '선택 안 함' : '이윤서'),
     togg('새 기안에서 사용', '끄면 구성원이 이 양식을 고를 수 없어요.', true),
   )
@@ -299,7 +303,7 @@ function formEditor(state = 'edit') {
         ? panelHead('출장자', 'member') + memberSettings()
         : bad
           ? panelHead('이름 없는 항목', 'date') + stack(inp('항목 이름', '', 'error', wrong), tick('필수 항목'), orderButtons(), removeItem('approval-form-edit'))
-          : '<h3>양식 설정</h3>' + formSettings(fresh)
+          : '<h3>양식 설정</h3>' + formSettings(fresh, state === 'lead')
   const pc = div(
     'fe fe-pc',
     div(
@@ -592,18 +596,18 @@ function formComposeTransfer() {
     flow(draftSteps, 1),
   )
 }
-function formRoute() {
+function formRoute(lead = false) {
   return modal(
     approvals(),
     'compose-form',
     '결재선 확인',
     stack(
-      div('panel', copy('연말 워크숍 비용 정산', '지출결의서 · 김하늘 · 450,000원')),
-      between(title('workflow', '순차 결재'), tag('양식 기본 결재선', 'lilac')),
-      person('정다은', '디자인팀 · 팀장 · 1단계', 'mint'),
+      div('panel', copy('연말 워크숍 비용 정산', '지출결의서 · 이윤서 · 450,000원')),
+      between(title('workflow', '순차 결재'), tag(lead ? '조직장 자동 지정' : '양식 기본 결재선', 'lilac')),
+      lead ? person('서지안', '제품팀 · 팀장 · 1단계', 'mint') : person('정다은', '디자인팀 · 팀장 · 1단계', 'mint'),
       person('김하늘', '제품팀 · 대표 · 2단계', 'lilac'),
       stack(b('참조자'), small('지정된 참조자가 없어요.')),
-      flex(btn('결재선 수정', 'route')),
+      flex(lead ? btn('참조자 수정') : btn('결재선 수정', 'route')),
     ),
     footer('compose-form', '결재선 검토', 'route', '이전'),
     flow(draftSteps, 2),
@@ -638,6 +642,7 @@ function forms(id) {
     'approval-form-draft': () => formEditor('draft'),
     'approval-form-item': () => mobileModal(formEditor('item'), '출장자', small('구성원') + memberSettings(), doneFooter),
     'approval-form-settings': () => mobileModal(formEditor('settings'), '양식 설정', formSettings(), doneFooter),
+    'approval-form-lead': () => mobileModal(formEditor('lead'), '양식 설정', formSettings(false, true), doneFooter),
     'approval-form-add': () => mobileModal(formEditor('item'), '항목 추가', div('', palette14('', '', 'approval-form-item'))),
     'approval-form-preview': () => formPreview(),
     'compose-pick': () => formPick(),
@@ -656,6 +661,7 @@ function forms(id) {
     'compose-form-inactive': () => formCompose('inactive'),
     'compose-form-changed': () => formChanged(),
     'route-form': () => formRoute(),
+    'route-form-lead': () => formRoute(true),
   }
   return screens[id]?.() ?? ''
 }

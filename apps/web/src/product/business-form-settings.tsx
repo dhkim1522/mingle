@@ -45,26 +45,47 @@ export function FormSettings({
         />
         <FieldError id={id + '-error'}>{issue}</FieldError>
       </label>
-      <PeopleField
-        label="기본 결재자 (선택)"
-        name="기본 결재자"
-        multiple
-        ordered
-        directory={directory}
-        candidates={people.filter((p) => !draft.referenceIds.includes(p.id))}
-        value={draft.approverIds}
-        max={5}
-        onChange={(approverIds) => change({ approverIds })}
-      />
+      <div className="biz-switch-row">
+        <div>
+          <strong>조직장 자동 지정</strong>
+          <p>소속 조직장과 상위 조직장이 차례로 승인해요.</p>
+        </div>
+        <Switch
+          label="조직장 자동 지정"
+          checked={!!draft.leadRoute}
+          onCheckedChange={(leadRoute) => change({ leadRoute })}
+        />
+      </div>
+      {!draft.leadRoute && (
+        <PeopleField
+          label="기본 결재자 (선택)"
+          name="기본 결재자"
+          multiple
+          ordered
+          directory={directory}
+          candidates={people.filter((p) => !draft.referenceIds.includes(p.id))}
+          value={draft.approverIds}
+          max={5}
+          onChange={(approverIds) => change({ approverIds })}
+        />
+      )}
       <PeopleField
         label="기본 참조자 (선택)"
         name="기본 참조자"
         multiple
         directory={directory}
-        candidates={people.filter((p) => !draft.approverIds.includes(p.id))}
+        candidates={draft.leadRoute ? people : people.filter((p) => !draft.approverIds.includes(p.id))}
         value={draft.referenceIds}
         max={10}
-        onChange={(referenceIds) => change({ referenceIds })}
+        onChange={(referenceIds) =>
+          change({
+            referenceIds,
+            // Nobody can be both. The approvers are out of sight here, so the visible choice counts.
+            ...(draft.leadRoute && {
+              approverIds: draft.approverIds.filter((id) => !referenceIds.includes(id)),
+            }),
+          })
+        }
       />
       <div className="biz-switch-row">
         <div>
