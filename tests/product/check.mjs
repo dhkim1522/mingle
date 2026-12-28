@@ -48,6 +48,7 @@ import { passwordLinksOff } from './password-links-off.mjs'
 import { onboarding } from './onboarding.mjs'
 import { operations } from './operations.mjs'
 import { operatorOtp } from './operator-otp.mjs'
+import { overtimeTest } from './overtime.mjs'
 import { measurePerformance } from './performance.mjs'
 import { phoneApp } from './phone-app.mjs'
 import { measurePilot } from './pilot-performance.mjs'
@@ -197,6 +198,8 @@ async function product() {
   await homeTest(origin, keys, browser)
   await missedShiftsTest(origin, keys, browser)
   console.log("PASS · home: clock-in, forgotten clock-out, today's work, approvals, schedule and isolation")
+  await overtimeTest(origin, keys, browser)
+  console.log('PASS · early leave and overtime: marks, requests, decisions, corrections, leave and isolation')
   await staffTest(origin, keys, browser)
   console.log('PASS · attendance, correction, HR scope and contract versions')
   await attendanceNetworkTest(origin, keys, browser)

@@ -96,6 +96,7 @@
 | 18 출퇴근과 재접속 | `/me/shifts/current` | GET　[5](review.html#5) · [92](review.html#92) · [94](review.html#94) |
 | 18 출퇴근과 재접속 | `/me/shifts/{id}` | GET　[47](review.html#47) · [107](review.html#107) |
 | 19 근태 정정 신청과 검토 | `/me/shifts/{id}/correction-requests` | POST　[107](review.html#107) |
+| 19 근태 정정 신청과 검토 | `/me/shifts/{id}/overtime-requests` | POST　[연장근무 신청](mingle-v1/index.html#overtime-request) · [지난 날](mingle-v1/index.html#overtime-past) |
 | 19 근태 정정 신청과 검토 | `/me/shift-corrections` | GET　[107](review.html#107) |
 | 19 근태 정정 신청과 검토 | `/hr/shift-corrections` | GET　[108](review.html#108) |
 | 19 근태 정정 신청과 검토 | `/hr/shift-corrections/{id}/decisions` | POST　[108](review.html#108) |

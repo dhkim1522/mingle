@@ -8217,6 +8217,54 @@ paths:
             schema:
               $ref: '#/components/schemas/RequestCorrection'
       x-release: mvp
+  /me/shifts/{id}/overtime-requests:
+    post:
+      tags:
+      - 근태 정정
+      operationId: requestOvertime
+      summary: 본인 근무의 연장근무 신청
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '201':
+          $ref: '#/components/responses/CorrectionRequestWithTagCreated'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '412':
+          $ref: '#/components/responses/Error412'
+        '428':
+          $ref: '#/components/responses/Error428'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: member
+      description: 끝난 근무의 ETag가 필요하다. 근무의 overtimeOffer 안에서 분 단위 시각만 받고, 벗어나면 OUTSIDE_OVERTIME이다. overtimeOffer가 없으면 CONFLICT다. 정정 요청과 합쳐 같은 근무에 미처리 요청은 한 건만 둔다. 승인해도 출퇴근 시각은 바뀌지 않는다.
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestOvertime'
+      x-release: mvp
   /me/shift-corrections:
     get:
       tags:
@@ -9908,6 +9956,10 @@ components:
           type: boolean
         mention:
           description: 대화 알림이 나를 부른(@이름·@모두) 메시지에서 왔으면 true. 메시지가 삭제되면 생략한다.
+          type: boolean
+          const: true
+        overtime:
+          description: 근태 알림이 연장근무 신청에서 왔으면 true.
           type: boolean
           const: true
         person:
@@ -12702,6 +12754,65 @@ components:
           type: string
           format: date-time
           description: 이 근무를 기록한 날의 근무표상 종료.
+        leftEarly:
+          type: boolean
+          description: 예정된 퇴근보다 10분 넘게 일찍 끝난 근무면 true. 승인된 휴가로 설명되거나 같은 날 뒤에 다른 근무가 있으면 제공하지 않는다. 이 칸부터 아래는 본인의 목록, 한 건, 현재 근무 조회에만 있다.
+        leave:
+          type: object
+          additionalProperties: false
+          description: 일찍 끝났지만 조퇴가 아닌 이유가 된 승인된 휴가.
+          properties:
+            unit:
+              $ref: '#/components/schemas/LeaveUnit'
+            leaveTypeName:
+              type: string
+          required:
+          - unit
+          - leaveTypeName
+        overtime:
+          type: object
+          additionalProperties: false
+          description: 신청한 연장근무. 승인을 기다리는 신청이 있으면 그 신청이고, 없으면 마지막으로 승인된 시간 중 지금 근무 기록 안에 드는 부분이다.
+          properties:
+            status:
+              type: string
+              enum:
+              - pending
+              - approved
+            startsAt:
+              type: string
+              format: date-time
+            endsAt:
+              type: string
+              format: date-time
+            minutes:
+              type: integer
+              minimum: 1
+          required:
+          - status
+          - startsAt
+          - endsAt
+          - minutes
+        overtimeOffer:
+          type: object
+          additionalProperties: false
+          description: 연장근무로 신청할 수 있는 시간. 예정보다 30분 넘게 늦게 끝났고 미처리 요청이나 이미 승인된 시간이 없을 때만 있다. 휴일과 휴무일이면 근무 전체이고 plannedStart와 plannedEnd가 없다.
+          properties:
+            startsAt:
+              type: string
+              format: date-time
+            endsAt:
+              type: string
+              format: date-time
+            plannedStart:
+              type: string
+              format: date-time
+            plannedEnd:
+              type: string
+              format: date-time
+          required:
+          - startsAt
+          - endsAt
       required:
       - id
       - version
@@ -16743,6 +16854,9 @@ components:
         missed:
           type: boolean
           description: 막힌 출근 요청이 퇴근 없이 지난 근무일로 넘어갔으면 true. 새 출근을 막지 않는다.
+        overtime:
+          type: boolean
+          description: 연장근무 신청이면 true. original은 신청할 때의 근무 기록, requested는 연장근무로 신청한 시간이다. 승인해도 근무 기록은 바뀌지 않는다.
       required:
       - id
       - version
@@ -17026,6 +17140,27 @@ components:
         reason: 기록 시각 확인 요청
       - requestedStart: '2027-01-06T08:55:00+09:00'
         reason: 출근을 늦게 눌렀어요.
+    RequestOvertime:
+      type: object
+      additionalProperties: false
+      properties:
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          minLength: 1
+      required:
+      - startsAt
+      - endsAt
+      - reason
+      examples:
+      - startsAt: '2027-01-06T18:00:00+09:00'
+        endsAt: '2027-01-06T20:10:00+09:00'
+        reason: 배포 전 점검
     ReviewCorrection:
       oneOf:
       - type: object

@@ -50,6 +50,21 @@
 .staff-tight {
   gap: 6px;
 }
+.staff-stack > .mg-tabs {
+  align-self: flex-start;
+}
+/* What can still be done once the day is over: side by side, one alone takes the whole line. */
+.staff-after {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--stack-gap) var(--column-gap);
+}
+.staff-after:empty {
+  display: none;
+}
+.staff-after > .mg-btn {
+  flex: 1 1 200px;
+}
 .staff-content h3,
 .staff-records h2 {
   font-size: var(--font-body);

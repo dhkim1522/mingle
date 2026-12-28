@@ -14,7 +14,7 @@ import {
   reverseDebits,
   samePeriod,
 } from './business-ledger'
-import { scheduleMinutes, workRules } from './business-policy'
+import { scheduledWithin, scheduleMinutes, workRules } from './business-policy'
 import { editable, getApproval } from './business-documents'
 import { daysOff } from './holidays'
 import { type Access, audit, clean, emit, fail, ok, one, tag } from './core'
@@ -89,7 +89,6 @@ const dayMs = 86400000
 // Every day of a leave is counted one by one. Long leave such as parental leave stays well under this.
 const maxLeaveDays = 3 * 366
 const dayNumber = (date: string) => Date.parse(`${date}T00:00:00Z`) / dayMs
-const overlap = (a: number, b: number, x: number, y: number) => Math.max(0, Math.min(b, y) - Math.max(a, x))
 
 // Convert each instant once to the company's local wall clock. Schedules are wall-clock minutes.
 // A day selected with date inputs includes whole shifts starting on those dates, including overnight work.
@@ -152,8 +151,7 @@ async function scheduledDays(ctx: Access, period: Period, rules: Schema['WorkRul
     if (!full) {
       const from = window.start - offset * 1440,
         to = until - offset * 1440
-      minutes = overlap(from, to, shift.start, shift.end)
-      for (const pause of shift.breaks) minutes -= overlap(from, to, pause.start, pause.end)
+      minutes = scheduledWithin(shift, from, to)
       if (!minutes) continue
       if (period.unit === 'day' && minutes !== shift.duration) fail(422, 'INVALID_LEAVE_PERIOD')
       if (period.unit !== 'day' && (from < shift.start || to > shift.end)) fail(422, 'INVALID_LEAVE_PERIOD')

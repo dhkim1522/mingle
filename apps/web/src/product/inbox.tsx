@@ -55,6 +55,7 @@ const descriptions: Record<Schema['NotificationCategory'], string> = {
 }
 const results = { approved: '결재 승인', rejected: '결재 반려' }
 const corrections = { requested: '근태 정정 요청', approved: '근태 정정 승인', rejected: '근태 정정 반려' }
+const overtimes = { requested: '연장근무 신청', approved: '연장근무 승인', rejected: '연장근무 반려' }
 const tones = {
   message: 'lilac',
   approval: 'mint',
@@ -486,7 +487,9 @@ export function Inbox({
               {items.map((item) => {
                 const { icon: Icon, label } = kinds[item.kind]
                 const correction =
-                  item.kind === 'correction' && item.person && corrections[item.result ?? 'requested']
+                  item.kind === 'correction' &&
+                  item.person &&
+                  (item.overtime ? overtimes : corrections)[item.result ?? 'requested']
                 const title = item.subject || correction || label
                 const subtitle = correction
                   ? title
@@ -551,7 +554,13 @@ export function Inbox({
       {showDetail && !('review' in detail) && (
         <Modal
           open
-          title={'policy' in detail ? '적용 중인 정책' : '근태 정정 내역'}
+          title={
+            'policy' in detail
+              ? '적용 중인 정책'
+              : detail.correction.overtime
+                ? '연장근무 신청 내역'
+                : '근태 정정 내역'
+          }
           onOpenChange={() => setDetail(undefined)}
         >
           <div className="msw-form">

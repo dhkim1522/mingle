@@ -308,7 +308,7 @@ export function Home({
         <Row
           key={id}
           mark={<IconTile icon={Clock3} tone="peach" />}
-          title="근태 정정 요청"
+          title={item.request.overtime ? '연장근무 신청' : '근태 정정 요청'}
           note={`근태 · ${item.displayName} · ${dayLabel(missingDate ?? wallClock(originalStart ?? requestedStart, zone))}`}
           end={waited(requestedAt)}
           onClick={() => review(item)}
@@ -438,7 +438,6 @@ export function Home({
           saved={() => {
             correct(undefined)
             clock.settled()
-            toast.success('정정을 요청했어요.')
           }}
         />
       )}

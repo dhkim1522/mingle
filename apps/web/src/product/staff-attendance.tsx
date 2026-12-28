@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, EmptyState, IconButton, IconTile, Modal, Notice, toast } from '@mingle/ui'
+import { Badge, Button, EmptyState, IconButton, IconTile, Modal, Notice, Tabs, toast } from '@mingle/ui'
 import { CalendarDays, ChevronLeft, ChevronRight, Clock3, LogIn, LogOut, WifiOff } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { Leave } from './business'
@@ -32,6 +32,7 @@ import {
   Submit,
   shiftTimes,
 } from './staff-common'
+import { leaveText, OvertimeDialog, OvertimeForm, overtimeText } from './staff-overtime'
 import { reviewedBy, useWorkTimes } from './staff-times'
 import { monthAt, wallClock } from './workspace-data'
 import type { statusTile } from './status-tones'
@@ -78,21 +79,68 @@ const startCodes = {
 } as const
 
 export type Correctable = { shift: Shift } | { day: Schema['MissingDay'] }
-export function CorrectionEditor({
+type EditorProps = {
+  target: Correctable
+  reviewer: Schema['ShiftReviewer']
+  saved: () => void
+  close: () => void
+} & StaffProps
+const overtimeTab = '연장근무 신청'
+/** A record someone picked. A day that ran over the planned hours can also be asked for as overtime. */
+export function CorrectionEditor(props: EditorProps) {
+  const { target, close } = props
+  const guard = useDiscardGuard()
+  const action = useAction()
+  const shift = 'shift' in target ? target.shift : undefined
+  const offer = shift?.overtimeOffer
+  const [overtime, setOvertime] = useState(!!offer)
+  const shared = { ...props, guard, action }
+  const show = (label: string) => {
+    if (action.busy || overtime === (label === overtimeTab)) return
+    guard.request(() => {
+      guard.reset()
+      action.setError('')
+      setOvertime(!overtime)
+    })
+  }
+  return (
+    <Modal
+      open
+      title={offer ? '근무 기록' : '근태 정정 요청'}
+      onOpenChange={(open) => {
+        if (!open && !action.busy) guard.request(close)
+      }}
+    >
+      {guard.dialog}
+      <div className="staff-stack">
+        {offer && (
+          <Tabs
+            label="근무 기록 메뉴"
+            items={['시각 정정', overtimeTab]}
+            active={overtime ? overtimeTab : '시각 정정'}
+            onChange={show}
+          />
+        )}
+        {shift && offer && overtime ? (
+          <OvertimeForm {...shared} shift={shift} offer={offer} />
+        ) : (
+          <CorrectionForm {...shared} />
+        )}
+      </div>
+    </Modal>
+  )
+}
+
+function CorrectionForm({
   client,
   session,
   target,
   reviewer,
   saved,
   close,
-}: {
-  target: Correctable
-  reviewer: Schema['ShiftReviewer']
-  saved: () => void
-  close: () => void
-} & StaffProps) {
-  const guard = useDiscardGuard()
-  const action = useAction()
+  guard,
+  action,
+}: EditorProps & { guard: ReturnType<typeof useDiscardGuard>; action: ReturnType<typeof useAction> }) {
   const write = useWrite(client)
   const fields = useFieldErrors<'start' | 'end' | 'reason'>('staff-correction')
   const zone = session.timeZone
@@ -128,6 +176,7 @@ export function CorrectionEditor({
             { requestedStart: times.start, ...(working ? {} : { requestedEnd: times.end }), reason },
             shift?.etag ?? missing?.etag,
           )
+          toast.success('정정을 요청했어요.')
           saved()
         } catch (e) {
           if (!fields.fromApi(e, working ? startCodes : correctionCodes)) action.setError(problem(e))
@@ -142,29 +191,20 @@ export function CorrectionEditor({
       ? `${clockedIn(before, zone, false)} · 근무 중`
       : recorded(before, after ?? null, zone, false)
   return (
-    <Modal
-      open
-      title="근태 정정 요청"
-      onOpenChange={(open) => {
-        if (!open && !action.busy) guard.request(close)
-      }}
-    >
-      {guard.dialog}
-      <form className="staff-form" noValidate onChangeCapture={guard.markEdited} onSubmit={submit}>
-        <div className="staff-summary">
-          <strong>{dayName(day)}</strong>
-          <small>기존 기록 · {record}</small>
-        </div>
-        {times.inputs}
-        <Reason
-          label="정정 사유"
-          field={fields.field('reason', { limit: 1000 })}
-          error={fields.message('reason')}
-        />
-        <small className="mx-muted">{reviewedBy(reviewer)} 승인하면 바뀌어요.</small>
-        <Submit label="정정 요청" {...action} refresh={close} cancel={() => guard.request(close)} />
-      </form>
-    </Modal>
+    <form className="staff-form" noValidate onChangeCapture={guard.markEdited} onSubmit={submit}>
+      <div className="staff-summary">
+        <strong>{dayName(day)}</strong>
+        <small>기존 기록 · {record}</small>
+      </div>
+      {times.inputs}
+      <Reason
+        label="정정 사유"
+        field={fields.field('reason', { limit: 1000 })}
+        error={fields.message('reason')}
+      />
+      <small className="mx-muted">{reviewedBy(reviewer)} 승인하면 바뀌어요.</small>
+      <Submit label="정정 요청" {...action} refresh={close} cancel={() => guard.request(close)} />
+    </form>
   )
 }
 
@@ -201,6 +241,7 @@ function Record({
   original,
   tone = 'gray',
   waiting,
+  requested,
   mark,
   open,
 }: {
@@ -208,7 +249,10 @@ function Record({
   note: ReactNode
   original?: string
   tone?: 'gray' | 'mint'
+  /** A correction of this day waits for an answer. */
   waiting: boolean
+  /** So does its overtime, which `mark` names. */
+  requested?: boolean
   mark?: ReactNode
   open: () => void
 }) {
@@ -222,14 +266,17 @@ function Record({
           {original && <span className="staff-original">원본 · {original}</span>}
         </>
       }
-      disabled={waiting}
+      disabled={waiting || requested}
       onClick={open}
       end={
         waiting ? (
           <StatusBadge name="정정 검토 중" />
+        ) : requested ? (
+          mark
         ) : (
           <>
-            {mark ?? <ChevronRight size={16} />}
+            {mark}
+            <ChevronRight size={16} />
             <span className="msw-sr">정정 요청</span>
           </>
         )
@@ -309,6 +356,9 @@ function Timeline({ client, session, initial, revision, pending, correct }: Time
                   note={
                     <>
                       {row.missed ? clockedIn(from, zone, false) : shiftTimes(from, until, zone, false)}
+                      {row.leave &&
+                        until &&
+                        ` · ${leaveText(row.leave, wallClock(from, zone), wallClock(until, zone))}`}
                       <span className="msw-sr"> · 근무 정책 {row.workPolicyVersion}</span>
                     </>
                   }
@@ -320,7 +370,16 @@ function Timeline({ client, session, initial, revision, pending, correct }: Time
                   }
                   tone={!row.missed && (!until || row.correctionId) ? 'mint' : 'gray'}
                   waiting={pending.includes(row.id)}
-                  mark={row.missed && <StatusBadge name="퇴근 누락" />}
+                  requested={row.overtime?.status === 'pending'}
+                  mark={
+                    row.missed ? (
+                      <StatusBadge name="퇴근 누락" />
+                    ) : row.overtime ? (
+                      <StatusBadge name="+N시간">{overtimeText(row.overtime)}</StatusBadge>
+                    ) : (
+                      row.leftEarly && <StatusBadge name="조퇴" />
+                    )
+                  }
                   open={() => correct({ shift: row })}
                 />
               )
@@ -337,9 +396,10 @@ function Hours(props: StaffProps & { visible: boolean }) {
   const { session } = props
   const [correction, correct] = useState<Correctable>()
   const [another, prepare] = useState(false)
+  const [overtime, ask] = useState<Shift>()
   const clock = useShiftClock({
     ...props,
-    editing: !!correction,
+    editing: !!correction || !!overtime,
     settledToo: () => prepare(false),
   })
   const { action, checked, refresh, reload, settled } = clock
@@ -358,6 +418,8 @@ function Hours(props: StaffProps & { visible: boolean }) {
     )
   const { data, today, waiting, leaving, refused, finished, uncertain } = clock
   const { work, snapshot, requests } = data
+  // An overtime request shows on its own day instead.
+  const corrections = requests.filter((r) => !r.overtime)
   const active = snapshot.active
   const zone = session.timeZone
   const schedule = scheduleOf(work, active)
@@ -429,13 +491,25 @@ function Hours(props: StaffProps & { visible: boolean }) {
                   items={[
                     ['출근', stamp(start(finished), zone)],
                     ['퇴근', stamp(end(finished) ?? finished.startedAt, zone)],
+                    ...(finished.overtime
+                      ? [['연장근무', overtimeText(finished.overtime)] as [string, ReactNode]]
+                      : []),
                   ]}
                 />
               )}
-              {!active && (waiting ? !!waiting.requestedEnd : finished) && work && !another && (
-                <Button variant="secondary" onClick={() => prepare(true)}>
-                  추가 근무 기록
-                </Button>
+              {!active && !another && (
+                <div className="staff-after">
+                  {!waiting && finished?.overtimeOffer && (
+                    <Button variant="secondary" onClick={() => ask(finished)}>
+                      연장근무 신청
+                    </Button>
+                  )}
+                  {(waiting ? !!waiting.requestedEnd : finished) && work && (
+                    <Button variant="secondary" onClick={() => prepare(true)}>
+                      추가 근무 기록
+                    </Button>
+                  )}
+                </div>
               )}
               {(active || another || (waiting ? !waiting.requestedEnd : !finished)) &&
                 (active || work ? (
@@ -489,15 +563,15 @@ function Hours(props: StaffProps & { visible: boolean }) {
             {...props}
             initial={today.slice(0, 7) + '-01'}
             revision={snapshot.serverTime}
-            pending={requests.filter((r) => r.status === 'pending').flatMap((r) => r.shiftId ?? [])}
+            pending={corrections.filter((r) => r.status === 'pending').flatMap((r) => r.shiftId ?? [])}
             correct={correct}
           />
-          {!!requests.length && (
+          {!!corrections.length && (
             <section className="staff-stack">
               <h2 className="staff-heading">
-                내 정정 요청 <Badge tone="neutral">{requests.length}건</Badge>
+                내 정정 요청 <Badge tone="neutral">{corrections.length}건</Badge>
               </h2>
-              {requests.map((r) => (
+              {corrections.map((r) => (
                 <RequestCard key={r.id} request={r} zone={zone} />
               ))}
             </section>
@@ -516,7 +590,22 @@ function Hours(props: StaffProps & { visible: boolean }) {
           saved={() => {
             correct(undefined)
             settled()
-            toast.success('정정을 요청했어요.')
+          }}
+        />
+      )}
+      {overtime?.overtimeOffer && (
+        <OvertimeDialog
+          {...props}
+          shift={overtime}
+          offer={overtime.overtimeOffer}
+          reviewer={snapshot.reviewer}
+          close={() => {
+            ask(undefined)
+            refresh()
+          }}
+          saved={() => {
+            ask(undefined)
+            settled()
           }}
         />
       )}
