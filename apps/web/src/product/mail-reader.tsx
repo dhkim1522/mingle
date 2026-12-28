@@ -146,7 +146,7 @@ export function MailReader({
                 ))}
               </ul>
             )}
-            {mail.folder !== 'trash' && (
+            {mail.folder !== 'trash' && !mail.failures?.length && (
               <div className="msw-mail-answer">
                 <Button variant="secondary" onClick={() => answer('reply')}>
                   <Reply aria-hidden />

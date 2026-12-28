@@ -682,10 +682,9 @@
   .msw-mail-pane .msw-mail-fab {
     position: absolute;
     right: 16px;
-    bottom: 16px;
+    bottom: 20px;
     z-index: 5;
     display: inline-flex;
-    border-radius: 999px;
     box-shadow: var(--shadow);
   }
   .msw-mail-pane {

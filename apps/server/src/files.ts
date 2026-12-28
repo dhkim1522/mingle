@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Schema } from '@mingle/contracts'
 import { approvalFile } from './business'
-import { type Access, audit, emit, fail, ok, one, tag } from './core'
+import { type Access, audit, emit, fail, ok, one, prepare, tag } from './core'
 import { findProgram } from './executable'
 import { getObject, putObject, removeObject } from './objects'
 import { record } from './platform'
@@ -76,7 +76,7 @@ async function upload(ctx: Access) {
   if (type === 'messageDraft') await room(ctx, input.roomId ?? '')
   if (type === 'approval') await approvalFile(ctx, parent)
   if (type === 'contractVersion') await contractFile(ctx, parent)
-  const code = await inspect(input)
+  const code = prepare(ctx, () => inspect(input))
   const row = await one<Row>(
     ctx.db,
     `INSERT INTO attachments

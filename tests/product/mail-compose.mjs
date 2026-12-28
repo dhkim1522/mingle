@@ -61,6 +61,14 @@ async function drafts({ min, yun, jin }) {
     'VERSION_CONFLICT',
   )
   assert.equal((await min.get(path)).body, '둘째 줄')
+  // An HTML original never changes, so it is read once and left out of what follows.
+  const answer = await min.request('POST', '/mail/drafts', { ...blank, quote: '<p>원문</p>' }, 201)
+  const own = '/mail/drafts/' + answer.id
+  assert.ok(!('quote' in (await min.request('PUT', own, text, 200, at(answer)))))
+  assert.equal((await min.get(own)).quote, '<p>원문</p>')
+  const light = await min.get(own + '?quote=false')
+  assert.ok(!('quote' in light) && light.body === '둘째 줄')
+  await min.request('POST', '/mail/changes', { ids: [answer.id], action: 'trash' }, 204)
   // A lost answer can be asked for again, but not once another tab has saved.
   assert.equal((await min.request('PUT', path, text, 200, key)).etag, second.etag)
   const third = await min.request('PUT', path, { ...text, body: '셋째 줄' }, 200, at(second))
@@ -71,7 +79,8 @@ async function drafts({ min, yun, jin }) {
   await min.request('POST', path + '/send', undefined, 204, at(third))
   await min.request('PUT', path, text, 404, at(third))
   await min.request('POST', path + '/cancel', undefined, 204)
-  assert.equal(await min.request('POST', path + '/cancel', undefined, 409), 'MAIL_DELIVERED')
+  // The answer may have been lost: asking again finds it taken back, not delivered.
+  await min.request('POST', path + '/cancel', undefined, 204)
   const back = await min.get(path)
   assert.equal(back.body, '셋째 줄')
   await min.request('POST', path + '/send', undefined, 204, at(back))
@@ -242,6 +251,7 @@ async function screens(browser, origin, keys, people) {
   await loginPage(page, origin, keys, 'min')
   await openMail(page)
   await writing(page, origin, people)
+  await refusedText(page, origin, people)
   await refusedFiles(page)
   await failing(page, origin, people)
   await answers(page, origin, people)
@@ -308,6 +318,36 @@ async function writing(page, origin, { min, yun }) {
   assert.equal((await yun.get('/mail?folder=inbox')).items.length, 1)
 }
 
+/** What the server will never take is explained once and tried again only after a change. */
+async function refusedText(page, origin, { min }) {
+  const writes = []
+  const count = (request) => {
+    if (/\/mail\/drafts/.test(request.url()) && request.method() !== 'GET') writes.push(request.method())
+  }
+  await button(page, '메일 쓰기').click()
+  await field(page, '제목').fill('많은 사람')
+  await saved(page)
+  page.on('request', count)
+  const crowd = Array.from({ length: 101 }, (_, n) => `p${n}@out.example`)
+  await field(page, '받는 사람').fill(crowd.join(', ') + ',')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('받는 사람은 모두 100명까지 넣을 수 있어요')).toBeVisible()
+  await expect(page.getByText('저장하지 못했어요')).toBeVisible()
+  await page.waitForTimeout(6000)
+  assert.deepEqual(writes, ['PUT'])
+  await button(page, 'p100@out.example 빼기').click()
+  await saved(page)
+  await expect(page.getByText('받는 사람은 모두 100명까지 넣을 수 있어요')).toHaveCount(0)
+  // It can also be thrown away as it is.
+  await field(page, '받는 사람').fill('p100@out.example,')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('받는 사람은 모두 100명까지 넣을 수 있어요')).toBeVisible()
+  page.off('request', count)
+  await compose(page).getByRole('button', { name: '삭제', exact: true }).click()
+  await expect(compose(page)).toHaveCount(0)
+  assert.equal((await min.get('/mail?folder=drafts')).items.length, 0)
+}
+
 async function refusedFiles(page) {
   await button(page, '메일 쓰기').click()
   await compose(page)
@@ -347,6 +387,7 @@ async function failing(page, origin, { min }) {
   await expect(page.getByRole('heading', { name: '외부 견적' })).toBeVisible()
   await expect(page.getByText('nobody@sand.mingle.test 주소를 찾을 수 없어')).toBeVisible()
   await expect(page.getByText('sejin@hanbit.example 회사 밖으로는 아직')).toBeVisible()
+  for (const name of ['답장', '전달']) await expect(button(page, name)).toHaveCount(0)
   await button(page, '주소 고쳐 다시 전송').click()
   await expect(field(page, '내용')).toHaveValue('견적 부탁드립니다.')
   await expect(button(page, /빼기$/)).toHaveCount(2)
@@ -476,6 +517,21 @@ async function phone(page, origin) {
   await page.reload()
   await button(page, '더보기').click()
   await button(page, '메일').click()
+  // As confirmed, an empty mailbox and the trash have no button to write.
+  await expect(page.getByText('받은 메일이 없어요')).toBeVisible()
+  await expect(button(page, '쓰기')).toHaveCount(0)
+  await fixture(origin, async (db) => {
+    await put(db, 'min', { ...outside, subject: '받은 메일' })
+    await put(db, 'min', { ...outside, subject: '지운 메일', folder: 'trash', trashed: 'inbox' })
+  })
+  await page.reload()
+  await button(page, '더보기').click()
+  await button(page, '메일').click()
+  await button(page, '받은 메일, 메일함 선택').click()
+  await page.getByRole('menuitem', { name: '휴지통' }).click()
+  await expect(page.getByText('지운 메일')).toBeVisible()
+  await expect(button(page, '쓰기')).toHaveCount(0)
+  await page.goBack()
   await button(page, '쓰기').click()
   await expect(field(page, '받는 사람')).toBeFocused()
   await expect(page.locator('.msw-mobile-bar')).toBeHidden()
