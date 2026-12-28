@@ -50,5 +50,12 @@ ALTER TABLE staff_requests
     REFERENCES staff_missing_days(tenant_id,id,member_id),
   ADD CONSTRAINT staff_request_day_times CHECK (day_id IS NULL OR (blocked_at IS NOT NULL AND requested_end IS NOT NULL));
 -- A manager may fill in a forgotten clock-out without a request. The reason and the person stay on the correction.
-ALTER TABLE staff_corrections ALTER COLUMN request_id DROP NOT NULL;
--- Rollback: keep the tables and columns. A server from 047 ignores them and can still decide the open requests.
+-- Such a correction carries its own id as request_id: a server from 047 answers with that column and refuses an
+-- empty one. request_ref is the real request, still checked by the foreign key, and empty when there was none.
+ALTER TABLE staff_corrections
+  DROP CONSTRAINT staff_corrections_tenant_id_request_id_shift_id_fkey,
+  ADD COLUMN request_ref text GENERATED ALWAYS AS (nullif(request_id,id)) STORED,
+  ADD CONSTRAINT staff_correction_request FOREIGN KEY (tenant_id,request_ref,shift_id)
+    REFERENCES staff_requests(tenant_id,id,shift_id);
+-- Rollback: keep the tables and columns. A server from 047 ignores them, can still decide the open requests and
+-- shows a correction made without a request like any other.

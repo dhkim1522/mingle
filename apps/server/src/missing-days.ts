@@ -54,7 +54,7 @@ const writeDay = (ctx: Company, date: string, zone: string) =>
       ORDER BY (cardinality(p.team_ids)>0) DESC,p.effective_from DESC,p.version DESC LIMIT 1) chosen
     CROSS JOIN LATERAL (
       SELECT chosen.version,chosen.policy,s->>'mode' AS mode,
-        ($2::date+(s#>>'{window,start}')::time) AT TIME ZONE $3 AS starts_at,${scheduledEnd('s', '$2::date', '$3')} AS ends_at
+        ${scheduledStart('s', '$2::date', '$3')} AS starts_at,${scheduledEnd('s', '$2::date', '$3')} AS ends_at
       FROM jsonb_array_elements(chosen.rules->'schedules') s
       WHERE s->>'mode'=chosen.rules#>>'{enabledModes,0}' LIMIT 1) plan
     WHERE member.tenant_id=$1 AND member.status='active' AND member.added_at<plan.starts_at
@@ -62,10 +62,21 @@ const writeDay = (ctx: Company, date: string, zone: string) =>
       AND (r.member_id IS NULL OR (r.joined_on<=$2::date AND (r.ended_on IS NULL OR r.ended_on>=$2::date)))
       AND (chosen.rules->'workdays') @> to_jsonb(extract(isodow FROM $2::date)::int)
       AND NOT EXISTS (SELECT 1 FROM staff_shifts x WHERE x.tenant_id=member.tenant_id AND x.member_id=member.id
-        AND x.work_date=$2::date)
+        AND ${clockedInFor('x', '$2::date', 'plan')})
     ON CONFLICT DO NOTHING`,
     [ctx.tenant, date, zone],
   )
+
+/**
+ * Whether a record of this date stands for this date's hours. A night worker who clocks in after midnight is
+ * still on the hours that began the evening before, so tonight's hours remain open.
+ */
+const clockedInFor = (shift: string, date: string, plan: string) =>
+  `(${shift}.work_date=${date} AND ${shift}.effective_start>=${plan}.ends_at-interval '24 hours')`
+
+/** When a schedule starts on a given work day. */
+export const scheduledStart = (schedule: string, date: string, zone: string) =>
+  `((${date}+(${schedule}#>>'{window,start}')::time) AT TIME ZONE ${zone})`
 
 /** When a schedule ends on a given work day. Night work ends on the next one. */
 export const scheduledEnd = (schedule: string, date: string, zone: string) =>
@@ -101,7 +112,7 @@ export async function missingDays(
       AND ($2::text IS NULL OR d.member_id=$2) AND ($3::text IS NULL OR d.id=$3)
       AND ($4::date IS NULL OR d.work_date>=$4) AND ($5::date IS NULL OR d.work_date<$5)
       AND NOT EXISTS (SELECT 1 FROM staff_shifts s WHERE s.tenant_id=d.tenant_id AND s.member_id=d.member_id
-        AND (s.work_date=d.work_date OR tstzrange(s.effective_start,coalesce(s.effective_end,s.effective_start),'[]')
+        AND (${clockedInFor('s', 'd.work_date', 'd')} OR tstzrange(s.effective_start,coalesce(s.effective_end,s.effective_start),'[]')
           && tstzrange(d.starts_at,d.ends_at,'[)')))
       AND NOT EXISTS (SELECT 1 FROM leave_requests l
         JOIN approvals a ON a.tenant_id=l.tenant_id AND a.id=l.approval_id AND a.state='approved'

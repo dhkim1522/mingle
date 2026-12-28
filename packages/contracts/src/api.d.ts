@@ -4108,6 +4108,16 @@ export interface components {
             correctionId?: components["schemas"]["Id"];
             /** @description 지난 근무일에 퇴근을 기록하지 않아 정정이 필요한 근무면 true. 그 밖에는 제공하지 않는다. */
             missed?: boolean;
+            /**
+             * Format: date-time
+             * @description 이 근무를 기록한 날의 근무표상 시작. 정정할 때 자정을 넘긴 시각의 날짜를 정하는 데 쓴다. 운영자 조회에는 제공하지 않는다.
+             */
+            plannedStart?: string;
+            /**
+             * Format: date-time
+             * @description 이 근무를 기록한 날의 근무표상 종료.
+             */
+            plannedEnd?: string;
         };
         ShiftPage: {
             items: components["schemas"]["Shift"][];
@@ -5642,6 +5652,8 @@ export interface components {
             request: components["schemas"]["CorrectionRequest"];
             displayName: string;
             teamName?: string;
+            /** @description 인사 관리의 근태 정정 목록에서도 볼 수 있는 요청이면 true. 조직장이나 최고관리자로만 처리하면 false. */
+            managed: boolean;
         };
         /** @description startsAt과 endsAt은 그날의 근무표 시각이다. */
         MissingDay: {

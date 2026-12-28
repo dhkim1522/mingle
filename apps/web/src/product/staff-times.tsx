@@ -3,13 +3,16 @@ import { Input } from '@mingle/ui'
 import { useState } from 'react'
 import type { useFieldErrors } from './field-errors'
 import { workTimes } from './shift-times'
-import { instant, wallClock } from './workspace-data'
+import { dayAt, dayLabel, instant, wallClock } from './workspace-data'
 
 type Fields = ReturnType<typeof useFieldErrors<'start' | 'end' | 'reason'>>
 type Known = {
-  /** Recorded times. An untouched one keeps its seconds. */
+  /** Times to start from. An untouched one keeps its seconds. */
   startsAt?: string | null
   endsAt?: string | null
+  /** The clock-in on record, if there is one, and the hours planned for its day. */
+  recordedAt?: string | null
+  planned?: { start?: string; end?: string }
 }
 
 export const reviewedBy = ({ role, name }: Schema['ShiftReviewer']) =>
@@ -20,16 +23,16 @@ export function useWorkTimes({
   fields,
   zone,
   day,
-  nightEnd,
   startsAt,
   endsAt,
+  recordedAt,
+  planned,
   ask = 'both',
   labels = { start: '출근 시각', end: '퇴근 시각' },
 }: {
   fields: Fields
   zone: string
   day: string
-  nightEnd?: string
   ask?: 'both' | 'start' | 'end'
   labels?: { start: string; end: string }
 } & Known) {
@@ -38,14 +41,24 @@ export function useWorkTimes({
   const moment = (wall: string, at?: string | null) =>
     at && wall === known(at) ? at : wall ? instant(wall, zone) : undefined
   const resolve = (start: string, end: string) => {
-    const wall = workTimes(day, start, end, nightEnd)
-    return { start: moment(wall.start, startsAt), end: moment(wall.end, endsAt), nextDay: wall.nextDay }
+    const wall = workTimes(day, start, end, {
+      recorded: known(recordedAt) || undefined,
+      planned:
+        planned?.start && planned.end ? { start: known(planned.start), end: known(planned.end) } : undefined,
+    })
+    return { start: moment(wall.start, startsAt), end: moment(wall.end, endsAt), wall }
   }
-  const { nextDay } = resolve(typed.start, ask === 'start' ? '' : typed.end)
+  const { wall: shown } = resolve(typed.start, ask === 'start' ? '' : typed.end)
+  // Only a time that falls on another day than the one on screen says which.
+  const other = (key: 'start' | 'end') => {
+    const date = shown[key].slice(0, 10)
+    if (!date || date === day) return ''
+    return ` · ${date === dayAt(day, 1) ? '다음 날' : dayLabel(date)}`
+  }
   const time = (key: 'start' | 'end', label: string) => (
     <label htmlFor={`staff-${key}`}>
       {label}
-      {key === 'end' && nextDay && ' · 다음 날'}
+      {other(key)}
       <Input
         type="time"
         id={`staff-${key}`}
@@ -57,8 +70,8 @@ export function useWorkTimes({
           key === 'end'
             ? {
                 with: ['start'],
-                late: (value, other) => {
-                  const { start, end } = resolve(ask === 'end' ? typed.start : other('start'), value)
+                late: (value, field) => {
+                  const { start, end } = resolve(ask === 'end' ? typed.start : field('start'), value)
                   if (!start || !end) return false
                   if (Date.parse(start) >= Date.parse(end))
                     return '퇴근 시각은 출근 시각보다 늦게 입력해 주세요.'
@@ -76,8 +89,8 @@ export function useWorkTimes({
     </label>
   )
   return {
-    ...resolve(typed.start, typed.end),
     start: resolve(typed.start, '').start,
+    end: resolve(typed.start, typed.end).end,
     /** What to report as missing when saving. */
     empty: {
       start: ask !== 'end' && !typed.start && '출근 시각을 입력해 주세요.',
