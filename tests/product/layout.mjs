@@ -10,7 +10,7 @@ import { approvalFormEditor } from './approval-editor.mjs'
 import { approvalFormLayout } from './approval-forms.mjs'
 import { fieldsHold } from './field-alignment.mjs'
 import { formOwnerLayout } from './form-owner.mjs'
-import { homeLayout } from './home.mjs'
+import { homeLayout, press } from './home.mjs'
 import { missedShiftsLayout } from './missed-shifts.mjs'
 import { checkLanding } from './landing.mjs'
 import { address, appCode, forgetOperator, localDirectory, testSite } from './managed-login.mjs'
@@ -240,7 +240,7 @@ async function review(owner, large) {
         }
       }
       if (id === 'settings') await expect(btn('관리자 시스템', dialog)).toBeVisible({ visible: w > 700 })
-      if (id === 'attendance') await expect(btn('출근 기록')).toBeInViewport({ ratio: 0.99 })
+      if (id === 'attendance') await expect(btn('출근하기')).toBeInViewport({ ratio: 0.99 })
       if (id === 'message-edit')
         await expect(page.locator('[data-editing=true] .mg-bubble-body')).toBeInViewport({ ratio: 0.99 })
       if (id === 'chat' || id === 'message-reply') {
@@ -3006,17 +3006,31 @@ async function review(owner, large) {
         await click('나가기')
         await expect(dialog).toHaveCount(0)
       }
+      await click('내 근무')
+      await press(page, origin + '/v1/me/shifts', '출근하기')
+      await inspect('attendance-blocked')
       const shiftNow = origin + '/v1/me/shifts/current'
       await page.route(shiftNow, async (route) => {
         const response = await route.fetch()
         const now = await response.json()
+        const active = {
+          id: 'sample',
+          memberId: 'sample',
+          version: 1,
+          etag: '"v1"',
+          mode: 'fixed',
+          location: 'office',
+          workPolicyVersion: 1,
+          startedAt: new Date(Date.parse(now.serverTime) - 3 * 3_600_000).toISOString(),
+          endedAt: null,
+        }
         // A refresh still in flight when the route is removed is answered by the server instead.
-        await route.fulfill({ response, json: { ...now, blockedAt: now.serverTime } }).catch(() => {})
+        await route.fulfill({ response, json: { ...now, active } }).catch(() => {})
       })
+      await click('내 휴가')
       await click('내 근무')
-      await expect(page.getByText('회사 인터넷에 연결해야 출근할 수 있어요.')).toBeVisible()
-      await inspect('attendance-blocked')
-      await item('attendance-request', '정정 요청', true)
+      await press(page, origin + '/v1/me/shifts/sample/end', '퇴근하기')
+      await inspect('on-duty-blocked')
       await page.unroute(shiftNow)
       await click(/내 프로필/)
       await expect(dialog).toHaveAccessibleName('내 프로필')
@@ -3253,8 +3267,32 @@ async function review(owner, large) {
         assert.ok(target.y < (await page.locator('.ma-policy-editor').boundingBox()).y, '적용 대상 위치')
       }
       await item('leave-policy', '휴가')
+      const network = origin + '/v1/admin/attendance-network'
+      const limits = (enabled) =>
+        page.route(network, async (route) => {
+          const response = await route.fetch()
+          const networks = [
+            { name: '본사', address: '203.0.113.10', current: false },
+            { name: '부산 지점', address: '198.51.100.0/28', current: false },
+          ]
+          await route
+            .fulfill({ response, json: { ...(await response.json()), enabled, networks } })
+            .catch(() => {})
+        })
+      await limits(false)
+      await item('attendance-check-off', '출퇴근 제한')
+      await page.getByRole('switch', { name: 'IP 출퇴근 제한' }).click()
+      await inspect('attendance-check-confirm')
+      await click('취소', dialog)
+      await page.unroute(network)
+      await limits(true)
+      await click('휴가')
       await item('attendance-check', '출퇴근 제한')
-      await item('attendance-check-add', '인터넷 추가', true)
+      await item('attendance-check-add', 'IP 추가', true)
+      await page.getByRole('button').filter({ hasText: '203.0.113.10' }).click()
+      await inspect('attendance-check-edit')
+      await click('취소', dialog)
+      await page.unroute(network)
       await item('approval-policy', '결재 설정')
       await policyReview()
       await item('approval-forms', '결재 양식')

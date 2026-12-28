@@ -36,7 +36,6 @@ export const statusNames = {
     '발행됨',
     '인증 완료',
     '현재 적용',
-    '지금 접속 중',
     '지금',
   ],
   neutral: [
@@ -59,6 +58,7 @@ export const statusNames = {
     '날짜 변경',
     '퇴사',
     '사용 안 함',
+    '준비 중',
   ],
 } as const
 

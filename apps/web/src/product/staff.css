@@ -539,3 +539,18 @@
 .mg-management-body > .staff-root > .staff-content {
   padding: 0;
 }
+.staff-outside {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 5px 15px;
+  border-radius: var(--panel-radius);
+  background: var(--peach-bg);
+  color: var(--peach);
+  font-size: 14px;
+  font-weight: 600;
+}
+.staff-outside > svg {
+  flex: none;
+}
