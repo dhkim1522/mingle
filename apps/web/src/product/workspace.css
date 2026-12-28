@@ -407,7 +407,7 @@
     margin: 0 0 3px;
   }
   .msw-rail > button:not(.msw-self) {
-    min-height: clamp(48px, calc((100dvh - 206px) / 9), 64px);
+    min-height: clamp(44px, calc((100dvh - 206px) / 10), 64px);
     gap: 3px;
   }
 }

@@ -356,6 +356,7 @@ function session(ctx: MemberContext): Schema['Session'] {
     menus: [
       'home',
       'chat',
+      'mail',
       'tasks',
       'calendar',
       'directory',

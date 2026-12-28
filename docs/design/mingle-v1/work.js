@@ -1059,6 +1059,7 @@ function work(id) {
     return scheduleRegistration(id)
   if (['start', 'chat', 'chat-find', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-menu', 'room-refresh-error', 'message-edit', 'message-edited', 'chat-joined', 'direct-invited', 'message-menu', 'message-forwarded', 'room-menu', 'direct-menu', 'room-hidden', 'room-pinned', 'room-renamed', 'mention-pick', 'mention-shown', 'capture', 'capture-attached', 'capture-preparing', 'chat-image', 'room-notice', 'notice-open', 'notice-posted', 'notice-removed'].includes(id))
     return chats(id)
+  if (id.startsWith('mail')) return mails(id)
   if (id === 'image-view') return imageViewer(chats('chat-image'))
   if (['board', 'empty-board', 'calendar'].includes(id)) return boards(id)
   const contacts = (group = false) =>
@@ -1435,4 +1436,110 @@ function notificationPanel(count) {
       return div('feed-row'+(unread?'':' seen'), go(to, box(icon,tone)+copy(title,description),'feed-target'),
         unread ? go(j===0?(onlyUnread?'inbox-unread-read':'inbox-read'):null,i('mail-open',18),'iconbtn') : '')
     }).join(''))
+}
+
+const MAIL_CSS = `<style>
+.mailbox .body{display:grid;grid-template-columns:232px minmax(0,1fr);gap:0;padding:0;max-width:none;background:#fff}
+.mail-side{display:flex;flex-direction:column;gap:16px;padding:23px 14px;border-right:1px solid var(--stroke);background:#fafbfe}.mail-side h2{padding:0 8px}.mail-side nav{display:grid;gap:2px}
+.mail-folder{display:flex;align-items:center;gap:11px;min-height:42px;padding:0 12px;border-radius:12px;color:#59617b;font-weight:600}.mail-folder span{flex:1}.mail-folder em{font-style:normal;font-size:12px;font-weight:700;color:var(--deep)}.mail-folder.picked{background:#ece9ff;color:#4736a1}
+.mail-pane{display:flex;flex-direction:column;min-width:0}
+.mail-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:80px;padding:0 28px;border-bottom:1px solid var(--stroke)}.mail-bar h3{font-size:20px}.mail-bar .flex{gap:6px}.mail-bar .search{width:256px}.mail-bar .find{flex:1}.mail-bar .find .search{flex:1;max-width:520px;color:var(--ink)}.mail-bar .search>span{flex:1}
+.mail-bar .soft{background:#f7f8fc;border-color:transparent;color:#59617b}.mail-bar .phone-only{display:none}
+.mail-lines{padding:6px 16px}
+.mail-line{display:grid;grid-template-columns:18px 150px minmax(0,1fr) auto;align-items:center;gap:14px;min-height:54px;padding:0 12px;border-radius:10px;color:#59617b}.mail-line+.mail-line{box-shadow:0 -1px #eceef5}.mail-line .sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mail-line .sub svg{display:inline-block;margin-left:7px;vertical-align:-3px;color:#7d859f}
+.mail-line time,.mail-when{color:var(--muted);font-size:13px;white-space:nowrap}
+.mail-line.new .who,.mail-line.new .sub{color:var(--ink);font-weight:700}.mail-line.new time{color:var(--deep);font-weight:600}.mail-line.new .who{position:relative}.mail-line.new .who:before{content:'';position:absolute;top:9px;left:-11px;width:6px;height:6px;border-radius:50%;background:var(--violet)}
+.mail-line.picked{background:#f5f3ff}.mail-tick{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border:1.5px solid #646d89;border-radius:5px;background:#fff;color:#fff}.picked .mail-tick{border-color:var(--violet);background:var(--violet)}
+.mail-read{display:grid;gap:22px;align-content:start;padding:26px 36px 32px}.mail-read h2{font-size:22px}.mail-read .copy small{display:flex;align-items:center;gap:5px}.mail-letter{max-width:760px;font-size:15px;font-weight:450;line-height:1.8}.mail-letter p+p{margin-top:27px}
+.mail-files{display:flex;flex-wrap:wrap;gap:10px}.mail-file{display:flex;align-items:center;gap:10px;min-height:54px;padding:7px 12px;border:1px solid var(--stroke);border-radius:12px;background:#fff}.mail-file .copy{flex:1;gap:1px}.mail-file b{font-size:14px;font-weight:600}.mail-file small{font-size:12px}
+.mail-none{display:grid;flex:1;place-items:center;align-content:center;gap:12px;min-height:420px;color:var(--muted)}
+@media(max-width:700px){.mailbox .body{grid-template-columns:1fr;flex:1;align-content:start}.mail-side,.mail-bar .pc-only{display:none!important}.mail-bar{min-height:62px;padding:0 16px}.mail-bar h3{display:flex;align-items:center;gap:6px;font-size:18px}.mail-bar .phone-only{display:flex}.mail-lines{padding:4px 8px}
+.mail-line{grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-content:center;min-height:66px;padding:11px 10px}.mail-line .mail-tick{display:none}.mail-line .who{grid-area:1/1}.mail-line time{grid-area:1/2;font-size:12px}.mail-line .sub{grid-area:2/1/3/3}
+.picking .mail-line{grid-template-columns:18px minmax(0,1fr) auto}.picking .mail-tick{display:inline-flex;grid-area:1/1/3/2}.picking .who{grid-area:1/2}.picking time{grid-area:1/3}.picking .sub{grid-area:2/2/3/4}
+.mail-read{gap:18px;padding:18px 16px 24px}.mail-read h2{font-size:19px}.mail-file{width:100%}.alone .mobiletop,.alone .mobilebottom{display:none!important}.mail-pane{min-height:100%}}
+</style>`
+function mails(id) {
+  const trash = id === 'mail-trash',
+    none = id === 'mail-empty',
+    picking = id === 'mail-select'
+  const folder = (key, name, to, count = '', on = false) =>
+    go(to, i(key, 18) + `<span>${name}</span>` + (count && !none ? `<em>${count}</em>` : ''), 'mail-folder' + (on ? ' picked' : ''))
+  const side = div(
+    'mail-side',
+    '<h2>메일</h2>',
+    '<nav>' +
+      folder('inbox', '받은 메일', 'mail', '4', !trash) +
+      folder('send', '보낸 메일', null) +
+      folder('file-pen', '임시 저장', null, '2') +
+      folder('shield-alert', '스팸', null) +
+      folder('trash-2', '휴지통', 'mail-trash', '', trash) +
+      '</nav>',
+  )
+  const line = ([who, sub, time, unread, file], on = false) =>
+    go(
+      'mail-read',
+      `<span class="mail-tick">${on ? i('check', 13) : ''}</span><span class="who">${who}</span><span class="sub">${sub}${file ? i('paperclip', 15) : ''}</span><time>${time}</time>`,
+      'mail-line' + (unread ? ' new' : '') + (on ? ' picked' : ''),
+    )
+  const first = ['한빛디자인 오세진', '12월 시안 검수 결과 전달드립니다', '오전 10:42', true, true]
+  const asked = ['한빛디자인 오세진', 'Re: 시안 일정 조정 요청', '12월 22일']
+  const list = [
+    first,
+    ['이윤서', '체험 신청 안내문 최종본이에요', '오전 9:58', true],
+    ['박솔', '연말 소식지 이미지 골라 주세요', '오전 9:15', true, true],
+    ['나루인쇄 고객센터', '견적서 요청이 접수되었습니다', '오전 8:30', true],
+    ['정다은', '디자인팀 새해 일정 공유', '어제'],
+    ['푸른물류 배송팀', '12월 23일 출고 내역', '어제', false, true],
+    ['최은호', 'Re: 홈페이지 점검 시간 확인', '12월 24일'],
+    ['이윤서', '체험 신청 화면 문구 의견', '12월 23일'],
+    asked,
+    ['온새미 회계', '11월 세금계산서 발행 안내', '12월 21일', false, true],
+  ]
+  const lines = (rows, picked = []) => div('mail-lines', rows.map((x, j) => line(x, picked.includes(j))).join(''))
+  const pc = (x) => div('pc-only', x)
+  const phone = (x) => div('phone-only', x)
+  const page = (bar, content, extra = '') =>
+    MAIL_CSS + desk('mail', side + div('mail-pane', div('mail-bar', bar), content), 'mailbox ' + extra)
+  if (id === 'mail-read') {
+    const file = (key, name, size) => div('mail-file', i(key, 18), copy(name, size), i('download', 17))
+    return page(
+      flex(ic('arrow-left', 'mail'), pc(muted('받은 메일'))) + flex(ic('mail', 'mail'), ic('folder-input'), ic('trash-2', 'mail')),
+      div(
+        'mail-read',
+        '<h2>12월 시안 검수 결과 전달드립니다</h2>',
+        between(person('한빛디자인 오세진', '김하늘, 이윤서에게' + i('chevron-down', 14), 'peach'), '<span class="mail-when">오전 10:42</span>'),
+        div(
+          'mail-letter',
+          '<p>안녕하세요, 김하늘 님.</p><p>12월 시안 검수를 마쳐 결과를 보내드립니다. 첫 화면 문구 두 곳과 신청 버튼 위치를 고쳤습니다.</p><p>첨부한 파일을 확인하시고 28일까지 의견 주시면 최종본에 반영하겠습니다.</p><p>감사합니다.<br>오세진 드림</p>',
+        ),
+        div('mail-files', file('file-text', '검수 결과.pdf', '1.2 MB'), file('file-image', '첫 화면 시안.png', '840 KB')),
+      ),
+      'alone',
+    )
+  }
+  if (picking) {
+    const tool = (name, key, to) => btn(name, to, key, 'soft')
+    return page(
+      flex(ic('x', 'mail'), b('2개 선택')) +
+        pc(flex(tool('읽음', 'mail-open', 'mail'), tool('이동', 'folder-input'), tool('삭제', 'trash-2', 'mail'))) +
+        phone(flex(ic('mail-open', 'mail'), ic('folder-input'), ic('trash-2', 'mail'))),
+      lines(list, [1, 3]),
+      'picking',
+    )
+  }
+  if (id === 'mail-search')
+    return page(
+      div('flex find', ic('arrow-left', 'mail') + div('search', i('search', 17) + '<span>시안</span>' + i('x', 16))) + pc(muted('3건')),
+      lines([first, asked, ['김하늘', '시안 일정 조정 요청', '12월 21일', false, true]]),
+      'alone',
+    )
+  const name = trash ? '휴지통' : '받은 메일'
+  const bar =
+    `<h3>${name}<span class="phone-only">${i('chevron-down', 18)}</span></h3>` +
+    flex(pc(search('메일 검색', 'mail-search')), phone(ic('search', 'mail-search')), trash ? btn('비우기', null, '', 'soft') : '')
+  if (none) return page(bar, div('mail-none', box('inbox', 'lilac', 22) + b('받은 메일이 없어요')))
+  return page(
+    bar,
+    lines(trash ? [['오름마켓', '주말 할인 소식', '12월 20일'], ['최은호', '점검 시간 확인', '12월 18일']] : list),
+  )
 }

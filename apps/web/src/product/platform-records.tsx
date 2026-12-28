@@ -127,6 +127,7 @@ const targets: Record<string, string> = {
   calendar: '일정',
   attendanceNetwork: '출퇴근 제한',
   holiday: '휴일',
+  mail: '메일',
 }
 const verbs: Record<string, string> = {
   activated: '적용',
@@ -163,6 +164,8 @@ const events: Record<string, string> = {
   passwordChanged: '비밀번호 변경',
   otherSessionsEnded: '다른 기기 로그아웃',
   recoveryEmailChanged: '복구 이메일 변경',
+  mailSent: '메일 전송',
+  mailTrashEmptied: '메일 휴지통 비우기',
   workTransferred: '업무 인계',
   archiveProject: '프로젝트 보관',
   restoreProject: '프로젝트 복원',

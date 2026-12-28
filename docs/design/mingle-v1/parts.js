@@ -257,6 +257,8 @@ const adNav = [
   ['approval-policy', '결재 설정', 'clipboard-check'],
   ['changes', '보안', 'shield-check'],
 ]
+// 메일은 메일 화면에서만 함께 보인다. 다른 업무 화면의 그림은 드라이브 메뉴와 함께 Linux에서 다시 만든다.
+const mailNav = ['mail', '메일', 'mail']
 const workNav = [
   ['today', '홈', 'home'],
   ['start', '대화', 'messages-square'],
@@ -272,7 +274,7 @@ function shell(active, content, type = 'work', extra = '') {
   const ops = type === 'ops',
     desk = type === 'work',
     accessing = ops && ['data', 'data-edit'].includes(current),
-    nav = accessing ? accessNav : ops ? opNav : desk ? workNav : adNav
+    nav = accessing ? accessNav : ops ? opNav : desk ? (active === 'mail' ? workNav.toSpliced(2, 0, mailNav) : workNav) : adNav
   const hasFeed = desk && ['inbox', 'inbox-read', 'inbox-unread', 'inbox-unread-read'].includes(current)
   const count = hasFeed && current.endsWith('-read') ? 2 : 3
   const badge = hasFeed ? div('feed-badge', count) : ''
@@ -280,7 +282,7 @@ function shell(active, content, type = 'work', extra = '') {
     go(
       id,
       i(key, desk ? 22 : 20) + text,
-      'navitem ' + ((accessing || (!hasFeed && (active === id || (['company-calendar', 'contacts', 'attendance'].includes(active) && id === 'workmenu')))) ? 'active' : ''),
+      'navitem ' + ((accessing || (!hasFeed && (active === id || (['mail', 'company-calendar', 'contacts', 'attendance'].includes(active) && id === 'workmenu')))) ? 'active' : ''),
     )
   const accountMenu = ops ? 'operatormenu' : 'managermenu'
   const side = div(
@@ -318,7 +320,7 @@ function shell(active, content, type = 'work', extra = '') {
   const bottom = div(
     'mobilebottom',
     (desk
-      ? [...nav.filter(([id]) => !['company-calendar', 'contacts'].includes(id)).slice(0, 4), ['workmenu', '더보기', 'menu']]
+      ? [...nav.filter(([id]) => !['mail', 'company-calendar', 'contacts'].includes(id)).slice(0, 4), ['workmenu', '더보기', 'menu']]
       : accessing
         ? nav
         : ops

@@ -1,6 +1,6 @@
 const $ = (s) => document.getElementById(s)
 const sheets = {
-  workmenu: ['더보기', 'profile-me', 'company-calendar', 'contacts', 'attendance', 'home', 'settings'],
+  workmenu: ['더보기', 'profile-me', 'mail', 'company-calendar', 'contacts', 'attendance', 'home', 'settings'],
   profilemenu: ['내 프로필', 'profile-me', 'account', 'login-return'],
   adminmenu: ['관리자 시스템', 'home', 'theme', 'members', 'hr', 'rules', 'approval-policy', 'changes', 'managermenu'],
   opsmenu: ['플랫폼 운영', 'ops', 'events', 'operatormenu'],
@@ -245,6 +245,12 @@ const pathways = {
   'leave-policy': ['leave-type', 'rules', 'publish'],
   account: ['recovery-email', 'password', 'settings'],
   'recovery-email': ['recovery-code', 'account'],
+  mail: ['mail-read', 'mail-select', 'mail-search', 'mail-trash', 'mail-empty'],
+  'mail-read': ['mail'],
+  'mail-select': ['mail'],
+  'mail-search': ['mail', 'mail-read'],
+  'mail-trash': ['mail'],
+  'mail-empty': ['mail'],
   inbox: ['inbox-read', 'inbox-unread', 'alerts', 'document'],
   'inbox-unread': ['inbox-unread-read', 'inbox'],
   'inbox-unread-read': ['inbox-read', 'inbox-unread'],

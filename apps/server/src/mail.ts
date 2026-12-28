@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import type { Schema } from '@mingle/contracts'
-import { type Access, audit, empty, fail, ok, one, same, seal } from './core'
+import { type Access, audit, empty, fail, ok, one, type Reply, same, seal } from './core'
+import { storedFile } from './files'
 import { colleagues, mailChanged } from './mail-delivery'
 import type { FailureReason } from './mail-outbound'
+import { removeObject } from './objects'
 
 type Entry = {
   id: string
@@ -265,9 +267,59 @@ async function update(ctx: Access) {
   return empty
 }
 
-export async function mail(ctx: Access) {
+/** Rows that the whole company shares are opened as the delivery worker does, and only after the caller's own
+ * entries have decided which mails they are. */
+const mailbox = (ctx: Access, owner: string) =>
+  ctx.db.query("SELECT set_config('mingle.mailbox',$1,true)", [owner])
+
+/** Deletes this member's trash for good. The mail itself goes only when nobody has it any more. */
+async function emptyTrash(ctx: Access) {
+  // A mail still waiting for delivery stays: deleting it would silently cancel the sending.
+  const { rows } = await ctx.db.query<{ message_id: string }>(
+    `DELETE FROM mail_entries e USING mail_messages m WHERE e.tenant_id=$1 AND e.member_id=$2
+       AND e.folder='trash' AND m.tenant_id=e.tenant_id AND m.id=e.message_id AND m.state<>'queued'
+     RETURNING e.message_id`,
+    [ctx.tenant, ctx.member],
+  )
+  if (!rows.length) return empty
+  const messages = [...new Set(rows.map((r) => r.message_id))]
+  await mailbox(ctx, '*')
+  const unused = `m.tenant_id=$1 AND m.id=ANY($2::text[]) AND NOT EXISTS (SELECT 1 FROM mail_entries e
+    WHERE e.tenant_id=m.tenant_id AND e.message_id=m.id)`
+  const { rows: files } = await ctx.db.query<{ id: string }>(
+    `SELECT f.id FROM mail_files f JOIN mail_messages m ON m.tenant_id=f.tenant_id AND m.id=f.message_id
+     WHERE ${unused} AND f.state='clean'`,
+    [ctx.tenant, messages],
+  )
+  await ctx.db.query(`DELETE FROM mail_messages m WHERE ${unused}`, [ctx.tenant, messages])
+  await mailbox(ctx, ctx.member)
+  await audit(ctx, 'mailTrashEmptied', 'mail')
+  ctx.events.push(mailChanged(ctx.tenant, ctx.member))
+  // Stored files go after the commit, so a failed request never leaves a mail without its file.
+  const { tenant } = ctx
+  if (files.length)
+    ctx.after = async () => {
+      for (const { id } of files) await removeObject(tenant, id)
+    }
+  return empty
+}
+async function download(ctx: Access) {
+  const { id, fileId } = ctx.params
+  const file = await one<{ id: string; filename: string; bytes: number; digest: string }>(
+    ctx.db,
+    `SELECT f.id,f.filename,f.bytes,f.digest FROM mail_files f
+     JOIN mail_entries e ON e.tenant_id=f.tenant_id AND e.message_id=f.message_id
+     WHERE e.tenant_id=$1 AND e.member_id=$2 AND e.id=$3 AND f.id=$4 AND f.state='clean'`,
+    [ctx.tenant, ctx.member, id, fileId],
+  )
+  const bytes = await storedFile(ctx, file)
+  await audit(ctx, 'downloaded', 'mail', file.id)
+  return { status: 200, download: { bytes, name: file.filename } }
+}
+
+export async function mail(ctx: Access): Promise<Reply> {
   // Row security opens only this member's mail for the rest of the transaction.
-  await ctx.db.query("SELECT set_config('mingle.mailbox',$1,true)", [ctx.member])
+  await mailbox(ctx, ctx.member)
   switch (ctx.op) {
     case 'listMail':
       return list(ctx)
@@ -281,6 +333,10 @@ export async function mail(ctx: Access) {
       return send(ctx)
     case 'changeMail':
       return update(ctx)
+    case 'emptyMailTrash':
+      return emptyTrash(ctx)
+    case 'getMailFile':
+      return download(ctx)
     default:
       return fail(404, 'NOT_FOUND')
   }

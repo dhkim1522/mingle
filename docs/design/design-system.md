@@ -394,6 +394,12 @@ PC에서는 왼쪽 메뉴 옆에 폭 360px의 알림 목록을 작업 위에 겹
 
 [알림](mingle-v1/index.html#inbox) · [알림 읽음 처리](mingle-v1/index.html#inbox-read) · [안 읽은 알림](mingle-v1/index.html#inbox-unread) · [안 읽은 알림 한 건 처리](mingle-v1/index.html#inbox-unread-read) · [알림 설정](mingle-v1/index.html#alerts) · [푸시와 미리보기](mingle-v1/index.html#alerts-on) · [종류별 푸시 설정](mingle-v1/index.html#alerts-types) · [방해 금지](mingle-v1/index.html#alerts-quiet) · [알림 차단 안내](mingle-v1/index.html#alerts-blocked)
 
+### 메일함
+
+PC는 메일함 목록 232px 옆에 메일을 한 줄 54px 이상으로 놓고 보낸 사람 150px, 제목, 시각 순으로 둡니다. 안 읽은 메일은 굵은 글자, 보낸 사람 앞의 6px 강조색 점, 강조색 시각으로 구분합니다. 메일을 고르면 상단 바가 고른 수와 읽음·이동·삭제로 바뀝니다. 모바일은 보낸 사람과 제목을 두 줄 66px 이상으로 놓고 폴더는 제목을 눌러 바꿉니다. 메일을 길게 누르면 체크칸이 나타나고 버튼은 아이콘만 남습니다. 본문은 15px, 줄 간격 1.8, 최대 폭 760px입니다. 외부에서 받은 꾸민 본문은 스크립트와 외부 이미지를 막은 별도 틀에 흰 바탕으로 표시합니다.
+
+[메일함](mingle-v1/index.html#mail) · [메일 읽기](mingle-v1/index.html#mail-read) · [메일 선택](mingle-v1/index.html#mail-select) · [메일 검색](mingle-v1/index.html#mail-search) · [메일 휴지통](mingle-v1/index.html#mail-trash) · [빈 메일함](mingle-v1/index.html#mail-empty)
+
 ### 업무 보드
 
 PC는 팀 탐색 폭 211px 옆에 할 일·진행 중·완료 세 열을 간격 15px로 둡니다. 701~1120px에서는 팀·프로젝트 탐색을 상단에 접어 두고 세 열을 유지합니다. 700px 이하에서는 한 열에 쌓고, 보드·캘린더 옆 돋보기로 검색을 펼칩니다. 업무를 만들 때는 제목, 담당자와 마감일, 공개 대상만 보이고 나머지는 가운데 ‘상세 설정’을 눌러 펼칩니다. 버튼은 딥 라일락 글자 앞에 아래 화살표 17을 두고 펼치면 위로 뒤집습니다. 담당자와 마감일, 상태와 시작일은 모바일에서도 한 줄에 둡니다. 공개 대상 안내는 만들 때 마감일이나 공개할 팀 바로 아래에, 업무 상세에서는 제목 위에 둡니다. 업무 카드는 반경 16px, 여백 17px이며 프로젝트, 제목, 마감일과 담당자 순으로 표시합니다.

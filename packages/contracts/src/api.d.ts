@@ -862,6 +862,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/mail/trash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 내 휴지통 비우기
+         * @description 본인 휴지통의 메일을 모두 영구 삭제한다. 다른 사람의 메일함에 있는 같은 메일은 그대로다. 아직 전달을 기다리는 메일은 휴지통에 남긴다. 되돌릴 수 없다.
+         */
+        delete: operations["emptyMailTrash"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/mail/{id}": {
         parameters: {
             query?: never;
@@ -874,6 +894,26 @@ export interface paths {
          * @description 본인 메일함에 있는 메일만 연다. 읽음 표시는 바꾸지 않는다. bcc, delivering, failures는 보낸 메일에만 있다. html은 정화하지 않은 원문이므로 스크립트와 외부 요청을 막은 틀 안에서만 표시한다.
          */
         get: operations["getMail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mail/{id}/files/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 메일 첨부 내려받기
+         * @description 본인 메일함에 있는 메일의 첨부만 내려받는다. 메일과 첨부가 짝이 맞지 않거나 검사를 통과하지 못한 파일은 404다. 내려받을 때 내용을 다시 검사하고 감사에 기록한다.
+         */
+        get: operations["getMailFile"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3048,7 +3088,7 @@ export interface components {
             hrAll: boolean;
             hrTeamIds: components["schemas"]["Id"][];
             leadTeamIds: components["schemas"]["Id"][];
-            menus: ("home" | "chat" | "tasks" | "calendar" | "directory" | "approvals" | "attendance" | "hr" | "admin")[];
+            menus: ("home" | "chat" | "mail" | "tasks" | "calendar" | "directory" | "approvals" | "attendance" | "hr" | "admin")[];
             owner: boolean;
             hrPermissions: ("records" | "attendance" | "leave")[];
         };
@@ -8627,6 +8667,37 @@ export interface operations {
             503: components["responses"]["Error503"];
         };
     };
+    emptyMailTrash: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 비우기 완료 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
     getMail: {
         parameters: {
             query?: never;
@@ -8656,6 +8727,33 @@ export interface operations {
             403: components["responses"]["Error403"];
             404: components["responses"]["Error404"];
             409: components["responses"]["Error409"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getMailFile: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+                fileId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Download"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
         };
