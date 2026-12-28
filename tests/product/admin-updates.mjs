@@ -235,7 +235,15 @@ export async function adminUpdates(browser, origin, keys) {
         await button(admin, '관리 홈').click()
         const state = button(admin, new RegExp('^' + label))
         await expect(state).toContainText(count + '명')
+        // One state has one colour, on the card here and on the label in the list.
+        const blocked = value !== 'active'
+        await expect(state.locator('.mg-tile')).toHaveAttribute('data-tone', blocked ? 'rose' : 'mint')
         await state.click()
+        if (blocked)
+          await expect(row(who.email).locator('.mg-badge', { hasText: label })).toHaveAttribute(
+            'data-tone',
+            'rose',
+          )
       } else await filter.selectOption(value)
       await expect(filter).toHaveValue(value)
       await expect(admin.getByText(who.email, { exact: true })).toBeVisible()
