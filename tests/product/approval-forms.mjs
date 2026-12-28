@@ -842,7 +842,59 @@ export async function approvalFormLayout(page, origin, keys, inspect, large = fa
   await transferLayout({ page, admin, button, draft, route, inspect })
   await newDefaultsLayout({ page, admin, button, draft, route, inspect, large })
   await stepButtons({ page, admin, button, writer: writer.membershipId, large })
+  await leadLayout({ page, origin, admin, button, route, inspect, client: memberClient, writer })
   await staleLayout({ page, origin, keys, admin, button, route, boss: member.membershipId })
+}
+
+// The approvers are the leads above the author: fixed, with only the people in reference to change.
+async function leadLayout({ page, origin, admin, button, route, inspect, client, writer }) {
+  const input = {
+    name: '조직장 결재 확인',
+    fields: [{ id: 'reason', label: '사유', kind: 'text', required: true }],
+    active: true,
+    leadRoute: true,
+    approverIds: [],
+    referenceIds: [],
+  }
+  const form = await admin.post(url, input, 201)
+  const title = '조직장이 결재할 기안'
+  await client.post(
+    '/approvals',
+    { title, body: '', formId: form.id, formVersion: form.version, values: { reason: '확인' } },
+    201,
+  )
+  const member = [writer.membershipId]
+  const main = await fixture(origin, async (db) => {
+    const where = "WHERE tenant_id='sand' AND member_id=$1 AND team_id='product'"
+    const { rows } = await db.query(`SELECT is_primary FROM team_members ${where}`, member)
+    await db.query(`UPDATE team_members SET is_primary=true ${where}`, member)
+    return rows[0].is_primary
+  })
+  try {
+    await page.goto(origin + '/app')
+    await button('결재').click()
+    await button('내 기안').click()
+    await page.getByRole('button', { name: new RegExp(title) }).click()
+    await expect(route.getByText('조직장 자동 지정', { exact: true })).toBeVisible()
+    await expect(route.locator('.biz-person')).toHaveCount(1)
+    await inspect('route-form-lead')
+    await button('참조자 수정', route).click()
+    await expect(peopleField(route, '참조자')).toBeVisible()
+    await inspect('route-form-lead-reference')
+    await button('결재선 검토', route).click()
+    await expect(button('상신', route)).toBeVisible()
+    await inspect('route-form-lead-review')
+    await page.keyboard.press('Escape')
+    await expect(route).toHaveCount(0)
+  } finally {
+    await fixture(origin, (db) =>
+      db.query(
+        "UPDATE team_members SET is_primary=$2 WHERE tenant_id='sand' AND member_id=$1 AND team_id='product'",
+        [...member, main],
+      ),
+    )
+  }
+  await admin.request('PUT', `${url}/${form.id}`, { ...input, active: false }, 200, match(form))
 }
 
 // Answering a document asks its question at the end of a long dialog. The buttons of that step stay

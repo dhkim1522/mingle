@@ -104,6 +104,7 @@ const hints: Record<string, string> = {
   DELEGATION_OVERLAP: '이미 같은 기간에 적용되는 위임이 있어요. 범위나 날짜를 변경해 주세요.',
   NO_CHANGES: '최신 기준과 같아 발행할 내용이 없어요.',
   FORM_CHANGED: '양식이 변경됐어요. 초안을 열어 최신 양식을 확인해 주세요.',
+  ROUTE_CHANGED: '결재선이 바뀌었어요. 다시 확인해 주세요.',
   FORM_INACTIVE: '이 양식은 사용이 중지됐어요. 초안을 편집해 다른 양식을 골라 주세요.',
   FORM_OWNER_REQUIRED: '결재 양식은 담당자만 고칠 수 있어요.',
   FORM_OWNER_UNAVAILABLE: '활성 상태인 관리자만 담당자로 정할 수 있어요. 다시 골라 주세요.',

@@ -60,6 +60,9 @@ type ContentProps = Omit<DocumentProps, 'id'> & {
   item: Approval
   reload: () => void
   activeForms?: ApprovalForm[]
+  /** Who approves this member's documents on forms that leave it to the leads. */
+  leads?: string[]
+  formsState: { error?: string; reload: () => void }
 }
 export function DocumentDialog(props: DocumentProps) {
   const { client, id, close } = props
@@ -87,14 +90,14 @@ export function DocumentDialog(props: DocumentProps) {
   const [copying, copy] = useState(false)
   const [busy, setBusy] = useState(false)
   // Active forms of this company. A form document checks whether its form is still in use.
-  const forms = useBusinessData(
+  const formList = useBusinessData(
     useCallback(
-      async (signal: AbortSignal) =>
-        (await client.request<Schema['ApprovalFormList']>('/approval-forms', { signal })).items,
+      (signal: AbortSignal) => client.request<Schema['ApprovalFormList']>('/approval-forms', { signal }),
       [client],
     ),
     { live: false },
   )
+  const forms = { ...formList, data: formList.data?.items }
   const fresh = useRecovery(client, creating ? 'new' : undefined)
   const [picking, setPicking] = useState<boolean>()
   // '' is a general document. undefined keeps the form of the document or the saved copy.
@@ -318,6 +321,8 @@ export function DocumentDialog(props: DocumentProps) {
                       {...props}
                       item={item}
                       activeForms={forms.data}
+                      leads={formList.data?.leadApproverIds}
+                      formsState={formList}
                       reload={doc.reload}
                       edit={() => edit(true)}
                       saved={saved}
@@ -486,6 +491,8 @@ function SubmitRoute({
   lock,
   uploading,
   activeForms,
+  leads,
+  formsState,
   previous,
   fix,
 }: ContentProps & Lock & { uploading: boolean; previous?: () => void; fix?: () => void }) {
@@ -511,15 +518,22 @@ function SubmitRoute({
     { live: false },
   )
   const route = activeForms?.find((f) => f.id === item.form?.id)
+  const byLeads = !auto && !!route?.leadRoute
+  // Without a settled lead the author chooses, as on a form without default approvers.
+  const approverIds = (byLeads ? leads : route?.approverIds) ?? []
   const formRoute =
-    route?.approverIds.length && modes.includes('sequential')
+    approverIds.length && modes.includes('sequential')
       ? {
-          source: 'form' as const,
-          stages: route.approverIds.map((id) => ({ mode: 'sequential' as const, approverIds: [id] })),
+          source: byLeads ? ('lead' as const) : ('form' as const),
+          stages: approverIds.map((id) => ({ mode: 'sequential' as const, approverIds: [id] })),
         }
       : undefined
   const suggestion = item.leave ? policy?.leaveDefault : formRoute
-  const [manual, update] = useState<Stage[]>()
+  const lead = suggestion?.source === 'lead'
+  // The company decides these approvers. Only the people in reference can be changed.
+  const fixed = auto || lead
+  const [chosen, update] = useState<Stage[]>()
+  const manual = fixed ? undefined : chosen
   const stages = manual ?? suggestion?.stages ?? []
   const defaultLabel =
     suggestion &&
@@ -528,6 +542,7 @@ function SubmitRoute({
       teamLead: '소속 조직장 추천',
       hr: '휴가 담당자 추천',
       form: '양식 기본 결재선',
+      lead: '조직장 자동 지정',
     }[suggestion.source]
   const [refs, setRefs] = useState<string[]>()
   const [editingRoute, setEditingRoute] = useState(false)
@@ -538,6 +553,8 @@ function SubmitRoute({
   const [routeIssue, setRouteIssue] = useState<StageIssue>()
   if (!policy)
     return <Notice tone="warning">결재 정책이 없어 상신할 수 없어요. 관리자에게 설정을 요청해 주세요.</Notice>
+  // Who approves depends on the form, so nothing is chosen or sent before it is known.
+  if (item.form && !activeForms) return <Loading {...formsState} />
   const directory = { people, names, teams, session }
   const candidates = people.filter((p) => p.id !== item.authorId)
   const shownStages = auto ? (policyRoute.data?.stages ?? []) : stages
@@ -570,7 +587,7 @@ function SubmitRoute({
     if (previous) setEditingRoute(true)
   }
   function act() {
-    const invalid = auto ? undefined : stageProblem(stages, modes, candidates)
+    const invalid = fixed ? undefined : stageProblem(stages, modes, candidates)
     if (invalid) {
       flow.setError('')
       return blame(invalid)
@@ -578,12 +595,14 @@ function SubmitRoute({
     void flow.run(async () => {
       lock(true)
       try {
-        if (preview) saved(await send<Approval>(`${path}/submit`, body, item.etag))
-        else
-          setPreview({
-            signature,
-            response: await send<Schema['RoutePreview']>(`${path}/route-preview`, body, item.etag),
-          })
+        if (preview)
+          saved(await send<Approval>(`${path}/submit`, { ...body, source: preview.source }, item.etag))
+        else {
+          const response = await send<Schema['RoutePreview']>(`${path}/route-preview`, body, item.etag)
+          // The leads can no longer be settled, or now can. Show the route again before sending it.
+          if ((response.source === 'lead') !== lead) throw new ApiError(409, 'ROUTE_CHANGED')
+          setPreview({ signature, response })
+        }
       } catch (e) {
         const code = e instanceof ApiError ? e.code : ''
         // A value saved earlier may no longer hold: open the draft at the item to fix.
@@ -602,13 +621,14 @@ function SubmitRoute({
           }
         }
         if (item.leave && code === 'REQUIRED_MISSING') flow.setError(evidenceMissing)
-        else if (!auto && (code === 'INVALID_ROUTE' || code === 'APPROVER_UNAVAILABLE')) {
+        else if (!fixed && (code === 'INVALID_ROUTE' || code === 'APPROVER_UNAVAILABLE')) {
           setPreview(undefined)
           blame({ message: fieldHint[code] })
         } else flow.setError(problem(e))
         if (e instanceof ApiError && [409, 412].includes(e.status)) {
           setPreview(undefined)
           reload()
+          formsState.reload()
           window.dispatchEvent(new Event('mingle:business'))
         }
       } finally {
@@ -676,9 +696,9 @@ function SubmitRoute({
           <Button variant="secondary" disabled={flow.busy} onClick={previous}>
             이전
           </Button>
-          {(!auto || (policyRoute.data && modes.includes('reference'))) && (
+          {(!fixed || (modes.includes('reference') && (lead || policyRoute.data))) && (
             <Button variant="secondary" disabled={flow.busy} onClick={() => setEditingRoute(true)}>
-              {auto ? '참조자 수정' : '결재선 수정'}
+              {fixed ? '참조자 수정' : '결재선 수정'}
             </Button>
           )}
           {mainAction}
@@ -711,8 +731,8 @@ function SubmitRoute({
         <fieldset className="biz-stack" disabled={flow.busy}>
           {suggestion && !auto && (
             <div className="biz-between">
-              {suggestion.source === 'form' && !manual ? (
-                <Badge>양식 기본 결재선</Badge>
+              {(lead || suggestion.source === 'form') && !manual ? (
+                <Badge>{defaultLabel}</Badge>
               ) : (
                 <small>{manual ? '직접 지정한 결재선' : defaultLabel}</small>
               )}
@@ -729,6 +749,8 @@ function SubmitRoute({
             ) : (
               <Loading {...policyRoute} />
             )
+          ) : lead ? (
+            <Route names={names} stages={stages} />
           ) : (
             <RouteEditor
               directory={directory}
@@ -770,7 +792,7 @@ function SubmitRoute({
               flow.setError('')
             }}
           >
-            결재선 수정
+            {lead ? '이전' : '결재선 수정'}
           </Button>
         )}
         {previous && editingRoute && !preview && (
