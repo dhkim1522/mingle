@@ -18,10 +18,10 @@ const forged = [
   { 'X-Real-IP': main.address, Forwarded: 'for=' + main.address, 'CF-Connecting-IP': main.address },
 ]
 // The tests always connect from the same address, so moving in or out means registering it or not.
-const register = (origin, tenantId, address) =>
+const register = (origin, tenantId, address, others = []) =>
   fixture(origin, (db) =>
     db.query('UPDATE attendance_networks SET networks=$1,version=version+1 WHERE tenant_id=$2', [
-      JSON.stringify([{ name: '본사', address }]),
+      JSON.stringify([{ name: '본사', address }, ...others]),
       tenantId,
     ]),
   )
@@ -416,7 +416,16 @@ async function adminScreen(browser, origin, keys, admin) {
     await limit.click()
     await dialog.getByLabel('이름').fill('본사')
     await dialog.getByLabel('IP 주소').fill(main.address)
+    // From outside that address it asks first. Going back keeps what was typed, and nothing is saved.
+    const confirm = page.getByRole('dialog', { name: '허용 IP를 확인해 주세요' })
     await btn('추가하고 켜기', dialog).click()
+    await expect(confirm).toContainText('켜면 여기서는 출퇴근할 수 없어요.')
+    await btn('취소', confirm).click()
+    await expect(confirm).toHaveCount(0)
+    await expect(dialog.getByLabel('IP 주소')).toHaveValue(main.address)
+    assert.equal((await admin.get(path)).enabled, false)
+    await btn('추가하고 켜기', dialog).click()
+    await btn('켜기', confirm).click()
     await expect(limit).toBeChecked()
     await limit.click()
     await expect(limit).not.toBeChecked()
@@ -424,6 +433,33 @@ async function adminScreen(browser, origin, keys, admin) {
     await expect(dialog).toHaveAccessibleName('허용 IP를 확인해 주세요')
     await btn('켜기', dialog).click()
     await expect(limit).toBeChecked()
+    // An edit or a removal that leaves this connection outside asks too.
+    const reopen = async () => {
+      await page.reload()
+      await btn('근태 설정').first().click()
+      await btn('출퇴근 제한').click()
+      await page.getByRole('button').filter({ hasText: inside }).click()
+    }
+    const saved = async () => (await admin.get(path)).networks.map(({ address }) => address)
+    await register(origin, 'sand', inside)
+    await reopen()
+    await dialog.getByLabel('IP 주소').fill(main.address)
+    await btn('저장', dialog).click()
+    await expect(confirm).toContainText('현재 IP(127.0.0.1)는 허용 IP가 아니에요.')
+    assert.deepEqual(await saved(), [inside])
+    await btn('저장', confirm).click()
+    await expect(dialog).toHaveCount(0)
+    assert.deepEqual(await saved(), [main.address])
+    await register(origin, 'sand', inside, [branch])
+    await reopen()
+    await btn('삭제', dialog).click()
+    await expect(confirm).toBeVisible()
+    assert.deepEqual(await saved(), [inside, branch.address])
+    await btn('삭제', confirm).click()
+    await expect(dialog).toHaveCount(0)
+    assert.deepEqual(await saved(), [branch.address])
+    await admin.request('PUT', path, { enabled: true, networks: [main] }, 200, match(await admin.get(path)))
+    await page.reload()
     await btn('보안').first().click()
     await expect(page.getByText('본사 IP 추가').first()).toBeVisible()
   } finally {
@@ -446,6 +482,11 @@ async function employeeScreen({ browser, origin, keys, employee, hr }) {
       await expect(note).toHaveText('허용 IP에서만 출근할 수 있어요.')
       await expect(note).toBeInViewport({ ratio: 1 })
     }
+    // Leaving that step drops the reason. It returns only with another press.
+    await btn('취소').click()
+    await btn('추가 근무 기록').click()
+    await expect(btn('출근하기')).toBeVisible()
+    await expect(note).toHaveCount(0)
     // Only the reason is shown there. A request sent before still waits, and its clock-out is limited too.
     await expect(btn('정정 요청')).toHaveCount(0)
     const { blockedAt } = await employee.get('/me/shifts/current')

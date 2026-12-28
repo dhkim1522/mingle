@@ -146,12 +146,7 @@ function Punch({ clock, zone, now }: { clock: Clock; zone: string; now: string }
           </Button>
         ) : (
           pressable && (
-            <Button
-              variant={leaving ? 'secondary' : 'primary'}
-              loading={action.busy}
-              disabled={clock.reloading}
-              onClick={clock.record}
-            >
+            <Button loading={action.busy} disabled={clock.reloading} onClick={clock.record}>
               {leaving ? <LogOut size={17} /> : <LogIn size={17} />}
               {leaving ? '퇴근하기' : '출근하기'}
             </Button>

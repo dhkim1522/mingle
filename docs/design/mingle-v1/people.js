@@ -432,7 +432,7 @@ function today(id) {
       (done
         ? bar(100, '08:58', '8시간 7분 근무', '18:05')
         : bar(on ? 33.3 : 0, '09:00', on ? '퇴근까지 6시간' : blocked ? '시작 시각 5분 지남' : '시작까지 8분', '18:00')) +
-      (done ? '' : on ? btn('퇴근하기', 'today-done', 'log-out') : main('출근하기', 'today-on', 'log-in')) +
+      (done ? '' : on ? main('퇴근하기', 'today-done', 'log-out') : main('출근하기', 'today-on', 'log-in')) +
       (blocked ? outsideNote(on) : ''),
   )
   const todo = empty

@@ -163,6 +163,8 @@ export function useShiftClock({
       hold(undefined)
       refresh()
     },
+    /** Drops the last refusal, when the person leaves the place it was shown. */
+    dismiss: () => refuse(undefined),
     /** Clocks out of the shift in progress, or in under the company's work type. */
     record: () => {
       const key = crypto.randomUUID()

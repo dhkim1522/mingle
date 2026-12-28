@@ -36,7 +36,6 @@ export const statusNames = {
     '발행됨',
     '인증 완료',
     '현재 적용',
-
     '지금',
   ],
   neutral: [

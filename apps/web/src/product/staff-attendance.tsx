@@ -544,7 +544,14 @@ function Hours(props: StaffProps & { visible: boolean }) {
                 </>
               )}
               {(finished || waiting) && !active && another && (
-                <Button variant="ghost" disabled={action.busy} onClick={() => prepare(false)}>
+                <Button
+                  variant="ghost"
+                  disabled={action.busy}
+                  onClick={() => {
+                    prepare(false)
+                    clock.dismiss()
+                  }}
+                >
                   취소
                 </Button>
               )}
