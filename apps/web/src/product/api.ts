@@ -7,6 +7,8 @@ type Options = {
   key?: string
   scope?: string
   signal?: AbortSignal
+  /** Called with the bytes sent so far, for an upload that shows how far it is. */
+  onSent?: (bytes: number) => void
 }
 export interface Client {
   request<T>(path: string, options?: Options): Promise<T>
@@ -53,6 +55,16 @@ const hints: Record<string, string> = {
   NOTICE_TOO_LONG: '공지는 1,000자까지 쓸 수 있어요',
   NOTICE_CHANGED: '다른 사람이 먼저 공지를 수정했어요. 닫고 다시 열어 확인해 주세요',
   NOTICE_ENDED: '이미 내렸거나 새 공지로 바뀐 공지예요',
+  DRIVE_NAME: '같은 이름이 있어요. 다른 이름을 입력해 주세요.',
+  DRIVE_FULL: '회사 용량이 가득 찼어요.',
+  DRIVE_SHARE_CHANGED: '함께 쓰는 사람이 바뀌었어요. 확인하고 다시 옮겨 주세요.',
+  DRIVE_LOOP: '폴더를 자기 안으로 옮길 수 없어요.',
+  DRIVE_DEPTH: '폴더는 100단계까지 만들 수 있어요.',
+  DRIVE_SHARE_SELF: '내 편집 권한은 해제할 수 없어요.',
+  PROGRAM_FILE: '실행 파일은 올릴 수 없어요',
+  PROGRAM_IN_ZIP: '압축 안에 실행 파일이 있어요',
+  MACRO_FILE: '매크로가 든 문서는 올릴 수 없어요',
+  UNSAFE_FILE: '안전하지 않은 파일이에요',
   LOGO_SIZE: '1MB 이하의 이미지를 선택해 주세요.',
   LOGO_FORMAT: 'PNG·JPG·WEBP 이미지만 올릴 수 있어요. 파일이 손상되지 않았는지 확인해 주세요.',
   LOGO_DIMENSIONS: '가로·세로 16~4096px 사이의 이미지를 선택해 주세요.',
@@ -91,6 +103,39 @@ async function settled() {
   const limit = new Promise((done) => setTimeout(done, 3000))
   if (writes.size) await Promise.race([Promise.allSettled(writes), limit])
   await new Promise((done) => setTimeout(done))
+}
+
+type Sending = { method: string; headers: Headers; body?: BodyInit; signal: AbortSignal }
+// fetch does not tell how much of a body has left. XMLHttpRequest does, and fails the same way: a lost
+// connection is a TypeError and a cancelled one an AbortError.
+function sendCounted(
+  url: string,
+  { method, headers, body, signal }: Sending,
+  onSent: (bytes: number) => void,
+) {
+  return new Promise<Response>((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    const stop = () => xhr.abort()
+    xhr.open(method, url)
+    for (const [name, value] of headers) xhr.setRequestHeader(name, value)
+    xhr.responseType = 'blob'
+    xhr.upload.onprogress = (event) => onSent(event.loaded)
+    xhr.onload = () => {
+      const type = xhr.getResponseHeader('content-type')
+      resolve(
+        new Response(xhr.status === 204 ? null : xhr.response, {
+          status: xhr.status,
+          headers: type ? { 'content-type': type } : undefined,
+        }),
+      )
+    }
+    xhr.onerror = () => reject(new TypeError('Connection lost'))
+    xhr.onabort = () => reject(signal.reason)
+    xhr.onloadend = () => signal.removeEventListener('abort', stop)
+    signal.throwIfAborted()
+    signal.addEventListener('abort', stop)
+    xhr.send(body as XMLHttpRequestBodyInit)
+  })
 }
 
 export function createClient(
@@ -132,18 +177,18 @@ export function createClient(
       headers.set('X-CSRF-Token', await csrf)
       headers.set('Idempotency-Key', key ?? crypto.randomUUID())
     }
-    const res = await fetch(`/v1${path}`, {
-      method,
-      headers,
-      body: body instanceof FormData ? body : JSON.stringify(body),
-      signal,
-      mode: 'same-origin',
-      // WebKit can send an opaque origin on same-site writes under the document's
-      // no-referrer policy. Supply just the origin for this same-origin client.
-      referrerPolicy: 'strict-origin',
-      cache: 'no-store',
-      redirect: 'error',
-    })
+    const sending = { method, headers, body: body instanceof FormData ? body : JSON.stringify(body), signal }
+    const direct = () =>
+      fetch(`/v1${path}`, {
+        ...sending,
+        mode: 'same-origin',
+        // WebKit can send an opaque origin on same-site writes under the document's
+        // no-referrer policy. Supply just the origin for this same-origin client.
+        referrerPolicy: 'strict-origin',
+        cache: 'no-store',
+        redirect: 'error',
+      })
+    const res = await (options.onSent ? sendCounted(`/v1${path}`, sending, options.onSent) : direct())
     if (!res.ok) {
       const err: Partial<Schema['Error']> = await res.json().catch(() => ({}))
       if (err.code === 'CSRF') csrf = undefined

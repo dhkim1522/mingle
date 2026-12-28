@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto'
 import type { Schema } from '@mingle/contracts'
 import sharp from 'sharp'
-import { type Access, audit, change, clean, fail, one, type Reply } from './core'
+import { type Access, audit, change, clean, fail, one, prepare, type Reply } from './core'
 import { LogoFile, type LogoInput } from './logo'
+import { decoding } from './pictures'
 import { presenceChanged } from './presence'
 import { safeContent } from './screening'
 
@@ -12,15 +13,21 @@ const photoSide = 320
 // camera and location details that a phone writes into the original.
 export async function savePhoto(ctx: Access) {
   const input = ctx.body as LogoInput
-  await new LogoFile(input).inspect()
-  if (!(await safeContent(input.file))) fail(422, 'LOGO_FORMAT')
-  const content = await sharp(input.file, { limitInputPixels: 4096 * 4096 })
-    .rotate()
-    .resize(photoSide, photoSide, { fit: 'cover' })
-    .flatten({ background: '#fff' })
-    .webp({ quality: 85 })
-    .toBuffer()
-    .catch(() => fail(422, 'LOGO_FORMAT'))
+  const content = prepare(ctx, async () => {
+    const copy = await decoding(async () => {
+      await new LogoFile(input).inspect()
+      return sharp(input.file, { limitInputPixels: 4096 * 4096 })
+        .rotate()
+        .resize(photoSide, photoSide, { fit: 'cover' })
+        .flatten({ background: '#fff' })
+        .webp({ quality: 85 })
+        .timeout({ seconds: 5 })
+        .toBuffer()
+        .catch(() => fail(422, 'LOGO_FORMAT'))
+    })
+    if (!(await safeContent(input.file))) fail(422, 'LOGO_FORMAT')
+    return copy ?? fail(503, 'UPLOAD_BUSY')
+  })
   const { id } = await one<{ id: string }>(
     ctx.db,
     `INSERT INTO member_photos(tenant_id,member_id,digest,content) VALUES($1,$2,$3,$4)

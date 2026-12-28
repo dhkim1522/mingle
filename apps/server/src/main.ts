@@ -23,7 +23,8 @@ import {
 } from './config'
 import { logoMultipart } from './logo'
 import { route } from './contract'
-import { type Access, ApiFailure, audit, bind, empty, type Login, type Notice } from './core'
+import { type Access, ApiFailure, audit, bind, empty, type Login, type Notice, Preparation } from './core'
+import { clearStored, startDriveCleanup } from './drive-trash'
 import { expireDrafts } from './files'
 import { startAttendanceDays } from './attendance-worker'
 import { startNotificationWorker } from './notification-worker'
@@ -33,7 +34,7 @@ import { recordDenied } from './platform'
 import { connectSockets, persistEvents } from './realtime'
 import { loginSlot } from './throttle'
 import { DownloadWait, releaseAfter, TransferBudget } from './transfers'
-import { multipart, receiveUpload } from './uploads'
+import { driveUpload, multipart, receiveUpload } from './uploads'
 
 const pool = new Pool({
   ...runtimeDb(),
@@ -143,6 +144,16 @@ class ApiController {
           attempt--
           continue
         }
+        if (error instanceof Preparation) {
+          try {
+            res.locals.prepared = { result: await error.job() }
+          } catch (failure) {
+            return respondError(res, failure)
+          }
+          if (res.closed || res.destroyed) return
+          attempt--
+          continue
+        }
         // A PostgreSQL deadlock rolls the transaction back. No response or event has been sent.
         if ((error as { code?: string }).code !== '40P01' || attempt === 2) return respondError(res, error)
       }
@@ -185,11 +196,13 @@ class ApiController {
         res.locals.held = true
         releaseAfter(res, free)
       },
+      prepared: res.locals.prepared,
     }
     try {
       await db.query('BEGIN')
       const authReply = await authenticate(ctx, req, definition.access)
       if (!authReply && ctx.op === 'upload') ctx.body = await multipart(req)
+      if (!authReply && ctx.op === 'uploadDriveFile') ctx.body = driveUpload(req)
       if (!authReply && (ctx.op === 'uploadLogo' || ctx.op === 'setMyPhoto'))
         ctx.body = await logoMultipart(req)
       const response = authReply ?? (await run(ctx, req))
@@ -198,6 +211,7 @@ class ApiController {
       await db.query('COMMIT')
       ctx.onRollback = undefined
       if (ctx.mail) void drainMail(pool)
+      if (ctx.purged) void clearStored(pool, ctx.tenant)
       if (response.download) {
         res.set({
           'Content-Type': 'application/octet-stream',
@@ -279,7 +293,8 @@ async function start() {
         SELECT updated_by,updated_version,updated_at FROM events LIMIT 0;
         SELECT updated_by,updated_version,updated_at FROM company_events LIMIT 0;
         SELECT pending_codes FROM operator_otp LIMIT 0;
-        SELECT mail_id FROM recovery_requests LIMIT 0; SELECT due FROM account_mails LIMIT 0; SELECT personal_email_self FROM accounts LIMIT 0`)
+        SELECT mail_id FROM recovery_requests LIMIT 0; SELECT due FROM account_mails LIMIT 0; SELECT personal_email_self FROM accounts LIMIT 0;
+        SELECT drive_limit FROM tenants LIMIT 0; SELECT trash_id FROM drive_items LIMIT 0; SELECT id FROM drive_purges LIMIT 0; SELECT role FROM drive_shares LIMIT 0`)
       res.json({ ready: true, release: revision })
     } catch {
       res.status(503).json({ ready: false })
@@ -300,7 +315,7 @@ async function start() {
     next()
   })
   server.post(
-    '/v1/attachments',
+    ['/v1/attachments', '/v1/drive/files'],
     (req: Request, res: Response, next: NextFunction) => {
       if (!req.headers.cookie || !req.get('X-CSRF-Token') || req.headers.origin !== origin)
         return respondError(res, new ApiFailure(403, 'CSRF'))
@@ -357,6 +372,7 @@ async function start() {
   // In watch mode Vite owns the public loopback port and forwards the original Host and Origin.
   await app.listen(watch ? port + 3 : port, host)
   startNotificationWorker(pool)
+  startDriveCleanup(pool)
   startAttendanceDays(pool)
   if (watch) process.send?.('ready')
   console.log('Mingle', origin)

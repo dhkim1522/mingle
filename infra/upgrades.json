@@ -39,5 +39,7 @@
   "045": ["045-operator-otp.sql"],
   "046": ["046-recovery-email.sql"],
   "047": ["047-holidays.sql"],
-  "048": ["048-missing-days.sql"]
+  "048": ["048-missing-days.sql"],
+  "049": ["049-drive.sql"],
+  "050": ["050-drive-share.sql"]
 }

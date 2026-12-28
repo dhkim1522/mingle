@@ -126,6 +126,8 @@ const targets: Record<string, string> = {
   group: '그룹',
   calendar: '일정',
   attendanceNetwork: '출퇴근 제한',
+  drive: '드라이브',
+  driveShare: '공유 폴더',
   holiday: '휴일',
 }
 const verbs: Record<string, string> = {
@@ -138,6 +140,11 @@ const verbs: Record<string, string> = {
   reversed: '차감 복원',
   downloaded: '내려받기',
   uploaded: '올리기',
+  renamed: '이름 변경',
+  moved: '이동',
+  trashed: '삭제',
+  restored: '복원',
+  emptied: '휴지통 비우기',
   listed: '목록 조회',
   viewed: '열람',
   modified: '변경',

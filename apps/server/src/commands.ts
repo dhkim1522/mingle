@@ -6,6 +6,7 @@ import { identity, security } from './auth'
 import { business, replayBusiness } from './business'
 import { type Access, bind, empty, fail, ok, type Reply, seal, tenant } from './core'
 import { catalog, directory, members, settings } from './directory'
+import { drive, replayDrive } from './drive'
 import { files } from './files'
 import { notices } from './notices'
 import { passwordLink } from './password-links'
@@ -32,6 +33,7 @@ async function dispatch(ctx: Access, path: string): Promise<Reply> {
   const handler = service(path)
   if (handler) return handler(ctx)
   if (path.startsWith('/v1/notifications')) return notices(ctx)
+  if (path.startsWith('/v1/drive/')) return drive(ctx)
   if (path.startsWith('/v1/attachments') || ctx.op === 'downloadAsOwner') return files(ctx)
   if (ctx.op === 'loginOwner' || /^\/v1\/(auth|me$|realtime)\b/.test(path)) return identity(ctx)
   if (path.startsWith('/v1/platform/')) return platform(ctx)
@@ -46,6 +48,7 @@ async function dispatch(ctx: Access, path: string): Promise<Reply> {
   return work(ctx)
 }
 async function replay(ctx: Access, id: string, status: number) {
+  if (status !== 204 && ctx.op.includes('Drive')) return replayDrive(ctx, id, status)
   switch (ctx.op) {
     case 'upload':
       return ok((await files({ ...ctx, op: 'getFileStatus', params: { id } })).body, 201)
@@ -125,7 +128,9 @@ export async function run(ctx: Access, req: Request) {
   if (
     ctx.op === 'checkPasswordLink' ||
     req.method === 'GET' ||
-    ['previewLeave', 'previewApprovalRoute', 'searchMessages', 'searchMessageRooms'].includes(ctx.op)
+    ['previewLeave', 'previewApprovalRoute', 'searchMessages', 'searchMessageRooms', 'searchDrive'].includes(
+      ctx.op,
+    )
   )
     return dispatch(ctx, req.path)
   const actor = ctx.member || ctx.auth.account_id || ctx.sid
@@ -141,7 +146,7 @@ export async function run(ctx: Access, req: Request) {
   const fingerprint = seal(
     'input',
     ctx.match,
-    ['upload', 'uploadLogo', 'setMyPhoto'].includes(ctx.op)
+    ['upload', 'uploadDriveFile', 'uploadLogo', 'setMyPhoto'].includes(ctx.op)
       ? { ...(ctx.body as object), file: undefined }
       : ctx.body,
   )

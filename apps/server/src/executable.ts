@@ -1,5 +1,5 @@
 // Shared by the server and the web app, so it imports nothing and reads through a callback.
-// It stops programs, also renamed ones. Macro documents and locked files pass; finding malware is the scanner's job.
+// It stops programs, also renamed ones. `findProgram` lets macro documents and locked files pass; finding malware is the scanner's job.
 type Read = (start: number, end: number) => Uint8Array | Promise<Uint8Array>
 
 const programs =
@@ -117,6 +117,39 @@ async function programInZip(size: number, read: Read) {
       ? await programHead(await inflateHead(bytes))
       : await programHead(bytes, length, (start, end) => read(body + start, body + end))
     if (program) return true
+  }
+  return false
+}
+
+const macroNames = /\.(?:doc|dot|xls|xlt|xla|ppt|pot|pps|ppa|sld)m[. ]*$/i
+const macroEntry = /(?:^|\/)vbaProject\.bin$/i
+// "_VBA_PROJECT" as older Office files store the name of the part that holds macros.
+const macroPart = Uint8Array.from('_VBA_PROJECT', (letter) => letter.charCodeAt(0))
+
+function hasMacroPart(bytes: Uint8Array) {
+  search: for (let at = bytes.indexOf(95); at >= 0; at = bytes.indexOf(95, at + 1)) {
+    for (let n = 0; n < macroPart.length; n++)
+      if (bytes[at + n * 2] !== macroPart[n] || bytes[at + n * 2 + 1] !== 0) continue search
+    return true
+  }
+  return false
+}
+/** Office documents that carry macros, also renamed ones. The drive refuses them; attachments still take them. */
+export async function hasMacro(name: string, size: number, read: Read): Promise<boolean> {
+  if (macroNames.test(name)) return true
+  const head = await read(0, Math.min(size, 4))
+  if (head.length < 4) return false
+  const mark = view(head).getUint32(0)
+  if (mark === 0xd0cf11e0) return hasMacroPart(await read(0, size))
+  if (mark !== 0x504b0304) return false
+  const list = (await zipList(size, read))?.list
+  if (!list) return false
+  const entries = view(list)
+  for (let at = 0; at + 46 <= list.length && entries.getUint32(at, true) === 0x02014b50; ) {
+    const nameEnd = at + 46 + entries.getUint16(at + 28, true)
+    const entry = ascii(list, at + 46, Math.min(nameEnd, list.length))
+    if (macroEntry.test(entry) || macroNames.test(entry)) return true
+    at = nameEnd + entries.getUint16(at + 30, true) + entries.getUint16(at + 32, true)
   }
   return false
 }

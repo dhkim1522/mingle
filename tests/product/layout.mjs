@@ -211,8 +211,8 @@ async function review(owner, large) {
         if (w === 1440) {
           const rail = page.getByRole('navigation', { name: '주 메뉴' })
           await expect(rail.getByRole('button').nth(3)).toHaveAccessibleName('일정')
-          await expect(rail.getByRole('button').nth(7)).toHaveAccessibleName('알림')
-          await expect(rail.getByRole('button')).toHaveCount(10)
+          await expect(rail.getByRole('button').nth(8)).toHaveAccessibleName('알림')
+          await expect(rail.getByRole('button')).toHaveCount(11)
           await expect(btn('새 기안')).toBeVisible()
         }
         if (w <= 700) {
@@ -2509,6 +2509,41 @@ async function review(owner, large) {
       await page.keyboard.press('Escape')
       await expect(dialog).toHaveCount(0)
       await width(1440)
+      await item('drive-empty', '드라이브')
+      await page.locator('main.drive input[type=file]').setInputFiles(
+        ['출시 준비 회의록.pdf', '체험 신청 현황.xlsx', '설치도구.exe'].map((name) => ({
+          name,
+          mimeType: 'application/octet-stream',
+          buffer: Buffer.alloc(90000, 'a'),
+        })),
+      )
+      await expect(page.getByText('파일 1개 실패')).toBeVisible()
+      await inspect('drive-upload')
+      await click('닫기', page.getByRole('region', { name: '올리기' }))
+      await click('새 폴더')
+      await dialog.getByLabel('폴더 이름').fill(large ? '2027 제품 계획과 월별 진행 자료' : '2027 제품 계획')
+      await click('만들기', dialog)
+      await expect(dialog).toHaveCount(0)
+      await inspect('drive')
+      await click('카드')
+      await inspect('drive-cards')
+      await click('목록')
+      await click('출시 준비 회의록.pdf 메뉴')
+      await page.getByRole('menuitem', { name: '이동' }).click()
+      await inspect('drive-move')
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+      await click('공유 폴더', page.getByRole('navigation', { name: '드라이브' }))
+      await click('공유 폴더 만들기')
+      await dialog.getByLabel('폴더 이름').fill('디자인 자료')
+      await choosePeople(peopleField(dialog, '함께 쓰는 사람'), '박솔')
+      await inspect('drive-share')
+      await click('만들기', dialog)
+      await expect(dialog).toHaveCount(0)
+      await expect(btn(/^함께 쓰는 사람 2명/)).toBeVisible()
+      await inspect('drive-shared-folder')
+      await click('공유 폴더', page.getByRole('navigation', { name: '드라이브' }))
+      await inspect('drive-shared')
       await item('contacts', '주소록')
       await width(390)
       await page.locator('.msw-org-fold').click()

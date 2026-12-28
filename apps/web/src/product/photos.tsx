@@ -2,8 +2,8 @@ import { Avatar } from '@mingle/ui'
 import { type ComponentProps, createContext, type ReactNode, use, useEffect, useMemo, useState } from 'react'
 import type { Client } from './api'
 
-// The page's security policy allows data: images, not blob: ones. A photo ID never changes
-// its bytes, so one read serves every avatar in this tab.
+// The page's security policy allows data: images, not blob: ones. The bytes behind an address
+// never change, so one read serves every place in this tab.
 type Photo = { url?: string; ready: Promise<string> }
 type Store = { photos: Map<string, Photo>; waiting: (() => void)[]; active: number }
 const stores = new WeakMap<Client, Store>()
@@ -27,12 +27,12 @@ async function turn<T>(store: Store, job: () => Promise<T>) {
     else store.active--
   }
 }
-function read(client: Client, id: string): Photo {
+function read(client: Client, path: string): Photo {
   const store = storeOf(client)
-  const known = store.photos.get(id)
+  const known = store.photos.get(path)
   if (known) return known
   const photo: Photo = {
-    ready: turn(store, () => client.request<Blob>('/member-photos/' + encodeURIComponent(id))).then(
+    ready: turn(store, () => client.request<Blob>(path)).then(
       (blob) =>
         new Promise<string>((resolve, reject) => {
           const reader = new FileReader()
@@ -45,29 +45,32 @@ function read(client: Client, id: string): Photo {
         }),
     ),
   }
-  store.photos.set(id, photo)
+  store.photos.set(path, photo)
   // The next avatar that needs it tries again.
-  photo.ready.catch(() => store.photos.delete(id))
+  photo.ready.catch(() => store.photos.delete(path))
   return photo
 }
 
-/** The photo as an image address. Undefined without one, while it loads and when it fails: the name shows then. */
-export function usePhoto(client: Client | undefined, id?: string) {
-  const [loaded, setLoaded] = useState<{ id: string; url: string }>()
+/** An image from the server as an address to show. Undefined without one, while it loads and when it fails. */
+export function useImage(client: Client | undefined, path?: string) {
+  const [loaded, setLoaded] = useState<{ path: string; url: string }>()
   useEffect(() => {
-    if (!client || !id) return
+    if (!client || !path) return
     let live = true
-    read(client, id).ready.then(
-      (url: string) => live && setLoaded({ id, url }),
+    read(client, path).ready.then(
+      (url: string) => live && setLoaded({ path, url }),
       () => {},
     )
     return () => {
       live = false
     }
-  }, [client, id])
-  if (!client || !id) return undefined
-  return loaded?.id === id ? loaded.url : stores.get(client)?.photos.get(id)?.url
+  }, [client, path])
+  if (!client || !path) return undefined
+  return loaded?.path === path ? loaded.url : stores.get(client)?.photos.get(path)?.url
 }
+/** A member's photo. The name shows while there is none. */
+export const usePhoto = (client: Client | undefined, id?: string) =>
+  useImage(client, id && '/member-photos/' + encodeURIComponent(id))
 
 type People = readonly { id: string; photoId?: string }[]
 const Photos = createContext<{ client: Client; ids: Map<string, string> } | undefined>(undefined)

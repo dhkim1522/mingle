@@ -262,6 +262,7 @@ const workNav = [
   ['start', '대화', 'messages-square'],
   ['board', '업무', 'columns-3'],
   ['company-calendar', '일정', 'calendar-days'],
+  ['drive', '드라이브', 'hard-drive'],
   ['contacts', '주소록', 'contact-round'],
   ['approvals', '결재', 'clipboard-check'],
   ['attendance', '근태', 'clock-3'],
@@ -280,7 +281,7 @@ function shell(active, content, type = 'work', extra = '') {
     go(
       id,
       i(key, desk ? 22 : 20) + text,
-      'navitem ' + ((accessing || (!hasFeed && (active === id || (['company-calendar', 'contacts', 'attendance'].includes(active) && id === 'workmenu')))) ? 'active' : ''),
+      'navitem ' + ((accessing || (!hasFeed && (active === id || (['company-calendar', 'drive', 'contacts', 'attendance'].includes(active) && id === 'workmenu')))) ? 'active' : ''),
     )
   const accountMenu = ops ? 'operatormenu' : 'managermenu'
   const side = div(
@@ -318,7 +319,7 @@ function shell(active, content, type = 'work', extra = '') {
   const bottom = div(
     'mobilebottom',
     (desk
-      ? [...nav.filter(([id]) => !['company-calendar', 'contacts'].includes(id)).slice(0, 4), ['workmenu', '더보기', 'menu']]
+      ? [...nav.filter(([id]) => !['company-calendar', 'drive', 'contacts'].includes(id)).slice(0, 4), ['workmenu', '더보기', 'menu']]
       : accessing
         ? nav
         : ops

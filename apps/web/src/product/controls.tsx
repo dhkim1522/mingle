@@ -367,6 +367,8 @@ const fixedControls = [
   '.msw-rail',
   '.msw-conversation footer',
   '.msw-new-room',
+  '.drive-float',
+  '.drive-uploads',
   '.mg-modal :is(.mx-actions, .biz-actions, .mp-actions)',
 ].join()
 export function Toasts() {

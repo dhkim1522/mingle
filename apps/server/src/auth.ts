@@ -193,7 +193,14 @@ export function sessionCookie(req: Request) {
     ?.slice(prefix.length)
 }
 // Writes that never change the caller's own session row.
-const sessionReaders = ['clockIn', 'clockOut', 'issueSocketTicket', 'searchMessages', 'searchMessageRooms']
+const sessionReaders = [
+  'clockIn',
+  'clockOut',
+  'issueSocketTicket',
+  'searchMessages',
+  'searchMessageRooms',
+  'searchDrive',
+]
 export async function authenticate(ctx: Access, req: Request, access: string) {
   const raw = sessionCookie(req)
   if (raw) {
@@ -351,6 +358,7 @@ function session(ctx: MemberContext): Schema['Session'] {
       'chat',
       'tasks',
       'calendar',
+      'drive',
       'directory',
       'approvals',
       'attendance',

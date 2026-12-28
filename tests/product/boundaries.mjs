@@ -95,6 +95,13 @@ export async function boundaries(origin, keys) {
     draft(direct.id, randomUUID(), '가상', '견적 "최종" 100%.txt'),
   )
   assert.equal(quoted.name, '견적 "최종" 100%.txt')
+  // macOS sends Korean names split into letters. The limit counts the letters people see.
+  const long = '가'.repeat(100) + '.txt'
+  const split = await sender.post(
+    '/attachments',
+    draft(direct.id, randomUUID(), '가상', long.normalize('NFD')),
+  )
+  assert.equal(split.name, long)
   await sender.post('/attachments', draft(direct.id, randomUUID(), '가상', 'a/b.txt'), 422)
   await sender.post('/attachments', draft(direct.id, randomUUID(), '', '빈 파일.txt'), 422)
   await sender.post('/attachments', draft(direct.id, randomUUID(), '가상'), 400, {
