@@ -11,6 +11,7 @@ import {
   useState,
 } from 'react'
 import type { Client } from './api'
+import { MenuOrder, type MenuSettings, useMenuEditor } from './menu-order'
 import { NotificationSettings, useNotificationEditor } from './notification-settings'
 import './preferences.css'
 
@@ -93,10 +94,13 @@ export function Preferences({
   client,
   timeZone,
   companyTheme,
+  menu,
   children,
 }: {
   scope: string
   client?: Client
+  /** Only the member's own workspace, whose menus the order changes. */
+  menu?: MenuSettings
   timeZone?: string
   companyTheme?: Theme
   children: ReactNode
@@ -183,6 +187,7 @@ export function Preferences({
           draft={draft}
           preview={preview}
           companyTheme={companyTheme}
+          menu={menu}
           openAdmin={admin?.open}
           failed={error}
           save={save}
@@ -199,6 +204,7 @@ type DialogProps = {
   start: string
   draft: Options
   companyTheme?: Theme
+  menu?: MenuSettings
   openAdmin?: () => void
   preview: (value: Options) => void
   cancel: () => void
@@ -211,6 +217,7 @@ function PreferencesDialog({
   start,
   draft,
   companyTheme,
+  menu,
   openAdmin,
   preview,
   save,
@@ -219,11 +226,19 @@ function PreferencesDialog({
 }: DialogProps) {
   const [tab, setTab] = useState(start)
   const alerts = tab === '알림'
+  const menus = tab === '메뉴'
   const editor = useNotificationEditor(client, alerts, draft)
-  const busy = editor.action.busy
+  const menuEditor = useMenuEditor(client, menu)
+  const busy = editor.action.busy || menuEditor.action.busy
   async function commit() {
-    if (await editor.save(() => setTab('알림'))) save(!!editor.value)
-    else setTab('알림')
+    if (!(await editor.save(() => setTab('알림')))) setTab('알림')
+    else if (await menuEditor.save()) save(!!editor.value)
+    else setTab('메뉴')
+  }
+  function reset() {
+    if (alerts) editor.reset()
+    else if (menus) menuEditor.reset()
+    else preview({ ...draft, ...displayDefaults })
   }
   function toggle(key: 'larger' | 'reduced' | 'modifier' | 'compact', label: string, help?: string) {
     return (
@@ -259,7 +274,7 @@ function PreferencesDialog({
         {companyTheme && (
           <Tabs
             label="개인 설정 항목"
-            items={['화면', '대화와 업무', '알림']}
+            items={['화면', ...(menu ? ['메뉴'] : []), '대화와 업무', '알림']}
             active={tab}
             onChange={(tab) => {
               if (!busy) setTab(tab)
@@ -316,6 +331,8 @@ function PreferencesDialog({
               {toggle('larger', '본문 글자 크게', '대화와 업무 본문을 크게 표시해요.')}
               {toggle('reduced', '화면 효과 줄이기', '전환할 때 움직임을 줄여요.')}
             </>
+          ) : menus ? (
+            <MenuOrder key={menuEditor.resets} editor={menuEditor} />
           ) : alerts ? (
             <NotificationSettings editor={editor} timeZone={timeZone} />
           ) : (
@@ -348,25 +365,23 @@ function PreferencesDialog({
           )}
         </div>
         {alerts && editor.action.error && <Notice tone="danger">{editor.action.error}</Notice>}
+        {menus && menuEditor.action.error && <Notice tone="danger">{menuEditor.action.error}</Notice>}
         {failed && (
           <Notice tone="danger">
             이 브라우저에 설정을 저장하지 못했어요. 사이트 데이터 저장을 허용해 주세요.
           </Notice>
         )}
         <div className="mn-footer">
-          <p>
-            {alerts
-              ? '이 기기에서만 적용돼요.'
-              : companyTheme
-                ? '이 브라우저에서 내 계정에만 적용돼요.'
-                : '이 브라우저의 플랫폼 운영 화면에만 적용돼요.'}
-          </p>
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={busy || (alerts && !editor.value)}
-            onClick={() => (alerts ? editor.reset() : preview({ ...draft, ...displayDefaults }))}
-          >
+          {!menus && (
+            <p>
+              {alerts
+                ? '이 기기에서만 적용돼요.'
+                : companyTheme
+                  ? '이 브라우저에서 내 계정에만 적용돼요.'
+                  : '이 브라우저의 플랫폼 운영 화면에만 적용돼요.'}
+            </p>
+          )}
+          <Button size="sm" variant="ghost" disabled={busy || (alerts && !editor.value)} onClick={reset}>
             <RotateCcw size={15} aria-hidden />
             기본값으로
           </Button>

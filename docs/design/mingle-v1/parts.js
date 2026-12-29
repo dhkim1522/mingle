@@ -310,20 +310,29 @@ const workNav = [
   ['approvals', '결재', 'clipboard-check'],
   ['attendance', '근태', 'clock-3'],
 ]
+// 메뉴 순서를 바꾼 사람의 예시. 구분선이 없고, 휴대폰은 위 세 개만 하단에 남는다.
+const movedMenus = {
+  pc: ['today', 'start', 'approvals', 'board', 'company-calendar', 'mail', 'drive', 'contacts', 'attendance'],
+  phone: ['today', 'board', 'company-calendar', 'approvals'],
+}
+const inOrder = (ids) => ids.map((id) => [...workNav, mailNav].find(([key]) => key === id))
 // 매일 쓰는 메뉴와 신청·기록 메뉴 사이의 선.
 const RAIL_CSS = `<style>.rail-line{width:44px;height:1px;margin:7px auto;background:var(--stroke)}</style>`
+// 안 읽은 대화가 있다는 점. 휴대폰에서 대화를 더보기로 옮겼으면 더보기에 붙는다.
+const MENU_DOT = '<style>.navitem:has(.menu-dot){position:relative}.menu-dot{position:absolute;top:8px;right:14px;width:8px;height:8px;border-radius:50%;background:#b7304c}</style><div class="menu-dot"></div>'
 function shell(active, content, type = 'work', extra = '') {
   const ops = type === 'ops',
     desk = type === 'work',
+    moved = desk && current === 'today-menu',
     accessing = ops && ['data', 'data-edit'].includes(current),
-    nav = accessing ? accessNav : ops ? opNav : desk ? (active === 'mail' ? workNav.toSpliced(2, 0, mailNav) : workNav) : adNav
+    nav = accessing ? accessNav : ops ? opNav : moved ? inOrder(movedMenus.pc) : desk ? (active === 'mail' ? workNav.toSpliced(2, 0, mailNav) : workNav) : adNav
   const hasFeed = desk && ['inbox', 'inbox-read', 'inbox-unread', 'inbox-unread-read'].includes(current)
   const count = hasFeed && current.endsWith('-read') ? 2 : 3
   const badge = hasFeed ? div('feed-badge', count) : ''
   const item = ([id, text, key]) =>
     go(
       id,
-      i(key, desk ? 22 : 20) + text,
+      i(key, desk ? 22 : 20) + text + (moved && ['start', 'workmenu'].includes(id) ? MENU_DOT : ''),
       'navitem ' + ((accessing || (!hasFeed && (active === id || (['mail', 'company-calendar', 'drive', 'contacts', 'attendance'].includes(active) && id === 'workmenu')))) ? 'active' : ''),
     )
   const accountMenu = ops ? 'operatormenu' : 'managermenu'
@@ -333,7 +342,7 @@ function shell(active, content, type = 'work', extra = '') {
       (ops ? div('orglabel', '플랫폼 운영') : '') +
       div(
         'navgroup',
-        nav.map((x) => (desk && x[0] === 'approvals' ? div('rail-line') : '') + item(x)).join(''),
+        nav.map((x) => (desk && !moved && x[0] === 'approvals' ? div('rail-line') : '') + item(x)).join(''),
       ) +
       div(
         'bottom',
@@ -362,7 +371,7 @@ function shell(active, content, type = 'work', extra = '') {
   const bottom = div(
     'mobilebottom',
     (desk
-      ? [...nav.filter(([id]) => !['mail', 'company-calendar', 'drive', 'contacts'].includes(id)).slice(0, 4), ['workmenu', '더보기', 'menu']]
+      ? [...(moved ? inOrder(movedMenus.phone) : nav).filter(([id]) => moved || !['mail', 'company-calendar', 'drive', 'contacts'].includes(id)).slice(0, 4), ['workmenu', '더보기', 'menu']]
       : accessing
         ? nav
         : ops

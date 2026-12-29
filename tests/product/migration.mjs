@@ -819,6 +819,16 @@ export async function migrateLegacy(origin) {
           )
           assert.equal(forced.rows[0].forced, true)
         }
+        if (version === '056') {
+          // Nobody starts with an order, and one cannot be kept under another company.
+          const order = (tenant) =>
+            `INSERT INTO member_menus(tenant_id,member_id,pc) VALUES('${tenant}','staff1','{chat}')`
+          await db.query('SAVEPOINT menus')
+          assert.equal((await db.query('SELECT 1 FROM member_menus')).rowCount, 0)
+          await db.query(order('sand'))
+          await assert.rejects(db.query(order('moon')), { code: '23503' })
+          await db.query('ROLLBACK TO SAVEPOINT menus')
+        }
         const counts = await db.query(
           'SELECT (SELECT count(*)::int FROM tenants) companies, (SELECT count(*)::int FROM tasks) tasks',
         )

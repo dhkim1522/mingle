@@ -45,7 +45,7 @@ async function dispatch(ctx: Access, path: string): Promise<Reply> {
     /^\/v1\/(admin|members|member-photos|inactive-members|company\/logo)\b/.test(path) ||
     path === '/v1/teams' ||
     path === '/v1/catalog' ||
-    /^\/v1\/me\/(presence|photo|phone)$/.test(path)
+    /^\/v1\/me\/(presence|photo|phone|menu-order)$/.test(path)
   )
     return directory(ctx)
   return work(ctx)

@@ -531,6 +531,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/menu-order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 내 메뉴 순서 변경
+         * @description 본인의 업무 메뉴 순서만 바꾼다. PC와 휴대폰 순서를 따로 저장하며 보내지 않은 쪽은 그대로 둔다. null이면 기본 순서로 되돌린다. 저장한 순서는 세션 응답의 menuOrder로 돌려준다.
+         */
+        put: operations["setMyMenuOrder"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/member-photos/{id}": {
         parameters: {
             query?: never;
@@ -3689,6 +3709,7 @@ export interface components {
             theme: "lilac" | "forest" | "ocean" | "terracotta";
             timeZone: string;
             logo?: components["schemas"]["CompanyLogo"];
+            menuOrder?: components["schemas"]["MenuOrder"];
             hrAll: boolean;
             hrTeamIds: components["schemas"]["Id"][];
             leadTeamIds: components["schemas"]["Id"][];
@@ -4697,6 +4718,17 @@ export interface components {
         PhotoUpload: {
             /** Format: binary */
             file: string;
+        };
+        /** @description 앞에서부터의 순서. 홈과 더보기는 자리가 고정이라 넣지 않는다. 빠진 메뉴는 맨 끝에 붙는다. */
+        MenuList: ("chat" | "mail" | "tasks" | "calendar" | "drive" | "directory" | "approvals" | "attendance")[];
+        /** @description 본인이 정한 메뉴 순서. 없는 쪽은 기본 순서다. */
+        MenuOrder: {
+            pc?: components["schemas"]["MenuList"];
+            phone?: components["schemas"]["MenuList"];
+        };
+        MenuOrderInput: {
+            pc?: components["schemas"]["MenuList"] | null;
+            phone?: components["schemas"]["MenuList"] | null;
         };
         PhoneInput: {
             workPhone: string | null;
@@ -9020,6 +9052,42 @@ export interface operations {
         };
         responses: {
             200: components["responses"]["PublicMemberResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    setMyMenuOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MenuOrderInput"];
+            };
+        };
+        responses: {
+            /** @description 저장함 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             400: components["responses"]["Error400"];
             401: components["responses"]["Error401"];
             403: components["responses"]["Error403"];

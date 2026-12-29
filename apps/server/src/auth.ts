@@ -315,7 +315,10 @@ export async function authenticate(ctx: Access, req: Request, access: string) {
   else ctx.claimed = req.get('X-Tenant-Session')
 }
 
-type Company = Pick<Schema['Tenant'], 'name' | 'theme' | 'timeZone'> & { logo: Schema['CompanyLogo'] | null }
+type Company = Pick<Schema['Tenant'], 'name' | 'theme' | 'timeZone'> & {
+  logo: Schema['CompanyLogo'] | null
+  menuOrder: Schema['MenuOrder'] | null
+}
 type MemberContext = Access & { isOwner?: boolean; company?: Company }
 async function current(ctx: MemberContext, id: string) {
   const { roles, version, owner, ...company } = await one<
@@ -324,7 +327,9 @@ async function current(ctx: MemberContext, id: string) {
     ctx.db,
     `SELECT m.roles,m.version,m.is_owner AS owner,t.name,t.theme,t.time_zone AS "timeZone",
  (SELECT jsonb_build_object('id',l.id,'mediaType',l.media_type,'width',l.width,'height',l.height)
-  FROM company_logos l WHERE l.tenant_id=t.id) AS logo FROM members m JOIN tenants t ON t.id=m.tenant_id
+  FROM company_logos l WHERE l.tenant_id=t.id) AS logo,
+ (SELECT jsonb_strip_nulls(jsonb_build_object('pc',o.pc,'phone',o.phone))
+  FROM member_menus o WHERE o.tenant_id=m.tenant_id AND o.member_id=m.id) AS "menuOrder" FROM members m JOIN tenants t ON t.id=m.tenant_id
  JOIN accounts a ON a.id=m.account_id AND a.company_id=m.tenant_id AND a.surface='app' AND NOT a.archived
  WHERE m.tenant_id=$1 AND m.id=$2 AND m.account_id=$3 AND m.status='active' AND t.state='active'
  AND a.temporary_until IS NULL ${['clockIn', 'clockOut'].includes(ctx.op) ? 'FOR UPDATE OF m' : ''}`,
@@ -336,11 +341,28 @@ async function current(ctx: MemberContext, id: string) {
   ctx.company = company
   return { roles, version }
 }
+const workMenus: Schema['MenuList'] = [
+  'chat',
+  'mail',
+  'tasks',
+  'calendar',
+  'drive',
+  'directory',
+  'approvals',
+  'attendance',
+]
+// A name from another version, before a rollback or after a menu is removed, must not break the sign-in.
+function knownMenus(order: Schema['MenuOrder']): Schema['MenuOrder'] {
+  const known = (list?: Schema['MenuList']) => list?.filter((id) => workMenus.includes(id))
+  const [pc, phone] = [known(order.pc), known(order.phone)]
+  return { ...(pc?.length ? { pc } : {}), ...(phone?.length ? { phone } : {}) }
+}
 // current() read the company with the live permissions.
 function session(ctx: MemberContext): Schema['Session'] {
-  const { logo, ...company } = ctx.company ?? fail(401, 'UNAUTHENTICATED')
+  const { logo, menuOrder, ...company } = ctx.company ?? fail(401, 'UNAUTHENTICATED')
   return {
     ...(logo ? { logo } : {}),
+    ...(menuOrder ? { menuOrder: knownMenus(menuOrder) } : {}),
     owner: ctx.isOwner === true,
     hrPermissions:
       ctx.roles.hrAll || ctx.roles.hrTeamIds.length
@@ -356,14 +378,7 @@ function session(ctx: MemberContext): Schema['Session'] {
     hrTeamIds: ctx.roles.hrTeamIds,
     menus: [
       'home',
-      'chat',
-      'mail',
-      'tasks',
-      'calendar',
-      'drive',
-      'directory',
-      'approvals',
-      'attendance',
+      ...workMenus,
       ...(ctx.roles.admin ? ['admin' as const] : []),
       ...(ctx.roles.hrAll || ctx.roles.hrTeamIds.length ? ['hr' as const] : []),
     ],

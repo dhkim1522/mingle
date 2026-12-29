@@ -133,15 +133,29 @@ function entry(id) {
 }
 const preferenceTabs = [
   ['settings', '화면'],
+  ['settings-menu', '메뉴'],
   ['settings-work', '대화와 업무'],
   ['alerts', '알림'],
 ]
 // 관리자나 인사 담당자에게만 보인다. 휴대폰은 더보기에서 연다.
 const adminLink = div('pc admin-link', btn('관리자 시스템', 'home', 'external-link', 'link')) +
   '<style>.cap:has(.admin-link){position:relative}.admin-link{position:absolute;right:62px;top:20px}.admin-link .btn{min-height:32px}</style>'
+// PC는 왼쪽 메뉴, 휴대폰은 하단 메뉴의 순서만 보인다. 홈과 더보기는 자리가 고정이라 넣지 않는다.
+function menuOrder() {
+  const rows = (ids) =>
+    div('orgsort', ids.map((id) => {
+      const [, name, icon] = [...workNav, mailNav].find(([key]) => key === id)
+      return div('', div('orggrip', i('grip-vertical', 17)) + i(icon, 18) + name)
+    }).join(''))
+  return `<style>${ORG_ORDER_CSS}.menusort{display:grid;gap:8px}.menusort>b{color:var(--deep)}</style>` +
+    div('pc', rows(['start', 'approvals', 'board', 'company-calendar', 'mail', 'drive', 'contacts', 'attendance'])) +
+    div('phone', div('menusort', b('하단 메뉴') + rows(['start', 'approvals', 'company-calendar']) +
+      b('더보기') + rows(['board', 'mail', 'drive', 'contacts', 'attendance'])))
+}
 function preferences(id) {
   const ops = id === 'ops-settings',
     workTab = id === 'settings-work',
+    menuTab = id === 'settings-menu',
     alerts = id === 'alerts',
     pass = id === 'password'
   const base = ops ? companies() : attendance('leave'),
@@ -241,9 +255,9 @@ function preferences(id) {
       ops
         ? ''
         : tabs(preferenceTabs, id),
-      workTab ? workForm : display,
+      menuTab ? menuOrder() : workTab ? workForm : display,
       between(
-        small(ops ? '이 브라우저의 플랫폼 운영 화면에만 적용돼요.' : '이 브라우저에서 내 계정에만 적용돼요.'),
+        menuTab ? div('') : small(ops ? '이 브라우저의 플랫폼 운영 화면에만 적용돼요.' : '이 브라우저에서 내 계정에만 적용돼요.'),
         btn('기본값으로', null, 'history', 'link'),
       ),
     ),
@@ -1009,7 +1023,7 @@ function people(id) {
     '<style>.entrycard .between>.link{padding-inline:4px}.entrycard .stack>.between{flex-wrap:wrap}</style>'
   if (['landing', 'first-login', 'expired', 'no-access', 'loading'].includes(id)) return entry(id)
   if (id.startsWith('alerts-')) return notificationSettings(id)
-  if (['ops-settings', 'settings', 'settings-work', 'alerts', 'password', 'account', 'recovery-email', 'recovery-code'].includes(id))
+  if (['ops-settings', 'settings', 'settings-menu', 'settings-work', 'alerts', 'password', 'account', 'recovery-email', 'recovery-code'].includes(id))
     return preferences(id)
   if (approvalTabs.some(([k]) => k === id)) return approvals(id)
   if (id === 'approvals-picking') return approvals('approvals', 0)
