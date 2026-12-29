@@ -198,7 +198,10 @@ function shownNotes() {
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 [void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
 [Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory('${appId}') | ForEach-Object { $_.Content.InnerText }`
-  const result = spawnSync('powershell', ['-NoProfile', '-Command', command], { encoding: 'utf8', timeout: 60_000 })
+  const result = spawnSync('powershell', ['-NoProfile', '-Command', command], {
+    encoding: 'utf8',
+    timeout: 60_000,
+  })
   assert.equal(result.status, 0, result.stderr)
   return result.stdout.split(/\r?\n/).filter(Boolean)
 }
@@ -213,7 +216,15 @@ const launch = () => spawn(executable, { stdio: 'inherit' })
 // 관리자 권한인 러너에서는 WebView2가 환경 변수로 준 인자를 쓰지 않아 정책 레지스트리로 디버깅 포트를 연다.
 function openDebugging() {
   // 설치한 앱은 시작 메뉴 바로가기로 알림 이름을 등록한다. 설치하지 않은 실행 파일에는 직접 등록해 준다.
-  const name = ['add', `HKCU\\Software\\Classes\\AppUserModelId\\${appId}`, '/v', 'DisplayName', '/d', 'Mingle', '/f']
+  const name = [
+    'add',
+    `HKCU\\Software\\Classes\\AppUserModelId\\${appId}`,
+    '/v',
+    'DisplayName',
+    '/d',
+    'Mingle',
+    '/f',
+  ]
   assert.equal(spawnSync('reg', name).status, 0, '알림 이름 등록')
   const key = 'HKLM\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments'
   const value = ['/v', 'mingle.exe', '/t', 'REG_SZ', '/d', '--remote-debugging-port=52212', '/f']
@@ -356,23 +367,32 @@ try {
 
   // 알림을 켠 앱은 창을 닫아도 계속 실행되고, 숨은 동안에도 화면이 알림을 띄운다.
   const push = (run, value) =>
-    page.evaluate(`(async (value) => { const push = device.appPush(); return (${run})(push, value) })(${JSON.stringify(value)})`)
+    page.evaluate(
+      `(async (value) => { const push = device.appPush(); return (${run})(push, value) })(${JSON.stringify(value)})`,
+    )
   const hidden = () => page.evaluate('document.visibilityState').then((state) => state === 'hidden')
   assert.equal(await push('(push) => push.permission()'), 'granted')
   assert.equal(await push('(push) => push.opened()'), null)
   assert.equal(startsWithWindows(), false)
   await page.evaluate('device.setAutoStart(true)')
-  assert.ok(startsWithWindows() && (await page.evaluate('device.autoStart()')), 'Windows를 켤 때 함께 실행한다')
+  assert.ok(
+    startsWithWindows() && (await page.evaluate('device.autoStart()')),
+    'Windows를 켤 때 함께 실행한다',
+  )
   await page.evaluate('device.setAutoStart(false)')
   assert.ok(!startsWithWindows() && !(await page.evaluate('device.autoStart()')), '자동 실행을 끈다')
 
   const hide = () =>
-    until('창 숨김', async () => {
-      if (await hidden()) return true
-      closeFrontWindow(app)
-      await wait(1000)
-      return hidden()
-    }, 20)
+    until(
+      '창 숨김',
+      async () => {
+        if (await hidden()) return true
+        closeFrontWindow(app)
+        await wait(1000)
+        return hidden()
+      },
+      20,
+    )
   await push('(push) => push.keepRunning(true)')
   await hide()
   assert.equal(app.exitCode, null, '창을 닫아도 계속 실행된다')
