@@ -151,6 +151,12 @@ export function profile({
 // The first team in the request is the member's main team (주 소속 팀).
 export const primaryFirst = `INSERT INTO team_members(tenant_id,team_id,member_id,is_primary)
  SELECT $1,t,$3,o=1 FROM unnest($2::text[]) WITH ORDINALITY AS u(t,o)`
+// The account form always sends the roles, so only a different set of duties counts as a role change.
+function duties({ admin, leadTeamIds, hrAll, hrTeamIds, hrPermissions }: Schema['Roles']) {
+  const hr =
+    hrAll || hrTeamIds.length ? [...(hrPermissions ?? ['records', 'attendance', 'leave'])].sort() : []
+  return JSON.stringify([!!admin, [...leadTeamIds].sort(), !!hrAll, [...hrTeamIds].sort(), hr])
+}
 async function editMember(ctx: Access) {
   const {
     db,
@@ -234,7 +240,8 @@ async function editMember(ctx: Access) {
         : old.status === 'suspended'
           ? 'reactivated'
           : 'updated'
-  await change(ctx, patch.roles && action === 'updated' ? 'role' : 'membership', action, old.version + 1, id)
+  const reassigned = action === 'updated' && duties(roles) !== duties(old.roles)
+  await change(ctx, reassigned ? 'role' : 'membership', action, old.version + 1, id)
   if (status !== old.status) await groupsChanged(ctx)
   return ok((await members(ctx, id))[0])
 }

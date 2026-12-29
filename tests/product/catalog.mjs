@@ -188,6 +188,22 @@ export async function catalogChecks(browser, origin, keys) {
     await leader.patch('/admin/members/' + member.id, { userType: '인턴' }, changed.etag, 422),
     'INVALID_USER_TYPE',
   )
+  // The account form sends the same roles again with every edit; only different roles are a role change.
+  const latest = async () => (await leader.get('/admin/change-history?limit=1')).items[0].category
+  const { roles, teamIds } = changed
+  const edited = await leader.patch(
+    '/admin/members/' + member.id,
+    { roles, teamIds, contact: { ...changed.contact, workPhone: '02-000-0000' } },
+    changed.etag,
+  )
+  assert.equal(await latest(), 'membership')
+  const promoted = await leader.patch(
+    '/admin/members/' + member.id,
+    { roles: { ...roles, leadTeamIds: teamIds } },
+    edited.etag,
+  )
+  assert.equal(await latest(), 'role')
+  const restored = await leader.patch('/admin/members/' + member.id, { roles }, promoted.etag)
 
   // 주 소속 팀: the first requested team is stored as the main team and listed first.
   const design = await leader.post('/admin/teams', { name: '디자인팀' })
@@ -303,7 +319,7 @@ export async function catalogChecks(browser, origin, keys) {
   const updated = await leader.patch(
     '/admin/members/' + member.id,
     { userType: '정규직', contact: { title: '팀원', workPhone: '내선 123' } },
-    changed.etag,
+    restored.etag,
   )
   assert.equal(updated.contact.title, '팀원')
   assert.equal(updated.userType, '정규직')
