@@ -42,7 +42,15 @@ import {
   X,
 } from 'lucide-react'
 import { DropdownMenu } from 'radix-ui'
-import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { flushSync } from 'react-dom'
 import { MemberAvatar } from './photos'
 import { ApiError, type Client } from './api'
@@ -265,11 +273,14 @@ function RoomSummary({
   room,
   keyword = '',
   hit,
+  state,
 }: {
   directory: Directory
   room: Room
   keyword?: string
   hit?: RoomHit
+  /** Labels for what this person left unsent. */
+  state?: ReactNode
 }) {
   const { session } = directory
   const preview =
@@ -283,20 +294,23 @@ function RoomSummary({
   return (
     <span className="msw-room-copy">
       <span>
-        <b>{keyword ? <Excerpt text={room.name} keyword={keyword} /> : room.name}</b>
+        <span className="msw-room-name">
+          <b>{keyword ? <Excerpt text={room.name} keyword={keyword} /> : room.name}</b>
+          {state}
+        </span>
         {onDuty && <span className="msw-sr">근무 중</span>}
         <span className="msw-room-marks">
           {room.alerts === 'off' && <BellOff size={14} role="img" aria-label="알림 꺼짐" />}
           {room.pinned && <Pin size={14} role="img" aria-label="고정됨" />}
-          {local && (
-            <time dateTime={preview?.at}>
-              {local.slice(0, 10) === today ? local.slice(11) : local.slice(5, 10).replace('-', '.')}
-            </time>
-          )}
           {room.mentioned && (
             <span className="msw-room-at" role="img" aria-label="나를 멘션한 메시지">
               @
             </span>
+          )}
+          {local && (
+            <time dateTime={preview?.at}>
+              {local.slice(0, 10) === today ? local.slice(11) : local.slice(5, 10).replace('-', '.')}
+            </time>
           )}
         </span>
       </span>
@@ -492,9 +506,13 @@ export function Chat(props: ChatProps) {
             hit={hit}
             directory={directory}
             room={item}
+            state={
+              <>
+                {writing && <StatusBadge name="작성 중" />}
+                {failed && <StatusBadge name="전송 대기" />}
+              </>
+            }
           />
-          {writing && <StatusBadge name="작성 중" />}
-          {failed && <StatusBadge name="전송 대기" />}
         </button>
       </RoomMenu>
     )

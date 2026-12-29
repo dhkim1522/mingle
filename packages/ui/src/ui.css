@@ -1645,6 +1645,7 @@ fieldset.mg-themes {
   display: flex;
   align-items: center;
   min-width: 0;
+  min-height: 45px;
   gap: 2px;
   background: var(--rail);
   border-radius: var(--tag-radius);
@@ -1668,7 +1669,7 @@ button.mg-attachment-file:not(:disabled):hover {
   background: var(--surface);
 }
 .mg-attachment-file b {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-align: start;

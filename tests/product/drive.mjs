@@ -674,7 +674,9 @@ export async function driveShareScreens(browser, origin, keys) {
     await other.keyboard.press('Escape')
     await button('함께 쓰는 사람 2명', phone).click()
     await expect(button('저장', other.getByRole('dialog'))).toHaveCount(0)
-    await expect(other.getByRole('dialog').getByRole('listitem')).toHaveCount(2)
+    // The maker's access cannot change, so they stand above the list instead of leaving a gap in it.
+    await expect(other.getByRole('dialog').getByText('만든 사람', { exact: true })).toBeVisible()
+    await expect(other.getByRole('dialog').getByRole('listitem')).toHaveCount(1)
     await other.context().close()
     assert.deepEqual(errors, [])
   } finally {

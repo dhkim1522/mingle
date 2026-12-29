@@ -253,6 +253,9 @@ function adminFlow(id) {
       sel('조직 내 역할', extra || add ? '구성원' : '조직장'),
       extra ? go('roles-single', i('x', 18), 'iconbtn remove') : alone ? '' : div('iconbtn off', ''),
     )
+  // 휴대폰에서는 해제 버튼이 한 줄에만 있어도 네 칸의 너비를 같게 둔다.
+  const sameWidth =
+    '<style>@media(max-width:700px){.admin-flow .teamsel.teamsel{grid-template-columns:1fr 36px}.admin-flow .teamsel.teamsel>.field{grid-column:1}}</style>'
   const rolesForm = (add = false, single = false, scope = true) =>
     modal(
       members(),
@@ -273,7 +276,7 @@ function adminFlow(id) {
           'network',
           '소속 조직',
           teamRow(false, add, add || single) +
-            (!add && !single ? teamRow(true) : '') +
+            (!add && !single ? teamRow(true) + sameWidth : '') +
             btn('겸직 조직 추가', single ? 'roles' : null, 'plus', 'link'),
           'mint',
         ) +

@@ -62,14 +62,19 @@ export function period(start: string, end: string, zone: string) {
   const times = periodLabel(from, to)
   return from.slice(0, 10) === to.slice(0, 10) ? `${dayLabel(from)} ${times}` : times
 }
-/** The days of a whole-day leave without its hours. Shorter leave keeps them. */
-export function leaveDates({ unit, startsAt, endsAt }: Schema['LeavePeriod'], zone: string) {
+/** The days of a whole-day leave without its hours. Shorter leave keeps them. `brief` names a shared year or month once. */
+export function leaveDates({ unit, startsAt, endsAt }: Schema['LeavePeriod'], zone: string, brief = false) {
   if (unit !== 'day') return period(startsAt, endsAt, zone)
   const from = wallClock(startsAt, zone)
   const to = wallClock(endsAt, zone)
   // A shift past midnight ends on the day after the last one asked for.
   const last = to.slice(11) <= from.slice(11) ? dayAt(to.slice(0, 10), -1) : to.slice(0, 10)
-  return from.slice(0, 10) === last ? dayLabel(from) : `${dayLabel(from)} ~ ${dayLabel(last)}`
+  if (from.slice(0, 10) === last) return dayLabel(from)
+  let until = dayLabel(last)
+  if (brief && from.slice(0, 4) === last.slice(0, 4))
+    until =
+      from.slice(0, 7) === last.slice(0, 7) ? `${Number(last.slice(8))}일` : until.replace(/^\d+년 /, '')
+  return `${dayLabel(from)} ~ ${until}`
 }
 export function swap<T>(values: T[], i: number, value: T) {
   return values.map((v, j) => (i === j ? value : v))

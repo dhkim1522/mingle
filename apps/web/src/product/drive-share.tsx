@@ -100,6 +100,18 @@ export function ShareDialog({
           </label>
         )}
         <div className="drive-sharing">
+          <strong>만든 사람</strong>
+          <div className="drive-people">
+            <div>
+              <MemberAvatar memberId={maker} name={makerName} tone={avatarTone(maker)} size={36} />
+              <span>
+                <b>{makerName}</b>
+                <small>{about(maker)}</small>
+              </span>
+            </div>
+          </div>
+        </div>
+        <div className="drive-sharing">
           {manage ? (
             <PeopleField
               label="함께 쓰는 사람"
@@ -132,14 +144,6 @@ export function ShareDialog({
             <strong>함께 쓰는 사람</strong>
           )}
           <ul className="drive-people">
-            <li>
-              <MemberAvatar memberId={maker} name={makerName} tone={avatarTone(maker)} size={36} />
-              <span>
-                <b>{makerName}</b>
-                <small>{about(maker)}</small>
-              </span>
-              <small>만든 사람</small>
-            </li>
             {grants.map((grant) => {
               const title = grantName(directory, grant)
               const id = grant.id ?? all

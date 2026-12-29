@@ -480,7 +480,7 @@ function attendance(id = 'attendance') {
       ? facts([
           ['출근', '12월 15일 오전 8:58'],
           ['퇴근', over ? '12월 15일 오후 8:10' : '12월 15일 오후 6:05'],
-          ...(id === 'attendance-late-waiting' ? [['연장근무', '+2시간 10분 · 승인 대기']] : []),
+          ...(id === 'attendance-late-waiting' ? [['연장근무', flex(`<span style="color:#9d4d0f">+2시간 10분</span>`, tag('승인 대기', 'peach'))]] : []),
         ])
       : note('09:00 ~ 18:00 · 휴게 12:00 ~ 13:00', 'gray', 'calendar-days'),
     id === 'attendance-late'
@@ -546,17 +546,14 @@ function attendance(id = 'attendance') {
     ),
     small('2026년 1월 1일 ~ 12월 31일 · 1일 8시간 기준'),
   )
-  const leaveRow = (name, when, state, tone, extra) =>
-    card(
-      row(flex(box('calendar-days', tone), copy(name, when)), tag(state, tone)),
-      extra,
-    )
+  const leaveRow = (when, state, tone, to) =>
+    go(to, flex(box('calendar-days', tone), copy('연차', when)) + flex(tag(state, tone), i('chevron-right', 16)), 'listrow')
   const leaves = id === 'leave-booked'
-    ? leaveRow('연차 · 1일', '12월 29일 09:00 ~ 18:00 · 차감 기준 1일', '승인 완료', 'mint', flex(btn('날짜 변경', 'leave-change'), btn('휴가 취소', null)))
+    ? leaveRow('12월 29일', '승인 완료', 'mint', 'leave-detail')
     : changing
-    ? stack(
-        leaveRow('연차 · 1일', '12월 30일 · 기존 휴가 12월 29일', '결재 중', 'blue', ''),
-        leaveRow('연차 · 1일', '12월 29일 09:00 ~ 18:00 · 차감 기준 1일', '변경 요청 중', 'peach', flex(btn('휴가 취소', null))),
+    ? div(
+        '',
+        leaveRow('12월 30일', '결재 중', 'blue', null) + leaveRow('12월 29일', '변경 요청 중', 'peach', null),
       )
     : div('center', box('calendar-days') + b('신청한 휴가가 없어요'))
   const leavePanel = stack(
@@ -1061,6 +1058,19 @@ function people(id) {
       )
     case 'leave-change':
       return leaveChange()
+    case 'leave-detail':
+      return modal(
+        attendance('leave-booked'),
+        'leave',
+        '휴가 신청',
+        stack(
+          row(flex(av('김하늘'), copy('김하늘', '휴가')), tag('승인 완료', 'mint')),
+          div('panel', facts([['기간', '12월 29일'], ['차감', '1일'], ['사유', '개인 일정']])),
+          b('결재 순서'),
+          div('panel', row(copy('1단계 · 이윤서', '순차 결재'), tag('승인 완료', 'mint'))),
+        ),
+        footer(null, '날짜 변경', 'leave-change', '휴가 취소'),
+      )
     case 'request':
     case 'request-types':
     case 'request-half':

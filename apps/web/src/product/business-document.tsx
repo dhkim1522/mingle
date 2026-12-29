@@ -1,7 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import { Badge, Button, Modal, Notice, Steps, Textarea } from '@mingle/ui'
 import { Check, ChevronRight, FilePenLine, RotateCcw } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { MemberAvatar } from './photos'
 import { ApiError } from './api'
 import {
@@ -15,7 +15,6 @@ import {
   leaveDebit,
   leaveDuration,
   nameOf,
-  period,
   problem,
   type Readers,
   RefreshNotice,
@@ -64,6 +63,9 @@ type DocumentProps = BusinessProps & {
   id: string
   close: () => void
   saved: (item: Approval, closeAfterSave?: boolean) => void
+  /** Who cancelled the leave of this document. Only the person's own list knows. */
+  cancelledBy?: string
+  footer?: ReactNode
 }
 type ContentProps = Omit<DocumentProps, 'id'> & {
   item: Approval
@@ -353,6 +355,7 @@ export function DocumentDialog(props: DocumentProps) {
                               : '다시 기안'}
                       </Button>
                     )}
+                    {props.footer}
                   </>
                 )}
               </div>
@@ -361,6 +364,55 @@ export function DocumentDialog(props: DocumentProps) {
         )}
       </div>
     </Modal>
+  )
+}
+
+function LeaveFacts({
+  leave,
+  zone,
+  cancelledBy,
+}: {
+  leave: NonNullable<Approval['leave']>
+  zone: string
+  cancelledBy?: string
+}) {
+  const used = leaveDuration(leave)
+  const debit = leaveDebit(leave)
+  const facts: [string, ReactNode][] = [
+    ['기간', leaveDates(leave.period, zone, true)],
+    ...(leave.period.workMode ? [['근무 형태', workLabels[leave.period.workMode]] as [string, string]] : []),
+    // Half a day is taken as hours, and leave without a balance takes nothing.
+    ...(used !== debit && (leave.duration || leave.period.unit !== 'day')
+      ? [['사용', used] as [string, string]]
+      : []),
+    ...(leave.replaces
+      ? [['기존 휴가', leaveDates(leave.replaces.period, zone, true)] as [string, string]]
+      : []),
+    [leave.cancelledAt ? '복원' : '차감', leave.minutesToDebit ? debit : '없음'],
+    ...(leave.reason
+      ? [
+          [
+            '사유',
+            <span key="reason" className="biz-text">
+              {leave.reason}
+            </span>,
+          ] as [string, ReactNode],
+        ]
+      : []),
+    ...(leave.cancelledAt ? [['취소 시각', stamp(leave.cancelledAt, zone)] as [string, string]] : []),
+    ...(cancelledBy
+      ? [['취소한 사람', cancelledBy === leave.memberId ? '본인' : '휴가 담당자'] as [string, string]]
+      : []),
+  ]
+  return (
+    <dl className="mx-facts biz-inset">
+      {facts.map(([name, value]) => (
+        <div key={name}>
+          <dt>{name}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
   )
 }
 
@@ -414,27 +466,15 @@ function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
             <small>{item.form?.name ?? kindLabels[item.kind]}</small>
           </div>
         </div>
-        <State state={item.state} />
+        {leave?.cancelledAt ? (
+          <StatusBadge name={leave.moved ? '날짜 변경' : '휴가 취소'} />
+        ) : (
+          <State state={item.state} />
+        )}
       </div>
       {draft && <h3>{item.title}</h3>}
       {leave ? (
-        <div className="biz-inset">
-          <strong>
-            {leaveDuration(leave)}
-            {leave.period.workMode && ' · ' + workLabels[leave.period.workMode]}
-          </strong>
-          <p>{period(leave.period.startsAt, leave.period.endsAt, zone)}</p>
-          {leave.replaces && <p>기존 휴가 · {leaveDates(leave.replaces.period, zone)}</p>}
-          <small>{leave.minutesToDebit ? `차감 기준 ${leaveDebit(leave)}` : '차감 없음'}</small>
-          {leave.reason && <p className="biz-text">사유 · {leave.reason}</p>}
-          {leave.cancelledAt && (
-            <Notice>
-              {leave.moved
-                ? '날짜를 바꾼 휴가예요. 부재 일정과 차감 내역을 되돌렸어요.'
-                : '취소된 휴가예요. 부재 일정과 차감 내역을 되돌렸어요.'}
-            </Notice>
-          )}
-        </div>
+        <LeaveFacts leave={leave} zone={zone} cancelledBy={props.cancelledBy} />
       ) : (
         <>
           {draft && formRetired && (

@@ -422,6 +422,10 @@
   display: grid;
   gap: 8px;
 }
+.drive-sharing > strong {
+  font-size: var(--font-label);
+  color: var(--label);
+}
 .drive-people {
   display: grid;
   max-height: 40dvh;
@@ -430,12 +434,15 @@
   overflow: auto;
   list-style: none;
 }
-.drive-people li {
+.drive-people > * {
   display: flex;
   align-items: center;
   gap: 12px;
   min-height: 64px;
   padding-inline: 2px;
+}
+.drive-people > div {
+  min-height: 52px;
 }
 .drive-people li + li {
   border-top: 1px solid var(--divider);
@@ -445,7 +452,7 @@
   height: 36px;
   border-radius: 12px;
 }
-.drive-people li > span:not(.mg-avatar, .mg-tile) {
+.drive-people > * > span:not(.mg-avatar, .mg-tile) {
   display: grid;
   flex: 1;
   min-width: 0;
