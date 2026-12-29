@@ -159,7 +159,9 @@ const uploadLine = (icon, name, state, action, { done = 0, bad = false } = {}) =
     done ? div('dv-line', `<em style="width:${done}%"></em>`) : '',
   )
 const sharedWith = (who, role, menu = '') =>
-  div('dv-person', who, div('dv-role', role === '만든 사람' ? muted(role) : role + i('chevron-down', 15)), menu)
+  div('dv-person', who, div('dv-role', role + i('chevron-down', 15)), menu)
+// 만든 사람은 권한을 바꿀 수 없어 목록 위에 따로 둔다.
+const madeBy = (who) => div('stack', b('만든 사람'), who)
 const team = (name, count) => flex(box('users-round', 'mint'), copy(name, count))
 const shareWindow = (base, close, name, first, rows, done) =>
   modal(
@@ -297,9 +299,8 @@ function drive(id) {
         sharedList(),
         'drive-shared',
         '공유 폴더 만들기',
-        inp('폴더 이름', '연말 행사'),
-        sharedWith(person('김하늘', '제품팀 · 대표'), '만든 사람') +
-          sharedWith(team('디자인팀', '2명'), '편집') +
+        inp('폴더 이름', '연말 행사') + madeBy(person('김하늘', '제품팀 · 대표')),
+        sharedWith(team('디자인팀', '2명'), '편집') +
           sharedWith(yun, '보기'),
         '만들기',
       )
@@ -308,9 +309,8 @@ function drive(id) {
         folder(),
         'drive-shared-folder',
         '디자인 자료 공유',
-        '',
-        sharedWith(person('박솔', '디자인팀 · 디자이너', 'pink'), '만든 사람') +
-          sharedWith(team('디자인팀', '2명'), '편집') +
+        madeBy(person('박솔', '디자인팀 · 디자이너', 'pink')),
+        sharedWith(team('디자인팀', '2명'), '편집') +
           sharedWith(yun, '보기', roleMenu()),
         '저장',
       )

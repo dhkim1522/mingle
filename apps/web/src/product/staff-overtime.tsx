@@ -5,24 +5,11 @@ import { useWrite } from './business-common'
 import { read, submitted, useAction, useDiscardGuard } from './controls'
 import { useFieldErrors } from './field-errors'
 import { end, start } from './staff-clock'
-import {
-  dayName,
-  duration,
-  problem,
-  Reason,
-  type Shift,
-  type StaffProps,
-  Submit,
-  shiftTimes,
-} from './staff-common'
+import { dayName, problem, Reason, type Shift, type StaffProps, Submit, shiftTimes } from './staff-common'
 import { reviewedBy } from './staff-times'
 import { dayAt, instant, wallClock } from './workspace-data'
 
-type Overtime = NonNullable<Shift['overtime']>
 /** "+2시간 10분", and whether it still waits for an answer. */
-export const overtimeText = ({ minutes, status }: Overtime) =>
-  `+${duration(minutes)}${status === 'pending' ? ' · 승인 대기' : ''}`
-
 /** The approved leave that explains why a day ended before the planned time. */
 export function leaveText({ unit, leaveTypeName }: NonNullable<Shift['leave']>, from: string, until: string) {
   if (unit === 'day') return leaveTypeName

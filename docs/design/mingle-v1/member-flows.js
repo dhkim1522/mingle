@@ -1,6 +1,8 @@
 // 이 화면들에서만 쓰는 모양이라 공통 스타일시트 대신 여기서 정의한다.
 const ADDRESS_CSS = `.member-flow .address-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px;} .member-flow .address-head > .search { flex: 0 1 260px; margin-left: auto;} .member-flow .address-head > .btn { order: 1;} .member-flow .orgtree .treerow > .between { width: 100%;} .member-flow .status-quick { display: flex; flex-wrap: wrap; gap: 8px;} .member-flow .inset .btn, .member-flow .status-quick .btn { min-height: 36px; padding: 7px 12px; font-size: 13px;} .member-flow .contact-link { color: var(--deep); text-decoration: underline; text-underline-offset: 3px;} @media (max-width: 700px){ .member-flow .status-now .row { flex-wrap: nowrap;} .member-flow .status-now b { font-size: 12px;} .member-flow .address { gap: 14px;} .member-flow .org-fold { padding: 14px 16px;} .member-flow .address-head > .search { flex: 1 0 100%; order: 2; margin-left: 0;} .member-flow .address-head > .btn { margin-left: auto;}}`
 // 내 프로필과 사진 화면에서만 쓴다.
+const FACTS_CSS =
+  '<style>.member-flow .panel .facts > .between{justify-content:flex-start}.member-flow .panel .facts .muted{width:56px}.member-flow .panel .facts b{text-align:left}</style>'
 const MINE_CSS = `<style>.member-flow .cam-wrap { position: relative; display: inline-block;} .member-flow .cam { position: absolute; right: -4px; bottom: -3px; display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--stroke); border-radius: 50%; background: #fff; box-shadow: 0 2px 8px #22214724; color: var(--violet);} .member-flow .cam-wrap > .avatar { width: 75px; height: 75px; font-size: 24px;} .member-flow .me-pen { flex: none; width: 16px; height: 16px; color: var(--muted);} .member-flow .me-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px;} .member-flow .me-two .off { opacity: 0.45;} .member-flow .me-save { display: flex; justify-content: flex-end; gap: 8px;} .member-flow .me-save .btn { min-height: 36px; padding: 7px 14px; font-size: 13px;} .member-flow .me-now { display: grid; place-items: center; height: 180px; border-radius: 16px; background: var(--canvas, #f7f8fc);} .member-flow .me-now > .avatar { width: 96px; height: 96px; font-size: 30px;} .member-flow .me-crop { position: relative; display: grid; place-items: center; height: 260px; overflow: hidden; border-radius: 16px; background: #dcd5fd;} .member-flow .me-crop > svg { width: 260px; height: 260px;} .member-flow .me-crop::after { content: ''; position: absolute; top: 50%; left: 50%; width: 212px; height: 212px; margin: -106px; border-radius: 50%; box-shadow: 0 0 0 400px rgb(37 40 66 / 50%), inset 0 0 0 2px #fff;} .member-flow .me-zoom { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; color: var(--muted);} .member-flow .me-zoom > div { height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--violet) 12%, #e1e3ee 12%);}</style>`
 icons['camera'] =
   '<path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/>'
@@ -94,7 +96,7 @@ function memberFlow(key) {
       'contacts',
       '구성원 프로필',
       stack(
-        div('center', shot('이윤서'), '<h2>이윤서</h2>', muted('기획자')),
+        FACTS_CSS + div('center', shot('이윤서'), '<h2>이윤서</h2>', muted('기획자')),
         div(
           'panel',
           facts([
@@ -113,10 +115,10 @@ function memberFlow(key) {
     )
   }
   const over = (title, body, foot = '', back = 'start') =>
-    modal(withPhotos(chats('start')), back, title, MINE_CSS + body, foot, '', false, 'narrow')
-  // 고칠 수 있는 줄에만 연필을 두고, 나머지 줄도 같은 자리를 비워 값의 끝을 맞춘다.
+    modal(withPhotos(chats('start')), back, title, MINE_CSS + FACTS_CSS + body, foot, '', false, 'narrow')
+  // 고칠 수 있는 줄에만 연필을 값 바로 옆에 둔다.
   function mine({ empty, editing } = {}) {
-    const value = (text, to) => flex(text, to ? go(to, i('pencil', 16), 'me-pen') : '<span class="me-pen"></span>')
+    const value = (text, to) => flex(text, to ? go(to, i('pencil', 16), 'me-pen') : '')
     const picture = empty ? av('김하늘') : shot('김하늘')
     return over(
       '내 프로필',

@@ -26,7 +26,7 @@ const kinds = {
       '{data.people}명',
       "{names.length + (rooms ? '곳' : '명')}",
       "{compared ? `${compared.changed.length}개 변경` : '첫 발행'}",
-      '하루 {minutes(amount)} · 휴게 제외',
+      '하루 {minutes(amount)}',
       "{entry.minutes > 0 ? '+' : ''} {leaveAmount(entry.minutes, target.dailyMinutes)}",
     ],
     '정책과 결재 방식': [
@@ -42,7 +42,7 @@ const kinds = {
     '일정 종류': ['업무', '일정', '부재', '외근·미팅', '회사 행사', '팀 일정', '회사 휴무일'],
     '볼 수만 있음': ['보기만', '참조'],
     '양식의 필수 항목': ['필수'],
-    '개수와 양': ['15일 남음', '하루 8시간 · 휴게 제외'],
+    '개수와 양': ['15일 남음', '하루 8시간'],
     '결재선을 정한 방식': ['양식 기본 결재선', '조직장 자동 지정'],
     '프로젝트 이름': ['홈페이지 개편'],
   },

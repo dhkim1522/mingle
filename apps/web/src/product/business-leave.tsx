@@ -8,9 +8,6 @@ import {
   type BusinessProps,
   leaveAmount,
   leaveDates,
-  leaveDebit,
-  leaveDuration,
-  period,
   RefreshNotice,
   stateLabels,
   useBusinessData,
@@ -18,7 +15,7 @@ import {
 } from './business-common'
 import { DocumentDialog } from './business-document'
 import { LeaveForm } from './business-request'
-import { Loading, StatusBadge, stamp } from './controls'
+import { Loading, StatusBadge } from './controls'
 import { statusTile } from './status-tones'
 import { dayAt, dayLabel, wallClock } from './workspace-data'
 
@@ -91,6 +88,35 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
     filter('')
     reload()
   }
+  /** What the person can do with the leave whose document is open. */
+  function leaveActions(item?: Schema['Leave']) {
+    if (!item) return
+    const go = (run: () => void) => () => {
+      show('')
+      run()
+    }
+    if (item.cancelledAt)
+      return (
+        canApply &&
+        !item.change && (
+          <div className="mx-actions">
+            <Button onClick={go(() => start({ item, change: false }))}>다시 신청</Button>
+          </div>
+        )
+      )
+    if (item.state !== 'approved' || !item.etag || Date.parse(item.period.startsAt) <= Date.now()) return
+    return (
+      <div className="mx-actions">
+        <Button variant="secondary" onClick={go(() => selectCancellation(item))}>
+          휴가 취소
+        </Button>
+        {canApply && !item.change && (
+          <Button onClick={go(() => start({ item, change: true }))}>날짜 변경</Button>
+        )}
+      </div>
+    )
+  }
+  const shown = history.find((item) => item.approvalId === approvalId)
   const label = (code: string) =>
     policy?.leave?.leaveTypes.find((type) => type.code === code)?.name ?? '이전 정책 휴가'
   return (
@@ -241,61 +267,12 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
                     >
                       <IconTile icon={CalendarDays} tone={statusTile(leaveStatus(item))} />
                       <span className="biz-grow">
-                        <b>
-                          {item.leaveTypeName ?? label(item.period.leaveType)} · {leaveDuration(item)}
-                        </b>
-                        <small>
-                          {period(item.period.startsAt, item.period.endsAt, session.timeZone)} ·{' '}
-                          {item.minutesToDebit
-                            ? (item.cancelledAt ? '복원 ' : '차감 기준 ') + leaveDebit(item)
-                            : '차감 없음'}
-                        </small>
-                        {item.replaces && item.state !== 'approved' && (
-                          <small>기존 휴가 {leaveDates(item.replaces.period, session.timeZone)}</small>
-                        )}
-                        {item.cancelledAt && (
-                          <small>
-                            {stamp(item.cancelledAt, session.timeZone)} ·{' '}
-                            {item.change
-                              ? '날짜 변경 승인'
-                              : `${item.cancelledBy === item.memberId ? '본인' : '휴가 담당자'} 취소`}
-                          </small>
-                        )}
+                        <b>{item.leaveTypeName ?? label(item.period.leaveType)}</b>
+                        <small>{leaveDates(item.period, session.timeZone, true)}</small>
                       </span>
                       <StatusBadge name={leaveStatus(item)} />
                       <ChevronRight size={16} />
                     </button>
-                    {item.cancelledAt
-                      ? canApply &&
-                        !item.change && (
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => {
-                              start({ item, change: false })
-                            }}
-                          >
-                            다시 신청
-                          </Button>
-                        )
-                      : item.state === 'approved' &&
-                        item.etag &&
-                        Date.parse(item.period.startsAt) > Date.now() && (
-                          <div className="biz-actions">
-                            {canApply && !item.change && (
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                onClick={() => start({ item, change: true })}
-                              >
-                                날짜 변경
-                              </Button>
-                            )}
-                            <Button size="sm" variant="ghost" onClick={() => selectCancellation(item)}>
-                              휴가 취소
-                            </Button>
-                          </div>
-                        )}
                   </div>
                 ))}
               </div>
@@ -351,6 +328,8 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
           id={approvalId}
           close={() => show('')}
           saved={finished}
+          cancelledBy={shown?.change ? undefined : shown?.cancelledBy}
+          footer={leaveActions(shown)}
         />
       )}
     </div>

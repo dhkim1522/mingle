@@ -249,7 +249,6 @@ export function MyProfile({
   )
 }
 
-// Lines that cannot be edited leave the pencil's place empty, so every value ends at the same point.
 function Line({
   label,
   value,
@@ -264,9 +263,7 @@ function Line({
       <span>{label}</span>
       <span className="msw-line">
         {value}
-        {!edit ? (
-          <i aria-hidden />
-        ) : value ? (
+        {!edit ? null : value ? (
           <EditButton label={edit.label} onClick={edit.onClick} />
         ) : (
           <Button variant="ghost" size="sm" aria-label={edit.label} onClick={edit.onClick}>

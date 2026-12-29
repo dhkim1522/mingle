@@ -32,7 +32,7 @@ import {
   Submit,
   shiftTimes,
 } from './staff-common'
-import { leaveText, minutesOf, OvertimeDialog, OvertimeForm, overtimeText, refusedOf } from './staff-overtime'
+import { leaveText, minutesOf, OvertimeDialog, OvertimeForm, refusedOf } from './staff-overtime'
 import { reviewedBy, reviewerName, useWorkTimes } from './staff-times'
 import { monthAt, wallClock } from './workspace-data'
 import type { statusTile } from './status-tones'
@@ -575,7 +575,15 @@ function Hours(props: StaffProps & { visible: boolean }) {
                     ['출근', stamp(start(finished), zone)],
                     ['퇴근', stamp(end(finished) ?? finished.startedAt, zone)],
                     ...(finished.overtime
-                      ? [['연장근무', overtimeText(finished.overtime)] as [string, ReactNode]]
+                      ? [
+                          [
+                            '연장근무',
+                            <span key="overtime" className="staff-over-day">
+                              <span className="staff-over">+{duration(finished.overtime.minutes)}</span>
+                              {finished.overtime.status === 'pending' && <StatusBadge name="승인 대기" />}
+                            </span>,
+                          ] as [string, ReactNode],
+                        ]
                       : []),
                   ]}
                 />
