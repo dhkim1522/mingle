@@ -77,6 +77,7 @@ import './workspace-chat.css'
 import './board.css'
 import './inbox.css'
 import { usePreferences } from './preferences'
+import { showAppPush, startAppPush } from './push-client'
 
 type WorkspaceProps = {
   workViews: WorkViews
@@ -315,7 +316,10 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
       live(
         client,
         (type, event) => {
-          if (type === 'room.changed' && event?.readSeq !== undefined) {
+          if (type === 'push.ready') {
+            // Already read elsewhere, or not for this device.
+            if (event) void showAppPush(client, event.resourceId).catch(() => undefined)
+          } else if (type === 'room.changed' && event?.readSeq !== undefined) {
             acknowledgeRead(event.resourceId, event.readSeq)
           } else {
             if (type === 'room.changed' && event)
@@ -327,6 +331,10 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
       ),
     [client, refresh, acknowledgeRead, onRevoked],
   )
+  useEffect(() => {
+    // Working without notifications is better than an error nobody asked about. The next start tries again.
+    void startAppPush(client).catch(() => undefined)
+  }, [client])
   const members = useRows<Member>(
     client,
     '/members?limit=100',

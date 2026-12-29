@@ -380,14 +380,21 @@ const fixedControls = [
 ].join()
 export function Toasts() {
   useEffect(() => {
-    void findUpdate().then((install) => {
-      if (!install) return
+    let offered = false
+    const look = async () => {
+      const install = offered ? undefined : await findUpdate()
+      if (!install || offered) return
+      offered = true
       const start = () =>
         void install().catch(() =>
           toast.error('업데이트하지 못했어요.', { action: { label: '다시 시도', onClick: start } }),
         )
       toast.info('새 버전이 있어요', { keep: true, action: { label: '업데이트', onClick: start } })
-    })
+    }
+    void look()
+    // The Windows app keeps running after its window closes, so one look at the start is not enough.
+    const timer = window.setInterval(look, 86_400_000)
+    return () => window.clearInterval(timer)
   }, [])
   return <Toaster above={fixedControls} />
 }
