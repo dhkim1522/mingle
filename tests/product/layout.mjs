@@ -730,6 +730,23 @@ async function review(owner, large) {
           sum = (sum * 31 + data[n] + data[n + 1] * 7 + data[n + 2] * 13) % 1e9
         return sum
       }, r)
+    // 아래쪽 14px에 명암 차이가 있는 첫 자리. 모자이크를 위로 24px 옮기면 드러나는 부분이라 옮긴 것도 구별된다.
+    const inked = (places) =>
+      editor.locator('canvas').evaluate((canvas, places) => {
+        const k = canvas.width / canvas.getBoundingClientRect().width
+        return places.find((r) => {
+          const data = canvas
+            .getContext('2d')
+            .getImageData(r.x * k, (r.y + r.h - 14) * k, r.w * k, 14 * k).data
+          let low = 255
+          let high = 0
+          for (let n = 0; n < data.length; n += 4) {
+            low = Math.min(low, data[n + 1])
+            high = Math.max(high, data[n + 1])
+          }
+          return high - low > 40
+        })
+      }, places)
     const drag = async (from, to) => {
       await page.mouse.move(...from)
       await page.mouse.down()
@@ -1000,12 +1017,16 @@ async function review(owner, large) {
       await expect(editor.locator('.mc-handle')).toHaveCount(8)
       await expect(btn('영역 다시 고르기', editor)).toHaveCount(0)
       const before = await editor.locator('.mc-sel').boundingBox()
-      const spot = {
-        x: Math.round(before.x + before.width / 2 - 80),
-        y: Math.round(before.y + before.height / 2),
-        w: 160,
-        h: 40,
-      }
+      // 한 가지 색뿐인 자리는 가려도 그림이 그대로다. 가운데부터 아래로 내려가며 글자가 걸친 자리를 고른다.
+      const spot = await inked(
+        [0, 10, 20, 30, 40, 50, 60].map((down) => ({
+          x: Math.round(before.x + before.width / 2 - 80),
+          y: Math.round(before.y + before.height / 2) + down,
+          w: 160,
+          h: 40,
+        })),
+      )
+      assert.ok(spot, `모자이크로 가려 볼 글자가 ${w}px 화면의 영역 안에 없습니다`)
       const plain = await pixels(spot)
       await click('모자이크', bar)
       // 끄는 동안에는 가릴 영역의 테두리만 보이고, 손을 떼면 가리며 테두리는 사라진다.
