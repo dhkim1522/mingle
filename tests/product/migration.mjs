@@ -79,8 +79,24 @@ export async function migrateLegacy(origin) {
             INSERT INTO messages(tenant_id,room_id,seq,sender_id,client_message_id,body) VALUES
             ('moon','shared',1,'staff3','first','기존 글'),('sand','shared',1,'staff1','first','기존 글')`)
         }
+        if (version === '055') {
+          await db.query(`INSERT INTO notification_preferences SELECT tenant_id,id,'{}' FROM members
+              WHERE id IN ('staff1','staff3');
+            INSERT INTO notification_devices(tenant_id,member_id,device_id,options,enabled_types) VALUES
+              ('sand','staff1','default','{}','{attendance,direct,assigned,approvalRequest}'),
+              ('sand','staff1','more','{}','{direct,group,assigned,approvalRequest,attendance}'),
+              ('sand','staff1','none','{}','{}'),
+              ('moon','staff3','default','{}','{direct,assigned,approvalRequest,attendance}');
+            CREATE ROLE rehearsal_owner NOSUPERUSER NOBYPASSRLS;
+            GRANT USAGE,CREATE ON SCHEMA rehearsal TO rehearsal_owner;
+            ALTER TABLE notices OWNER TO rehearsal_owner;
+            ALTER TABLE notification_devices OWNER TO rehearsal_owner`)
+        }
         const apply = async () => {
+          // An owner that row level security holds back must change the same rows as a superuser.
+          if (version === '055') await db.query('SET LOCAL ROLE rehearsal_owner')
           for (const name of upgrades[version]) await db.query(readFileSync(folder + name, 'utf8'))
+          if (version === '055') await db.query('RESET ROLE')
           await db.query('SET CONSTRAINTS ALL IMMEDIATE')
         }
         if (version === '023') {
@@ -783,6 +799,25 @@ export async function migrateLegacy(origin) {
           await refused(overtime('09:00', '11:10').replace("'late'", "'second'"), '23505')
           await db.query(correction('before'))
           await db.query('ROLLBACK TO SAVEPOINT overtime')
+        }
+        if (version === '055') {
+          // Mail joins the old defaults only; a selection someone made stays as it was.
+          const { rows } = await db.query(
+            `SELECT tenant_id,device_id,'mail'=ANY(enabled_types) AS mail FROM notification_devices ORDER BY 1,2`,
+          )
+          assert.deepEqual(
+            rows.map((row) => [row.tenant_id, row.device_id, row.mail]),
+            [
+              ['moon', 'default', true],
+              ['sand', 'default', true],
+              ['sand', 'more', false],
+              ['sand', 'none', false],
+            ],
+          )
+          const forced = await db.query(
+            "SELECT relforcerowsecurity AS forced FROM pg_class WHERE oid='notification_devices'::regclass",
+          )
+          assert.equal(forced.rows[0].forced, true)
         }
         const counts = await db.query(
           'SELECT (SELECT count(*)::int FROM tenants) companies, (SELECT count(*)::int FROM tasks) tasks',

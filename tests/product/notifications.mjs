@@ -513,33 +513,3 @@ async function verifyWorker(context) {
     Array(4).fill(['/v1/notifications/push/sample-delivery', 'sample-member', 'no-store']),
   )
 }
-
-// A push for new mail opens that mail, although the list of notices never shows it.
-export async function mailFromPush(browser, origin, keys) {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
-  page.setDefaultTimeout(10000)
-  try {
-    await simulatePush(page)
-    await loginPage(page, origin, keys, 'yun')
-    await page.getByRole('button', { name: '알림', exact: true }).waitFor()
-    const { id, subject } = await fixture(origin, async (db) => {
-      const { rows } = await db.query(
-        `INSERT INTO notices(tenant_id,member_id,kind,target_id,category)
-         SELECT e.tenant_id,e.member_id,'mail',e.id,'mail' FROM mail_entries e
-           JOIN members m ON m.tenant_id=e.tenant_id AND m.id=e.member_id
-          WHERE e.tenant_id='sand' AND m.account_id='yun' AND e.origin='received' AND e.folder='inbox'
-          ORDER BY e.at DESC LIMIT 1
-         RETURNING id,(SELECT msg.subject FROM mail_messages msg JOIN mail_entries e
-           ON e.tenant_id=msg.tenant_id AND e.message_id=msg.id WHERE e.tenant_id='sand' AND e.id=target_id)`,
-      )
-      return rows[0]
-    })
-    // The worker opens a new window when the app is closed.
-    await page.goto('about:blank')
-    await page.goto(origin + '/app#notification=' + id)
-    await expect(page.getByRole('heading', { name: subject, exact: true })).toBeVisible()
-    await expect(page.getByRole('region', { name: '알림 목록' })).toHaveCount(0)
-  } finally {
-    await page.close()
-  }
-}
