@@ -144,14 +144,16 @@ export async function missingDays(
     FROM staff_missing_days d
     CROSS JOIN LATERAL (SELECT value AS schedule FROM jsonb_array_elements(d.policy#>'{rules,schedules}')
       WHERE value->>'mode'=d.mode LIMIT 1) plan
-    CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 FROM leave_requests l
+    CROSS JOIN LATERAL (SELECT count(*)>0 AS "onLeave",
+        coalesce(bool_or(l.unit='day' OR (l.starts_at<=d.starts_at AND l.ends_at>=d.ends_at)),false) AS "wholeDay"
+        FROM leave_requests l
         JOIN approvals a ON a.tenant_id=l.tenant_id AND a.id=l.approval_id AND a.state='approved'
         WHERE l.tenant_id=d.tenant_id AND l.member_id=d.member_id AND l.cancelled_at IS NULL
           AND (EXISTS (SELECT 1 FROM jsonb_array_elements(l.portions) part,jsonb_array_elements(part->'days') slot
               WHERE slot->>'date'=d.work_date::text)
             OR (l.starts_at<=d.starts_at AND l.ends_at>=d.ends_at)
-            OR (jsonb_array_length(l.portions)=0 AND l.starts_at<d.ends_at AND l.ends_at>d.starts_at))) AS "onLeave") taken
-    WHERE d.tenant_id=$1 AND CASE WHEN taken."onLeave" THEN coalesce((plan.schedule->>'autoClockOut')::boolean,false)
+            OR (jsonb_array_length(l.portions)=0 AND l.starts_at<d.ends_at AND l.ends_at>d.starts_at))) taken
+    WHERE d.tenant_id=$1 AND CASE WHEN taken."onLeave" THEN NOT taken."wholeDay" AND coalesce((plan.schedule->>'autoClockOut')::boolean,false)
         ELSE d.ends_at<=now() END AND d.result IS DISTINCT FROM 'worked'
       AND ($2::text IS NULL OR d.member_id=$2) AND ($3::text IS NULL OR d.id=$3)
       AND ($4::date IS NULL OR d.work_date>=$4) AND ($5::date IS NULL OR d.work_date<$5)

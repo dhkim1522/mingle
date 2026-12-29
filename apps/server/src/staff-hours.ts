@@ -300,7 +300,7 @@ async function clockIn(ctx: Access) {
     fail(422, 'FLEX_WINDOW')
   const day = schedule.autoClockOut && (await plannedDay(ctx, rules, schedule, date, timeZone, now))
   const autoEnd = day && day.working ? new Date(day.endsAt) : null
-  if (autoEnd && autoEnd <= now) fail(409, 'WORKDAY_OVER')
+  if (day && day.working && (day.off || day.endsAt <= +now)) fail(409, 'WORKDAY_OVER')
   await checkInterval(ctx, ctx.member, now.toISOString(), null)
   // An unfinished request already stands for the shift in progress, until its work day is over.
   const waiting = await ctx.db.query(

@@ -53,7 +53,7 @@ export async function autoClockOutTest(origin, keys, browser) {
   })
   const team = await admin.post('/admin/teams', { name: '제품팀' })
   const lead = await admin.colleague('lead', '서지안', [team.id], { leadTeamIds: [team.id] })
-  const [member, half, absent, off, resting, moved, morning, late] = await Promise.all(
+  const [member, half, absent, off, resting, moved, morning, late, early] = await Promise.all(
     [
       ['yun', '이윤서'],
       ['half', '한가람'],
@@ -63,6 +63,7 @@ export async function autoClockOutTest(origin, keys, browser) {
       ['moved', '윤슬'],
       ['morning', '오하린'],
       ['late', '문이든'],
+      ['early', '강이레'],
     ].map(([id, name]) => admin.colleague(id, name, [team.id])),
   )
   // The server's clock cannot be moved, so the company moves to a time zone where it is that hour now.
@@ -128,6 +129,11 @@ export async function autoClockOutTest(origin, keys, browser) {
     )
   }
 
+  // Before the hours begin, a whole day of leave already leaves nothing to clock in for.
+  await moveTo(7)
+  await leaveFrom(early, at('00:00'), at('00:00', 1), 'day')
+  assert.equal(await early.post('/me/shifts', clock, 409), 'WORKDAY_OVER')
+
   // A work day: no clock-out to press, and late by the ten minutes early leaving has too.
   await moveTo(13)
   const shift = await member.post('/me/shifts', clock)
@@ -148,12 +154,12 @@ export async function autoClockOutTest(origin, keys, browser) {
   )
 
   // Leave approved after the clock-in brings the end forward, and cancelling it puts it back.
-  const early = await half.post('/me/shifts', clock)
+  const cut = await half.post('/me/shifts', clock)
   await leaveFrom(half, at('16:00'), at('18:00'))
-  assert.equal((await half.get('/me/shifts/' + early.id)).autoEndsAt, at('16:00'))
+  assert.equal((await half.get('/me/shifts/' + cut.id)).autoEndsAt, at('16:00'))
   const taken = (await half.get('/me/leaves')).items[0]
   await half.post(`/me/leaves/${taken.id}/cancel`, { reason: '일정 변경' }, 204, match(taken))
-  assert.equal((await half.get('/me/shifts/' + early.id)).autoEndsAt, at('18:00'))
+  assert.equal((await half.get('/me/shifts/' + cut.id)).autoEndsAt, at('18:00'))
 
   // A whole day of leave leaves nothing to clock in for.
   await leaveFrom(resting, `${at('00:00')}`, at('00:00', 1), 'day')
