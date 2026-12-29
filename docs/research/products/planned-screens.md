@@ -142,7 +142,8 @@
 ## 홈의 새 메일과 공지
 
 - **다우오피스** ‘최근 알림’ 한 목록에 메일·게시판을 최근 순으로(45~46쪽, 2020년판). — [사용자 가이드](https://daouoffice.com/cloud_guide/etc/daouoffice_member.pdf)
-- **네이버웍스** 메일과 최신 게시글 위젯을 나눔. — [홈](https://help.worksmobile.com/ko/use-guides/home/pc/)
+- **네이버웍스** 메일과 최신 게시글 위젯을 나눔. — [홈](https://help.worksmobile.com/ko/use-guides/home/pc/) 모바일 홈에는 메일 위젯이 없음(2026-12-29 확인). — [모바일 위젯](https://help.worksmobile.com/ko/use-guides/home/mobile/widget/)
+- **Microsoft SharePoint 앱** 공지를 홈 맨 위에 둠(2026-12-29 확인). — [홈 편집](https://learn.microsoft.com/en-us/viva/connections/edit-viva-home)
 
 ## 게시판
 
@@ -164,6 +165,10 @@
 - **Slack** 맨 위 검색창에서 전체 결과를 열고 종류를 바꿔 봄. — [검색](https://slack.com/help/articles/202528808-Search-in-Slack)
 - **Microsoft Teams** 맨 위 검색창에서 메시지·사람·파일을 찾고 종류로 좁힘. — [검색](https://support.microsoft.com/en-us/teams/chat/search-for-messages-and-more-in-microsoft-teams)
 - **Notion** 왼쪽 메뉴의 ‘Search’가 검색 창을 염. — [사이드바](https://www.notion.com/help/navigate-with-the-sidebar)
+- **Google Cloud Search** 자료 출처별 탭과 필터(2026-12-29 확인). — [결과 좁히기](https://knowledge.workspace.google.com/cloud-search/filter-your-search-results)
+- **Gmail** 스팸과 휴지통은 `in:anywhere`로 따로 지정해야 찾음(2026-12-29 확인). — [검색 연산자](https://support.google.com/mail/answer/7190)
+- **카카오워크** 작성자, 채팅방, 기간으로 좁힘(2026-12-29 확인). — [검색 안내](https://blog.kakaowork.com/66)
+- **네이버웍스** 메일 안에 따로 검색을 둠(2026-12-29 확인). — [메일 검색](https://help.worksmobile.com/en/use-guides/mail/manage-mail-mailbox/search-mail/)
 - **잔디** 메시지와 파일 검색을 나눔. — [검색](https://blog.jandi.com/ko/2022/03/22/tutorial-search-function/)
 
 ## 고객사 직접 가입
@@ -216,7 +221,11 @@
 ## 관리자 변경 이력
 
 - **Notion** 날짜·사람·이벤트 필터와 CSV. 내보낸 일도 기록. — [감사 로그](https://www.notion.com/help/audit-log)
-- **네이버웍스** 기간만 먼저 고르고 ‘상세’에서 조건 추가. 180일 보관. — [감사](https://help.worksmobile.com/ko/admin-guides/audit/admin/)
+- **네이버웍스** 기간만 먼저 고르고 ‘상세’에서 조건 추가. 180일 보관. — [감사](https://help.worksmobile.com/ko/admin-guides/audit/admin/) 로그를 내려받을 수 있음(2026-12-29 확인). — [로그 다운로드](https://help.worksmobile.com/ko/admin-guides/audit/log-download/)
+- **Google Workspace** 기본 7일, 이전 값과 새 값 항목, CSV(2026-12-29 확인). — [관리자 로그](https://knowledge.workspace.google.com/admin/reports/admin-log-events)
+- **Microsoft Purview** 기본 7일, CSV(2026-12-29 확인). — [감사 검색](https://learn.microsoft.com/en-us/purview/audit-search)
+- **BambooHR** 날짜, 행위자, 동작, 영역, 사람으로 거름(2026-12-29 확인). — [감사 기록](https://www.bamboohr.com/product-updates/audit-trail-agent-attribution-and-ui-updates-beta)
+- 확인하지 못한 것: 영역별로 볼 수 있는 사람을 나누는 사례, 다우오피스와 두레이의 변경 이력 화면.
 
 ## 다른 그룹웨어 자료 가져오기
 
