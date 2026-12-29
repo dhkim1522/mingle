@@ -632,17 +632,15 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
               )}
               {extras.map((id) => {
                 const { text, icon: Icon } = areas[id]
-                const news = id === 'chat' && !!unread
                 return (
                   <Button
                     key={id}
                     variant="secondary"
-                    aria-description={news ? unreadText : undefined}
+                    aria-description={id === 'chat' && moreNews ? unreadText : undefined}
                     onClick={() => openFromMenu(() => openExtra(id))}
                   >
                     <Icon size={18} />
                     {text}
-                    {news && <span aria-hidden="true" className="msw-dot" />}
                   </Button>
                 )
               })}

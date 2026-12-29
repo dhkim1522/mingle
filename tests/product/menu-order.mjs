@@ -304,7 +304,7 @@ async function handset(browser, origin, { admin, yun }) {
     await expect(button(page, '더보기')).toHaveJSProperty('ariaDescription', null)
     await expect(dots(page)).toHaveCount(0)
 
-    // An unread message shows on 더보기, on 대화 inside it, and goes away once it is read.
+    // An unread message shows on 더보기, is read out on 대화 inside it, and goes away once it is read.
     const room = await admin.post('/rooms', { kind: 'direct', otherMemberIds: [yun.id] })
     await admin.post(`/rooms/${room.id}/messages`, { clientMessageId: randomUUID(), body: '안녕하세요' })
     await expect(dots(rail(page))).toHaveCount(1)
@@ -312,8 +312,7 @@ async function handset(browser, origin, { admin, yun }) {
     await expect(button(page, '더보기')).toHaveAccessibleDescription('안 읽음 1건')
     await button(page, '더보기').click()
     await expect(moreItems).toHaveText(['대화', '메일', '드라이브', '주소록', '근태', '개인 설정'])
-    await expect(dots(more)).toHaveCount(1)
-    await expect(dots(button(more, '대화'))).toBeVisible()
+    await expect(dots(more)).toHaveCount(0)
     await expect(button(more, '대화')).toHaveAccessibleDescription('안 읽음 1건')
     await button(more, '대화').click()
     await expect(button(page, '더보기')).toHaveAttribute('aria-current', 'page')
@@ -378,7 +377,7 @@ export async function menuOrderLayout({ page, origin, inspect }) {
     assert.ok(fits, '하단 메뉴 글자가 칸을 넘칩니다 ' + width)
   }
   await button(page, '더보기').click()
-  await expect(dots(page.getByRole('dialog'))).toBeVisible()
+  await expect(page.getByRole('dialog', { name: '더보기' })).toBeVisible()
   await inspect('menu-order-more')
   await page.setViewportSize({ width: 390, height: 844 })
   await openMenus(page)

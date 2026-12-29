@@ -630,12 +630,6 @@
   gap: 8px;
 }
 /* My own line in the menu, opening my profile. */
-/* In 더보기 the mark follows the name, which stays in line with the other names. */
-.msw-form .mg-btn > .msw-dot {
-  position: static;
-  flex: none;
-  margin-inline-end: -16px;
-}
 .msw-mine.mg-btn {
   justify-content: flex-start;
   gap: 12px;
