@@ -20,8 +20,14 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>FirebaseAppDelegateProxyEnabled</key>
+	<false/>
+	<key>FirebaseMessagingAutoInitEnabled</key>
+	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>MingleKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)app.mingle.dev.push</string>
 	<key>NSCameraUsageDescription</key>
 	<string>사진을 찍어 대화와 문서에 첨부할 때 사용해요.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
