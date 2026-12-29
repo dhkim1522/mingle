@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-push-show"
+description = "Enables the push_show command without any pre-configured scope."
+commands.allow = ["push_show"]
+
+[[permission]]
+identifier = "deny-push-show"
+description = "Denies the push_show command without any pre-configured scope."
+commands.deny = ["push_show"]

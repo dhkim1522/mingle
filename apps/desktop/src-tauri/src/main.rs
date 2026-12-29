@@ -1,6 +1,9 @@
-// 화면과 업무 규칙은 서버의 웹 화면이 맡는다. 여기에는 창·내려받기·외부 링크·업데이트만 둔다.
+// 화면과 업무 규칙은 서버의 웹 화면이 맡는다. 여기에는 창·내려받기·외부 링크·업데이트·알림만 둔다.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod background;
+mod notify;
+mod startup;
 mod update;
 mod window;
 
@@ -10,9 +13,7 @@ fn main() {
     tauri::Builder::default()
         // 두 번째 실행이 다른 준비를 하기 전에 끝나도록 가장 먼저 등록한다.
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            let app = app.clone();
-            // Windows에서 창을 만드는 동안 메시지 처리가 막히지 않게 따로 실행한다.
-            std::thread::spawn(move || window::show_main(&app));
+            window::show_main(app);
         }))
         .plugin(
             tauri_plugin_window_state::Builder::new()
@@ -22,9 +23,21 @@ fn main() {
         )
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(update::Ready::default())
-        .invoke_handler(tauri::generate_handler![update::check_update, update::install_update])
+        .manage(notify::Notes::default())
+        .invoke_handler(tauri::generate_handler![
+            update::check_update,
+            update::install_update,
+            notify::push_permission,
+            notify::push_show,
+            notify::push_clear,
+            notify::push_opened,
+            background::keep_running,
+            startup::auto_start,
+            startup::set_auto_start,
+        ])
+        .on_window_event(background::closing)
         .setup(|app| {
-            window::allow_updates(app.handle())?;
+            window::allow_commands(app.handle())?;
             window::open_main(app.handle())?;
             Ok(())
         })

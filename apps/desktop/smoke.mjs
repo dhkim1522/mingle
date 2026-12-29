@@ -1,4 +1,4 @@
-// 빌드한 앱을 시험용 서버에 붙여 창·파일 저장과 선택·외부 링크·다시 연결·업데이트 서명·로그인 유지를 확인한다.
+// 빌드한 앱을 시험용 서버에 붙여 창·파일 저장과 선택·외부 링크·다시 연결·계속 실행·알림·업데이트 서명·로그인 유지를 확인한다.
 // MINGLE_SERVER=http://127.0.0.1:52210, smoke.json, --prepare로 만든 임시 공개 키로 빌드한 실행 파일에만 쓴다.
 // 실제 서버에는 접속하지 않고 실제 서명 키도 쓰지 않는다.
 // 앱 창과 기본 브라우저가 여러 번 열리므로 작업 중인 PC가 아니라 GitHub Actions의 Windows 러너에서만 실행한다.
@@ -53,7 +53,9 @@ const device = stripTypeScriptTypes(
 const csp =
   "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws://127.0.0.1:52210; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 const script = `
-import { findUpdate, saveFile } from '/device.js'
+import * as device from '/device.js'
+const { findUpdate, saveFile } = device
+window.device = device
 const report = (name, value) => fetch('/report', { method: 'POST', body: JSON.stringify([name, value]) })
 const call = async (command) => {
   const late = new Promise((done) => setTimeout(done, 10_000, { error: '응답 없음' }))
@@ -189,9 +191,30 @@ async function attach(name, url) {
   return { send, read, heading, close: () => socket.close() }
 }
 const visibleHeading = `[...document.querySelectorAll('h1')].find((one) => one.checkVisibility())?.textContent`
+// Windows가 앱별로 기억하는 알림의 내용. 화면에 뜬 알림을 찍거나 누르지는 않는다.
+const appId = 'app.mingle.dev'
+function shownNotes() {
+  const command = `
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+[void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
+[Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory('${appId}') | ForEach-Object { $_.Content.InnerText }`
+  const result = spawnSync('powershell', ['-NoProfile', '-Command', command], { encoding: 'utf8', timeout: 60_000 })
+  assert.equal(result.status, 0, result.stderr)
+  return result.stdout.split(/\r?\n/).filter(Boolean)
+}
+// 사용자가 창의 X를 누른 것과 같다. taskkill은 보이지 않는 창까지 닫아 작업 표시줄 아이콘을 망가뜨린다.
+function closeFrontWindow(app) {
+  const command = `[void](Get-Process -Id ${app.pid}).CloseMainWindow()`
+  assert.equal(spawnSync('powershell', ['-NoProfile', '-Command', command], { timeout: 60_000 }).status, 0)
+}
+const registry = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'
+const startsWithWindows = () => spawnSync('reg', ['query', registry, '/v', '밍글']).status === 0
 const launch = () => spawn(executable, { stdio: 'inherit' })
 // 관리자 권한인 러너에서는 WebView2가 환경 변수로 준 인자를 쓰지 않아 정책 레지스트리로 디버깅 포트를 연다.
 function openDebugging() {
+  // 설치한 앱은 시작 메뉴 바로가기로 알림 이름을 등록한다. 설치하지 않은 실행 파일에는 직접 등록해 준다.
+  const name = ['add', `HKCU\\Software\\Classes\\AppUserModelId\\${appId}`, '/v', 'DisplayName', '/d', 'Mingle', '/f']
+  assert.equal(spawnSync('reg', name).status, 0, '알림 이름 등록')
   const key = 'HKLM\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments'
   const value = ['/v', 'mingle.exe', '/t', 'REG_SZ', '/d', '--remote-debugging-port=52212', '/f']
   assert.equal(spawnSync('reg', ['add', key, ...value]).status, 0, '디버깅 포트 설정')
@@ -330,6 +353,46 @@ try {
   const second = launch()
   await Promise.race([once(second, 'exit'), wait(15_000)])
   assert.notEqual(second.exitCode, null, '두 번째 실행은 바로 끝난다')
+
+  // 알림을 켠 앱은 창을 닫아도 계속 실행되고, 숨은 동안에도 화면이 알림을 띄운다.
+  const push = (run, value) =>
+    page.evaluate(`(async (value) => { const push = device.appPush(); return (${run})(push, value) })(${JSON.stringify(value)})`)
+  const hidden = () => page.evaluate('document.visibilityState').then((state) => state === 'hidden')
+  assert.equal(await push('(push) => push.permission()'), 'granted')
+  assert.equal(await push('(push) => push.opened()'), null)
+  assert.equal(startsWithWindows(), false)
+  await page.evaluate('device.setAutoStart(true)')
+  assert.ok(startsWithWindows() && (await page.evaluate('device.autoStart()')), 'Windows를 켤 때 함께 실행한다')
+  await page.evaluate('device.setAutoStart(false)')
+  assert.ok(!startsWithWindows() && !(await page.evaluate('device.autoStart()')), '자동 실행을 끈다')
+
+  const hide = () =>
+    until('창 숨김', async () => {
+      if (await hidden()) return true
+      closeFrontWindow(app)
+      await wait(1000)
+      return hidden()
+    }, 20)
+  await push('(push) => push.keepRunning(true)')
+  await hide()
+  assert.equal(app.exitCode, null, '창을 닫아도 계속 실행된다')
+  const told = '밍글이 계속 실행 중이에요'
+  await until('계속 실행 안내', () => shownNotes().some((text) => text.includes(told)), 5)
+  const note = { id: 'note-1', title: '이윤서', body: '회의 자료 <확인> & 부탁드려요.', sound: false }
+  await push('(push, note) => push.show(note)', note)
+  await push('(push, note) => push.show(note)', note)
+  await until('숨은 동안 알림', () => shownNotes().filter((text) => text.includes(note.body)).length === 1, 5)
+  await push('(push) => push.clear()')
+  await until('알림 지움', () => !shownNotes().length, 5)
+
+  const again = launch()
+  await Promise.race([once(again, 'exit'), wait(15_000)])
+  await until('다시 실행하면 창이 나온다', async () => !(await hidden()), 10)
+  await hide()
+  assert.deepEqual(shownNotes(), [], '계속 실행 안내는 한 번만 나온다')
+  // 로그아웃하면 숨은 앱이 남지 않는다.
+  await push('(push) => push.keepRunning(false)').catch(() => {})
+  await until('로그아웃한 뒤 종료', () => app.exitCode !== null, 15)
 
   await wait(2000)
   await close(app)

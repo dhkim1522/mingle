@@ -19,25 +19,46 @@ fn server() -> &'static str {
     })
 }
 
-/// 서버 화면의 첫 창에만 업데이트 명령 두 개를 허용한다. 파일·셸 같은 다른 기기 기능은 열지 않는다.
-pub fn allow_updates(app: &AppHandle) -> tauri::Result<()> {
+/// 서버 화면의 첫 창에만 업데이트와 알림 명령을 허용한다. 파일·셸 같은 다른 기기 기능은 열지 않는다.
+pub fn allow_commands(app: &AppHandle) -> tauri::Result<()> {
     app.add_capability(
         CapabilityBuilder::new("server")
             .local(false)
             .remote(format!("{}/*", server()))
             .window(MAIN)
             .permission("allow-check-update")
-            .permission("allow-install-update"),
+            .permission("allow-install-update")
+            .permission("allow-push-permission")
+            .permission("allow-push-show")
+            .permission("allow-push-clear")
+            .permission("allow-push-opened")
+            .permission("allow-keep-running")
+            .permission("allow-auto-start")
+            .permission("allow-set-auto-start"),
     )
 }
 
 pub fn show_main(app: &AppHandle) {
+    let app = app.clone();
+    // Windows에서 창을 만드는 동안 메시지 처리가 막히지 않게 따로 실행한다.
+    std::thread::spawn(move || {
+        if let Some(window) = app.get_webview_window(MAIN) {
+            let _ = window.as_ref().show();
+            let _ = window.show();
+            let _ = window.unminimize();
+            let _ = window.set_focus();
+        } else {
+            // 관리 창만 남기고 첫 창을 닫은 뒤 앱을 다시 실행한 경우다.
+            let _ = open_main(&app);
+        }
+    });
+}
+
+/// 화면도 함께 숨겨야 웹이 보고 있지 않다고 알고, 열어 둔 대화를 읽음으로 바꾸지 않는다.
+pub fn hide_main(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(MAIN) {
-        let _ = window.unminimize();
-        let _ = window.set_focus();
-    } else {
-        // 관리 창만 남기고 첫 창을 닫은 뒤 앱을 다시 실행한 경우다.
-        let _ = open_main(app);
+        let _ = window.hide();
+        let _ = window.as_ref().hide();
     }
 }
 
