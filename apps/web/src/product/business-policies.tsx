@@ -542,13 +542,17 @@ function Editor({
           }}
         >
           <div className="biz-form">
-            <dl className="biz-facts">
-              <dt>적용 시작일</dt>
-              <dd>
-                {dayLabel(date, true)} ({session.timeZone})
-              </dd>
-              <dt>변경 사유</dt>
-              <dd className="biz-text">{reason}</dd>
+            <dl className="mx-facts biz-inset">
+              <div>
+                <dt>적용 시작일</dt>
+                <dd>
+                  {dayLabel(date, true)} ({session.timeZone})
+                </dd>
+              </div>
+              <div>
+                <dt>변경 사유</dt>
+                <dd className="biz-text">{reason}</dd>
+              </div>
             </dl>
             {conflict && (
               <Notice tone="warning">

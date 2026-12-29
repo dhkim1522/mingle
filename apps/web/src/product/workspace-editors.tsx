@@ -8,8 +8,9 @@ import { alertFor, Loading, read, stamp, submitted, useAction, useCommand, useDi
 import { useEditConflict } from './edit-conflict'
 import { type EditPart, each } from './edit-merge'
 import { useFieldErrors } from './field-errors'
-import { endAfter, keepLength } from './field-rules'
+import { endAfter } from './field-rules'
 import { PeopleField } from './people-picker'
+import { WhenPair, whenRule } from './when-field'
 import {
   canEdit,
   type Directory,
@@ -437,7 +438,6 @@ export function EventEditor({
   const guard = useDiscardGuard()
   const action = useAction()
   const fields = useFieldErrors<'title' | 'start' | 'end'>('msw-event')
-  const endInput = useRef<HTMLInputElement>(null)
   function cancel() {
     if (!event || !editable) return
     void action.run(async () => {
@@ -463,8 +463,9 @@ export function EventEditor({
     const endsAt = values && read(form, 'end') === end ? values.endsAt : instant(read(form, 'end'), zone)
     const valid = fields.check({
       title: !title && '일정 제목을 입력해 주세요.',
-      start: !startsAt && '시작 시간을 선택해 주세요.',
-      end: !endsAt && '종료 시간을 선택해 주세요.',
+      start:
+        !startsAt && (read(form, 'startDate') ? '시작 시간을 선택해 주세요.' : '시작 날짜를 선택해 주세요.'),
+      end: !endsAt && (read(form, 'endDate') ? '종료 시간을 선택해 주세요.' : '종료 날짜를 선택해 주세요.'),
     })
     if (!valid || !startsAt || !endsAt) return
     void action.run(async () => {
@@ -604,32 +605,30 @@ export function EventEditor({
                 />
                 {fields.message('title')}
               </label>
-              <label htmlFor="msw-event-start">
-                시작
-                <Input
-                  type="datetime-local"
-                  id="msw-event-start"
-                  name="start"
-                  defaultValue={start}
-                  onChange={(e) => {
-                    if (keepLength(e.currentTarget, endInput.current)) fields.clear('end')
-                  }}
-                  {...fields.field('start')}
-                />
-                {fields.message('start')}
-              </label>
-              <label htmlFor="msw-event-end">
-                종료
-                <Input
-                  ref={endInput}
-                  type="datetime-local"
-                  id="msw-event-end"
-                  name="end"
-                  defaultValue={end}
-                  {...fields.field('end', endAfter('start', '종료 시간은 시작 시간보다 늦게 선택해 주세요.'))}
-                />
-                {fields.message('end')}
-              </label>
+              <WhenPair
+                from={{
+                  label: '시작',
+                  title: '시작',
+                  name: 'start',
+                  value: start,
+                  mark: fields.field('start', whenRule()),
+                  misread: fields.misread('start'),
+                  message: fields.message('start'),
+                }}
+                to={{
+                  label: '종료',
+                  title: '종료',
+                  name: 'end',
+                  value: end,
+                  mark: fields.field(
+                    'end',
+                    whenRule(endAfter('start', '종료 시간은 시작 시간보다 늦게 선택해 주세요.')),
+                  ),
+                  misread: fields.misread('end'),
+                  message: fields.message('end'),
+                }}
+                onEndMoved={() => fields.clear('end')}
+              />
             </fieldset>
             {alertFor(action.error)}
             {editable && (

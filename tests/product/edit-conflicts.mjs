@@ -4,7 +4,7 @@ import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { freshCompany } from './fresh-company.mjs'
 import { loginPage } from './managed-login.mjs'
-import { peopleField } from './people.mjs'
+import { fillWhen, peopleField } from './people.mjs'
 
 const timeZone = 'Asia/Seoul'
 
@@ -245,7 +245,7 @@ export async function editConflicts(browser, origin, keys) {
     await button('캘린더').click()
     await openEvent('주간 회의')
     await change(eventPath, { startsAt: at('09:30'), timeZone: 'Asia/Tokyo' })
-    await field('종료').fill(`${today}T11:30`)
+    await fillWhen(dialog, '종료', `${today}T11:30`)
     await saved()
     await toast('일정을 저장했어요.')
     row = await me.get(eventPath)

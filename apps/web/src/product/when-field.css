@@ -1,0 +1,34 @@
+/* 시작과 종료를 나란히 두고, 각각 날짜와 시각을 따로 고른다. 좁으면 위아래로 놓는다. */
+.when-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  align-items: start;
+  gap: var(--form-gap, 16px) var(--column-gap, 14px);
+  min-width: 0;
+}
+.when-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 7px;
+  min-width: 0;
+}
+.when-label {
+  color: var(--label);
+  font-size: var(--font-label);
+  font-weight: var(--weight-label);
+  line-height: var(--leading-label);
+}
+.when-inputs {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 8px;
+}
+.when-inputs > .mg-field {
+  padding-inline-start: 11px;
+}
+/* The same rule as the date and times of a company event. */
+@media (max-width: 640px) {
+  .when-inputs {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  }
+}

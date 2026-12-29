@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 
 // Each of these lays fields out side by side. A field also counts the check box or button in its row.
-const rows = '.msw-pair, .biz-pair, .biz-columns, .biz-table tr'
+const rows = '.msw-pair, .biz-pair, .when-pair, .biz-columns, .biz-table tr'
 const parts = '.mg-field, .mg-pick-field, .mg-check, .mg-icon'
 
 /** Where every field of a row sits, from the corner of that row. */

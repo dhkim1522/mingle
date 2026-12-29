@@ -9,8 +9,9 @@ import {
   Modal,
   Notice,
   Textarea,
+  TimeInput,
 } from '@mingle/ui'
-import { Fragment, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
 import {
   type Approval,
@@ -208,6 +209,12 @@ export function LeaveForm({
   const unit =
     selectedUnit && leave?.enabledUnits.includes(selectedUnit) ? selectedUnit : leave?.enabledUnits[0]
   const schedule = scheduleOf(work)
+  // Hourly leave stays within one shift, so its day is asked once. Any of the three may still be empty.
+  const [hour, setHour] = useState(() => ({
+    date: initial?.from && schedule ? shiftDay(initial.from, false, schedule.window) : '',
+    start: initial?.from.slice(11) ?? '',
+    end: initial?.to.slice(11) ?? '',
+  }))
   const [from, setFrom] = useState(initial?.from ?? '')
   const [to, setTo] = useState(initial?.to ?? '')
   const [files, setFiles] = useState<{ key: string; file: File }[]>([])
@@ -268,7 +275,7 @@ export function LeaveForm({
     Date.parse(period.startsAt) === Date.parse(replaced.period.startsAt) &&
     Date.parse(period.endsAt) === Date.parse(replaced.period.endsAt)
   const asked = period && !unmoved ? { ...period, ...(replaced && { replacesId: replaced.id }) } : undefined
-  const dateField = split ? 'date' : 'start'
+  const dateField = full ? 'start' : 'date'
   const leaveCodes = {
     INVALID_LEAVE_PERIOD: [dateField, fieldHint.INVALID_LEAVE_PERIOD],
     INSUFFICIENT_BALANCE: [dateField, fieldHint.INSUFFICIENT_BALANCE],
@@ -316,7 +323,8 @@ export function LeaveForm({
     return chosen?.usesBalance && row.leaveType === chosen.code && row.fromDate <= day && day < row.untilDate
   })
   const dailyMinutes = account?.dailyMinutes
-  const left = account && `${leaveAmount(account.remainingMinutes, dailyMinutes)} 남음`
+  const remaining = account && leaveAmount(account.remainingMinutes, dailyMinutes)
+  const left = remaining && `${remaining} 남음`
   const retired =
     old &&
     [
@@ -329,12 +337,13 @@ export function LeaveForm({
   const oneType = types.length === 1 && !missing.type && !picked.type ? types[0] : undefined
   const oneUnit =
     leave.enabledUnits.length === 1 && !missing.unit && !picked.unit && !(split > 0 && !choices.length)
-  const settled: [ReactNode, string][] = [
-    ...(oneType && !replaced
-      ? [[<TypeLabel key="type" left={left} />, oneType.name] as [ReactNode, string]]
-      : []),
-    ...(oneUnit && !replaced ? [['신청 단위', requestUnits[unit]] as [ReactNode, string]] : []),
-  ]
+  const settled = replaced
+    ? []
+    : [
+        ...(oneType ? [['휴가 종류', oneType.name]] : []),
+        ...(oneType && remaining ? [[`남은 ${oneType.name}`, remaining]] : []),
+        ...(oneUnit ? [['신청 단위', requestUnits[unit]]] : []),
+      ]
   // Moving whole days asks for days only.
   const unitKept = replaced?.period.unit === 'day' && !missing.unit && !picked.unit
   const wholeDay = (selectedUnit ?? unit) === 'day'
@@ -356,14 +365,30 @@ export function LeaveForm({
     requireSlot(confirmSlot || missing.unit)
     const index = selectedSlot < 0 || !split ? 0 : Math.floor((selectedSlot * partsFor(nextUnit)) / split)
     keepSlot(index)
-    if (!presetDate) {
+    const day = presetDate || (unit === 'hour' ? hour.date : '')
+    if (!day) {
       setTo('')
+      if (nextUnit === 'hour') setHour({ date: '', start: '', end: '' })
       return
     }
-    const lastDay = wholeDay && to ? to.slice(0, 10) : presetDate
-    const next = arrange(presetDate, nextUnit, schedule, index, lastDay)
+    const lastDay = wholeDay && to ? to.slice(0, 10) : day
+    const next = arrange(day, nextUnit, schedule, index, lastDay)
+    if (nextUnit === 'hour') setHour({ date: day, start: next.from.slice(11), end: '' })
     setFrom(next.from)
     setTo(next.to)
+  }
+  /** In a shift past midnight, the hours before it starts are those of the next morning. */
+  const inShift = (time: string) => (hours.endsNextDay && time < hours.start ? 1 : 0) + 'T' + time
+  const nextDay = (time: string) => !!time && inShift(time).startsWith('1') && ' · 다음 날'
+  function setHours(next: Partial<typeof hour>) {
+    const now = { ...hour, ...next }
+    const at = (time: string) =>
+      now.date && time ? dayAt(now.date, Number(inShift(time)[0])) + 'T' + time : ''
+    edited()
+    requireSlot(false)
+    setHour(now)
+    setFrom(at(now.start))
+    setTo(at(now.end))
   }
   function place(date: string, index: number) {
     const slot = choices[index] ?? choices[0]
@@ -381,7 +406,7 @@ export function LeaveForm({
   }
   function submit(values: FormData) {
     const reason = read(values, 'reason')
-    const noDate = split > 0 && choices.length > 0 && !dated(presetDate)
+    const noDate = split > 0 ? choices.length > 0 && !dated(presetDate) : !full && !dated(hour.date)
     const issue = stageProblem(stages, modes, candidates)
     setRouteIssue(issue)
     const valid = fields.check({
@@ -389,22 +414,21 @@ export function LeaveForm({
       unit: missing.unit
         ? '신청 단위를 선택해 주세요.'
         : split > 0 && !choices.length && '이 근무표에서 쓸 수 있는 신청 단위를 선택해 주세요.',
-      date: noDate ? '날짜를 선택해 주세요.' : split > 0 && unmoved && sameDates,
+      date: noDate ? '날짜를 선택해 주세요.' : !full && unmoved && sameDates,
       slot: confirmSlot && choices.length > 0 && !missing.unit && '휴가 시간을 다시 선택해 주세요.',
-      start:
-        !split &&
-        (!dated(from)
-          ? full
-            ? '시작일을 선택해 주세요.'
-            : '시작 시간을 입력해 주세요.'
-          : unmoved && sameDates),
-      end:
-        !split &&
-        (!dated(to)
-          ? full
-            ? '마지막 날을 선택해 주세요.'
-            : '종료 시간을 입력해 주세요.'
-          : dated(from) && !ordered && (full ? lastDayOrder : endOrder)),
+      start: full
+        ? !dated(from)
+          ? '시작일을 선택해 주세요.'
+          : unmoved && sameDates
+        : !split && !hour.start && '시작 시간을 입력해 주세요.',
+      end: full
+        ? !dated(to)
+          ? '마지막 날을 선택해 주세요.'
+          : dated(from) && !ordered && lastDayOrder
+        : !split &&
+          (!hour.end
+            ? '종료 시간을 입력해 주세요.'
+            : !!hour.start && inShift(hour.end) <= inShift(hour.start) && endOrder),
       reason: !!replaced && !reason && '변경 사유를 입력해 주세요.',
       file: evidence === 'required' && !files.length && !stored.length && evidenceMissing,
       route: issue?.message,
@@ -532,13 +556,12 @@ export function LeaveForm({
         )}
         <fieldset disabled={action.busy} className="biz-stack">
           {settled.length > 0 && (
-            <dl className="biz-facts">
-              {settled.map(([label, value], index) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: a fixed pair of lines
-                <Fragment key={index}>
+            <dl className="mx-facts biz-inset">
+              {settled.map(([label, value]) => (
+                <div key={label}>
                   <dt>{label}</dt>
                   <dd>{value}</dd>
-                </Fragment>
+                </div>
               ))}
             </dl>
           )}
@@ -629,44 +652,87 @@ export function LeaveForm({
               />
             </>
           )}
-          {!split && (
+          {unit === 'hour' && (
+            <>
+              <label htmlFor="biz-leave-date">
+                날짜
+                <Input
+                  id="biz-leave-date"
+                  type="date"
+                  value={hour.date}
+                  {...fields.field('date')}
+                  onChange={(e) => setHours({ date: e.target.value })}
+                />
+                {fields.message('date')}
+              </label>
+              <div className="biz-pair biz-hours">
+                <label htmlFor="biz-leave-start">
+                  시작 시간
+                  {nextDay(hour.start)}
+                  <TimeInput
+                    id="biz-leave-start"
+                    value={hour.start}
+                    {...fields.field('start')}
+                    onChange={(start) => setHours({ start })}
+                  />
+                  {fields.message('start')}
+                </label>
+                <label htmlFor="biz-leave-end">
+                  종료 시간
+                  {nextDay(hour.end)}
+                  <TimeInput
+                    id="biz-leave-end"
+                    value={hour.end}
+                    {...fields.field('end', {
+                      with: ['start'],
+                      late: (ended, other) => {
+                        const began = other('start')
+                        return !!began && inShift(ended) <= inShift(began) && endOrder
+                      },
+                    })}
+                    onChange={(end) => setHours({ end })}
+                  />
+                  {fields.message('end')}
+                </label>
+              </div>
+            </>
+          )}
+          {full && (
             <div className="biz-pair">
               <label htmlFor="biz-leave-start">
-                {full ? '시작일' : '시작 시간'}
+                시작일
                 <Input
-                  key={`from${full}`}
-                  value={full ? from.slice(0, 10) : from}
+                  value={from.slice(0, 10)}
                   onChange={(e) => {
                     const date = e.target.value
                     edited()
                     requireSlot(false)
-                    setFrom(full && date ? date + 'T' + hours.start : date)
-                    if (full && date && (!to || date > to.slice(0, 10))) setTo(date + 'T' + hours.end)
+                    setFrom(date && date + 'T' + hours.start)
+                    if (date && (!to || date > to.slice(0, 10))) setTo(date + 'T' + hours.end)
                   }}
-                  type={full ? 'date' : 'datetime-local'}
+                  type="date"
                   id="biz-leave-start"
                   {...fields.field('start')}
                 />
                 {fields.message('start')}
               </label>
               <label htmlFor="biz-leave-end">
-                {full ? '마지막 날' : '종료 시간'}
+                마지막 날
                 <Input
-                  key={`to${full}`}
-                  value={full ? to.slice(0, 10) : to}
-                  min={full ? from.slice(0, 10) : undefined}
+                  value={to.slice(0, 10)}
+                  min={from.slice(0, 10)}
                   onChange={(e) => {
                     edited()
                     requireSlot(false)
-                    setTo(full && e.target.value ? e.target.value + 'T' + hours.end : e.target.value)
+                    setTo(e.target.value && e.target.value + 'T' + hours.end)
                   }}
-                  type={full ? 'date' : 'datetime-local'}
+                  type="date"
                   id="biz-leave-end"
                   {...fields.field('end', {
                     with: ['start'],
                     late: (ended, other) => {
                       const began = other('start')
-                      return !!began && (full ? ended < began && lastDayOrder : ended <= began && endOrder)
+                      return !!began && ended < began && lastDayOrder
                     },
                   })}
                 />
@@ -674,7 +740,7 @@ export function LeaveForm({
               </label>
             </div>
           )}
-          {(full || split > 0) && hours.endsNextDay && <small>야간 근무는 출근일을 선택해 주세요.</small>}
+          {hours.endsNextDay && <small>야간 근무는 출근일을 선택해 주세요.</small>}
           {chosen?.usesBalance && debitShown && (counting || facts.length > 0) && (
             <dl
               className="mx-facts biz-inset biz-leave-facts"

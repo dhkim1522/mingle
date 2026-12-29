@@ -17,7 +17,7 @@ import { checkLanding } from './landing.mjs'
 import { address, appCode, forgetOperator, localDirectory, testSite } from './managed-login.mjs'
 import { clearMails, seedMails } from './mail-box.mjs'
 import { seedNotifications, simulatePush } from './notifications.mjs'
-import { choosePeople, leaveForm, peopleField, peopleList } from './people.mjs'
+import { choosePeople, fillWhen, leaveForm, peopleField, peopleList } from './people.mjs'
 import { fixDisplayTime, visualInstant } from './visual-fixture.mjs'
 
 const logoFixture = (() => {
@@ -2791,16 +2791,16 @@ async function review(owner, large) {
         await peopleField(dialog, '대결자').click()
         await inspect('delegate-people')
         await page.keyboard.press('Escape')
-        await dialog.getByLabel('위임 종료').fill('2026-12-31T18:00')
+        await fillWhen(dialog, '위임 종료', '2026-12-31T18:00')
         await fieldsHold({
           page,
           root: dialog,
           label: '위임 등록',
           resize: width,
           provoke: async () => {
-            await dialog.getByLabel('위임 시작').fill('')
+            await dialog.getByLabel('위임 시작 날짜').fill('')
             await dialog.locator('button[type=submit]').click()
-            await expect(dialog.getByLabel('위임 시작')).toHaveAttribute('aria-invalid', 'true')
+            await expect(dialog.getByLabel('위임 시작 날짜')).toHaveAttribute('aria-invalid', 'true')
           },
         })
         await page.keyboard.press('Escape')

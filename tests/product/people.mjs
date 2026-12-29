@@ -43,6 +43,18 @@ export async function chooseFrom(field, name) {
   await expect(list).toHaveCount(0)
 }
 
+/** The day and the time of one end of a period, each in its own field. */
+export const whenField = (scope, title) => [
+  scope.getByLabel(`${title} 날짜`, { exact: true }),
+  scope.getByLabel(`${title} 시간`, { exact: true }),
+]
+/** Types "2026-12-29T09:00" into them. */
+export async function fillWhen(scope, title, value) {
+  const [date, time] = whenField(scope, title)
+  await date.fill(value.slice(0, 10))
+  await time.fill(value.slice(11, 16))
+}
+
 /** The parts of the leave request dialog. */
 export const leaveForm = (panel) => ({
   type: panel.getByRole('button', { name: /^휴가 종류/ }),

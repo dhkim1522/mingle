@@ -68,8 +68,7 @@ const FORM_ROW_CSS = `
 .fx-checks{display:grid;gap:2px}
 .fx-checks>.flex{min-height:36px}
 .fx-fixed .input{background:#f3f4fa;border-color:#f3f4fa}
-.fx-br{display:none}
-@media(max-width:700px){.fr{flex-direction:column;gap:14px}.fr>*,.fr>.fr-2{flex:none;width:100%}.fr>.fr-ghost,.fx-to{display:none}.fx-br{display:inline}}
+@media(max-width:700px){.fr{flex-direction:column;gap:14px}.fr>*,.fr>.fr-2{flex:none;width:100%}.fr>.fr-ghost{display:none}}
 `
 const formRowStyle = `<style>${FORM_ROW_CSS}</style>`
 const formRow = (...cells) => div('fr', cells.join('') + (cells.length === 1 ? div('fr-ghost', '') : ''))
@@ -553,7 +552,7 @@ const composeTrip = () =>
 const composeAbsence = () =>
   composeDefault('calendar-off', 'mint', '부재 일정 신청서', '12월 29일 외부 교육', [
     formRow(sel(required('부재 종류'), '교육')),
-    inp(required('기간'), '2026. 12. 29. 13:00<span class="fx-to"> ~ </span><br class="fx-br">2026. 12. 29. 18:00', 'date'),
+    whenPair([required('기간 시작'), '2026. 12. 29.', '13:00'], [required('기간 종료'), '2026. 12. 29.', '18:00']),
     formRow(inp('장소 (선택)', '서울 교육장'), sel('업무 대행자 (선택)', '선택 안 함')),
   ])
 const composeReason = () =>

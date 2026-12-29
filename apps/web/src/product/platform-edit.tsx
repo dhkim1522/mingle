@@ -4,7 +4,8 @@ import { useRef } from 'react'
 import { ApiError, type Client } from './api'
 import { alertFor, read, submitted, useAction } from './controls'
 import { useFieldErrors } from './field-errors'
-import { endAfter, keepLength } from './field-rules'
+import { endAfter, type FieldRule } from './field-rules'
+import { WhenPair, whenRule } from './when-field'
 import { instant, wallClock } from './workspace-data'
 
 type Row = Schema['OwnerRecord']
@@ -12,7 +13,7 @@ type Field = {
   key: string
   label: string
   value?: string | null
-  type?: 'date' | 'datetime-local' | 'choice' | 'text' | 'long'
+  type?: 'date' | 'choice' | 'text' | 'long'
   optional?: boolean
   choices?: Record<string, string>
 }
@@ -73,10 +74,9 @@ function fields(row: Row, zone: string): Field[] {
         {
           key: 'startsAt',
           label: '시작',
-          type: 'datetime-local',
           value: wallClock(row.value.startsAt, zone),
         },
-        { key: 'endsAt', label: '종료', type: 'datetime-local', value: wallClock(row.value.endsAt, zone) },
+        { key: 'endsAt', label: '종료', value: wallClock(row.value.endsAt, zone) },
       ]
     case 'records':
       return [
@@ -97,7 +97,7 @@ function fields(row: Row, zone: string): Field[] {
 const saveCodes = {
   FUTURE_EFFECTIVE_DATE: ['effectiveFrom', '오늘까지의 날짜를 선택해 주세요.'],
 } as const
-const order = endAfter('startsAt', '종료 시간은 시작 시간보다 늦게 선택해 주세요.')
+const order = whenRule(endAfter('startsAt', '종료 시간은 시작 시간보다 늦게 선택해 주세요.'))
 // 을 after a final consonant, 를 otherwise.
 function object(word: string) {
   const last = word.charCodeAt(word.length - 1) - 0xac00
@@ -119,7 +119,17 @@ export function OwnerEditor({ client, scope, zone, row, target, title, expired, 
   const { collection, id, etag } = row
   const action = useAction()
   const form = useFieldErrors<string>('op')
-  const endInput = useRef<HTMLInputElement>(null)
+  const [starts, ends] = ['startsAt', 'endsAt'].map((key) => inputs.find((f) => f.key === key))
+  const singles = inputs.filter((f) => f !== starts && f !== ends)
+  const when = (f: Field | undefined, rule: FieldRule<string>) => ({
+    label: f?.label,
+    title: f?.label ?? '',
+    name: f?.key,
+    value: f?.value ?? '',
+    mark: form.field(f?.key ?? '', rule),
+    misread: form.misread(f?.key ?? ''),
+    message: form.message(f?.key ?? ''),
+  })
   // The same change sent again after a lost response is the same request.
   const sent = useRef({ json: '', key: '' })
   function save(values: FormData) {
@@ -187,7 +197,7 @@ export function OwnerEditor({ client, scope, zone, row, target, title, expired, 
         {collection === 'contracts' && (
           <Notice>인사 담당자가 변경 계약에 파일을 첨부할 때까지 기존 계약을 유지해요.</Notice>
         )}
-        {inputs.map((f) => (
+        {singles.map((f) => (
           <label key={f.key} htmlFor={'op-' + f.key}>
             {f.label}
             {f.type === 'choice' ? (
@@ -211,18 +221,20 @@ export function OwnerEditor({ client, scope, zone, row, target, title, expired, 
                 id={'op-' + f.key}
                 name={f.key}
                 type={f.type ?? 'text'}
-                ref={f.key === 'endsAt' ? endInput : undefined}
                 defaultValue={f.value ?? ''}
-                onChange={(e) => {
-                  if (f.key === 'startsAt' && keepLength(e.currentTarget, endInput.current))
-                    form.clear('endsAt')
-                }}
-                {...form.field(f.key, f.key === 'endsAt' ? order : undefined)}
+                {...form.field(f.key)}
               />
             )}
             {form.message(f.key)}
           </label>
         ))}
+        {ends && (
+          <WhenPair
+            from={when(starts, whenRule())}
+            to={when(ends, order)}
+            onEndMoved={() => form.clear('endsAt')}
+          />
+        )}
         <label htmlFor="op-reason">
           변경 사유
           <Input id="op-reason" name="reason" {...form.field('reason', { limit: 500 })} />

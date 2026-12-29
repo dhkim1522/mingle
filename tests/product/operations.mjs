@@ -1,6 +1,14 @@
 import { recoveryTest, defaultRouteTest } from './recovery.mjs'
 import { dayText, loginPage, returnToTab } from './managed-login.mjs'
-import { chooseFrom, chooseOne, choosePeople, leaveForm, peopleField, routeSteps } from './people.mjs'
+import {
+  chooseFrom,
+  chooseOne,
+  choosePeople,
+  fillWhen,
+  leaveForm,
+  peopleField,
+  routeSteps,
+} from './people.mjs'
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 
@@ -396,8 +404,8 @@ async function reviewWithDelegate(author, lead, delegate, suffix) {
   const form = doc(lead)
   await chooseOne(form, '대결자', '박솔')
   await form.getByLabel('위임 범위').selectOption('general')
-  await form.getByLabel('위임 시작').fill(localTime(-3))
-  await form.getByLabel('위임 종료').fill(localTime(30))
+  await fillWhen(form, '위임 시작', localTime(-3))
+  await fillWhen(form, '위임 종료', localTime(30))
   await button(form, '등록').click()
   await expect(button(form, '철회')).toBeVisible()
   // What you read stays beside the name; what you press stays apart at the end of the row.

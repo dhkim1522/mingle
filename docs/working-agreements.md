@@ -94,6 +94,7 @@
 
 | 버전 | 확정일 | 변경 내용 | 관련 PR |
 | --- | --- | --- | --- |
+| v1.93 | 2026-12-29 | 날짜와 시각을 함께 고르는 [팀 일정](design/mingle-v1/index.html#event), [결재 위임](design/mingle-v1/index.html#delegate), [부재 일정 신청서](design/mingle-v1/index.html#compose-form-absence)는 시작과 종료마다 날짜 칸과 시각 칸을 나눕니다. [시간 단위 휴가](design/mingle-v1/index.html#request-hour)는 날짜를 한 번만 고릅니다. 휴가 종류가 하나뿐이면 종류와 남은 휴가를 회색 상자에 나눠 적습니다. | [#269](https://github.com/dhkim1522/mingle/pull/269) |
 | v1.92 | 2026-12-29 | 목록 줄 끝은 빈 자리를 두지 않고 배치로 맞춥니다. [휴가 신청 내역](design/mingle-v1/index.html#leave)은 날짜와 상태만 보여 주고 차감, 취소 내역, 날짜 변경, 취소는 [휴가 상세](design/mingle-v1/index.html#leave-detail)에 둡니다. [공유 폴더의 만든 사람](design/mingle-v1/index.html#drive-share-edit)은 목록 위에 따로 두고, [프로필](design/mingle-v1/index.html#profile)의 값은 왼쪽에 맞춥니다. | [#268](https://github.com/dhkim1522/mingle/pull/268) |
 | v1.91 | 2026-12-29 | 정책과 계약의 버전 번호를 화면에서 모두 없앱니다. [근태·결재 설정](design/mingle-v1/index.html#rules)은 적용일만, [발행 전 확인](design/mingle-v1/index.html#publish)은 기존과 변경 후만 보여 줍니다. [계약](design/mingle-v1/index.html#contracts)은 이름, 기간, 상태로 구분하고 ‘변경 계약 등록’과 ‘이전 계약 보기’를 씁니다. 서버에는 버전을 계속 저장합니다. | [#267](https://github.com/dhkim1522/mingle/pull/267) |
 | v1.90 | 2026-12-28 | [근무 기록](design/mingle-v1/index.html#attendance-marks)의 라벨은 상태만 알리고, 연장한 시간은 출퇴근 시각 옆에 승인 여부와 관계없이 같은 주황 글자로 표시합니다. [승인 대기인 날](design/mingle-v1/index.html#overtime-waiting)도 눌러 볼 수 있고, [반려된 날](design/mingle-v1/index.html#overtime-again)은 반려 사유와 지난 신청 값을 보며 다시 신청합니다. | [#266](https://github.com/dhkim1522/mingle/pull/266) |
