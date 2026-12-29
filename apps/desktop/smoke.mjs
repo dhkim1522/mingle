@@ -187,8 +187,13 @@ async function attach(name, url) {
   // 화면이 바뀌는 중에는 값을 읽지 못한다. 부르는 쪽에서 until로 다시 읽는다.
   const read = (expression) =>
     send('Runtime.evaluate', { expression, returnByValue: true }).then(({ result }) => result.value, String)
+  const run = async (expression) => {
+    const answer = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
+    if (answer.exceptionDetails) throw new Error(JSON.stringify(answer.exceptionDetails))
+    return answer.result.value
+  }
   const heading = (text) => until(`${name} 제목 '${text}'`, async () => (await read(visibleHeading)) === text)
-  return { send, read, heading, close: () => socket.close() }
+  return { send, read, run, heading, close: () => socket.close() }
 }
 const visibleHeading = `[...document.querySelectorAll('h1')].find((one) => one.checkVisibility())?.textContent`
 // Windows가 앱별로 기억하는 알림의 내용. 화면에 뜬 알림을 찍거나 누르지는 않는다.
@@ -366,21 +371,21 @@ try {
   assert.notEqual(second.exitCode, null, '두 번째 실행은 바로 끝난다')
 
   // 알림을 켠 앱은 창을 닫아도 계속 실행되고, 숨은 동안에도 화면이 알림을 띄운다.
+  // Playwright는 연결된 동안 창을 숨겨도 화면을 보이는 상태로 유지한다. 연결을 끊고 디버깅 포트에 직접 붙는다.
+  await browser.close()
+  const main = await attach('첫 창', 'http://127.0.0.1:52210/app')
   const push = (run, value) =>
-    page.evaluate(
-      `(async (value) => { const push = device.appPush(); return (${run})(push, value) })(${JSON.stringify(value)})`,
+    main.run(
+      `(async (value) => { const push = device.appPush(); return (${run})(push, value) })(${JSON.stringify(value ?? null)})`,
     )
-  const hidden = () => page.evaluate('document.visibilityState').then((state) => state === 'hidden')
+  const hidden = () => main.run('document.visibilityState').then((state) => state === 'hidden')
   assert.equal(await push('(push) => push.permission()'), 'granted')
   assert.equal(await push('(push) => push.opened()'), null)
   assert.equal(startsWithWindows(), false)
-  await page.evaluate('device.setAutoStart(true)')
-  assert.ok(
-    startsWithWindows() && (await page.evaluate('device.autoStart()')),
-    'Windows를 켤 때 함께 실행한다',
-  )
-  await page.evaluate('device.setAutoStart(false)')
-  assert.ok(!startsWithWindows() && !(await page.evaluate('device.autoStart()')), '자동 실행을 끈다')
+  await main.run('device.setAutoStart(true)')
+  assert.ok(startsWithWindows() && (await main.run('device.autoStart()')), 'Windows를 켤 때 함께 실행한다')
+  await main.run('device.setAutoStart(false)')
+  assert.ok(!startsWithWindows() && !(await main.run('device.autoStart()')), '자동 실행을 끈다')
 
   const hide = () =>
     until(
@@ -413,6 +418,7 @@ try {
   // 로그아웃하면 숨은 앱이 남지 않는다.
   await push('(push) => push.keepRunning(false)').catch(() => {})
   await until('로그아웃한 뒤 종료', () => app.exitCode !== null, 15)
+  main.close()
 
   await wait(2000)
   await close(app)
