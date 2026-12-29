@@ -137,6 +137,8 @@ async function sampleApp() {
   return start()
 }
 
+// The run signs in more than 300 times from one address, the most the server allows in 15 minutes.
+const freeSignIns = () => fixture(origin, (db) => db.query('DELETE FROM login_attempts'))
 async function product() {
   await screening()
   await executables()
@@ -210,6 +212,7 @@ async function product() {
   console.log('PASS · attendance, correction, HR scope and contract versions')
   await attendanceNetworkTest(origin, keys, browser)
   console.log('PASS · office clock-in by company network, forged headers, blocked-day requests and isolation')
+  await freeSignIns()
   await operations(browser, origin, keys)
   console.log('PASS · policies, approval, attachment, delegation and mobile half-day')
   await office(browser, origin, keys)
@@ -257,8 +260,7 @@ async function product() {
   await mailFromPush(browser, origin, keys)
   console.log('PASS · notification visibility, device preferences, preview, consent and opt-out')
   notificationDelivery(origin)
-  // The run signs in about 300 times from one address, the most the server allows in 15 minutes.
-  await fixture(origin, (db) => db.query('DELETE FROM login_attempts'))
+  await freeSignIns()
   await securityTest(browser, origin, keys)
   console.log('PASS · account security, sign out other sessions, shared login throttle and outbox delivery')
   await sessionLocks(origin, keys)
