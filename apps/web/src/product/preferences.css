@@ -238,3 +238,9 @@ html[data-cards="compact"] .msw-board [data-before]::before {
     display: none;
   }
 }
+/* Four tabs keep one line on the narrowest phones. */
+@media (max-width: 365px) {
+  .mp > .mg-tabs button {
+    padding-inline: 7px;
+  }
+}

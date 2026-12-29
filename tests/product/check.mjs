@@ -39,6 +39,7 @@ import { mailTest } from './mail.mjs'
 import { mailBox } from './mail-box.mjs'
 import { mailCompose, mailFromPush } from './mail-compose.mjs'
 import { memberGroups } from './member-groups.mjs'
+import { menuOrder } from './menu-order.mjs'
 import { messageForwards } from './message-forward.mjs'
 import { migrateLegacy } from './migration.mjs'
 import { navigation } from './navigation.mjs'
@@ -193,6 +194,8 @@ async function product() {
   )
   await preferences(browser, origin, keys)
   console.log('PASS · personal appearance, cross-account isolation, keyboard and default view settings')
+  await menuOrder(browser, origin, keys)
+  console.log('PASS · own menu order: drag, touch, keyboard, defaults, unread mark, sign-in and isolation')
   await navigation(browser, origin, keys)
   console.log('PASS · slow login, three screen retries, history and overlapping settings edits')
   await phoneApp(browser, origin, keys)

@@ -12,6 +12,7 @@ import { fieldsHold } from './field-alignment.mjs'
 import { formOwnerLayout } from './form-owner.mjs'
 import { autoClockOutLayout } from './auto-clock-out.mjs'
 import { homeLayout, press } from './home.mjs'
+import { menuOrderLayout } from './menu-order.mjs'
 import { missedShiftsLayout } from './missed-shifts.mjs'
 import { overtimeLayout } from './overtime.mjs'
 import { checkLanding } from './landing.mjs'
@@ -1602,6 +1603,7 @@ async function review(owner, large) {
       await expect(page.locator('.home-columns')).toBeVisible()
       await item('today')
       await homeLayout({ page, origin, inspect })
+      if (!visual) await menuOrderLayout({ page, origin, inspect })
       if (!visual) await missedShiftsLayout({ page, origin, inspect })
       if (!visual) await overtimeLayout({ page, origin, inspect })
       if (!visual) await autoClockOutLayout({ page, origin, inspect })
@@ -3087,6 +3089,8 @@ async function review(owner, large) {
       await click('개인 설정')
       await dialog.waitFor()
       await inspect('settings')
+      await click('메뉴', dialog)
+      await inspect('settings-menu')
       await click('대화와 업무', dialog)
       await inspect('settings-work')
       await click('알림', dialog)

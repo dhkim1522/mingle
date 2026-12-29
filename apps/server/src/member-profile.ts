@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { Schema } from '@mingle/contracts'
 import sharp from 'sharp'
-import { type Access, audit, change, clean, fail, one, prepare, type Reply } from './core'
+import { type Access, audit, change, clean, empty, fail, one, prepare, type Reply } from './core'
 import { LogoFile, type LogoInput } from './logo'
 import { decoding } from './pictures'
 import { presenceChanged } from './presence'
@@ -64,6 +64,17 @@ export async function photoContent(ctx: Access): Promise<Reply> {
 
 // Raising contact_version makes an admin form opened earlier fail instead of putting the old number back.
 // The member's own version stays, so no other device signs out or reloads while someone is typing.
+// Only the member's own row. A side left out of the request keeps what it had, and null is the default order.
+export async function saveMenuOrder(ctx: Access) {
+  const { pc, phone } = ctx.body as Schema['MenuOrderInput']
+  await ctx.db.query(
+    `INSERT INTO member_menus AS o(tenant_id,member_id,pc,phone) VALUES($1,$2,$3,$4)
+     ON CONFLICT (tenant_id,member_id) DO UPDATE SET
+       pc=CASE WHEN $5 THEN excluded.pc ELSE o.pc END,phone=CASE WHEN $6 THEN excluded.phone ELSE o.phone END`,
+    [ctx.tenant, ctx.member, pc, phone, pc !== undefined, phone !== undefined],
+  )
+  return empty
+}
 export async function savePhone(ctx: Access) {
   const { workPhone } = ctx.body as Schema['PhoneInput']
   await ctx.db.query(

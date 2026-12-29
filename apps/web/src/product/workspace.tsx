@@ -13,18 +13,10 @@ import {
 import { OrgTree } from '@mingle/ui/patterns/people'
 import {
   Bell,
-  CalendarDays,
   ChevronDown,
   ChevronRight,
-  ClipboardCheck,
-  Clock3,
-  Columns3,
-  ContactRound,
   ExternalLink,
-  HardDrive,
-  House,
   LockKeyhole,
-  Mail as MailIcon,
   Menu,
   MessagesSquare,
   Network,
@@ -61,6 +53,7 @@ import { inboxView, Mail, type MailView } from './mail'
 import type { Compose } from './mail-compose'
 import { useDeliveries } from './mail-sent'
 import { orgScope } from './org-scope'
+import { type Area, areas, barMenus, menusFor, usePhone } from './menu-order'
 import { PeopleField } from './people-picker'
 import { MyStatus, PresenceText } from './presence'
 import { Attendance } from './staff-attendance'
@@ -103,28 +96,16 @@ export function Workspace(props: WorkspaceProps) {
 
 const withoutPresence = (member: Member): Member => ({ ...member, presence: undefined })
 
-const views = [
-  { id: 'home', text: '홈', icon: House },
-  { id: 'chat', text: '대화', icon: MessagesSquare },
-  { id: 'mail', text: '메일', icon: MailIcon },
-  { id: 'tasks', text: '업무', icon: Columns3 },
-  { id: 'calendar', text: '일정', icon: CalendarDays },
-  { id: 'drive', text: '드라이브', icon: HardDrive },
-  { id: 'directory', text: '주소록', icon: ContactRound },
-  { id: 'approvals', text: '결재', icon: ClipboardCheck },
-  { id: 'attendance', text: '근태', icon: Clock3 },
-] as const
-
-type Area = (typeof views)[number]['id']
-// The phone's bottom bar has five places. The rest are under 더보기.
-const extras: readonly Area[] = ['mail', 'calendar', 'drive', 'directory', 'attendance']
-
 // Browser history has only a per-mount nonce, step and screen type.
 // Keep room IDs in this session's memory, outside URLs and history state.
 function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAccount }: WorkspaceProps) {
   const { openPreferences } = usePreferences()
-  const active = views.filter((view) => session.menus.includes(view.id))
-  const [area, displayArea] = useState<Area>(active[0]?.id)
+  const phone = usePhone()
+  // The page keeps one bar for both, so its buttons follow the order of the screen it is on.
+  const order = menusFor(session, phone ? 'phone' : 'pc')
+  const extras: Area[] = menusFor(session, 'phone').slice(barMenus)
+  const active: Area[] = [...(session.menus.includes('home') ? (['home'] as const) : []), ...order]
+  const [area, displayArea] = useState(active[0])
   const [visit] = useState(() => crypto.randomUUID())
   const step = useRef(0)
   const roomSteps = useRef(new Map<number, string>())
@@ -242,8 +223,8 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
   // People records live in the management app too, so an HR manager needs its entrance as well.
   const canManage = session.menus.includes('admin') || session.menus.includes('hr')
   useLayoutEffect(() => {
-    const initial = active[0]?.id
-    const allowed = new Set<Area>(active.map((v) => v.id))
+    const initial = active[0]
+    const allowed = new Set(active)
     history.replaceState({ visit, area: initial, step: 0 }, '', '/app')
     const restore = ({ state }: PopStateEvent) => {
       const known = state?.visit === visit && allowed.has(state.area) && Number.isInteger(state.step)
@@ -448,6 +429,8 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
         }
       : undefined
   const unread = rooms.rows?.reduce((n, room) => n + room.unreadCount, 0)
+  const unreadText = `안 읽음 ${unread}건`
+  const moreNews = !!unread && extras.includes('chat')
   const indicator = inbox.count ? (
     <span className="msw-count" aria-hidden="true" data-count={inbox.count > 99 ? '99+' : inbox.count} />
   ) : null
@@ -487,6 +470,20 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
     setCreated(undefined)
     if (id) refresh('room.changed')
   }
+  function openArea(id: Area) {
+    if (area === id) return inbox.close()
+    setWork(undefined)
+    setApproval(undefined)
+    setCompanyEvent(undefined)
+    setTarget(undefined)
+    setArea(id)
+  }
+  function openExtra(id: Area) {
+    if (id === 'calendar') openCalendar()
+    // 더보기 also opens from inside a conversation, where 대화 leads back to the list.
+    else if (id === 'chat' && inRoom && !inbox.open) enter('')
+    else openArea(id)
+  }
   const company = session.membership.tenantName
   const companyLogo = <ShellLogo client={client} logo={session.logo} company={company} />
   if (!directory && !members.error && !teams.error) return <Starting />
@@ -508,40 +505,40 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
             {companyLogo}
             <strong title={company}>{company}</strong>
           </span>
-          {views.map(({ id, text, icon: Icon }) => (
-            <Fragment key={id}>
-              {id === 'approvals' && <span className="msw-rail-line" aria-hidden />}
-              {session.menus.includes(id) && (
+          {active.map((id) => {
+            const { text, icon: Icon } = areas[id]
+            const news = id === 'chat' && !!unread
+            return (
+              <Fragment key={id}>
+                {id === 'approvals' && !session.menuOrder?.pc && (
+                  <span className="msw-rail-line" aria-hidden />
+                )}
                 <button
                   type="button"
                   className={extras.includes(id) ? 'msw-extra' : undefined}
                   aria-current={!inbox.open && id === area ? 'page' : undefined}
-                  onClick={() => {
-                    if (area === id) return inbox.close()
-                    setWork(undefined)
-                    setApproval(undefined)
-                    setCompanyEvent(undefined)
-                    setTarget(undefined)
-                    setArea(id)
-                  }}
+                  aria-description={news ? unreadText : undefined}
+                  onClick={() => openArea(id)}
                 >
                   <Icon size={24} />
                   {text}
-                  {id === 'chat' && !!unread && <span aria-hidden="true" className="msw-dot" />}
+                  {news && <span aria-hidden="true" className="msw-dot" />}
                 </button>
-              )}
-            </Fragment>
-          ))}
+              </Fragment>
+            )
+          })}
           <button
             type="button"
             className="msw-more"
             data-utility=""
             aria-haspopup="dialog"
             aria-current={!inbox.open && extras.includes(area) ? 'page' : undefined}
+            aria-description={moreNews ? unreadText : undefined}
             onClick={() => showMore('menu')}
           >
             <Menu size={22} />
             더보기
+            {moreNews && <span aria-hidden="true" className="msw-dot" />}
           </button>
           <button
             type="button"
@@ -633,36 +630,22 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
                   알림
                 </Button>
               )}
-              {active.some((view) => view.id === 'mail') && (
-                <Button variant="secondary" onClick={() => openFromMenu(() => setArea('mail'))}>
-                  <MailIcon size={18} />
-                  메일
-                </Button>
-              )}
-              {active.some((view) => view.id === 'calendar') && (
-                <Button variant="secondary" onClick={() => openFromMenu(() => openCalendar())}>
-                  <CalendarDays size={18} />
-                  일정
-                </Button>
-              )}
-              {active.some((view) => view.id === 'drive') && (
-                <Button variant="secondary" onClick={() => openFromMenu(() => setArea('drive'))}>
-                  <HardDrive size={18} />
-                  드라이브
-                </Button>
-              )}
-              {active.some((view) => view.id === 'directory') && (
-                <Button variant="secondary" onClick={() => openFromMenu(() => setArea('directory'))}>
-                  <ContactRound size={18} />
-                  주소록
-                </Button>
-              )}
-              {active.some((view) => view.id === 'attendance') && (
-                <Button variant="secondary" onClick={() => openFromMenu(() => setArea('attendance'))}>
-                  <Clock3 size={18} />
-                  근태
-                </Button>
-              )}
+              {extras.map((id) => {
+                const { text, icon: Icon } = areas[id]
+                const news = id === 'chat' && !!unread
+                return (
+                  <Button
+                    key={id}
+                    variant="secondary"
+                    aria-description={news ? unreadText : undefined}
+                    onClick={() => openFromMenu(() => openExtra(id))}
+                  >
+                    <Icon size={18} />
+                    {text}
+                    {news && <span aria-hidden="true" className="msw-dot" />}
+                  </Button>
+                )
+              })}
               {canManage && (
                 <Button
                   variant="secondary"

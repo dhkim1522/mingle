@@ -1222,6 +1222,47 @@ paths:
             schema:
               $ref: '#/components/schemas/PhoneInput'
       description: 본인 연락처만 바꾼다. null이면 지운다. 이름·직함·소속·이메일은 관리자만 바꾼다. 다른 기기의 로그인은 유지한다.
+  /me/menu-order:
+    put:
+      tags:
+      - 업무 공간
+      operationId: setMyMenuOrder
+      summary: 내 메뉴 순서 변경
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '204':
+          description: 저장함
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+        '415':
+          $ref: '#/components/responses/Error415'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MenuOrderInput'
+      description: 본인의 업무 메뉴 순서만 바꾼다. PC와 휴대폰 순서를 따로 저장하며 보내지 않은 쪽은 그대로 둔다. null이면 기본 순서로 되돌린다. 저장한 순서는 세션 응답의 menuOrder로 돌려준다.
   /member-photos/{id}:
     get:
       tags:
@@ -9431,6 +9472,8 @@ components:
           minLength: 1
         logo:
           $ref: '#/components/schemas/CompanyLogo'
+        menuOrder:
+          $ref: '#/components/schemas/MenuOrder'
         hrAll:
           type: boolean
         hrTeamIds:
@@ -12201,6 +12244,45 @@ components:
           format: binary
       required:
       - file
+    MenuList:
+      type: array
+      description: 앞에서부터의 순서. 홈과 더보기는 자리가 고정이라 넣지 않는다. 빠진 메뉴는 맨 끝에 붙는다.
+      minItems: 1
+      maxItems: 20
+      uniqueItems: true
+      items:
+        type: string
+        enum:
+        - chat
+        - mail
+        - tasks
+        - calendar
+        - drive
+        - directory
+        - approvals
+        - attendance
+    MenuOrder:
+      type: object
+      additionalProperties: false
+      description: 본인이 정한 메뉴 순서. 없는 쪽은 기본 순서다.
+      properties:
+        pc:
+          $ref: '#/components/schemas/MenuList'
+        phone:
+          $ref: '#/components/schemas/MenuList'
+    MenuOrderInput:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        pc:
+          anyOf:
+          - $ref: '#/components/schemas/MenuList'
+          - type: 'null'
+        phone:
+          anyOf:
+          - $ref: '#/components/schemas/MenuList'
+          - type: 'null'
     PhoneInput:
       type: object
       additionalProperties: false
