@@ -55,6 +55,11 @@ pub fn push_clear(app: AppHandle) -> Result<(), String> {
     system::clear(&app).map_err(|error| error.to_string())
 }
 
+/// 앱이 끝나면 남은 알림을 눌러도 해당 화면으로 갈 수 없다. 갑자기 끝난 때를 위해 시작할 때도 지운다.
+pub fn forget(app: &AppHandle) {
+    let _ = system::clear(app);
+}
+
 pub fn show(app: &AppHandle, note: Note) -> Result<(), String> {
     system::show(app, note).map_err(|error| error.to_string())
 }

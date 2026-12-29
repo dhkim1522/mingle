@@ -415,6 +415,7 @@ try {
   await until('다시 실행하면 창이 나온다', async () => !(await hidden()), 10)
   await hide()
   assert.deepEqual(shownNotes(), [], '계속 실행 안내는 한 번만 나온다')
+  await push('(push, note) => push.show(note)', note)
   // 로그아웃하면 숨은 앱이 남지 않는다.
   await push('(push) => push.keepRunning(false)').catch(() => {})
   await until('숨은 창 닫힘', async () => {
@@ -425,6 +426,7 @@ try {
   await wait(2000)
   if (app.exitCode === null) closeFrontWindow(app)
   await until('로그아웃한 뒤 종료', () => app.exitCode !== null, 15)
+  assert.deepEqual(shownNotes(), [], '끝난 앱의 알림은 눌러도 열 수 없으므로 남기지 않는다')
   main.close()
 
   await wait(2000)

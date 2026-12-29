@@ -7,6 +7,7 @@ mod startup;
 mod update;
 mod window;
 
+use tauri::RunEvent;
 use tauri_plugin_window_state::StateFlags;
 
 fn main() {
@@ -37,10 +38,16 @@ fn main() {
         ])
         .on_window_event(background::closing)
         .setup(|app| {
+            notify::forget(app.handle());
             window::allow_commands(app.handle())?;
             window::open_main(app.handle())?;
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("mingle app");
+        .build(tauri::generate_context!())
+        .expect("mingle app")
+        .run(|app, event| {
+            if let RunEvent::Exit = event {
+                notify::forget(app);
+            }
+        });
 }
