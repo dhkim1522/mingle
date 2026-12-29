@@ -3238,6 +3238,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/overtime-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 날짜로 연장근무 신청
+         * @description 퇴근을 자동으로 기록하는 날에만 쓴다. 그 밖의 날이면 CONFLICT다. 일한 시각을 분 단위로 직접 적으며 미래 시각이나 24시간이 넘는 시간은 INVALID_SHIFT, 근무일의 예정 근무와 겹치면 OUTSIDE_OVERTIME, 다른 근무나 신청과 겹치면 SHIFT_OVERLAP이다. 같은 날에 미처리 요청이 있거나 근무 중이면 CONFLICT다. 승인해도 그날의 출퇴근 시각은 바뀌지 않고, 근무 기록이 없는 날은 승인할 때 근무를 만든다.
+         */
+        post: operations["requestDayOvertime"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/shifts/{id}/overtime-requests": {
         parameters: {
             query?: never;
@@ -4843,6 +4863,13 @@ export interface components {
              * @description 이 근무를 기록한 날의 근무표상 종료.
              */
             plannedEnd?: string;
+            /**
+             * Format: date-time
+             * @description 퇴근을 자동으로 기록하는 근무의 퇴근 시각. 진행 중이면 예정이다. 끝난 근무에서 effectiveEndedAt과 같으면 자동으로 기록한 퇴근이고, 다르면 정정한 퇴근이다. endedAt은 null이다. 승인된 휴가가 있으면 휴가 시작에 맞춘다.
+             */
+            autoEndsAt?: string;
+            /** @description 예정된 출근보다 10분 넘게 늦은 근무면 true. 승인된 휴가로 늦은 시간은 빼고, 휴일·휴무일과 유연근무에는 제공하지 않는다. 본인의 목록, 한 건, 현재 근무 조회에만 있다. */
+            late?: boolean;
             /** @description 예정된 퇴근보다 10분 넘게 일찍 끝난 근무면 true. 승인된 휴가로 설명되거나 같은 날 뒤에 다른 근무가 있으면 제공하지 않는다. 이 칸부터 아래는 본인의 목록, 한 건, 현재 근무 조회에만 있다. */
             leftEarly?: boolean;
             /** @description 일찍 끝났지만 조퇴가 아닌 이유가 된 승인된 휴가. */
@@ -4850,7 +4877,7 @@ export interface components {
                 unit: components["schemas"]["LeaveUnit"];
                 leaveTypeName: string;
             };
-            /** @description 신청한 연장근무. 승인을 기다리는 신청이 있으면 그 신청이고, 없으면 마지막으로 승인된 시간 중 지금 근무 기록 안에 드는 부분이다. */
+            /** @description 신청한 연장근무. 승인을 기다리는 신청이 있으면 그 신청이고, 없으면 마지막으로 승인된 시간 중 지금 근무 기록 안에 드는 부분이다. 날짜로 신청해 근무 기록 밖에 있는 시간은 승인된 만큼 minutes에 더한다. */
             overtime?: {
                 /** @enum {string} */
                 status: "pending" | "approved";
@@ -6233,6 +6260,8 @@ export interface components {
             }[];
             flexStartFrom?: string;
             flexStartTo?: string;
+            /** @description 고정 출퇴근에서 true면 퇴근 버튼 없이 근무 종료 시각을 퇴근으로 기록한다. 없으면 버튼으로 기록한다. 다른 근무 형태에 보내면 INVALID_SCHEDULE로 거절한다. */
+            autoClockOut?: boolean;
         };
         /**
          * @description 신청할 때 증빙 파일을 받는지 정한다. 값이 없는 이전 정책은 받지 않음(none)과 같다. required이면 파일이 없는 신청의 상신을 거부한다.
@@ -6402,6 +6431,21 @@ export interface components {
                 /** Format: date-time */
                 endsAt: string;
             };
+            /** @description 퇴근을 자동으로 기록하는 회사에만 있다. 휴일과 휴무일에는 빈 객체이고 출근과 퇴근을 모두 누른다. */
+            auto?: {
+                /**
+                 * Format: date-time
+                 * @description 오늘 자동으로 기록할 퇴근 시각.
+                 */
+                endsAt?: string;
+                /**
+                 * @description 지금 출근할 수 없는 이유. 근무 종료 시각이 지났거나 하루 휴가다.
+                 * @enum {string}
+                 */
+                closed?: "ended" | "leave";
+                /** @description 출근 없이 근무 종료 시각이 지난 오늘. 바로 정정을 요청할 수 있다. */
+                missing?: components["schemas"]["MissingDay"];
+            };
             /** Format: date-time */
             serverTime: string;
             /**
@@ -6504,7 +6548,7 @@ export interface components {
             blockedAt?: string;
             /**
              * Format: date
-             * @description 출근 기록이 없던 날. 있으면 기존 근무가 없는 요청이다.
+             * @description 출근 기록이 없던 날. 있으면 기존 근무가 없는 요청이고, 승인하면 근무를 만든다.
              */
             missingDate?: string;
             originalEnd: string | null;
@@ -6624,6 +6668,23 @@ export interface components {
              * @description 근무 중이면 생략해 출근 시각만 요청한다. 퇴근 기록이 있거나 누락한 근무는 필수다.
              */
             requestedEnd?: string;
+            reason: string;
+        };
+        /**
+         * @example {
+         *       "date": "2027-01-06",
+         *       "startsAt": "2027-01-06T18:00:00+09:00",
+         *       "endsAt": "2027-01-06T20:00:00+09:00",
+         *       "reason": "배포 전 점검"
+         *     }
+         */
+        RequestDayOvertime: {
+            /** Format: date */
+            date: string;
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
             reason: string;
         };
         /**
@@ -14749,6 +14810,36 @@ export interface operations {
             415: components["responses"]["Error415"];
             422: components["responses"]["Error422"];
             428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    requestDayOvertime: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestDayOvertime"];
+            };
+        };
+        responses: {
+            201: components["responses"]["CorrectionRequestWithTagCreated"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
         };

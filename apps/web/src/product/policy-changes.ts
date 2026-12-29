@@ -54,6 +54,8 @@ function canonical(value: unknown, key = ''): unknown {
         .filter(([name]) => name !== 'enabledLocations' && (!unused || !leaveYear.has(name)))
         // A policy published before files were asked for asks for none.
         .filter(([name, item]) => name !== 'evidence' || item !== 'none')
+        // The button records the clock-out unless the policy says otherwise.
+        .filter(([name, item]) => name !== 'autoClockOut' || item === true)
         .sort(([a], [b]) => (a < b ? -1 : 1))
         .map(([name, item]) => [name, canonical(item, name)]),
     )
@@ -136,6 +138,7 @@ function lostBreaks(old: Schedule, next: Schedule) {
   return left.map(breakLine)
 }
 const arrival = (s: Schedule) => `${s.flexStartFrom} ~ ${s.flexStartTo}`
+const clockOut = (s: Schedule) => (s.autoClockOut ? '근무 종료 시각에 자동 기록' : '버튼으로 기록')
 function compareWork(before: Work, after: Work) {
   const { result, add, choices } = collector()
   const weekdays = dayNames.map((_, i) => i + 1)
@@ -156,6 +159,8 @@ function compareWork(before: Work, after: Work) {
       add('출근 가능 시간', [arrival(old)], [arrival(next)], label, `${label} 출근 가능 시간`)
       add('근무 시간', hours(old), hours(next), label, `${label} 근무 시간`, gone)
     } else add(label, whole(old), whole(next), undefined, label, gone)
+    if (mode === 'fixed' && (old?.autoClockOut || next?.autoClockOut))
+      add('퇴근 기록', old && [clockOut(old)], next && [clockOut(next)], label, `${label} 퇴근 기록`)
   }
   return result
 }

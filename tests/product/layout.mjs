@@ -10,6 +10,7 @@ import { approvalFormEditor } from './approval-editor.mjs'
 import { approvalFormLayout } from './approval-forms.mjs'
 import { fieldsHold } from './field-alignment.mjs'
 import { formOwnerLayout } from './form-owner.mjs'
+import { autoClockOutLayout } from './auto-clock-out.mjs'
 import { homeLayout, press } from './home.mjs'
 import { missedShiftsLayout } from './missed-shifts.mjs'
 import { overtimeLayout } from './overtime.mjs'
@@ -1624,6 +1625,7 @@ async function review(owner, large) {
       await homeLayout({ page, origin, inspect })
       if (!visual) await missedShiftsLayout({ page, origin, inspect })
       if (!visual) await overtimeLayout({ page, origin, inspect })
+      if (!visual) await autoClockOutLayout({ page, origin, inspect })
       await item('start', '대화')
       await item('new-room', '새 대화', true)
       // One checklist decides the kind; a second person opens the optional room name.

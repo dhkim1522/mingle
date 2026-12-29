@@ -28,6 +28,17 @@ test('근무일이 아니면 늦은 것으로 알리지 않는다', () => {
   assert.equal(text(night, '2026-12-19T01:00', [1, 2, 3, 4, 5]), '시작 시각 3시간 지남')
 })
 
+test('하루 휴가인 날은 늦은 것 대신 휴가로 알린다', () => {
+  const at = (now) => dayProgress({ schedule: fixed, now, onLeave: true }).text
+  assert.equal(at('2026-12-15T10:20'), '오늘은 휴가예요')
+  assert.equal(at('2026-12-15T19:00'), '오늘은 휴가예요')
+  // Afternoon leave ends the hours early.
+  assert.equal(
+    dayProgress({ schedule: fixed, now: '2026-12-15T14:30', over: true }).text,
+    '근무 시간이 끝났어요',
+  )
+})
+
 test('휴일에는 근무 요일이어도 늦은 것으로 알리지 않는다', () => {
   const off = (schedule, now) =>
     dayProgress({ schedule, now, workdays: [1, 2, 3, 4, 5], daysOff: ['2026-12-25'] }).text

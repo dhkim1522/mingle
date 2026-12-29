@@ -1,11 +1,21 @@
 import type { Schema } from '@mingle/contracts'
 import { Modal, TimeInput, toast } from '@mingle/ui'
-import { useState } from 'react'
+import { type ReactNode, useCallback, useState } from 'react'
+import { ApiError } from './api'
 import { useWrite } from './business-common'
-import { read, submitted, useAction, useDiscardGuard } from './controls'
+import { Loading, read, submitted, useAction, useDiscardGuard, useLoad } from './controls'
 import { useFieldErrors } from './field-errors'
 import { end, start } from './staff-clock'
-import { dayName, problem, Reason, type Shift, type StaffProps, Submit, shiftTimes } from './staff-common'
+import {
+  DateField,
+  dayName,
+  problem,
+  Reason,
+  type Shift,
+  type StaffProps,
+  Submit,
+  shiftTimes,
+} from './staff-common'
 import { reviewedBy } from './staff-times'
 import { dayAt, instant, wallClock } from './workspace-data'
 
@@ -19,6 +29,9 @@ export function leaveText({ unit, leaveTypeName }: NonNullable<Shift['leave']>, 
 }
 
 type Request = Schema['CorrectionRequest']
+/** The work day a request is about. One from a blocked clock-in knows only when that was. */
+export const dayOf = (r: Request, zone: string) =>
+  r.missingDate ?? wallClock(r.originalStart ?? r.blockedAt ?? r.requestedStart, zone).slice(0, 10)
 /** What was asked for, and only the part still `within` the record if that has changed since. */
 export function minutesOf({ requestedStart, requestedEnd }: Request, within?: Shift['overtimeOffer']) {
   if (!requestedEnd) return 0
@@ -28,7 +41,8 @@ export function minutesOf({ requestedStart, requestedEnd }: Request, within?: Sh
 }
 /** The last overtime request of a day that can be asked for again, when it was turned down. Newest come first. */
 export function refusedOf(requests: Request[], shift: Shift) {
-  const last = shift.overtimeOffer && requests.find((r) => r.overtime && r.shiftId === shift.id)
+  const askable = shift.overtimeOffer || shift.autoEndsAt
+  const last = askable ? requests.find((r) => r.overtime && r.shiftId === shift.id) : undefined
   return last?.status === 'rejected' ? last : undefined
 }
 
@@ -39,6 +53,8 @@ export type OvertimeProps = StaffProps & {
   reviewer: Schema['ShiftReviewer']
   saved: () => void
   close: () => void
+  /** The date field, where the day can still be changed. It stands in for the name of the day. */
+  pick?: ReactNode
 }
 /** Everything but the reason is filled in, and after a refusal that is too. The times can only be made shorter. */
 export function OvertimeForm({
@@ -50,6 +66,7 @@ export function OvertimeForm({
   reviewer,
   saved,
   close,
+  pick,
   action,
   guard,
 }: OvertimeProps & { action: ReturnType<typeof useAction>; guard: ReturnType<typeof useDiscardGuard> }) {
@@ -130,8 +147,9 @@ export function OvertimeForm({
   )
   return (
     <form className="staff-form" noValidate onChangeCapture={guard.markEdited} onSubmit={submit}>
+      {pick}
       <div className="staff-summary">
-        <strong>{dayName(day)}</strong>
+        {!pick && <strong>{dayName(day)}</strong>}
         <small>근무 {shiftTimes(start(shift), end(shift) ?? null, zone, false)}</small>
         {offer.plannedStart && offer.plannedEnd && (
           <small>예정 {shiftTimes(offer.plannedStart, offer.plannedEnd, zone, false)}</small>
@@ -173,6 +191,199 @@ export function OvertimeDialog(props: OvertimeProps) {
     >
       {guard.dialog}
       <OvertimeForm {...props} action={action} guard={guard} />
+    </Modal>
+  )
+}
+
+type DayProps = StaffProps & {
+  /** The day to start from. Empty leaves the choice open. */
+  day: string
+  today: string
+  requests: Request[]
+  reviewer: Schema['ShiftReviewer']
+  saved: () => void
+  close: () => void
+}
+const codes = {
+  CONFLICT: ['date', '이 날은 연장근무를 신청할 수 없어요. 다른 날을 선택해 주세요.'],
+  INVALID_SHIFT: ['end', '종료 시각은 지금보다 이른 시각으로 입력해 주세요.'],
+  OUTSIDE_OVERTIME: ['start', '근무 시간과 겹쳐요. 근무 시간 밖의 시각으로 입력해 주세요.'],
+  SHIFT_OVERLAP: ['start', '다른 근무 기록이나 신청과 겹쳐요. 겹치지 않는 시각으로 입력해 주세요.'],
+} as const
+/**
+ * Overtime where the clock-out records itself. No record shows how long someone stayed, so they pick the day and
+ * type the hours. `fixed` keeps the day whose record was opened.
+ */
+export function DayOvertimeForm({
+  fixed = false,
+  ...props
+}: DayProps & {
+  fixed?: boolean
+  action: ReturnType<typeof useAction>
+  guard: ReturnType<typeof useDiscardGuard>
+}) {
+  const { client, session, day, today, requests, reviewer, saved, close, action, guard } = props
+  const write = useWrite(client)
+  const zone = session.timeZone
+  const fields = useFieldErrors<'date' | 'start' | 'end' | 'reason'>('staff-day-overtime')
+  const [date, choose] = useState(day)
+  const [typed, type] = useState<{ start?: string; end?: string }>({})
+  const { data, error, reload } = useLoad(
+    useCallback(
+      async (signal: AbortSignal) =>
+        date
+          ? (await client.list<Shift>(`/me/shifts?from=${date}&to=${dayAt(date, 1)}`, { signal })).filter(end)
+          : [],
+      [client, date],
+    ),
+  )
+  const shift = data?.[0]
+  const asked = requests.filter((r) => dayOf(r, zone) === date)
+  const latest = asked.find((r) => r.overtime)
+  const refused = latest?.status === 'rejected' ? latest : undefined
+  const known = (at?: string | null) => (at ? wallClock(at, zone).slice(11) : '')
+  const shown = {
+    start: typed.start ?? known(refused?.requestedStart ?? (shift && end(shift))),
+    end: typed.end ?? known(refused?.requestedEnd),
+  }
+  // Hours that pass midnight end on the next day. After night work they may begin there too.
+  const ended = shift && wallClock(end(shift) ?? '', zone)
+  const begins = (time: string) =>
+    shift && ended && ended.slice(0, 10) > date && time >= ended.slice(11) && time < known(start(shift))
+      ? dayAt(date, 1)
+      : date
+  const wall = (key: 'start' | 'end', time: string, from: string = shown.start) => {
+    const first = begins(key === 'start' ? time : from)
+    return `${key === 'end' && time <= from ? dayAt(first, 1) : first}T${time}`
+  }
+  const pick = fixed ? undefined : (
+    <DateField
+      label="날짜"
+      name="overtime-date"
+      value={date}
+      max={today}
+      onChange={(value) => {
+        type(({ end }) => ({ end }))
+        choose(value)
+      }}
+      field={fields.field('date', {
+        late: (value) =>
+          value > today
+            ? '오늘까지의 날짜를 선택해 주세요.'
+            : requests.some((r) => r.status === 'pending' && dayOf(r, zone) === value) &&
+              '승인을 기다리는 요청이 있어요. 다른 날을 선택해 주세요.',
+      })}
+      error={fields.message('date')}
+    />
+  )
+  const time = (key: 'start' | 'end', label: string) => (
+    <label htmlFor={`overtime-${key}`}>
+      {label}
+      {date && shown[key] && wall(key, shown[key]).slice(0, 10) !== date && ' · 다음 날'}
+      <TimeInput
+        id={`overtime-${key}`}
+        name={key}
+        value={shown[key]}
+        onChange={(value) => type((now) => ({ ...now, [key]: value }))}
+        {...fields.field(
+          key,
+          key === 'start'
+            ? {}
+            : {
+                with: ['start'],
+                late: (value, field) => {
+                  const from = field('start')
+                  if (!date || !from || !value) return false
+                  if (from === value) return '종료 시각은 시작 시각보다 늦게 입력해 주세요.'
+                  return (
+                    Date.parse(instant(wall('end', value, from), zone) ?? '') > Date.now() &&
+                    codes.INVALID_SHIFT[1]
+                  )
+                },
+              },
+        )}
+      />
+      {fields.message(key)}
+    </label>
+  )
+  const submit = submitted(
+    (values) =>
+      void action.run(async () => {
+        const reason = read(values, 'reason')
+        const valid = fields.check({
+          date: !date && '날짜를 선택해 주세요.',
+          start: !shown.start && '시작 시각을 입력해 주세요.',
+          end: !shown.end && '종료 시각을 입력해 주세요.',
+          reason: !reason && '사유를 입력해 주세요.',
+        })
+        if (!valid) return
+        try {
+          await write('/me/overtime-requests', {
+            date,
+            startsAt: instant(wall('start', shown.start), zone),
+            endsAt: instant(wall('end', shown.end), zone),
+            reason,
+          })
+          toast.success('연장근무를 신청했어요.')
+          saved()
+        } catch (e) {
+          if (fixed && e instanceof ApiError && e.code === 'CONFLICT') action.setError(problem(e, true))
+          else if (!fields.fromApi(e, codes)) action.setError(problem(e, true))
+        }
+      }),
+  )
+  // A day off worked with both buttons has its own hours to choose from.
+  if (shift?.overtimeOffer)
+    return <OvertimeForm {...props} pick={pick} shift={shift} offer={shift.overtimeOffer} refused={refused} />
+  return (
+    <form className="staff-form" noValidate onChangeCapture={guard.markEdited} onSubmit={submit}>
+      {pick}
+      {error ? (
+        <Loading error={error} reload={reload} />
+      ) : (
+        (fixed || shift) && (
+          <div className="staff-summary">
+            {fixed && <strong>{dayName(date)}</strong>}
+            {shift && <small>근무 {shiftTimes(start(shift), end(shift) ?? null, zone, false)}</small>}
+          </div>
+        )
+      )}
+      {refused?.decisionReason && (
+        <div className="staff-summary">
+          <strong>반려 사유</strong>
+          <small className="staff-plain">{refused.decisionReason}</small>
+        </div>
+      )}
+      <div className="staff-pair staff-times">
+        {time('start', '시작')}
+        {time('end', '종료')}
+      </div>
+      <Reason
+        key={refused?.id}
+        label="사유"
+        value={refused?.reason}
+        field={fields.field('reason', { limit: 1000 })}
+        error={fields.message('reason')}
+      />
+      <small className="mx-muted">{reviewedBy(reviewer)} 승인하면 연장근무로 기록돼요.</small>
+      <Submit label="신청" {...action} refresh={close} cancel={() => guard.request(close)} />
+    </form>
+  )
+}
+
+export function DayOvertimeDialog(props: DayProps) {
+  const guard = useDiscardGuard()
+  const action = useAction()
+  return (
+    <Modal
+      open
+      title="연장근무 신청"
+      onOpenChange={(open) => {
+        if (!open && !action.busy) guard.request(props.close)
+      }}
+    >
+      {guard.dialog}
+      <DayOvertimeForm {...props} action={action} guard={guard} />
     </Modal>
   )
 }

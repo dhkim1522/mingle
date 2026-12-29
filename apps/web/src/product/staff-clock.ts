@@ -17,6 +17,10 @@ export function end(shift: Shift) {
   return shift.effectiveEndedAt ?? shift.endedAt
 }
 
+/** A day off work needs no state. One that ended without a clock-in says what is missing. */
+export const closedState = (auto: Schema['CurrentShift']['auto']) =>
+  auto?.missing && (auto.missing.state === 'requested' ? '정정 검토 중' : '출근 누락')
+
 /** Today's shift and the clock-in and clock-out commands, shared by home and the attendance screen. */
 export function useShiftClock({
   client,
@@ -47,11 +51,13 @@ export function useShiftClock({
   const [refused, refuse] = useState<{ leaving: boolean; press: string }>()
   // The hours panel stays mounted under the leave tab. Fetch a fresh snapshot on return.
   const previousVisible = useRef(visible)
+  const latest = useRef(() => {})
   useEffect(() => {
     const refreshIfReady = () => {
       if (document.hidden || !visible || editing || uncertain || action.busy) return
       reload()
     }
+    latest.current = refreshIfReady
     if (!previousVisible.current && visible) refreshIfReady()
     previousVisible.current = visible
     window.addEventListener('mingle:business', refreshIfReady)
@@ -63,6 +69,15 @@ export function useShiftClock({
       document.removeEventListener('visibilitychange', refreshIfReady)
     }
   }, [reload, editing, uncertain, action.busy, visible])
+  // The clock-out records itself, so the screen has to look again at that moment.
+  const until = data && (data.snapshot.active?.autoEndsAt ?? data.snapshot.auto?.endsAt)
+  const left = data && until ? Date.parse(until) - Date.parse(data.snapshot.serverTime) : 0
+  const sync = data?.sync ?? 0
+  useEffect(() => {
+    if (left <= 0 || !until) return
+    const timer = window.setTimeout(() => latest.current(), Date.parse(until) - Date.now() - sync + 1000)
+    return () => clearTimeout(timer)
+  }, [until, left, sync])
   const zone = session.timeZone
   const refresh = () => {
     action.setError('')
@@ -146,7 +161,11 @@ export function useShiftClock({
           !r.missed &&
           (!r.requestedEnd || wallClock(r.requestedStart, zone).startsWith(today)),
       )
-  const leaving = !!active || (!!waiting && !waiting.requestedEnd)
+  // On a work day whose clock-out records itself there is nothing to press at the end.
+  const leaving =
+    (!!active && !active.autoEndsAt) || (!!waiting && !waiting.requestedEnd && !snapshot.auto?.endsAt)
+  const finished = last && wallClock(end(last) ?? start(last), zone).startsWith(today) ? last : null
+  const closed = active || waiting || finished ? undefined : snapshot.auto?.closed
   return {
     ...shared,
     data,
@@ -154,8 +173,12 @@ export function useShiftClock({
     waiting,
     /** The next press clocks out. */
     leaving,
+    /** Whether another clock-in may follow: none is left once the day is closed or runs by itself. */
+    entering: !!work && !active && !snapshot.auto?.closed,
+    /** Why nobody can clock in any more today, when there is no record to show instead. */
+    closed,
     refused: refused?.leaving === leaving ? refused : undefined,
-    finished: last && wallClock(end(last) ?? start(last), zone).startsWith(today) ? last : null,
+    finished,
     // Set while a sent command has no answer: `retry` checks the server first, then sends it again.
     uncertain: !!uncertain,
     retry: () => uncertain && void action.run(() => (checked ? send(uncertain) : reconcile(uncertain))),
@@ -169,7 +192,7 @@ export function useShiftClock({
     record: () => {
       const key = crypto.randomUUID()
       const mode = work?.enabledModes[0]
-      if (active) void action.run(() => send({ key, shift: active }))
+      if (active && leaving) void action.run(() => send({ key, shift: active }))
       else if (waiting && leaving) void action.run(() => finishRequest(waiting))
       else if (work && mode)
         void action.run(() =>
