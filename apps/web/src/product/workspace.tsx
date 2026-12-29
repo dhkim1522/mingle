@@ -729,10 +729,11 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
                   <Home
                     client={client}
                     session={session}
-                    revision={version.work}
+                    revision={version.work + version.mail}
                     showWork={showWork}
                     openApproval={openApproval}
                     openCalendar={openCalendar}
+                    openMail={(id) => showMail({ ...inboxView, ...(id ? { id } : {}) })}
                   />
                 </main>
               )}
