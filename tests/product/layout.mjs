@@ -241,6 +241,15 @@ async function review(owner, large) {
           assert.ok((await notice.boundingBox()).y < (await dialog.locator('#msw-title').boundingBox()).y)
         }
       }
+      if (id === 'today-missed') {
+        // New mail sits under today's schedule and never stretches a card; on a phone it comes last.
+        const [todo, events, mail] = await Promise.all(
+          ['할 일', '오늘 일정', '새 메일'].map((name) => page.getByRole('region', { name }).boundingBox()),
+        )
+        assert.equal(Math.round(mail.x), Math.round(events.x))
+        assert.equal(Math.round(mail.y - events.y - events.height), w <= 700 ? 14 : 20)
+        assert.equal(todo.x < events.x, w > 700)
+      }
       if (id === 'settings') await expect(btn('관리자 시스템', dialog)).toBeVisible({ visible: w > 700 })
       if (id === 'attendance') await expect(btn('출근하기')).toBeInViewport({ ratio: 0.99 })
       if (id === 'message-edit')

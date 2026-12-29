@@ -417,6 +417,15 @@ export async function homeLayout({ page, origin, inspect }) {
               projectName: '신규 서비스 출시',
               dueOn: i ? now.today : '2026-01-05',
             })),
+            mail: {
+              unread: 128,
+              items: Array.from({ length: 3 }, (_, i) => ({
+                id: 'sample-' + i,
+                fromName: i ? '서지안' : '이름이 아주 긴 바깥 협력사의 고객 지원 담당자',
+                subject: i ? '' : '이름이 길어 두 줄로 넘어가는 분기 행사 장소 후보와 견적서 전달',
+                at: i ? now.serverTime : '2026-01-05T00:00:00.000Z',
+              })),
+            },
           }
         : { ...none, missed: [{ ...shift(now, 24), missed: true }] },
     '퇴근 시각 입력',
@@ -426,7 +435,10 @@ export async function homeLayout({ page, origin, inspect }) {
   await expect(page.locator('.home-row').nth(5)).toBeFocused()
   await inspect('today-all')
   await close()
-  close = await open((now) => (now.tasks ? { tasks: [], approvals: [], events: [] } : none), '출근 전')
+  close = await open(
+    (now) => (now.tasks ? { tasks: [], approvals: [], events: [], mail: undefined } : none),
+    '출근 전',
+  )
   await expect(page.locator('.home')).toContainText('할 일이 없어요')
   await press(page, origin + '/v1/me/shifts', '출근하기')
   await inspect('today-blocked')
@@ -435,6 +447,76 @@ export async function homeLayout({ page, origin, inspect }) {
   await press(page, origin + '/v1/me/shifts/sample/end', '퇴근하기')
   await inspect('today-on-blocked')
   await close()
+}
+
+// Unread mail in my own inbox only, newest first, three at most with the exact number.
+async function mail({ origin, browser, member, peer, outsider }) {
+  const home = (user = member) => user.get('/me/home')
+  assert.equal((await home()).mail, undefined)
+  const put = (user, subject, minutes, { folder = 'inbox', read = false } = {}) =>
+    fixture(origin, async (db) => {
+      const message = randomUUID()
+      const {
+        rows: [{ tenantId }],
+      } = await db.query('SELECT tenant_id AS "tenantId" FROM members WHERE id=$1', [user.id])
+      await db.query(
+        `INSERT INTO mail_messages(tenant_id,id,from_name,from_address,subject,body,state)
+         VALUES($1,$2,'서지안','jian@example.com',$3,'본문에만 있는 말','sent')`,
+        [tenantId, message, subject],
+      )
+      const { rows } = await db.query(
+        `INSERT INTO mail_entries(tenant_id,member_id,message_id,origin,folder,read_at,at)
+         VALUES($1,$2,$3,$4,$5,CASE WHEN $6 THEN now() END,now()-make_interval(mins=>$7)) RETURNING id`,
+        [tenantId, user.id, message, folder === 'sent' ? 'sent' : 'received', folder, read, minutes],
+      )
+      return rows[0].id
+    })
+  await put(member, '네 번째', 40)
+  await put(member, '', 30)
+  await put(member, '두 번째', 20)
+  const newest = await put(member, '첫 번째', 10)
+  await put(member, '읽은 메일', 5, { read: true })
+  await put(member, '스팸', 5, { folder: 'spam' })
+  await put(member, '보낸 메일', 5, { folder: 'sent' })
+  await put(peer, '동료의 메일', 1)
+  const found = (await home()).mail
+  assert.equal(found.unread, 4)
+  assert.deepEqual(
+    found.items.map((item) => item.subject),
+    ['첫 번째', '두 번째', ''],
+  )
+  assert.deepEqual(Object.keys(found.items[0]).sort(), ['at', 'fromName', 'id', 'subject'])
+  assert.deepEqual([found.items[0].id, found.items[0].fromName], [newest, '서지안'])
+  assert.deepEqual(
+    (await home(peer)).mail.items.map((item) => item.subject),
+    ['동료의 메일'],
+  )
+  assert.equal((await home(outsider)).mail, undefined)
+
+  // Opening one from home reads it, so home then counts one less. Reading the rest removes the card.
+  const page = await browser.newPage()
+  try {
+    await loginPage(page, origin, { [member.email]: member.password }, member.email)
+    const card = page.getByRole('region', { name: '새 메일' })
+    const button = (name) => page.getByRole('button', { name, exact: true })
+    await expect(card).toContainText('4건')
+    await expect(card).toContainText('제목 없음')
+    await card.getByRole('button', { name: /첫 번째/ }).click()
+    await expect(page.getByRole('heading', { name: '첫 번째' })).toBeVisible()
+    await button('홈').click()
+    await expect(card).toContainText('3건')
+    await expect(card).toContainText('네 번째')
+    await button('새 메일 전체 보기').click()
+    await expect(page.getByRole('heading', { name: /받은 메일/ })).toBeVisible()
+    await button('홈').click()
+    await expect(card).toBeVisible()
+    const { items } = await member.get('/mail?folder=inbox')
+    await member.request('POST', '/mail/changes', { ids: items.map(({ id }) => id), action: 'read' }, 204)
+    // The change arrives without reloading the screen.
+    await expect(card).toHaveCount(0)
+  } finally {
+    await page.close()
+  }
 }
 
 // Two fresh companies, so the day starts empty and the clock can be moved.
@@ -460,4 +542,5 @@ export async function homeTest(origin, keys, browser) {
   await missedShifts(people)
   await operatorRecords({ ...people, operator, password: keys.owner })
   await today(people)
+  await mail(people)
 }

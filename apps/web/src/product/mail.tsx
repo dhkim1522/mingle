@@ -57,7 +57,7 @@ const pageSize = 50
 /** The server changes at most this many mails at once. */
 const changeLimit = 100
 
-function mailTime(iso: string, zone: string) {
+export function mailTime(iso: string, zone: string) {
   const today = todayIn(zone)
   const day = wallClock(iso, zone).slice(0, 10)
   if (day === today)

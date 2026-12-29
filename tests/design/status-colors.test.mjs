@@ -24,6 +24,7 @@ const kinds = {
     '개수와 양': [
       '{left}',
       '{data.people}명',
+      '{data.mail.unread}건',
       "{names.length + (rooms ? '곳' : '명')}",
       "{compared ? `${compared.changed.length}개 변경` : '첫 발행'}",
       '하루 {minutes(amount)}',

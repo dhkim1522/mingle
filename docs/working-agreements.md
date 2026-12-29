@@ -94,6 +94,7 @@
 
 | 버전 | 확정일 | 변경 내용 | 관련 PR |
 | --- | --- | --- | --- |
+| v1.96 | 2026-12-29 | [홈](design/mingle-v1/index.html#today)의 오늘 일정 아래에 ‘새 메일’ 카드를 둡니다. 안 읽은 메일을 최신순으로 3건까지 보여 주고 없으면 카드를 두지 않습니다. | [#275](https://github.com/dhkim1522/mingle/pull/275) |
 | v1.95 | 2026-12-29 | [종류별 푸시 설정](design/mingle-v1/index.html#alerts-types)에 ‘메일’을 더하고 기본으로 켭니다. 새 메일은 푸시로만 알리고 [알림 목록](design/mingle-v1/index.html#notifications)에는 넣지 않습니다. 안 읽은 메일은 메일함에서 확인합니다. | [#272](https://github.com/dhkim1522/mingle/pull/272) |
 | v1.94 | 2026-12-29 | 고정 출퇴근 회사는 [근태 설정](design/mingle-v1/index.html#rules)에서 퇴근을 종료 시각에 자동으로 기록하게 할 수 있습니다. 근무일에는 퇴근하기가 없고 더 일한 시간은 [연장근무 신청](design/mingle-v1/index.html#overtime-day)에 시각을 적습니다. [하루 휴가](design/mingle-v1/index.html#attendance-leave)와 [종료 시각이 지난 뒤](design/mingle-v1/index.html#attendance-absent)에는 출근하기가 없고, 휴무일은 기존 버튼을 그대로 씁니다. 10분 넘게 늦은 날에는 [‘지각’](design/mingle-v1/index.html#attendance-auto)을 붙입니다. | [#271](https://github.com/dhkim1522/mingle/pull/271) |
 | v1.93 | 2026-12-29 | 날짜와 시각을 함께 고르는 [팀 일정](design/mingle-v1/index.html#event), [결재 위임](design/mingle-v1/index.html#delegate), [부재 일정 신청서](design/mingle-v1/index.html#compose-form-absence)는 시작과 종료마다 날짜 칸과 시각 칸을 나눕니다. [시간 단위 휴가](design/mingle-v1/index.html#request-hour)는 날짜를 한 번만 고릅니다. 휴가 종류가 하나뿐이면 종류와 남은 휴가를 회색 상자에 나눠 적습니다. | [#269](https://github.com/dhkim1522/mingle/pull/269) |
