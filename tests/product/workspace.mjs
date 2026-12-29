@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { expect } from '@playwright/test'
 import { fixture, loginPage } from './managed-login.mjs'
-import { chooseOne, peopleField } from './people.mjs'
+import { chooseOne, fillWhen, peopleField, whenField } from './people.mjs'
 
 function button(parent, name) {
   return parent.getByRole('button', { name, exact: true })
@@ -180,16 +180,29 @@ export async function workspace(browser, origin, keys) {
     await button(member, '새 일정').click()
     await dialog.getByLabel('일정 제목').fill(meeting)
     // Moving the start keeps the length, so the end goes along with it.
-    const [from, to] = [
-      dialog.getByLabel('시작', { exact: true }),
-      dialog.getByLabel('종료', { exact: true }),
-    ]
-    const [starts, ends] = [await from.inputValue(), await to.inputValue()]
-    const nextDay = (value) => new Date(Date.parse(value + 'Z') + 86400000).toISOString().slice(0, 16)
-    await from.fill(nextDay(starts))
-    await expect(to).toHaveValue(nextDay(ends))
-    await from.fill(starts)
-    await expect(to).toHaveValue(ends)
+    const read = async (title) =>
+      (await Promise.all(whenField(dialog, title).map((field) => field.inputValue()))).join('T')
+    const [starts, ends] = [await read('시작'), await read('종료')]
+    const shifted = (value, hours) =>
+      new Date(Date.parse(value + 'Z') + hours * 3_600_000).toISOString().slice(0, 16)
+    for (const hours of [24, 15, 0]) {
+      await fillWhen(dialog, '시작', shifted(starts, hours))
+      await dialog.getByLabel('일정 제목').click()
+      await expect.poll(() => read('종료')).toBe(shifted(ends, hours))
+    }
+    // An end before the start is said once its time is left, and only what is missing is marked on save.
+    const [lastDay, lastTime] = whenField(dialog, '종료')
+    await fillWhen(dialog, '종료', shifted(starts, -24))
+    await dialog.getByLabel('일정 제목').click()
+    await expect(dialog.getByText('종료 시간은 시작 시간보다 늦게 선택해 주세요.')).toBeVisible()
+    await fillWhen(dialog, '종료', ends)
+    await lastTime.fill('')
+    await button(dialog, '등록').click()
+    await expect(dialog.getByText('종료 시간을 선택해 주세요.')).toBeVisible()
+    await expect(lastTime).toHaveAttribute('aria-invalid', 'true')
+    await expect(lastTime).toBeFocused()
+    await expect(lastDay).not.toHaveAttribute('aria-invalid', 'true')
+    await lastTime.fill(ends.slice(11))
     await button(dialog, '등록').click()
     await expect(member.getByRole('button', { name: new RegExp(`일정 · .*${meeting}`) })).toBeVisible()
     await button(member, '보드').click()

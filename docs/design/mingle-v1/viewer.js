@@ -251,7 +251,7 @@ const pathways = {
   'today-gaps': ['shift-gaps'],
   'shift-gaps': ['shift-gap-end', 'shift-gap-start'],
   hr: ['hr-empty', 'register', 'ledger', 'correction'],
-  request: ['request-types', 'request-half', 'request-evidence', 'leave-change', 'sent', 'document', 'calendar'],
+  request: ['request-types', 'request-half', 'request-hour', 'request-evidence', 'leave-change', 'sent', 'document', 'calendar'],
   leave: ['leave-detail'],
   'leave-detail': ['leave-change'],
   'leave-change': ['leave-changing'],

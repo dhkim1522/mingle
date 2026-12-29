@@ -723,7 +723,6 @@ function policy(id, open = false) {
 }
 // 발행 전 확인: 바뀐 항목 표와 접힌 나머지 항목. 이 화면에서만 쓴다.
 const POLICY_REVIEW_CSS = `
-.pdmeta{display:grid;grid-template-columns:auto 1fr;gap:8px 20px}
 .pdsec{display:grid;gap:12px;border-top:1px solid var(--stroke);padding-top:20px;margin-top:6px}
 .pdtable{border:1px solid var(--stroke);border-radius:14px;overflow:hidden}
 .pdrow{display:grid;grid-template-columns:1.1fr 1.3fr 18px 1.3fr;align-items:center;gap:12px;padding:13px 17px}
@@ -763,13 +762,7 @@ function policyReview() {
     'rules',
     '발행 전 확인',
     `<style>${POLICY_REVIEW_CSS}</style>` +
-      div(
-        'pdmeta',
-        muted('적용 시작일') +
-          div('', '2027년 3월 2일 (Asia/Seoul)') +
-          muted('변경 사유') +
-          div('', '근무 기준 정리'),
-      ) +
+      div('panel', facts([['적용 시작일', '2027년 3월 2일 (Asia/Seoul)'], ['변경 사유', '근무 기준 정리']])) +
       section(
         '근무 시간',
         [
@@ -850,8 +843,7 @@ function admin(id) {
         stack(
           b('출시 전 최종 검토'),
           inp('일정 제목', '출시 전 최종 검토'),
-          date('시작', '2026. 12. 18. 오후 2:00'),
-          date('종료', '2026. 12. 18. 오후 2:30'),
+          whenPair(['시작', '2026. 12. 18.', '14:00'], ['종료', '2026. 12. 18.', '14:30']),
           inp('변경 사유', '회의 시간 정정 요청'),
         ),
         footer('data'),

@@ -59,9 +59,6 @@
   align-items: start;
   gap: 14px;
 }
-.biz-pair:has(input[type="datetime-local"]) {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 262px), 1fr));
-}
 
 .biz-stack,
 .biz-choices {
@@ -429,6 +426,10 @@
   .biz-cards.biz-balances {
     grid-template-columns: minmax(0, 1fr);
     gap: 14px;
+  }
+  /* Two times of one day still fit side by side on a phone. */
+  .biz-pair.biz-hours {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .biz-balance {
     padding: 17px;
@@ -865,14 +866,6 @@
 .biz-period:has([aria-invalid="true"]) {
   border-color: var(--error-line);
 }
-.biz-period[data-time] > .mg-field {
-  flex-basis: 190px;
-}
-@media (max-width: 640px) {
-  .biz-period[data-time] > span {
-    display: none;
-  }
-}
 .biz-reference {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -982,18 +975,6 @@
   color: var(--muted);
 }
 /* 발행 전 확인: 바뀐 항목만 기존과 변경 후를 나란히 두고, 그대로인 항목은 접는다 */
-.biz-facts {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 8px 20px;
-  margin: 0;
-}
-.biz-facts dt {
-  color: var(--muted);
-}
-.biz-facts dd {
-  margin: 0;
-}
 .biz-review {
   display: grid;
   gap: 12px;

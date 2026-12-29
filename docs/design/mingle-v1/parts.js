@@ -67,6 +67,25 @@ const counted = (label, count) =>
   `${label} <span class="tag lilac" style="margin-block:-4px;margin-inline-start:2px;vertical-align:top">${typeof count === 'number' ? count + '명' : count}</span>`
 const filterSelect = (value) => div('input select filter-select', div('fieldval', value) + i('chevron-down', 16))
 const date = (label, v) => inp(label, v, 'date')
+// 시작과 종료를 나란히 두고 각각 날짜와 시각을 따로 고른다. 휴대폰에서는 위아래로 놓는다. 값: [이름, 날짜, 시각]
+const whenPair = (...sides) =>
+  `<style>.when{display:grid;grid-template-columns:1fr 1fr;gap:18px}.when .field>div{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:8px}.when .input{padding-inline:11px;gap:6px}.when .fieldval{white-space:nowrap}@media(max-width:700px){.when{grid-template-columns:1fr;gap:14px}.when .field>div{grid-template-columns:1fr 1fr}}</style>` +
+  div(
+    'when',
+    sides
+      .map(([label, day, time]) =>
+        div(
+          'field',
+          `<strong>${label}</strong>` +
+            div(
+              '',
+              div('input date', div('fieldval', day) + i('calendar-days', 17)) +
+                div('input select', div('fieldval', time) + i('chevron-down', 16)),
+            ),
+        ),
+      )
+      .join(''),
+  )
 const password = (txt = '현재 비밀번호') => inp(txt, '••••••••••', 'pass')
 const tick = (t, on = true) => flex(div('tick ' + (on ? 'on' : ''), on ? i('check', 13) : ''), t)
 const checks = (items, n = items.length) => div('chips', items.map((x, j) => tick(x, j < n)).join(''))

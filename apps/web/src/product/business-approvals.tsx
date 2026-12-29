@@ -5,7 +5,6 @@ import {
   Checkbox,
   EmptyState,
   IconTile,
-  Input,
   Modal,
   Notice,
   SearchField,
@@ -45,8 +44,9 @@ import { alertFor, Loading, read, StatusBadge, submitted, useAction, useDiscardG
 import { useFieldErrors } from './field-errors'
 import { endAfter, type FieldRule } from './field-rules'
 import { PeopleField } from './people-picker'
-import { instant, wallClock } from './workspace-data'
 import { statusTile } from './status-tones'
+import { WhenPair, whenRule } from './when-field'
+import { instant, wallClock } from './workspace-data'
 
 const boxes = {
   inbox: '결재 대기',
@@ -502,24 +502,25 @@ function Delegations({
                   ))}
                 </Select>
               </label>
-              <div className="biz-pair">
-                <label htmlFor="biz-from">
-                  위임 시작
-                  <Input
-                    type="datetime-local"
-                    id="biz-from"
-                    name="from"
-                    defaultValue={opened}
-                    {...fields.field('from')}
-                  />
-                  {fields.message('from')}
-                </label>
-                <label htmlFor="biz-to">
-                  위임 종료
-                  <Input type="datetime-local" id="biz-to" name="to" {...fields.field('to', ending)} />
-                  {fields.message('to')}
-                </label>
-              </div>
+              <WhenPair
+                from={{
+                  label: '위임 시작',
+                  title: '위임 시작',
+                  name: 'from',
+                  value: opened,
+                  mark: fields.field('from', whenRule()),
+                  misread: fields.misread('from'),
+                  message: fields.message('from'),
+                }}
+                to={{
+                  label: '위임 종료',
+                  title: '위임 종료',
+                  name: 'to',
+                  mark: fields.field('to', whenRule(ending)),
+                  misread: fields.misread('to'),
+                  message: fields.message('to'),
+                }}
+              />
               <small>종료 시각 제외</small>
             </>
           ) : (

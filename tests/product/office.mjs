@@ -217,7 +217,22 @@ async function nightShift(page) {
   await day1.fill(date)
   await expect(form.time(half)).toHaveAttribute('aria-pressed', 'true')
   await form.unit('시간').click()
-  await expect(panel.getByLabel('종료 시간')).toHaveValue('')
+  // One shift has one day. An hour before it starts is that of the next morning.
+  await expect(day1).toHaveValue(date)
+  const [begins, finishes] = [panel.getByLabel('시작 시간'), panel.getByLabel('종료 시간')]
+  await expect(finishes).toHaveValue('')
+  await form.request.click()
+  await expect(panel.getByText('종료 시간을 입력해 주세요.')).toBeVisible()
+  await expect(finishes).toBeFocused()
+  await begins.fill('02:00')
+  await finishes.fill('01:00')
+  await panel.getByLabel('신청 사유').click()
+  await expect(panel.getByText('종료 시간을 시작 시간보다 늦게 입력해 주세요.')).toBeVisible()
+  const hours = await counted(page, async () => {
+    await finishes.fill('04:00')
+    await panel.getByLabel('신청 사유').click()
+  })
+  covers(hours, at(next, '02:00'), at(next, '04:00'))
   await form.unit('반반차').click()
   const fourth = await counted(page, () => form.time(quarter).click())
   expect(fourth.json.scheduledMinutes).toBe(105)
@@ -239,14 +254,26 @@ async function evidence(page, date) {
   const panel = dialog(page)
   const form = leaveForm(panel)
   const reason = '증빙 확인 ' + randomUUID().slice(0, 8)
+  let single = true
   const policies = async (route) => {
     const response = await route.fetch()
     const json = await response.json()
+    if (single) json.leave.leaveTypes = json.leave.leaveTypes.filter((type) => type.usesBalance).slice(0, 1)
     for (const type of json.leave.leaveTypes)
       type.evidence = type.code === 'personal' ? 'required' : type.usesBalance ? 'none' : 'optional'
     await route.fulfill({ response, json })
   }
   await page.route('**/v1/me/policies', policies)
+  await page.reload()
+  await button(page, '근태').click()
+  await button(page, '내 휴가').click()
+  await button(page, '휴가 신청').first().click()
+  // The only type there is reads as text, apart from what is left of it.
+  const known = panel.locator('dl').first().locator('div')
+  await expect(form.type).toHaveCount(0)
+  await expect(known.nth(0)).toContainText('휴가 종류')
+  await expect(known.nth(1)).toHaveText(/^남은 .*\d+(일|시간|분)/)
+  single = false
   await page.reload()
   await button(page, '근태').click()
   await button(page, '내 휴가').click()
@@ -415,7 +442,7 @@ async function retiredChoices(page, label) {
   }
   offer = only('day')
   await reopen()
-  await expect(panel.locator('.biz-facts dt').getByText('신청 단위').locator('+ dd')).toHaveText('하루')
+  await expect(panel.locator('dl dt').getByText('신청 단위').locator('+ dd')).toHaveText('하루')
   await expect(form.units).toHaveCount(0)
   await expect(panel.getByLabel('시작일', { exact: true })).toHaveValue(label)
   await expect(panel.getByLabel('마지막 날')).toHaveValue(label)

@@ -624,22 +624,26 @@ function leaveChange() {
 function leaveRequest(id) {
   const half = id === 'request-half'
   const evidence = id === 'request-evidence'
+  const hour = id === 'request-hour'
   const units = segment(
     '신청 단위',
     [
       ['하루', 'request'],
       ['반차', 'request-half'],
       ['반반차'],
-      ['시간'],
+      ['시간', 'request-hour'],
     ],
-    half ? '반차' : '하루',
+    half ? '반차' : hour ? '시간' : '하루',
   )
   return modal(
     attendance('leave'),
     'leave',
     '휴가 신청',
     stack(
-      leaveKind(evidence ? '병가' : '연차', evidence ? '' : '15일 남음', id === 'request-types'),
+      // 고를 휴가 종류가 하나뿐인 회사의 화면.
+      hour
+        ? div('panel', facts([['휴가 종류', '연차'], ['남은 연차', '15일']]))
+        : leaveKind(evidence ? '병가' : '연차', evidence ? '' : '15일 남음', id === 'request-types'),
       units,
       half
         ? date('날짜', '2026. 12. 29.') +
@@ -648,14 +652,16 @@ function leaveRequest(id) {
               [['오전 09:00 ~ 14:00'], ['오후 14:00 ~ 18:00']],
               '오후 14:00 ~ 18:00',
             )
-        : two(date('시작일', '2026. 12. 29.'), date('마지막 날', '2026. 12. 29.')),
+        : hour
+          ? date('날짜', '2026. 12. 29.') + `<div class="two" style="grid-template-columns:1fr 1fr">${sel('시작 시간', '14:00')}${sel('종료 시간', '16:00')}</div>`
+          : two(date('시작일', '2026. 12. 29.'), date('마지막 날', '2026. 12. 29.')),
       evidence
         ? ''
         : div(
             'panel',
             facts([
-              ['차감', half ? '4시간' : '1일'],
-              ['승인 후 남는 연차', half ? '14일 4시간' : '14일'],
+              ['차감', half ? '4시간' : hour ? '2시간' : '1일'],
+              ['승인 후 남는 연차', half ? '14일 4시간' : hour ? '14일 6시간' : '14일'],
             ]),
           ),
       inp('신청 사유 (선택)', evidence ? '' : '개인 일정'),
@@ -1051,8 +1057,9 @@ function people(id) {
         '위임 등록',
         stack(
           sel('대결자', '박솔'),
-          two(date('시작일', '2026. 12. 21.'), date('종료일', '2026. 12. 23.')),
-          inp('사유', '연차 사용', 'area'),
+          sel('위임 범위', '일반 기안'),
+          whenPair(['위임 시작', '2026. 12. 21.', '09:00'], ['위임 종료', '2026. 12. 24.', '09:00']),
+          small('종료 시각 제외'),
         ),
         footer('delegation', '등록'),
       )
@@ -1074,6 +1081,7 @@ function people(id) {
     case 'request':
     case 'request-types':
     case 'request-half':
+    case 'request-hour':
     case 'request-evidence':
       return leaveRequest(id)
     case 'register':

@@ -50,6 +50,7 @@ import {
   plainNumber,
 } from './number-input'
 import { PeopleField } from './people-picker'
+import { WhenPair, wholeWhen } from './when-field'
 import { dayLabel, periodLabel } from './workspace-data'
 
 export type FormDef = Schema['FormSnapshot']
@@ -168,7 +169,9 @@ export function payload(fields: FormField[], values: Values): Values {
     }
     if (field.kind === 'period') {
       const { start, end } = periodOf(value)
-      if (start || end) out[field.id] = joinPeriod(start, end)
+      // A day still waiting for its time, or the other way round, is not a value yet.
+      const [from, until] = field.time ? [start, end].map((at) => (wholeWhen(at) ? at : '')) : [start, end]
+      if (from || until) out[field.id] = joinPeriod(from, until)
       continue
     }
     if (field.kind === 'table') {
@@ -242,7 +245,8 @@ export function invalidValues(fields: FormField[], values: Values, directory?: F
     const value = values[field.id]
     if (field.kind === 'period') {
       const { start, end } = periodOf(value)
-      if (!start !== !end)
+      const half = (at: string) => !!field.time && !!at && !wholeWhen(at)
+      if (!start !== !end || half(start) || half(end))
         bad[field.id] = field.time
           ? '시작 시간과 종료 시간을 모두 선택해 주세요.'
           : '시작일과 종료일을 모두 선택해 주세요.'
@@ -509,8 +513,10 @@ export function FormInputs({
   function draw(field: FormField) {
     const id = 'biz-value-' + field.id
     const ordered: FieldRule<never> = {
+      parts: field.kind === 'period' && field.time,
       late: () => {
         const { start, end } = periodOf(values[field.id])
+        if (field.time && !(wholeWhen(start) && wholeWhen(end))) return
         return !!end && isLate(field, start, end) && lateMessage(field)
       },
     }
@@ -660,16 +666,36 @@ export function FormInputs({
       )
     if (field.kind === 'period') {
       const { start, end } = periodOf(value)
+      if (field.time) {
+        const side = (title: string) => ({
+          label: <Label field={{ ...field, label: title }} />,
+          title,
+          mark,
+          misread: fields.misread(field.id),
+        })
+        return (
+          <div key={field.id} className="biz-form-cell" {...cellShape(field)}>
+            <WhenPair
+              from={{ ...side(`${field.label} 시작`), value: start }}
+              to={{ ...side(`${field.label} 종료`), value: end }}
+              ordered
+              required={field.required}
+              onChange={(from, until) => put(field.id, joinPeriod(from, until))}
+            />
+            {note}
+          </div>
+        )
+      }
       return (
         <div key={field.id} className="biz-form-cell" {...cellShape(field)}>
           <span className="biz-form-label" aria-hidden>
             <Label field={field} />
           </span>
-          <div className="biz-period" data-time={field.time}>
+          <div className="biz-period">
             <Input
               {...common}
-              type={field.time ? 'datetime-local' : 'date'}
-              aria-label={`${field.label} ${field.time ? '시작 시간' : '시작일'}`}
+              type="date"
+              aria-label={`${field.label} 시작일`}
               value={start}
               onChange={(e) => put(field.id, joinPeriod(e.target.value, end))}
             />
@@ -677,9 +703,9 @@ export function FormInputs({
             <Input
               {...common}
               id={id + '-end'}
-              type={field.time ? 'datetime-local' : 'date'}
+              type="date"
               min={start || undefined}
-              aria-label={`${field.label} ${field.time ? '종료 시간' : '종료일'}`}
+              aria-label={`${field.label} 종료일`}
               value={end}
               onChange={(e) => put(field.id, joinPeriod(start, e.target.value))}
             />
