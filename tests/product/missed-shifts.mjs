@@ -600,8 +600,31 @@ const openPage = async (browser, origin, person, width = 1440) => {
   return page
 }
 
+// The operator reads what was done about the missing records by name.
+async function audited({ origin, browser, operator, password, admin }) {
+  const { name } = (await operator.get('/platform/tenants')).items.find((item) => item.id === admin.tenantId)
+  const page = await browser.newPage()
+  try {
+    await loginPage(page, origin, { owner: password }, 'owner', '/admin')
+    await page.getByRole('button', { name: new RegExp(name) }).click()
+    await page.getByRole('button', { name: /회사 자료 열람/ }).click()
+    const dialog = page.getByRole('dialog')
+    await dialog.locator('[name=reason]').fill('누락 처리 확인')
+    await dialog.locator('[name=password]').fill(password)
+    await dialog.getByRole('button', { name: '접근 시작', exact: true }).click()
+    await expect(dialog).toHaveCount(0)
+    await page.getByRole('button', { name: '설정', exact: true }).click()
+    await page.getByRole('combobox', { name: '자료 종류' }).selectOption('audit')
+    const rows = page.locator('.ma-records > div')
+    for (const title of ['출퇴근 누락 정정 요청', '출퇴근 누락 알림', '출퇴근 누락 처리'])
+      await expect(rows.filter({ hasText: title }).first()).toBeVisible()
+  } finally {
+    await page.close()
+  }
+}
+
 // One reminder a day for a person, whichever of their days it was about and whatever happened since.
-async function reminders({ origin, operator, keys, week: w }) {
+async function reminders({ origin, browser, operator, keys, week: w }) {
   const { admin, team, publish, begin } = await smallCompany(origin, operator, keys, '알림')
   await publish(week)
   const member = await admin.colleague('yun', '이윤서', [team.id])
@@ -645,6 +668,7 @@ async function reminders({ origin, operator, keys, week: w }) {
     db.query("UPDATE notices SET created_at=created_at-interval '1 day' WHERE member_id=$1", [member.id]),
   )
   assert.equal(await send(), 1)
+  await audited({ origin, browser, operator, password: keys.owner, admin })
 }
 
 // A night worker who clocked in after midnight: last night's record, corrected on the right day, and tonight's absence.

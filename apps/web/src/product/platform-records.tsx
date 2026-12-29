@@ -194,9 +194,15 @@ const events: Record<string, string> = {
   clockOut: '퇴근 기록',
   requestCorrection: '근태 정정 요청',
   requestOvertime: '연장근무 신청',
+  requestDayOvertime: '연장근무 신청',
   requestBlockedShift: '출근 정정 요청',
+  requestMissingDay: '출퇴근 누락 정정 요청',
   endBlockedShift: '퇴근 시각 기록',
   decideCorrection: '근태 정정 처리',
+  decideShiftReview: '근태 정정 처리',
+  listShiftGaps: '출퇴근 누락 목록 조회',
+  remindShiftGaps: '출퇴근 누락 알림',
+  resolveShiftGap: '출퇴근 누락 처리',
   listCorrections: '정정 요청 목록 조회',
 }
 function auditTitle({ action, targetType }: Of<'audit'>) {
