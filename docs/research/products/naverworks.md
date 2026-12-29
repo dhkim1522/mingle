@@ -21,6 +21,8 @@
 - 출퇴근할 수 있는 IP를 제한하며 기본은 모두 허용한다. 바뀌는 IP는 등록에 주의하라고 안내한다. — [도움말](https://help.worksmobile.com/ko/admin-guides/manage-service/attendance/work-method/)
 - 퇴근 시각이 기준에 들면 조퇴로 자동 표시하고 회사가 켜고 끈다. 일부 근무 방식에서는 오후 반차와 시간 단위 부재를 조퇴로 보지 않는다(2026-12-28, 도움말 요약으로 확인). — [출퇴근 현황](https://help.worksmobile.com/ko/admin-guides/manage-service/attendance/attendance-status/), [근무 방식](https://help.worksmobile.com/ko/admin-guides/manage-service/attendance/work-method/)
 - 체크 방식은 근무 방식마다 정한다. 고정·교대·탄력·시차·개인별 일정 근무제는 ‘하루 1회(출근)’와 ‘하루 2회(출근/퇴근)’ 중 고르고 기본은 2회다. 1회면 일반 근로 시간의 종료 시각을 퇴근으로 자동 계산하고 조퇴는 관리할 수 없다. 이 선택지에 선택 근무제는 없다. 고정 근무제에는 출근도 누르지 않고 정해진 시간으로 기록하는 ‘간주 근무’가 있고, 정해진 시간 외 근무는 신청해 승인받아야 반영된다(2026-12-29 확인). — [근무 방식](https://help.worksmobile.com/ko/admin-guides/manage-service/attendance/work-method/)
+- 고정 근무 등은 근무 종료까지 출근하지 않으면 결근으로 보고 출근 버튼을 없앤다. 휴일·휴무일에도 버튼이 없다. 이런 근무는 ‘근무 결과 신청’으로 출퇴근 시각을 적어 승인받는다(2026-12-29 확인). — [위젯](https://help.worksmobile.com/ko/use-guides/support-etc/widget/)
+- 지각 기준은 시작 시각에서 0·5·10·20·30분 중 고르고 끌 수 있다(2026-12-29 확인). — [근무 방식](https://help.worksmobile.com/ko/admin-guides/manage-service/attendance/work-method/)
 - 정해 둔 고정 연장시간은 자동으로 인정하고, 그 밖은 ‘근무 결과 신청’이 승인되면 근로시간에 반영한다(2026-12-28, 도움말 요약으로 확인). — [근무 방식](https://help.worksmobile.com/ko/admin-guides/manage-service/attendance/work-method/)
 - 근태의 시각 칸은 화살표 없는 24시간 `14:43` 글자 칸이다(2023-07 화면 그림, 2026-12-28 확인). 누를 때 목록이 열리는지는 확인 못 함. — [근태 관리](https://help.worksmobile.com/ko/use-guides/my-work/pc-web/manage-atendence/)
 - 선택 근무제는 하루 단위로 초과 여부를 보지 않고 1~4주나 1개월 정산 기간의 총 시간으로 관리한다(2026-12-28 확인). — [근무 방식](https://help.worksmobile.com/ko/admin-guides/manage-service/attendance/work-method/)
