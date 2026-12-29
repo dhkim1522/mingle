@@ -70,6 +70,36 @@ test('10분 넘게 일찍 퇴근하면 조퇴, 30분 넘게 늦으면 연장근�
   assert.deepEqual(marks(record('09:00', null)), {}, 'nothing is judged before the clock-out')
 })
 
+test('예정보다 10분 넘게 늦게 출근하면 지각이고 오전 휴가와 휴무일은 아니다', () => {
+  assert.deepEqual(marks(record('09:10', '18:00')), {})
+  assert.deepEqual(marks(record('09:11', '18:00')), { late: true })
+  assert.deepEqual(marks(record('09:24', null)), { late: true })
+  assert.deepEqual(marks(record('09:24', '17:00')), { late: true, leftEarly: true })
+  const morning = leave('halfDay', '09:00', '12:00')
+  // The break right after the leave is not work either.
+  assert.equal(marks(record('13:05', '18:00'), { leaves: [morning] }).late, undefined)
+  assert.equal(marks(record('13:11', '18:00'), { leaves: [morning] }).late, true)
+  assert.equal(marks(record('10:00', '14:00', { date: sat })).late, undefined)
+  assert.equal(marks(record('09:30', '18:30', { schedule: flex })).late, undefined)
+  const before = record('08:55', '10:00', { id: 'two' })
+  assert.equal(marks(record('11:00', '18:00'), { others: [before] }).late, undefined)
+})
+
+test('기록 밖에서 승인된 연장근무는 더하고 기록 안으로 자르지 않는다', () => {
+  const beside = (from, to) => asked(from, to, { originalEnd: at(mon, '18:00') })
+  const both = marks(record('09:00', '18:00'), {
+    requests: [beside('18:00', '20:00'), beside('22:00', '23:00')],
+  })
+  assert.equal(both.overtime.minutes, 180)
+  assert.deepEqual([clock(both.overtime.startsAt), clock(both.overtime.endsAt)], ['18:00', '23:00'])
+  const waiting = { ...beside('21:00', '22:00'), status: 'pending' }
+  const one = marks(record('09:00', '18:00'), { requests: [waiting, beside('18:00', '20:00')] })
+  assert.deepEqual([one.overtime.status, one.overtime.minutes], ['pending', 60])
+  // A record corrected to hold that time does not offer it again.
+  const longer = marks(record('09:00', '20:10'), { requests: [beside('18:00', '20:00')] })
+  assert.deepEqual([longer.overtime.minutes, longer.overtimeOffer], [120, undefined])
+})
+
 test('승인된 휴가가 설명하는 이른 퇴근은 조퇴가 아니다', () => {
   const half = leave('halfDay', '14:00', '18:00')
   assert.deepEqual(marks(record('09:03', '14:00'), { leaves: [half] }), {
@@ -106,7 +136,7 @@ test('자정을 넘긴 근무와 야간 근무는 시작한 근무일의 예정�
   assert.deepEqual(offered(marks(record('22:00', at(tue, '08:00'), options))), ['07:00', '08:00'])
   // Clocked in after midnight: still the night that began on Monday.
   const late = record('00:30', '07:00', { date: tue, schedule: night })
-  assert.deepEqual(marks(late), {})
+  assert.deepEqual(marks(late), { late: true })
   // Extra work past midnight is not an early leave of the new day.
   assert.deepEqual(offered(marks(record('00:10', '01:00', { date: tue }))), ['00:10', '01:00'])
 })
@@ -170,7 +200,11 @@ const flexible = [
 const at30 = (time, minutes) => at(mon, time) + minutes * 60_000
 /** Early below the limit, nothing at the planned end, and overtime counted from it. */
 function plannedEnd(name, from, until, schedule, leaves) {
-  const left = (minutes) => marks(record(from, at30(until, minutes), { schedule }), { leaves })
+  // Whether the start was late is another question.
+  const left = (minutes) => {
+    const { late, ...rest } = marks(record(from, at30(until, minutes), { schedule }), { leaves })
+    return rest
+  }
   assert.equal(left(-11).leftEarly, true, name)
   assert.deepEqual(left(-10), {}, name)
   assert.deepEqual(left(0), {}, name)

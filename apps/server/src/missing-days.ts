@@ -38,7 +38,7 @@ export async function settleDays(ctx: Company) {
 }
 
 // The same choice of policy as the clock-in: the member's own team first, then the latest one in effect.
-const writeDay = (ctx: Company, date: string, zone: string) =>
+const writeDay = (ctx: Company, date: string, zone: string, today?: { memberId?: string }) =>
   ctx.db.query(
     `INSERT INTO staff_missing_days
       (tenant_id,member_id,work_date,mode,work_policy_version,policy,time_zone,starts_at,ends_at)
@@ -53,7 +53,7 @@ const writeDay = (ctx: Company, date: string, zone: string) =>
           WHERE tm.tenant_id=p.tenant_id AND tm.member_id=member.id AND tm.team_id=ANY(p.team_ids)))
       ORDER BY (cardinality(p.team_ids)>0) DESC,p.effective_from DESC,p.version DESC LIMIT 1) chosen
     CROSS JOIN LATERAL (
-      SELECT chosen.version,chosen.policy,s->>'mode' AS mode,
+      SELECT chosen.version,chosen.policy,s->>'mode' AS mode,coalesce((s->>'autoClockOut')::boolean,false) AS auto,
         ${scheduledStart('s', '$2::date', '$3')} AS starts_at,${scheduledEnd('s', '$2::date', '$3')} AS ends_at
       FROM jsonb_array_elements(chosen.rules->'schedules') s
       WHERE s->>'mode'=chosen.rules#>>'{enabledModes,0}' LIMIT 1) plan
@@ -63,9 +63,36 @@ const writeDay = (ctx: Company, date: string, zone: string) =>
       AND (chosen.rules->'workdays') @> to_jsonb(extract(isodow FROM $2::date)::int)
       AND NOT EXISTS (SELECT 1 FROM staff_shifts x WHERE x.tenant_id=member.tenant_id AND x.member_id=member.id
         AND ${clockedInFor('x', '$2::date', 'plan')})
+      AND (NOT $4 OR (plan.auto AND plan.ends_at<=now())) AND ($5::text IS NULL OR member.id=$5)
     ON CONFLICT DO NOTHING`,
-    [ctx.tenant, date, zone],
+    [ctx.tenant, date, zone, !!today, today?.memberId ?? null],
   )
+
+/**
+ * Where the clock-out is recorded by itself, nobody can clock in any more once the planned hours are over. That
+ * day is written down at once, so its correction does not have to wait for midnight.
+ */
+export async function settleToday(ctx: Company, memberId?: string) {
+  const { rows } = await ctx.db.query<{ zone: string; date: string }>(
+    `SELECT time_zone AS zone,(now() AT TIME ZONE time_zone)::date::text AS date FROM tenants t
+    WHERE id=$1 AND state='active' AND EXISTS (SELECT 1 FROM business_policies p WHERE p.tenant_id=t.id
+      AND p.kind='work' AND p.rules->'schedules' @> '[{"autoClockOut":true}]')`,
+    [ctx.tenant],
+  )
+  if (!rows.length || (await daysOff(ctx, rows[0].date, rows[0].date)).length) return
+  await writeDay(ctx, rows[0].date, rows[0].zone, { memberId })
+}
+
+/** Ends the shifts whose recorded end has come, and says whose. Nobody presses a button for these. */
+export async function endAutoShifts(ctx: Company, memberId?: string) {
+  const { rows } = await ctx.db.query<{ memberId: string }>(
+    `UPDATE staff_shifts SET effective_end=auto_end,version=version+1
+    WHERE tenant_id=$1 AND effective_end IS NULL AND auto_end<=now() AND ($2::text IS NULL OR member_id=$2)
+    RETURNING member_id AS "memberId"`,
+    [ctx.tenant, memberId],
+  )
+  return rows.map((row) => row.memberId)
+}
 
 /**
  * Whether a record of this date stands for this date's hours. A night worker who clocks in after midnight is
@@ -106,7 +133,7 @@ export async function missingDays(
     `SELECT d.id,d.version,d.member_id AS "memberId",d.work_date::text AS date,d.starts_at AS "startsAt",
       d.ends_at AS "endsAt",d.result,d.reason,
       EXISTS (SELECT 1 FROM staff_requests r WHERE r.tenant_id=d.tenant_id AND r.member_id=d.member_id
-        AND r.status='pending' AND (r.day_id=d.id OR r.blocked_shift->>'workDate'=d.work_date::text)) AS requested
+        AND r.status='pending' AND r.kind<>'overtime' AND (r.day_id=d.id OR r.blocked_shift->>'workDate'=d.work_date::text)) AS requested
     FROM staff_missing_days d
     WHERE d.tenant_id=$1 AND d.ends_at<=now() AND d.result IS DISTINCT FROM 'worked'
       AND ($2::text IS NULL OR d.member_id=$2) AND ($3::text IS NULL OR d.id=$3)

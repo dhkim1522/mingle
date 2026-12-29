@@ -455,6 +455,17 @@ export function WorkFields({ rules, change, fields }: Props<Work>) {
               invalid={at(-1)}
             />
             {reasonAt < 0 && fields.message(key)}
+            {schedule.mode === 'fixed' && (
+              <ChoiceTabs
+                label="퇴근 기록"
+                items={[
+                  ['button', '버튼으로 기록'],
+                  ['auto', schedule.window.end ? `${schedule.window.end}에 자동 기록` : '자동 기록'],
+                ]}
+                value={schedule.autoClockOut ? 'auto' : 'button'}
+                onChange={(value) => update({ autoClockOut: value === 'auto' || undefined })}
+              />
+            )}
             {schedule.mode === 'flexible' && (
               <div className="biz-columns">
                 <label>

@@ -386,11 +386,13 @@ const TODAY_CSS = `.home{gap:20px}.home .pagehead{margin:0}
 const outsideNote = (leaving) =>
   div('blocked', i('wifi-off', 18) + `<span>허용 IP에서만 ${leaving ? '퇴근' : '출근'}할 수 있어요.</span>`)
 function today(id) {
-  const on = id === 'today-on' || id === 'today-on-blocked',
+  const on = id === 'today-on' || id === 'today-on-blocked' || id === 'today-auto',
     empty = id === 'today-empty',
     late = id === 'today-missed',
     many = id === 'today-many',
     done = id === 'today-done',
+    auto = id === 'today-auto',
+    away = id === 'today-leave',
     blocked = id === 'today-blocked' || id === 'today-on-blocked',
     reviewing = id === 'today-review',
     extra = id === 'today-overtime',
@@ -425,14 +427,14 @@ function today(id) {
         'copy',
         b(
           (on ? '09:00 출근' : '오늘의 근무') +
-            tag(on ? '근무 중' : done ? '퇴근 완료' : '출근 전', on ? 'mint' : 'gray'),
+            (away ? '' : tag(on ? '근무 중' : done ? '퇴근 완료' : '출근 전', on ? 'mint' : 'gray')),
         ),
       ),
     ) +
       (done
         ? bar(100, '08:58', '8시간 7분 근무', '18:05')
-        : bar(on ? 33.3 : 0, '09:00', on ? '퇴근까지 6시간' : blocked ? '시작 시각 5분 지남' : '시작까지 8분', '18:00')) +
-      (done ? '' : on ? main('퇴근하기', 'today-done', 'log-out') : main('출근하기', 'today-on', 'log-in')) +
+        : bar(on ? 33.3 : 0, '09:00', on ? '퇴근까지 6시간' : away ? '오늘은 휴가예요' : blocked ? '시작 시각 5분 지남' : '시작까지 8분', '18:00')) +
+      (done || auto || away ? '' : on ? main('퇴근하기', 'today-done', 'log-out') : main('출근하기', 'today-on', 'log-in')) +
       (blocked ? outsideNote(on) : ''),
   )
   const todo = empty
@@ -463,27 +465,33 @@ function attendance(id = 'attendance') {
     blocked = id === 'attendance-blocked' || id === 'on-duty-blocked',
     waiting = id === 'attendance-waiting',
     over = id === 'attendance-late' || id === 'attendance-late-waiting',
-    done = id === 'attendance-done' || over,
+    done = id === 'attendance-done' || id === 'attendance-auto' || over,
     missed = id === 'attendance-missed',
-    marks = id === 'attendance-marks'
+    marks = id === 'attendance-marks',
+    auto = id === 'attendance-auto',
+    absent = id === 'attendance-absent',
+    away = id === 'attendance-leave'
   const timeBox = card(
-    row(title('clock-3', '오늘의 근무'), tag(on ? '근무 중' : waiting ? '승인 대기' : done ? '퇴근 완료' : '출근 전', on ? 'mint' : waiting ? 'peach' : 'gray')),
+    row(title('clock-3', '오늘의 근무'), away ? '' : absent ? tag('출근 누락', 'peach') : tag(on ? '근무 중' : waiting ? '승인 대기' : done ? '퇴근 완료' : '출근 전', on ? 'mint' : waiting ? 'peach' : 'gray')),
     div(
       'clockface ' + (on ? 'mint' : 'lilac'),
       b('12월 15일 화요일') +
         '<h1>' +
-        (on ? '12:00:00' : over ? '20:12:00' : done ? '18:30:00' : '08:52:00') +
+        (on ? '12:00:00' : over ? '20:12:00' : done || absent ? '18:30:00' : '08:52:00') +
         '</h1>' +
         (on || waiting ? div('', on ? '09:00 출근 · 3시간 경과' : '08:52 출근 요청') : ''),
     ),
     done
       ? facts([
           ['출근', '12월 15일 오전 8:58'],
-          ['퇴근', over ? '12월 15일 오후 8:10' : '12월 15일 오후 6:05'],
+          ['퇴근', over ? '12월 15일 오후 8:10' : auto ? '12월 15일 오후 6:00' : '12월 15일 오후 6:05'],
           ...(id === 'attendance-late-waiting' ? [['연장근무', flex(`<span style="color:#9d4d0f">+2시간 10분</span>`, tag('승인 대기', 'peach'))]] : []),
         ])
-      : note('09:00 ~ 18:00 · 휴게 12:00 ~ 13:00', 'gray', 'calendar-days'),
-    id === 'attendance-late'
+      : note(away ? '오늘은 휴가예요' : '09:00 ~ 18:00 · 휴게 12:00 ~ 13:00', 'gray', 'calendar-days'),
+    absent ? main('정정 요청', 'correct-missed') : '',
+    auto || absent || away
+      ? btn('연장근무 신청', 'overtime-day')
+      : id === 'attendance-late'
       ? two(btn('연장근무 신청', 'overtime-request'), btn('추가 근무 기록', 'attendance'))
       : done
       ? btn('추가 근무 기록', 'attendance')
@@ -498,7 +506,7 @@ function attendance(id = 'attendance') {
     between(b('근무 기록'), flex(ic('chevron-left'), '2026년 12월', ic('chevron-right'))),
     div(
       '',
-      (marks ? [14, 11, 10, 9, 8, 7] : [14, 11, 10, 9])
+      (marks ? [14, 11, 10, 9, 8, 7] : auto || absent ? [15, 14, 12, 11, 10] : [14, 11, 10, 9])
         .map((d, j) =>
 {
           if (marks) {
@@ -513,6 +521,21 @@ function attendance(id = 'attendance') {
             return go(
               open,
               flex(box('clock-3', 'gray'), copy('12월 ' + d + '일 ' + '월금목수화월'[j] + '요일', times)) +
+                flex(badge, i('chevron-right', 16)),
+              'listrow',
+            )
+          }
+          if (auto || absent) {
+            const [badge, times, open] = [
+              absent ? [tag('출근 누락', 'peach'), '출근 기록 없음', 'correct-missed'] : ['', '08:58 ~ 18:00', 'correct-auto'],
+              ['', '08:59 ~ 18:00' + extra('2시간'), 'correct-auto'],
+              ['', '10:00 ~ 14:00' + extra('4시간'), 'correct-request'],
+              [tag('지각', 'peach'), '09:24 ~ 18:00', 'correct-auto'],
+              [tag('지각', 'peach') + tag('조퇴', 'peach'), '09:16 ~ 16:20', 'correct-request'],
+            ][j]
+            return go(
+              open,
+              flex(box('clock-3', 'gray'), copy('12월 ' + d + '일 ' + '화월토금목'[j] + '요일', times)) +
                 flex(badge, i('chevron-right', 16)),
               'listrow',
             )
@@ -989,7 +1012,7 @@ function people(id) {
   if (id === 'approvals-refused') return approvalsRefused()
   if (id === 'delegation') return delegationList()
   if (id === 'today' || id.startsWith('today-')) return today(id)
-  if (['attendance', 'on-duty', 'on-duty-blocked', 'attendance-done', 'attendance-late', 'attendance-late-waiting', 'attendance-marks', 'leave', 'leave-changing', 'attendance-blocked', 'attendance-waiting', 'attendance-missed'].includes(id)) return attendance(id)
+  if (['attendance', 'on-duty', 'on-duty-blocked', 'attendance-done', 'attendance-late', 'attendance-late-waiting', 'attendance-marks', 'leave', 'leave-changing', 'attendance-blocked', 'attendance-waiting', 'attendance-missed', 'attendance-auto', 'attendance-absent', 'attendance-leave'].includes(id)) return attendance(id)
   if (['hr', 'contracts', 'ledger', 'correction', 'correction-blocked'].includes(id)) return hr(id)
   if (id === 'hr-empty') return hr('hr', true)
   if (id === 'contracts-empty') return hr('contracts', true)
@@ -1121,6 +1144,33 @@ function people(id) {
           small('서지안 조직장이 승인하면 바뀌어요.'),
         ),
         footer('attendance', '정정 요청'),
+      )
+    case 'correct-auto':
+      return modal(
+        attendance('attendance-auto'),
+        'attendance-auto',
+        '근태 정정 요청',
+        stack(
+          div('panel', copy('12월 14일 월요일', '기존 기록 · 08:59 ~ 18:00') + small('퇴근 시각 자동 기록')),
+          two(sel('출근 시각', '08:59'), sel('퇴근 시각', '18:00')),
+          inp('정정 사유', '', 'area'),
+          small('서지안 조직장이 승인하면 바뀌어요.'),
+        ),
+        footer('attendance-auto', '정정 요청'),
+      )
+    case 'overtime-day':
+      return modal(
+        attendance('attendance-auto'),
+        'attendance-auto',
+        '연장근무 신청',
+        stack(
+          inp('날짜', '2026년 12월 15일', 'date'),
+          div('panel', small('근무 08:58 ~ 18:00')),
+          two(sel('시작', '18:00'), sel('종료', '20:00')),
+          inp('사유', '배포 전 점검', 'area'),
+          small('서지안 조직장이 승인하면 연장근무로 기록돼요.'),
+        ),
+        footer('attendance-auto', '신청'),
       )
     case 'correct-time':
       return modal(

@@ -13,6 +13,7 @@ import { finalizeLeave, reviewLeave } from './business-leave'
 import { activeMembers, approvalRules } from './business-policy'
 import { clearRecovery, requireNoRecovery } from './business-recovery'
 import { type Access, ApiFailure, audit, check, clean, fail, ok, one } from './core'
+import { moveAutoEnds } from './overtime'
 
 export async function draft(ctx: Access) {
   const { title, body, recoveryEtag, formId, formVersion, values } = ctx.body as Schema['Draft']
@@ -194,7 +195,9 @@ export async function decide(ctx: Access) {
     }
   }
   await audit(ctx, reject ? 'rejected' : 'approved', 'approvalSteps', step.id, 'allowed', reason)
-  return ok(await transition(ctx, doc.id, state))
+  const decided = await transition(ctx, doc.id, state)
+  if (state === 'approved' && doc.leave) await moveAutoEnds(ctx, doc.authorId)
+  return ok(decided)
 }
 
 // Deciding ends a delegate's access to the document, so a retry says it is decided instead of missing.

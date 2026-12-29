@@ -94,6 +94,18 @@ test('바뀐 근무 항목만 나눈다', () => {
     ],
   })
 })
+test('퇴근 기록은 바꿨을 때만 보여 주고, 값이 없는 이전 정책은 버튼으로 본다', () => {
+  const recorded = (autoClockOut) => ({
+    ...work,
+    schedules: work.schedules.map((s) => (s.mode === 'fixed' ? { ...s, autoClockOut } : s)),
+  })
+  assert.deepEqual(compare(work, recorded(true)).changed, [
+    ['퇴근 기록 (고정 출퇴근)', '버튼으로 기록', '근무 종료 시각에 자동 기록'],
+  ])
+  assert.equal(sameRules(work, recorded(false)), true)
+  assert.equal(sameRules(work, recorded(true)), false)
+})
+
 test('근무 형태를 빼거나 더하면 없음과 비교하고, 뺀 휴게만 지운다', () => {
   const [fixed, flexible, night] = work.schedules
   const only = (...schedules) => ({ ...work, schedules, enabledModes: schedules.map((s) => s.mode) })

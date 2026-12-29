@@ -7,6 +7,7 @@ type Day = {
   planned?: { from: string; to: string }
   workdays?: number[]
   daysOff?: string[]
+  onLeave?: boolean
 }
 const minute = 60_000
 const day = 24 * 60 * minute
@@ -39,7 +40,7 @@ function hoursAt({ window }: Schedule, moment: string) {
  * How far today's work has come. Every time is a wall time in the company zone ("2026-12-15T09:00").
  * `planned` is when the shift in progress starts and ends, as the server counts it.
  */
-export function dayProgress({ schedule, now, planned, workdays, daysOff }: Day) {
+export function dayProgress({ schedule, now, planned, workdays, daysOff, onLeave }: Day) {
   const { flexStartFrom, flexStartTo } = schedule
   const current = Date.parse(`${now}Z`)
   const { from, to } = planned
@@ -53,8 +54,9 @@ export function dayProgress({ schedule, now, planned, workdays, daysOff }: Day) 
     const left = to - current
     return { ...ends, done, text: left >= 0 ? `퇴근까지 ${span(left)}` : `퇴근 시각 ${span(-left)} 지남` }
   }
-  const text =
-    closed || (workdays && !workdays.includes(workday))
+  const text = onLeave
+    ? '오늘은 휴가예요'
+    : closed || (workdays && !workdays.includes(workday))
       ? '근무일이 아니에요'
       : current >= to
         ? '근무 시간이 끝났어요'

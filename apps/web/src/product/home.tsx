@@ -26,7 +26,7 @@ import {
 } from './controls'
 import { dayProgress, daysBetween, dayWorked } from './home-day'
 import { CorrectionEditor } from './staff-attendance'
-import { end, start, useShiftClock } from './staff-clock'
+import { closedState, end, start, useShiftClock } from './staff-clock'
 import { OutsideNote, type Shift, type StaffProps, shiftTimes } from './staff-common'
 import { ShiftGapsDialog, ShiftReviewDialog, weekLabel } from './staff-gaps'
 import { dayLabel, periodLabel, type Schedule, type Task, wallClock } from './workspace-data'
@@ -80,7 +80,7 @@ function Punch({ clock, zone, now }: { clock: Clock; zone: string; now: string }
         <Loading error={clock.error} reload={clock.reload} />
       </section>
     )
-  const { data, finished, leaving, refused, uncertain, waiting } = clock
+  const { closed, data, entering, finished, leaving, refused, uncertain, waiting } = clock
   const { snapshot, work } = data
   const { active, activeHours: hours } = snapshot
   const kept = active ?? finished
@@ -97,8 +97,9 @@ function Punch({ clock, zone, now }: { clock: Clock; zone: string; now: string }
           planned: hours && { from: wall(hours.startsAt), to: wall(hours.endsAt) },
           workdays: work?.workdays,
           daysOff: work?.daysOff,
+          onLeave: closed === 'leave',
         })
-  const pressable = leaving || (work && !waiting && !finished)
+  const pressable = leaving || (entering && !waiting && !finished)
   const title = active
     ? `${wallClock(start(active), zone).slice(11)} 출근`
     : waiting
@@ -116,7 +117,9 @@ function Punch({ clock, zone, now }: { clock: Clock; zone: string; now: string }
         ? '승인 대기'
         : finished
           ? '퇴근 완료'
-          : '출근 전'
+          : closed
+            ? closedState(snapshot.auto)
+            : '출근 전'
   return (
     <section className="staff-panel" aria-label="오늘의 근무">
       <div className="home-punch">
@@ -125,7 +128,7 @@ function Punch({ clock, zone, now }: { clock: Clock; zone: string; now: string }
           <div className="home-text">
             <h2>
               {title}
-              <StatusBadge name={state} />
+              {state && <StatusBadge name={state} />}
             </h2>
           </div>
         </div>

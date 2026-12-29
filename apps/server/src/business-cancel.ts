@@ -4,6 +4,7 @@ import { transition } from './business-flow'
 import { endLeave, leaveDurationSql, refreshAbsences } from './business-leave'
 import { leaveTypeNameSql, managedMember } from './business-ledger'
 import { type Access, audit, check, clean, empty, fail, ok, one, page, tag } from './core'
+import { moveAutoEnds } from './overtime'
 
 // Limit HR to scheduled absences. Never load the underlying document, its recipients
 // or the applicant's reason for this list.
@@ -77,6 +78,7 @@ export async function cancelLeave(ctx: Access) {
     await transition(ctx, change.id, 'systemClosed', 'leaveCancelled')
     await audit(ctx, 'systemClosed', 'approvals', change.id, 'allowed', 'leaveCancelled')
   }
+  await moveAutoEnds(ctx, member)
   await refreshAbsences(ctx, member)
   await notifyApproval(ctx, current.approvalId)
   return empty
