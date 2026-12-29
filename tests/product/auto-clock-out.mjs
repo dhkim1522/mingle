@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { freshCompany } from './fresh-company.mjs'
-import { publish, workRules } from './home.mjs'
+import { publish, seoulDay, workRules } from './home.mjs'
 import { fixture, loginPage } from './managed-login.mjs'
 
 const hourMs = 3_600_000
@@ -22,7 +22,7 @@ export async function autoClockOutTest(origin, keys, browser) {
   // Only fixed hours have an end to record.
   const flexible = { ...fixed, mode: 'flexible', flexStartFrom: '08:00', flexStartTo: '10:00' }
   const bad = { ...rules, enabledModes: ['flexible'], schedules: [flexible] }
-  const policy = { rules: bad, reason: '시험', effectiveFrom: new Date().toISOString().slice(0, 10) }
+  const policy = { rules: bad, reason: '시험', effectiveFrom: seoulDay() }
   const none = { 'If-Match': '"v0"' }
   assert.equal(await admin.request('PUT', '/admin/policies/work', policy, 422, none), 'INVALID_SCHEDULE')
   // Nor do hours that end the next day: a clock-in at 06:10 would be taken for the coming night.
