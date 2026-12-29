@@ -1,6 +1,6 @@
 # 협업·운영 도구
 
-조사일 2026-12-25 · 범위: 같은 자료를 다른 사람이 먼저 저장했을 때의 동작, 비활성 사용자의 이름, 홈과 내 할 일, 상세 패널과 댓글, 이어서 승인, 팀 구성원과 알림 이유. 문서로만 확인했고 화면은 직접 보지 않았다.
+조사일 2026-12-25 · 범위: 앱 알림과 자동 실행(2026-12-30), 같은 자료를 다른 사람이 먼저 저장했을 때의 동작, 비활성 사용자의 이름, 홈과 내 할 일, 상세 패널과 댓글, 이어서 승인, 팀 구성원과 알림 이유. 문서로만 확인했고 화면은 직접 보지 않았다.
 
 ## 동시 수정
 
@@ -37,3 +37,9 @@
 
 - GitHub: 상위 팀의 Members 탭에서 하위 팀 구성원까지 본다. — [About teams](https://docs.github.com/en/organizations/organizing-members-into-teams/about-teams)
 - GitHub: 알림마다 받은 이유를 이름표로 보여 준다. — [About notifications](https://docs.github.com/en/subscriptions-and-notifications/concepts/about-notifications)
+
+## 앱 알림과 자동 실행
+
+- 플로우: 알림에 모두 표시, 보낸 사람만, 모두 숨김 중에서 고른다. — [푸시 알림 내용 숨기기](https://support.flow.team/ko/flow/hide-push)
+- Apple: 암호화해 보낸 알림을 기기에서 풀어 표시하는 방법을 제공한다. — [알림 내용 바꾸기](https://developer.apple.com/documentation/usernotifications/modifying-content-in-newly-delivered-notifications)
+- Firebase: 대화 메시지처럼 민감한 내용은 서버에서 암호화하고 앱에서 풀도록 권한다. — [메시지 암호화](https://firebase.google.com/docs/cloud-messaging/encryption)
