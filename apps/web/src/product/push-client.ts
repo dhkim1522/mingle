@@ -1,7 +1,14 @@
 import type { Schema } from '@mingle/contracts'
+import type { Client } from './api'
+import { appPush } from './device'
 
 const scope = '/app'
 const key = 'mingle.notification-device.v1'
+// An app turns push on by itself after every login, unless the person turned it off on this device.
+const offKey = 'mingle.app-push-off.v1'
+const tokenKey = 'mingle.app-push-token.v1'
+type Settings = Schema['NotificationSettings']
+type Permission = NotificationPermission | 'ios' | 'unsupported'
 
 // One browser installation can switch companies. The server separately binds
 // this id to a membership, the current session and the browser subscription.
@@ -14,7 +21,26 @@ export function devicePath() {
   return '/notifications/devices/' + id
 }
 
-export function pushPermission(): NotificationPermission | 'ios' | 'unsupported' {
+/** What this device allows now. A server that cannot send to this kind of device counts as unsupported. */
+export async function pushPermission({
+  publicKey,
+  phone,
+}: Pick<Settings, 'publicKey' | 'phone'>): Promise<Permission> {
+  const app = appPush()
+  if (app) {
+    if (!app.windows && !phone) return 'unsupported'
+    // An app from before push has no such command.
+    return app.permission().catch(() => 'unsupported' as const)
+  }
+  return publicKey ? browserPermission() : 'unsupported'
+}
+export async function requestPermission(): Promise<NotificationPermission> {
+  const app = appPush()
+  if (app) return app.request()
+  return Notification.permission === 'default' ? Notification.requestPermission() : Notification.permission
+}
+
+function browserPermission(): Permission {
   const ios =
     /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
@@ -51,11 +77,62 @@ async function worker() {
 
 export async function clearPushNotifications() {
   try {
+    const app = appPush()
+    if (app) return void (await app.clear())
     const registration = await navigator.serviceWorker?.getRegistration(scope)
     registration?.active?.postMessage({ type: 'mingle-clear-notifications' })
   } catch {
     // Blocked browser storage must not prevent sign-out or disable list settings.
   }
+}
+
+/** After signing out there is nothing to receive, so closing the window ends the Windows app again. */
+export async function leavePush() {
+  await clearPushNotifications()
+  await appPush()
+    ?.keepRunning(false)
+    .catch(() => undefined)
+}
+
+/** Remembers the person's own choice. A login alone never turns push back on after they turned it off. */
+export async function rememberPush(
+  enabled: boolean,
+  subscription: Schema['NotificationInput']['subscription'],
+) {
+  const app = appPush()
+  if (!app) return
+  if (enabled) localStorage.removeItem(offKey)
+  else localStorage.setItem(offKey, '1')
+  if (subscription && 'token' in subscription) localStorage.setItem(tokenKey, subscription.token)
+  await app.keepRunning(enabled).catch(() => undefined)
+}
+
+export async function startAppPush(client: Client) {
+  const app = appPush()
+  if (!app || localStorage.getItem(offKey)) return
+  const path = devicePath()
+  const settings = await client.request<Settings>(path)
+  let permission = await pushPermission(settings)
+  if (permission === 'default') permission = await app.request()
+  if (permission !== 'granted') return
+  const subscription = await app.register()
+  // A login ends the previous registration, and Firebase replaces a phone's token now and then.
+  if (
+    !settings.enabled ||
+    ('token' in subscription && subscription.token !== localStorage.getItem(tokenKey))
+  ) {
+    const body: Schema['NotificationInput'] = { options: settings.options, subscription }
+    await client.request(path, { method: 'PUT', body, key: crypto.randomUUID() })
+  }
+  await rememberPush(true, subscription)
+}
+
+/** The Windows app hears only an identifier. The server decides now whether and what it may show. */
+export async function showAppPush(client: Client, id: string) {
+  const app = appPush()
+  if (!app?.windows) return
+  const { notificationId, ...note } = await client.request<Schema['PushPreview']>('/notifications/push/' + id)
+  await app.show({ id: notificationId, ...note })
 }
 
 export async function unsubscribeDevice() {
@@ -71,7 +148,9 @@ export async function unsubscribeDevice() {
 export async function subscribeDevice(
   publicKey: string | null,
 ): Promise<{ subscription: Schema['PushRegistration']; created?: PushSubscription }> {
-  if (!publicKey || pushPermission() !== 'granted') throw new Error('push unavailable')
+  const app = appPush()
+  if (app) return { subscription: await app.register() }
+  if (!publicKey || browserPermission() !== 'granted') throw new Error('push unavailable')
   const registration = await worker()
   const manager = registration.pushManager
   const key = Uint8Array.from(atob(publicKey.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
@@ -106,8 +185,10 @@ export function sampleMessage(mode: Schema['NotificationOptions']['preview']) {
 }
 
 export async function testNotification(options: Schema['NotificationOptions']) {
-  const registration = await worker()
   const { title, body } = sampleMessage(options.preview)
+  const app = appPush()
+  if (app) return void (await app.show({ title, body, sound: options.sound }))
+  const registration = await worker()
   await registration.showNotification(title, {
     body,
     icon: '/mingle.svg',

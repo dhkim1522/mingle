@@ -203,7 +203,7 @@
 ## 알림과 기기
 
 - GET /notifications는 기기의 푸시 선택과 관계없이 권한이 있는 모든 종류의 목록과 페이지 구분 전 안 읽은 수를 반환한다. PUT /notifications/{id}/read와 PUT /notifications/read는 각각 한 건과 선택한 종류 전체를 읽는다. 작성과 결재, 대화 읽음에 영향을 주지 않는다.
-- GET, PUT /notifications/devices/{id}는 설치별 무작위 ID와 현재 소속으로 이 기기의 푸시 종류, 미리보기, 알림음, 방해 금지를 조회하고 한 번에 저장한다. pushTypes는 중복 없는 종류 목록이며 빈 배열은 모든 종류의 푸시를 끈다. 구독을 끄더라도 선택값을 보존한다. 구독 주소와 키는 입력 전용이다. 꺼진 상태에서는 구독을 해제한다.
+- GET, PUT /notifications/devices/{id}는 설치별 무작위 ID와 현재 소속으로 이 기기의 푸시 종류, 미리보기, 알림음, 방해 금지를 조회하고 한 번에 저장한다. pushTypes는 중복 없는 종류 목록이며 빈 배열은 모든 종류의 푸시를 끈다. 구독을 끄더라도 선택값을 보존한다. 구독은 브라우저의 `endpoint`·`p256dh`·`auth`, Windows 앱의 `platform: windows`, 휴대폰 앱의 `platform`·`token`·`key` 중 하나다. 구독 주소, 토큰과 키는 입력 전용이다. 응답의 `phone`은 서버에 Firebase가 설정됐는지 알린다. Windows 앱에는 실시간 이벤트 `push.ready`로 전송 식별자를 알리고 앱 화면이 GET /notifications/push/{id}로 내용을 조회한다. 꺼진 상태에서는 구독을 해제한다.
 - GET /notifications/push/{id}는 표시 직전에 전송 대상과 원문을 다시 확인한다. 읽었거나 권한이 사라진 경우 내용을 제공하지 않는다. 전송 실패는 업무 명령의 성공 여부를 바꾸지 않는다.
 
 

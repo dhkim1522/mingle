@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
+import { createHash, generateKeyPairSync } from 'node:crypto'
 import {
   cpSync,
   existsSync,
@@ -273,6 +273,16 @@ async function main() {
   mkdirSync(local, { recursive: true, mode: 0o700 })
   const admin = fresh('admin.json', () => secret())
   fresh('vapid.json', () => ({ ...generateVAPIDKeys(), subject: 'mailto:dev@mingle.test' }))
+  // Checks register phones like a server with a Firebase project. This account belongs to nobody.
+  if (test)
+    fresh('firebase.json', () => ({
+      project_id: 'mingle-check',
+      client_email: 'check@mingle.test',
+      private_key: generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({
+        type: 'pkcs8',
+        format: 'pem',
+      }),
+    }))
   fresh('runtime.json', () => ({ password: secret(), signing: secret() }))
   if (docker) compose(action, admin)
   else {

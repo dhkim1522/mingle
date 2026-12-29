@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
+import { createDecipheriv, randomBytes, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
@@ -41,11 +41,14 @@ async function exercise() {
     assert.ok(options.TTL > 0 && options.TTL <= 900)
     sent.push('/notifications/push/' + data.id)
   }
-  const run = (send = transport) => processNotifications(pool, 'sand', send)
+  const noPhone = () => assert.fail('No phone is registered here')
+  const run = (send = transport) => processNotifications(pool, 'sand', send, false, noPhone)
   try {
     const [{ membershipId }] = await client.login('min', users.min, 'sand')
     await sender.login('yun', users.yun, 'sand')
     await other.login('jin', users.jin, 'moon')
+    // Earlier checks close their app without signing out, so its registration is still there.
+    await fixture(site, (db) => db.query("DELETE FROM push_subscriptions WHERE tenant_id='sand'"))
     const { options } = await client.get(device)
     const quiet = (iso) => quietAt({ ...options, quiet: true, days: [7] }, 'Asia/Seoul', new Date(iso))
     assert.equal(quiet('2026-12-13T12:59:00Z'), false)
@@ -254,6 +257,7 @@ async function exercise() {
       }
     })
     await configure('full')
+    await appPush({ client, sender, device, options, configure, send, text, pool, processNotifications })
     await mailPush({ client, sender, other, device, membershipId, run, sent, pool, server })
 
     // Signing out, a changed permission and another person on the same browser each stop what was waiting.
@@ -288,6 +292,78 @@ async function exercise() {
   } finally {
     await pool.end()
   }
+}
+// Phones get the text sealed for the app, and the Windows app gets only an identifier over its own connection.
+async function appPush({
+  client,
+  sender,
+  device,
+  options,
+  configure,
+  send,
+  text,
+  pool,
+  processNotifications,
+}) {
+  const deviceId = device.split('/').pop()
+  const key = randomBytes(32)
+  const phone = { token: 'check_' + randomBytes(40).toString('hex'), key: key.toString('base64url') }
+  const messages = []
+  const run = (sendPhone = async (message) => messages.push(message)) =>
+    processNotifications(pool, 'sand', () => assert.fail('A phone is not a browser'), false, sendPhone)
+  const open = (box) => {
+    const bytes = Buffer.from(box, 'base64')
+    const decipher = createDecipheriv('aes-256-gcm', key, bytes.subarray(0, 12))
+    decipher.setAuthTag(bytes.subarray(-16))
+    return JSON.parse(decipher.update(bytes.subarray(12, -16), undefined, 'utf8') + decipher.final('utf8'))
+  }
+  const register = (subscription, status) =>
+    client.request('PUT', device, { options: { ...options, preview: 'full' }, subscription }, status)
+  for (const platform of ['android', 'ios']) {
+    const saved = await register({ platform, ...phone })
+    assert.deepEqual([saved.enabled, saved.phone], [true, true])
+    assert.equal(JSON.stringify(saved).includes(phone.token), false)
+    await send()
+    await run()
+    const message = messages.pop()
+    assert.equal(messages.length, 0)
+    const box = platform === 'android' ? message.data.box : message.apns.payload.box
+    const { id, title, body, sound } = open(box)
+    assert.equal(body, text)
+    assert.equal(sound, true)
+    const { items } = await client.get('/notifications?limit=100')
+    assert.ok(items.some((item) => item.id === id))
+    // Google and Apple can read everything outside the box.
+    const visible = JSON.stringify(message)
+    assert.ok(visible.includes('새 메시지가 도착했어요.'))
+    for (const hidden of [text, title, id]) assert.equal(visible.includes(hidden), false)
+  }
+  for (const wrong of [{ token: 'short' }, { key: 'x' }, { platform: 'macos' }])
+    await register({ platform: 'ios', ...phone, ...wrong }, 422)
+  await send()
+  await run(async () => {
+    throw Object.assign(Error('removed app'), { statusCode: 410 })
+  })
+  assert.equal((await client.get(device)).enabled, false)
+
+  await register({ platform: 'windows' })
+  const { id } = await send()
+  await run(() => assert.fail('Windows needs no push service'))
+  const event = await fixture(site, async (db) => {
+    const { rows } = await db.query(
+      `SELECT e.* FROM realtime_events e JOIN push_deliveries q ON q.tenant_id=e.tenant_id AND q.id::text=e.resource_id
+        JOIN notices n ON n.tenant_id=q.tenant_id AND n.id=q.notice_id
+        WHERE e.tenant_id='sand' AND e.topic='push.ready' AND q.device_id=$1 AND n.target_id=$2`,
+      [deviceId, id],
+    )
+    assert.equal(rows.length, 1)
+    return rows[0]
+  })
+  assert.deepEqual(Object.keys(event.audience), ['memberId'])
+  const path = '/notifications/push/' + event.resource_id
+  assert.equal((await client.get(path)).body, text)
+  await sender.get(path, 404)
+  await configure('full')
 }
 // New mail is pushed without its sender or text, only while it is unread in the inbox, and is never listed.
 async function mailPush({ client, sender, other, device, membershipId, run, sent, pool, server }) {

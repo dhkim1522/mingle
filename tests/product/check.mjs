@@ -53,7 +53,7 @@ import { operations } from './operations.mjs'
 import { operatorOtp } from './operator-otp.mjs'
 import { overtimeTest } from './overtime.mjs'
 import { measurePerformance } from './performance.mjs'
-import { phoneApp } from './phone-app.mjs'
+import { phoneApp, windowsApp } from './phone-app.mjs'
 import { measurePilot } from './pilot-performance.mjs'
 import { localParticipants, parallelLogin } from './pilot-concurrency.mjs'
 import { preferences } from './preferences.mjs'
@@ -201,6 +201,7 @@ async function product() {
   await navigation(browser, origin, keys)
   console.log('PASS · slow login, three screen retries, history and overlapping settings edits')
   await phoneApp(browser, origin, keys)
+  await windowsApp(browser, origin, keys)
   console.log('PASS · phone app back button, saving, admin in one window and iPhone safe area')
   await homeTest(origin, keys, browser)
   await missedShiftsTest(origin, keys, browser)

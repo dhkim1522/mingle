@@ -4,9 +4,9 @@ import { resolve } from 'node:path'
 import type { Schema } from '@mingle/contracts'
 import { local, pilot } from './config'
 import { type Access, fail, ok } from './core'
+import { firebase } from './phone-push'
 
 type Options = Schema['NotificationOptions']
-type Registration = Schema['PushRegistration']
 const defaults: Options = {
   pushTypes: ['direct', 'mail', 'assigned', 'approvalRequest', 'attendance'],
   preview: 'hidden',
@@ -40,7 +40,7 @@ export function vapidKeys() {
 }
 
 // A subscription must never turn the worker into a generic URL fetcher.
-export function validRegistration(registration: Registration) {
+export function validRegistration(registration: Schema['WebPushRegistration']) {
   try {
     const { endpoint, p256dh, auth } = registration
     const url = new URL(endpoint)
@@ -74,15 +74,18 @@ export function validRegistration(registration: Registration) {
   }
 }
 
+/** Whether this server can send to the device now. */
+export function reachable(registration: Schema['PushRegistration']) {
+  if ('endpoint' in registration) return !!vapidKeys() && validRegistration(registration)
+  return registration.platform === 'windows' || !!firebase()
+}
+
 export async function notificationSettings(ctx: Access) {
   const params = [ctx.tenant, ctx.member, ctx.params.id]
   const key = vapidKeys()?.publicKey ?? null
   if (ctx.op === 'saveNotificationSettings') {
     const { options, subscription } = ctx.body as Schema['NotificationInput']
-    if (
-      (options.quiet && options.start === options.end) ||
-      (subscription && (!key || !validRegistration(subscription)))
-    )
+    if ((options.quiet && options.start === options.end) || (subscription && !reachable(subscription)))
       fail(422, 'INVALID_INPUT')
     const { pushTypes, ...settings } = options
     const member = [ctx.tenant, ctx.member]
@@ -119,8 +122,12 @@ export async function notificationSettings(ctx: Access) {
     // Invalidate in-flight references on opt-out, account switch or privacy change.
     await ctx.db.query(
       `DELETE FROM push_subscriptions WHERE tenant_id=$1 AND member_id=$2
-      AND (device_id=$3 OR registration->>'endpoint'=$4)`,
-      [...params, subscription?.endpoint],
+      AND (device_id=$3 OR registration->>'endpoint'=$4 OR registration->>'token'=$5)`,
+      [
+        ...params,
+        subscription && 'endpoint' in subscription ? subscription.endpoint : null,
+        subscription && 'token' in subscription ? subscription.token : null,
+      ],
     )
     if (subscription)
       await ctx.db.query(
@@ -135,9 +142,9 @@ export async function notificationSettings(ctx: Access) {
     muted: string[]
     options: Omit<Options, 'pushTypes'> | null
     types: Options['pushTypes'] | null
-    enabled: boolean
+    registration: Schema['PushRegistration'] | null
   }>(
-    `SELECT p.muted,d.options - 'modes' AS options,d.enabled_types AS types,s.device_id IS NOT NULL AS enabled FROM notification_preferences p
+    `SELECT p.muted,d.options - 'modes' AS options,d.enabled_types AS types,s.registration FROM notification_preferences p
       LEFT JOIN notification_devices d ON d.tenant_id=p.tenant_id AND d.member_id=p.member_id AND d.device_id=$3
       LEFT JOIN push_subscriptions s ON s.tenant_id=d.tenant_id AND s.member_id=d.member_id AND s.device_id=d.device_id AND s.session_digest=$4
       WHERE p.tenant_id=$1 AND p.member_id=$2`,
@@ -146,9 +153,10 @@ export async function notificationSettings(ctx: Access) {
   const pushTypes = (row?.types ?? defaults.pushTypes).filter((type) => !row?.muted.includes(type))
   return ok({
     options: { ...(row?.options ?? defaults), pushTypes },
-    enabled: !!row?.enabled && !!key,
+    enabled: !!row?.registration && reachable(row.registration),
     configured: !!row?.options,
     publicKey: key,
+    phone: !!firebase(),
   } satisfies Schema['NotificationSettings'])
 }
 
