@@ -438,7 +438,6 @@ function Timeline({ client, session, initial, revision, requests, view, correct 
                           <span className="staff-over">+{duration(over)}</span>
                         </>
                       )}
-                      <span className="msw-sr"> · 근무 정책 {row.workPolicyVersion}</span>
                     </>
                   }
                   original={

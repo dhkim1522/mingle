@@ -186,10 +186,17 @@ async function checkStaffForms(page, employeeNumber, title, fresh, attach) {
   await button('인사 관리').click()
   await page.getByRole('button').filter({ hasText: employeeNumber }).click()
   await button('계약 문서').click()
-  await expect(page.getByText('버전 3 · ' + title)).toBeVisible()
+  await expect(
+    page
+      .locator('.staff-contract')
+      .filter({ hasText: '적용 예정' })
+      .getByText(title, { exact: true })
+      .first(),
+  ).toBeVisible()
   await expect(page.getByText('적용 예정', { exact: true }).first()).toBeVisible()
-  await expect(page.getByText('버전 2 · ' + title)).toBeVisible()
   await expect(page.getByText('현재 적용', { exact: true }).first()).toBeVisible()
+  await expect(button('이전 계약 닫기')).toBeVisible()
+  await expect(page.getByText(/버전|(^|\s)v\d/)).toHaveCount(0)
   // Only the contract without a file has the pencil, and it opens with what was entered.
   await expect(button('계약 수정')).toHaveCount(1)
   await button('계약 수정').click()
@@ -204,17 +211,17 @@ async function checkStaffForms(page, employeeNumber, title, fresh, attach) {
   await panel.getByLabel('종료일 (선택)').fill('2099-12-31')
   await button('저장').click()
   await expect(panel).toHaveCount(0)
-  await expect(page.getByText('버전 1 · 바로잡은 계약')).toBeVisible()
+  await expect(page.getByText('바로잡은 계약', { exact: true })).toBeVisible()
   // A file that arrives while the form is open wins, and the form says so.
   await button('계약 수정').click()
   await panel.getByLabel('계약 제목').fill('늦은 수정')
   await attach()
   await button('저장').click()
-  await expect(panel.getByText('이미 파일을 등록한 버전이에요. 최신 버전을 확인해 주세요.')).toBeVisible()
+  await expect(panel.getByText('이미 파일을 등록한 계약이에요. 최신 계약을 확인해 주세요.')).toBeVisible()
   await page.keyboard.press('Escape')
   await button('나가기').click()
   await expect(button('계약 수정')).toHaveCount(0)
-  await expect(page.getByText('버전 1 · 바로잡은 계약')).toBeVisible()
+  await expect(page.getByText('바로잡은 계약', { exact: true })).toBeVisible()
   await button('인사 정보').click()
   await button('재직 정보 변경').click()
   // The saved rank is second in the list and must stay selected once the list arrives.

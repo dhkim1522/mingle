@@ -105,7 +105,7 @@ async function checkPolicyReview(page) {
     await button(page, '관리 홈').first().click()
     await button(doc(page), '나가기').click()
     // The home shortcuts open the matching tab.
-    await button(page, /^휴가 최근 발행/).click()
+    await button(page, /^휴가 발행됨/).click()
     await expect(button(page, '휴가')).toHaveAttribute('aria-pressed', 'true')
     await button(page, /내 프로필/).click()
     await button(page, '그룹웨어로 돌아가기').click()

@@ -550,7 +550,7 @@ function CompanyAdmin({
                         <h2>업무 정책</h2>
                         <div className="ma-shortcuts">
                           {policyLinks.map(({ id, section: page, title, icon: Icon }) => {
-                            const version = data.overview.policyVersions[id]
+                            const published = data.overview.policyVersions[id]
                             return (
                               <button type="button" key={id} onClick={() => go(page, id)}>
                                 <IconTile
@@ -560,9 +560,8 @@ function CompanyAdmin({
                                 />
                                 <span className="mx-grow">
                                   <strong>{title}</strong>
-                                  {version && <small>최근 발행 v{version}</small>}
                                 </span>
-                                <StatusBadge name={version ? '발행됨' : '미설정'} />
+                                <StatusBadge name={published ? '발행됨' : '미설정'} />
                                 <ChevronRight size={18} aria-hidden />
                               </button>
                             )
@@ -954,13 +953,12 @@ function History({
   if (!entries.length) return <EmptyState title={filtered ? '검색 결과가 없어요' : '변경 이력이 없어요'} />
   return (
     <>
-      <div className={summary ? 'ma-shortcuts' : 'ma-log'}>
+      <div className={summary ? 'ma-shortcuts' : 'ma-log ma-history'}>
         {!summary && (
           <div className="ma-log-head" aria-hidden>
             <span>변경 일시</span>
             <span>변경자</span>
             <span>변경 내용</span>
-            <span>버전</span>
           </div>
         )}
         {entries.map((item) => (
@@ -987,7 +985,6 @@ function History({
                   <span>{item.actor.displayName}</span>
                 </span>
                 <strong>{label(item)}</strong>
-                <span className="ma-log-result">{item.version ? 'v' + item.version : '—'}</span>
               </>
             )}
             <ChevronRight size={16} />
@@ -1024,12 +1021,6 @@ function History({
                     <dd>{detail.detail.after ?? '없음'}</dd>
                   </div>
                 </>
-              )}
-              {detail.version && (
-                <div>
-                  <dt>버전</dt>
-                  <dd>v{detail.version}</dd>
-                </div>
               )}
               {detail.effectiveFrom && (
                 <div>
