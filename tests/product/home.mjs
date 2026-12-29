@@ -7,7 +7,7 @@ import { fixture, loginPage } from './managed-login.mjs'
 
 const zone = 'Asia/Seoul'
 const match = (item) => ({ 'If-Match': item.etag })
-const seoulDay = (offset = 0) =>
+export const seoulDay = (offset = 0) =>
   new Intl.DateTimeFormat('sv-SE', { timeZone: zone }).format(new Date(Date.now() + offset * 86_400_000))
 const seoulTime = (time, offset = 0) => new Date(`${seoulDay(offset)}T${time}:00+09:00`).toISOString()
 const titles = (items) => items.map((item) => item.title)
