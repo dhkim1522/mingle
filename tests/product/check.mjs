@@ -37,7 +37,7 @@ import { legacyLogin, managedAccounts, schema } from './managed-accounts.mjs'
 import { docker, fixture, localDirectory, testSite, testPort } from './managed-login.mjs'
 import { mailTest } from './mail.mjs'
 import { mailBox } from './mail-box.mjs'
-import { mailCompose } from './mail-compose.mjs'
+import { mailCompose, mailFromPush } from './mail-compose.mjs'
 import { memberGroups } from './member-groups.mjs'
 import { messageForwards } from './message-forward.mjs'
 import { migrateLegacy } from './migration.mjs'
@@ -254,6 +254,7 @@ async function product() {
   )
   await notifications(origin, keys)
   await notificationPreferences(browser, origin, keys)
+  await mailFromPush(browser, origin, keys)
   console.log('PASS · notification visibility, device preferences, preview, consent and opt-out')
   notificationDelivery(origin)
   // The run signs in about 300 times from one address, the most the server allows in 15 minutes.

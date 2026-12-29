@@ -8,7 +8,7 @@ import { type Access, fail, ok } from './core'
 type Options = Schema['NotificationOptions']
 type Registration = Schema['PushRegistration']
 const defaults: Options = {
-  pushTypes: ['direct', 'assigned', 'approvalRequest', 'attendance'],
+  pushTypes: ['direct', 'mail', 'assigned', 'approvalRequest', 'attendance'],
   preview: 'hidden',
   sound: true,
   quiet: false,

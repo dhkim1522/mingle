@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { api } from './access.mjs'
-import { fixture, localDirectory, testSite as site } from './managed-login.mjs'
+import { blank } from './mail.mjs'
+import { address, fixture, localDirectory, testSite as site } from './managed-login.mjs'
 import { registration } from './notifications.mjs'
 
 const file = fileURLToPath(import.meta.url)
@@ -252,15 +253,95 @@ async function exercise() {
         await db.query('ROLLBACK')
       }
     })
+    await configure('full')
+    await mailPush({ client, sender, other, device, membershipId, run, sent, pool, server })
+
+    // Signing out, a changed permission and another person on the same browser each stop what was waiting.
+    const waiting = sent.length
+    await configure('hidden')
+    await send()
+    const ended = async (step) => {
+      await run()
+      assert.equal(sent.length, waiting, step)
+    }
+    const version = (by) =>
+      fixture(site, (db) =>
+        db.query("UPDATE members SET version=version+$2 WHERE tenant_id='sand' AND id=$1", [
+          membershipId,
+          by,
+        ]),
+      )
+    await version(1)
+    await ended('permission')
+    await version(-1)
+    await send()
+    await client.login('sol', users.sol, 'sand')
+    await ended('account')
+    assert.equal((await client.get(device)).enabled, false)
+    await client.login('min', users.min, 'sand')
     await configure('hidden')
     await send()
     await client.request('DELETE', '/auth/sessions/current', undefined, 204)
-    await run()
-    assert.equal(sent.length, 3)
+    await ended('sign out')
     await sender.request('DELETE', '/auth/sessions/current', undefined, 204)
     await other.request('DELETE', '/auth/sessions/current', undefined, 204)
   } finally {
     await pool.end()
   }
+}
+// New mail is pushed without its sender or text, only while it is unread in the inbox, and is never listed.
+async function mailPush({ client, sender, other, device, membershipId, run, sent, pool, server }) {
+  const { startMailDelivery } = server('./dist/mail-delivery')
+  const deliver = startMailDelivery(pool, () => {})
+  const mail = async (from, to, subject) => {
+    const input = { ...blank, to: to.map((name) => ({ address: address(name) })), subject, body: '본문' }
+    const draft = await from.request('POST', '/mail/drafts', input, 201)
+    await from.request('POST', `/mail/drafts/${draft.id}/send`, undefined, 204, { 'If-Match': draft.etag })
+    await fixture(site, (db) =>
+      db.query("UPDATE mail_messages SET due_at=now() WHERE tenant_id='sand' AND state='queued'"),
+    )
+    await deliver('sand')
+    return (await client.get('/mail?folder=inbox')).items.find((item) => item.subject === subject)
+  }
+  const list = () => client.get('/notifications?limit=100')
+  const before = await list()
+  const count = sent.length
+  const received = await mail(sender, ['min'], '공동 검토 자료')
+  await run()
+  assert.equal(sent.length, count + 1)
+  const path = sent.at(-1)
+  const { notificationId, title, body } = await client.get(path)
+  assert.deepEqual([title, body], ['밍글', '새 메일이 도착했어요.'])
+  await other.get(path, 404)
+  await sender.get(path, 404)
+  const after = await list()
+  assert.equal(after.unreadCount, before.unreadCount)
+  assert.ok(!after.items.some((item) => item.kind === 'mail'))
+  const read = '/notifications/' + notificationId + '/read'
+  await sender.request('PUT', read, undefined, 404)
+  const opened = await client.request('PUT', read)
+  assert.deepEqual([opened.kind, opened.targetId], ['mail', received.id])
+  await client.get(path, 404)
+
+  // Read or moved before the push leaves: nothing is sent.
+  for (const action of ['read', 'trash']) {
+    const { id } = await mail(sender, ['min'], '먼저 처리한 메일 ' + action)
+    await client.request('POST', '/mail/changes', { ids: [id], action }, 204)
+    await run()
+    assert.equal(sent.length, count + 1, action)
+  }
+  // A mail to oneself, and a device that turned mail off, make no notice at all.
+  const notices = () =>
+    fixture(site, async (db) => {
+      const sql = "SELECT 1 FROM notices WHERE tenant_id='sand' AND member_id=$1 AND kind='mail'"
+      return (await db.query(sql, [membershipId])).rowCount
+    })
+  const written = await notices()
+  await mail(client, ['min'], '나에게 쓴 메일')
+  const { options } = await client.get(device)
+  const pushTypes = options.pushTypes.filter((type) => type !== 'mail')
+  await client.request('PUT', device, { options: { ...options, pushTypes }, subscription: registration() })
+  await mail(sender, ['min'], '메일 푸시를 끈 뒤')
+  assert.equal(await notices(), written)
 }
 if (process.argv[1] === file) await exercise()

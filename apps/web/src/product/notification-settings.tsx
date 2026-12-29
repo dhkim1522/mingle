@@ -25,6 +25,7 @@ type PushType = Options['pushTypes'][number]
 const categories: Record<PushType, string> = {
   direct: '1:1 대화',
   group: '그룹 대화',
+  mail: '메일',
   assigned: '내 업무 배정',
   team: '팀 업무 변경',
   approvalRequest: '결재 요청',
@@ -35,7 +36,7 @@ const categories: Record<PushType, string> = {
 }
 const types = Object.keys(categories) as PushType[]
 const defaults: Options = {
-  pushTypes: ['direct', 'assigned', 'approvalRequest', 'attendance'],
+  pushTypes: ['direct', 'mail', 'assigned', 'approvalRequest', 'attendance'],
   preview: 'hidden',
   sound: true,
   quiet: false,

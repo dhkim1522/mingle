@@ -4,7 +4,7 @@ import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { fixture, loginPage, testSite } from './managed-login.mjs'
 
-const defaultPush = ['direct', 'assigned', 'approvalRequest', 'attendance']
+const defaultPush = ['direct', 'mail', 'assigned', 'approvalRequest', 'attendance']
 const legacyModes = ['push', 'list', 'push', 'list', 'push', 'list', 'push', 'list', 'off']
 
 // The test worker never contacts a push provider. Generate fresh, disposable browser keys.

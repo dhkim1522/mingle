@@ -1359,8 +1359,8 @@ function notificationSettings(id) {
   const quiet = id === 'alerts-quiet'
   const line = (label, action, hint) => div('alert-line',between(copy(label,hint),action))
   const toggle = (enabled) => div('switch'+(enabled?' on':''),'')
-  const categories = ['1:1 대화','그룹 대화','내 업무 배정','팀 업무 변경','결재 요청','결재 결과','근태','일정 변경','업무 마감 전날']
-  const pushes = [true,false,true,false,true,false,true,false,false]
+  const categories = ['1:1 대화','그룹 대화','메일','내 업무 배정','팀 업무 변경','결재 요청','결재 결과','근태','일정 변경','업무 마감 전날']
+  const pushes = [true,false,true,true,false,true,false,true,false,false]
   const summary = go(on?'alerts':'alerts-on', i('bell',20)+copy('이 기기 푸시 알림',on||blocked?'':'켜면 알림 권한을 요청해요.')+toggle(on),'alert-push lilac') +
     (blocked ? note('브라우저에서 알림이 막혀 있어요. 주소창 왼쪽의 아이콘을 눌러 알림을 허용해 주세요.','peach','circle-alert') : '')
   const details = on ? div('alert-options',

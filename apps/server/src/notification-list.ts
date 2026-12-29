@@ -1,6 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import { canSeeBusinessNotice } from './business'
 import type { Access } from './core'
+import { openMailbox } from './mail-trash'
 import { visibleCorrections } from './review-line'
 
 type Alert = Schema['Notification']
@@ -13,8 +14,10 @@ type Row = Alert & { detail: Partial<Alert> }
 // Only the notice sent with the final decision names it, not the ones from earlier steps.
 // The member who asked for a correction is only told its decision, and the reviewer only that it was asked for.
 // A notice about a forgotten record names its day, and says so once a manager has filled it in.
+// New mail is only pushed: its notice opens the mail by id and is never listed, because the mailbox counts it.
 // Cancelled leave keeps its approved document, so the notice of the cancellation names no decision.
 export async function list(ctx: Access, owner = false, id?: string) {
+  if (id && !owner) await openMailbox(ctx.db, ctx.member)
   const { rows } = await ctx.db.query<Row & { category: Schema['NotificationCategory'] }>(
     `SELECT coalesce(n.category, CASE n.kind
           WHEN 'message' THEN r.kind WHEN 'approval' THEN 'approvalResult' WHEN 'task' THEN 'team'
@@ -73,6 +76,8 @@ export async function list(ctx: Access, owner = false, id?: string) {
             WHEN n.kind='message' THEN rm.member_id IS NOT NULL
             WHEN n.kind IN ('task','calendar') THEN tm.member_id IS NOT NULL
             ELSE true END)
+        AND (n.kind<>'mail' OR NOT $4::boolean AND $3::text IS NOT NULL AND EXISTS(SELECT 1 FROM mail_entries me
+          WHERE me.tenant_id=n.tenant_id AND me.id=n.target_id AND me.member_id=n.member_id))
       ORDER BY n.created_at DESC,n.id`,
     [ctx.tenant, owner ? ctx.query.memberId : ctx.member, id, owner],
   )
