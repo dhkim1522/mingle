@@ -1451,7 +1451,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 오늘 처리할 본인 업무·결재와 오늘 일정 조회
+         * 오늘 처리할 본인 업무·결재, 오늘 일정과 안 읽은 메일 조회
          * @description 회사 현지 날짜를 기준으로 본인이 담당하고 마감일이 오늘이거나 지난 미완료 업무, 본인이나 유효한 위임으로 지금 결정할 수 있는 결재 문서, 오늘과 겹치는 일정을 반환한다. 일정은 공개된 회사 행사, 본인이 만들었거나 참석하는 외근·미팅, 직접 소속한 팀의 일정이며 취소한 일정은 제외한다. 업무는 마감일이 이른 것부터, 결재는 오래 기다린 것부터 정렬한다.
          */
         get: operations["getHome"];
@@ -4522,7 +4522,7 @@ export interface components {
             /** Format: date-time */
             endsAt: string;
         };
-        /** @description today는 회사 현지 날짜다. 목록은 줄이지 않고 모두 반환한다. */
+        /** @description today는 회사 현지 날짜다. 메일을 뺀 목록은 줄이지 않고 모두 반환한다. */
         Home: {
             /** Format: date */
             today: string;
@@ -4533,6 +4533,12 @@ export interface components {
             events: components["schemas"]["HomeEvent"][];
             /** @description 내가 승인자인 처리 전 정정 요청. 오래 기다린 순서다. */
             shiftReviews: components["schemas"]["ShiftReview"][];
+            /** @description 본인이 받은 메일함의 안 읽은 메일. 없으면 생략한다. */
+            mail?: {
+                unread: number;
+                /** @description 최신순으로 최대 3건. */
+                items: components["schemas"]["HomeMail"][];
+            };
             /** @description 내가 처리하는 구성원의 지난주 출퇴근 누락. 남은 사람이 없으면 생략한다. */
             shiftGaps?: {
                 /** Format: date */
@@ -4541,6 +4547,13 @@ export interface components {
                 through: string;
                 people: number;
             };
+        };
+        HomeMail: {
+            id: components["schemas"]["Id"];
+            fromName: string;
+            subject: string;
+            /** Format: date-time */
+            at: string;
         };
         HomeTask: {
             id: components["schemas"]["Id"];

@@ -390,6 +390,7 @@ const TODAY_CSS = `.home{gap:20px}.home .pagehead{margin:0}
 .blocked{grid-column:1/-1;display:flex;align-items:center;gap:10px;min-height:46px;margin-top:-24px;padding:5px 6px 5px 15px;border-radius:14px;background:#fff0dd;color:#9d4d0f;font-size:14px;font-weight:600}
 .blocked>svg{flex:none}.blocked>.btn{margin-left:auto;min-height:36px;padding:0 13px;border:0;color:#9d4d0f}
 .wide{display:grid;grid-template-columns:1.65fr minmax(0,1fr);gap:20px}.wide>.card{align-content:start}
+.wide:has(>.daycol){align-items:start}.daycol{display:grid;gap:inherit}.daycol>.card{align-content:start}
 .wide .row{min-height:27px}.wide .row>.link{min-height:24px}
 .listrow.past .copy b{font-weight:500;color:#68718c}
 .daybar{width:4px;height:38px;border-radius:99px;background:#255fbc;flex:none}.past .daybar{background:#cdd2e0}
@@ -460,7 +461,13 @@ function today(id) {
         head('오늘 일정', 2, all),
         div('', event('주간 전체 회의', '10:00 ~ 11:00 · 3층 회의실', on || done) + event('팀 정기 회의', '14:00 ~ 15:00 · 제품팀', done)),
       )
-  return desk('today', div('stack home', header('홈', '', '12월 15일 화요일') + punch + div('wide', todo + events))) + `<style>${TODAY_CSS}</style>`
+  const letter = (name, from, at) => line(copy(name, from), at, 'mail-read')
+  const mails = card(
+    head('새 메일', 7, btn('전체 보기', 'mail', 'arrow-right', 'link')),
+    div('', letter('체험 신청 안내문 최종본', '서지안', '오전 9:40') + letter('1월 행사 장소 후보', '박솔', '오전 8:55') + letter('연말 휴무 안내', '한지우', '어제')),
+  )
+  const side = id === 'today' ? div('daycol', events + mails) : events
+  return desk('today', div('stack home', header('홈', '', '12월 15일 화요일') + punch + div('wide', todo + side))) + `<style>${TODAY_CSS}</style>`
 }
 const extra = (time) => ` <b style="color:#a45214;font-size:inherit">+${time}</b>`
 const overtimeForm = (day, times, until = '20:10', refused = '') =>
