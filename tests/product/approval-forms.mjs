@@ -5,7 +5,7 @@ import { api } from './access.mjs'
 import { program, zip } from './program-files.mjs'
 import { fieldsHold } from './field-alignment.mjs'
 import { fixture } from './managed-login.mjs'
-import { chooseOne, choosePeople, peopleField, peopleList } from './people.mjs'
+import { chooseOne, choosePeople, fillWhen, peopleField, peopleList } from './people.mjs'
 
 const url = '/admin/approval-forms'
 export const transferForm = '이체(지급) 신청서'
@@ -980,11 +980,17 @@ async function absenceLayout({ page, admin, button, draft, route, inspect, boss 
     .evaluateAll((all) => all.map((row) => row.childElementCount))
   assert.deepEqual(rows, [2, 1, 1, 2])
   await draft.getByLabel('부재 종류').selectOption('교육')
-  await draft.getByLabel('기간 시작 시간').fill('2026-12-29T13:00')
-  await draft.getByLabel('기간 종료 시간').fill('2026-12-29T13:00')
+  await fillWhen(draft, '기간 시작', '2026-12-29T13:00')
+  await draft.getByLabel('기간 종료 날짜').fill('2026-12-29')
+  // A day without its time is no value, and only the empty field is marked.
+  await button('결재선 확인', draft).click()
+  await expect(draft.getByText('시작 시간과 종료 시간을 모두 선택해 주세요.')).toBeVisible()
+  await expect(draft.getByLabel('기간 종료 시간')).toHaveAttribute('aria-invalid', 'true')
+  await expect(draft.getByLabel('기간 종료 날짜')).not.toHaveAttribute('aria-invalid', 'true')
+  await draft.getByLabel('기간 종료 시간').fill('13:00')
   await draft.getByLabel('장소 (선택)').click()
   await expect(draft.getByText('종료 시간을 시작 시간보다 늦게 선택해 주세요.')).toBeVisible()
-  await draft.getByLabel('기간 종료 시간').fill('2026-12-29T18:00')
+  await draft.getByLabel('기간 종료 시간').fill('18:00')
   await expect(draft.getByText('종료 시간을 시작 시간보다 늦게 선택해 주세요.')).toHaveCount(0)
   await inspect('compose-form-absence')
   await button('결재선 확인', draft).click()

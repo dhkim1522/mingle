@@ -110,9 +110,6 @@
 .staff-pair {
   gap: var(--column-gap);
 }
-.staff-pair:has(input[type="datetime-local"]) {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 262px), 1fr));
-}
 .staff-people {
   grid-template-columns: 345px minmax(0, 1fr);
   gap: var(--column-gap);
