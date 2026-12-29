@@ -460,8 +460,7 @@ async function review(owner, large) {
     await inspect('register-empty')
     await page.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)
-    await page.unroute(catalog)
-    await page.unroute(records)
+    await page.unrouteAll({ behavior: 'wait' })
   }
   // 고객사 상세와 처리 창, 회사 자료, 정지된 회사. 회사 상태는 실제로 바꾸지 않는다.
   async function companyDetails() {
@@ -504,7 +503,7 @@ async function review(owner, large) {
     await expect(btn(/회사 자료 열람/)).toHaveCount(0)
     await item('company-stopped')
     await item('company-resume', /운영 재개/, true)
-    await page.unroute(companies + '*')
+    await page.unrouteAll({ behavior: 'wait' })
     await page.reload()
     await btn('고객사 등록').waitFor()
   }
@@ -692,7 +691,7 @@ async function review(owner, large) {
     await inspect('policy-review-first')
     await back()
     await leave()
-    await page.unroute(setups)
+    await page.unrouteAll({ behavior: 'wait' })
     await click('결재 설정')
   }
   // 영역 캡처: 화면 덮기 → 영역 고르기 → 도구 막대·세부 줄이 화면 안 → 키보드 → 작성창 칩
@@ -2064,7 +2063,7 @@ async function review(owner, large) {
       await expect(roomLimit).toHaveCount(0)
       await expect(roomPicks.nth(20)).toBeEnabled()
       await click('취소', dialog)
-      await page.unroute(roomList, manyRooms)
+      await page.unrouteAll({ behavior: 'wait' })
       await page.reload()
       if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
       await click('대화')
@@ -2212,8 +2211,7 @@ async function review(owner, large) {
       expect(sheetWidth).toBeGreaterThanOrEqual(389)
       await page.keyboard.press('Escape')
       await width(1440)
-      await page.unroute(roomList, withNotice)
-      await page.unroute(noticeList, listNotices)
+      await page.unrouteAll({ behavior: 'wait' })
       await page.reload()
       if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
       await click('대화')
@@ -2263,7 +2261,7 @@ async function review(owner, large) {
       await btn('알림').click()
       await expect(panel.getByText('회원님을 멘션했어요')).toBeVisible()
       await page.keyboard.press('Escape')
-      await page.unroute(mentionRoutes, callAll)
+      await page.unrouteAll({ behavior: 'wait' })
       await page.reload()
       if (visual) await page.evaluate(() => Promise.all(Array.from(document.fonts, (face) => face.load())))
       await click('대화')
@@ -2385,7 +2383,7 @@ async function review(owner, large) {
         await click('업무')
         await expect(page.getByText(/^\d{3,}일 지남$/).first()).toBeVisible()
         await inspect('board-late')
-        await page.unroute(allTasks)
+        await page.unrouteAll({ behavior: 'wait' })
         await click('대화')
         await click('업무')
         await expect(page.getByText(/^\d{3,}일 지남$/)).toHaveCount(0)
@@ -2991,7 +2989,7 @@ async function review(owner, large) {
         })
         await expect(dialog.getByText('진료확인서.txt')).toBeVisible()
         await inspect('request-evidence')
-        for (const url of [policies, balances, preview]) await page.unroute(url)
+        await page.unrouteAll({ behavior: 'wait' })
         const last = dialog.locator('#biz-leave-end')
         // The first day fills the last one, so clearing it leaves a single wrong field.
         await dialog.locator('#biz-leave-start').fill('2026-12-28')
@@ -3260,7 +3258,7 @@ async function review(owner, large) {
         await click('취소', dialog)
         await expect(dialog).toHaveCount(0)
         await item('closure-edit', '창립기념일 수정', true)
-        await page.unroute(calendar)
+        await page.unrouteAll({ behavior: 'wait' })
       }
       await item('rules', '근태 설정')
       if (!visual) {
@@ -3374,7 +3372,7 @@ async function review(owner, large) {
         await expect(card).toContainText('인증 대기')
         await inspect('domain-waiting')
         await item('domain-record', '이어서 연결', true)
-        await page.unroute(overview)
+        await page.unrouteAll({ behavior: 'wait' })
       }
     }
 
@@ -3418,7 +3416,7 @@ async function review(owner, large) {
       await inspect('audience-applied-expanded')
       await page.keyboard.press('Escape')
       await click('나가기')
-      await page.unroute(directory)
+      await page.unrouteAll({ behavior: 'wait' })
       // Candidates, chips, a long name and a refused invitation. Two fictional
       // colleagues exist only in the directory response, so the server rejects
       // them and nothing is stored. Last in the run, so other screens keep their data.
@@ -3456,7 +3454,8 @@ async function review(owner, large) {
       await inspect('chat-invite-error')
       await page.keyboard.press('Escape')
       await expect(dialog).toHaveCount(0)
-      await page.unroute(directoryList)
+      // An open chat rereads the directory every minute, so a read may be under way here: wait for it.
+      await page.unrouteAll({ behavior: 'wait' })
       // A newcomer sees the invitation notice first, with no separate join line.
       // A later reply quoting an earlier message shows its preview and a toast
       // instead of jumping; a deleted source keeps the lock. Shape only the response.
@@ -3497,7 +3496,7 @@ async function review(owner, large) {
       ])
       assert.ok(toastBox.y + toastBox.height <= composerBox.y, '토스트가 작성창을 가립니다')
       await expect(preview).toBeVisible()
-      await page.unroute(thread)
+      await page.unrouteAll({ behavior: 'wait' })
       // A direct room's menu hides it at once and offers 되돌리기. The room and its
       // hidden state exist only in these responses, so the stored list stays as is.
       const roomList = origin + '/v1/rooms'
@@ -3560,8 +3559,7 @@ async function review(owner, large) {
         await expect(directRow).toBeVisible()
       }
       await width(1440)
-      await page.unroute(hiding)
-      await page.unroute(roomList)
+      await page.unrouteAll({ behavior: 'wait' })
       await updateNotice(context)
       await page.goto(origin + '/admin')
       await btn('계정 발급').waitFor()
