@@ -952,9 +952,10 @@ section > .ma-company-name {
 .ma-publish .biz-actions .mg-btn {
   width: 100%;
 }
-.ma-policy-editor .biz-stack > .biz-choices + .biz-choices {
-  border-top: 1px solid var(--divider);
-  padding-top: 13px;
+/* A top border on a fieldset crosses its legend, so the group before it draws the line. */
+.ma-policy-editor .biz-stack > .biz-choices:has(+ .biz-choices) {
+  border-bottom: 1px solid var(--divider);
+  padding-bottom: 17px;
 }
 .ma-setting-tabs .mg-tabs {
   width: fit-content;
