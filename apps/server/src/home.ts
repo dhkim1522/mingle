@@ -2,7 +2,6 @@ import type { Schema } from '@mingle/contracts'
 import { eligibleDelegate } from './business-documents'
 import { dayEvents } from './company-calendar'
 import type { Access } from './core'
-import { openMailbox } from './mail-trash'
 import { anyGap, homeShifts } from './shift-gaps'
 
 type Home = Schema['Home']
@@ -14,6 +13,7 @@ export async function home(ctx: Access): Promise<Home> {
   const { leadTeamIds, hrAll, hrTeamIds, hrPermissions } = ctx.roles
   const staff = (hrAll || !!hrTeamIds.length) && (!hrPermissions || hrPermissions.includes('attendance'))
   // The first query also tells whether anyone's attendance is waiting, so nobody else pays for looking.
+  // It opens the member's own mailbox too (openMailbox): row security hides mail until then.
   const {
     rows: [{ today, tomorrow, now, ...attendance }],
   } = await ctx.db.query<{
@@ -26,7 +26,7 @@ export async function home(ctx: Access): Promise<Home> {
     waiting: boolean
     gaps: boolean
   }>(
-    `SELECT day::text AS today,(day+1)::text AS tomorrow,now() AS now,
+    `SELECT day::text AS today,(day+1)::text AS tomorrow,now() AS now,set_config('mingle.mailbox',$2,true),
         (monday-7)::text AS from,(monday-1)::text AS through,monday::text AS to,
         CASE WHEN $3 OR $4 OR is_owner THEN EXISTS (SELECT 1 FROM staff_requests r
           WHERE r.tenant_id=$1 AND r.status='pending' AND r.member_id<>$2) ELSE false END AS waiting,
@@ -70,9 +70,7 @@ export async function home(ctx: Access): Promise<Home> {
       ORDER BY "submittedAt",a.id`,
     [ctx.tenant, ctx.member],
   )
-  // Unread mail in the member's own inbox: the newest three and how many there are.
-  // Row security shows mail only after the member's own mailbox is opened.
-  await openMailbox(ctx.db, ctx.member)
+  // Unread mail in the member's own inbox, opened by the first query: the newest three and how many there are.
   const mail = await ctx.db.query<Omit<HomeMail, 'at'> & { at: Date; unread: number }>(
     `SELECT e.id,m.from_name AS "fromName",m.subject,e.at,e.unread
        FROM (SELECT id,message_id,at,count(*) OVER ()::int AS unread FROM mail_entries
