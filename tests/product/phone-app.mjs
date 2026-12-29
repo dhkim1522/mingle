@@ -96,6 +96,8 @@ export async function windowsApp(browser, origin, keys) {
 
     // The app allows its commands in the first window only. Saving elsewhere leaves this device's push alone.
     const second = await context.newPage()
+    const sent = []
+    second.on('request', (request) => request.method() === 'PUT' && sent.push(request.url()))
     await second.addInitScript(() => {
       window.__TAURI_INTERNALS__ = {
         invoke: async () => {
@@ -110,6 +112,8 @@ export async function windowsApp(browser, origin, keys) {
     await expect(other.getByText('웹 푸시를 지원하지 않아요')).toBeVisible()
     await button(other, '저장').click()
     await expect(other).toHaveCount(0)
+    // Reloading the first window would register it again, so the requests are what show it.
+    assert.ok(!sent.some((url) => url.includes('/notifications/devices/')))
     await second.close()
     await page.reload()
     await expect.poll(async () => (await calls('keep_running')).at(-1)).toEqual({ on: true })
