@@ -715,6 +715,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
                   openAdmin(id)
                 }}
                 openApproval={openApproval}
+                openMail={(id) => showMail({ ...inboxView, id })}
                 openAttendance={() => {
                   visitLink((previous) => previous + 1)
                   setArea('attendance')

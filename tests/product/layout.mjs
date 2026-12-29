@@ -3104,10 +3104,11 @@ async function review(owner, large) {
         await inspect('alerts-on')
         await click(/종류별 푸시 설정/, dialog)
         const types = dialog.locator('#mn-types')
-        await expect(types.getByRole('switch')).toHaveCount(9)
+        await expect(types.getByRole('switch')).toHaveCount(10)
         for (const [name, on] of [
           ['1:1 대화', true],
           ['그룹 대화', false],
+          ['메일', true],
           ['내 업무 배정', true],
           ['팀 업무 변경', false],
           ['결재 요청', true],

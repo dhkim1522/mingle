@@ -607,3 +607,45 @@ async function phone(page, origin) {
   await expect(field(page, '내용')).toHaveValue('이동 중에 쓴 글')
   await saved(page)
 }
+
+// A push for new mail opens that mail, although the list of notices never shows it.
+export async function mailFromPush(browser, origin, keys) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  page.setDefaultTimeout(10000)
+  try {
+    await loginPage(page, origin, keys, 'yun')
+    await page.getByRole('button', { name: '알림', exact: true }).waitFor()
+    // The mail tests before this one leave every mailbox empty.
+    const subject = '푸시로 여는 메일 ' + randomUUID().slice(0, 8)
+    const sender = api(origin)
+    await sender.login('min', keys.min, 'sand')
+    try {
+      const input = { ...blank, to: [{ address: address('yun') }], subject, body: '본문' }
+      const draft = await sender.request('POST', '/mail/drafts', input, 201)
+      await sender.request('POST', `/mail/drafts/${draft.id}/send`, undefined, 204, {
+        'If-Match': draft.etag,
+      })
+      await settle(origin, sender, draft.id)
+    } finally {
+      await sender.request('DELETE', '/auth/sessions/current', undefined, 204)
+    }
+    const { id } = await fixture(origin, async (db) => {
+      const { rows } = await db.query(
+        `INSERT INTO notices(tenant_id,member_id,kind,target_id,category)
+         SELECT e.tenant_id,e.member_id,'mail',e.id,'mail' FROM mail_entries e
+           JOIN mail_messages msg ON msg.tenant_id=e.tenant_id AND msg.id=e.message_id
+          WHERE e.tenant_id='sand' AND e.origin='received' AND msg.subject=$1
+         RETURNING id`,
+        [subject],
+      )
+      return rows[0]
+    })
+    // The worker opens a new window when the app is closed.
+    await page.goto('about:blank')
+    await page.goto(origin + '/app#notification=' + id)
+    await expect(page.getByRole('heading', { name: subject, exact: true })).toBeVisible()
+    await expect(page.getByRole('region', { name: '알림 목록' })).toHaveCount(0)
+  } finally {
+    await page.close()
+  }
+}

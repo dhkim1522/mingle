@@ -3822,7 +3822,7 @@ export interface components {
             nextCursor: string | null;
         };
         /** @enum {string} */
-        NotificationCategory: "direct" | "group" | "assigned" | "team" | "approvalRequest" | "approvalResult" | "attendance" | "calendar" | "due" | "policy";
+        NotificationCategory: "direct" | "group" | "mail" | "assigned" | "team" | "approvalRequest" | "approvalResult" | "attendance" | "calendar" | "due" | "policy";
         ReadNotifications: {
             /** @enum {string} */
             kind?: "message" | "task" | "approval" | "calendar" | "correction" | "policy";
@@ -3843,7 +3843,7 @@ export interface components {
         };
         NotificationOptions: {
             /** @description 이 기기에서 푸시로 받을 종류. 빈 목록도 허용하며 알림 목록과 개수에는 영향을 주지 않는다. */
-            pushTypes: ("direct" | "group" | "assigned" | "team" | "approvalRequest" | "approvalResult" | "attendance" | "calendar" | "due")[];
+            pushTypes: ("direct" | "group" | "mail" | "assigned" | "team" | "approvalRequest" | "approvalResult" | "attendance" | "calendar" | "due")[];
             /** @enum {string} */
             preview: "hidden" | "sender" | "full";
             sound: boolean;
@@ -3890,7 +3890,7 @@ export interface components {
             result?: "approved" | "rejected";
             id: components["schemas"]["Id"];
             /** @enum {string} */
-            kind: "message" | "task" | "approval" | "calendar" | "policy" | "correction";
+            kind: "message" | "task" | "approval" | "calendar" | "policy" | "correction" | "mail";
             targetId: components["schemas"]["Id"];
             /** Format: date-time */
             createdAt: string;

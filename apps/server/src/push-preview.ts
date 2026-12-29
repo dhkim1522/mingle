@@ -1,6 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import type { PoolClient } from 'pg'
 import { type Access, fail, type Login, ok } from './core'
+import { openMailbox } from './mail-trash'
 import { list } from './notification-list'
 import { quietAt } from './notification-options'
 import { roomName } from './work-chat'
@@ -23,6 +24,7 @@ type Delivery = {
 // Use the same live authorization path before sending a wake-up and when
 // resolving it. The push service never receives sender names or text.
 export async function delivery(db: PoolClient, tenant: string, id: string, viewer?: Access) {
+  await openMailbox(db, viewer?.member ?? '*')
   const {
     rows: [item],
   } = await db.query<Delivery>(
@@ -60,7 +62,9 @@ export async function delivery(db: PoolClient, tenant: string, id: string, viewe
         AND (n.category<>'assigned' OR EXISTS(SELECT 1 FROM tasks task WHERE task.tenant_id=n.tenant_id
           AND task.id=n.target_id AND task.assignee_id=n.member_id AND task.status<>'done'))
         AND (n.category<>'approvalRequest' OR EXISTS(SELECT 1 FROM approvals doc WHERE doc.tenant_id=n.tenant_id
-          AND doc.id=n.target_id AND doc.state='pending'))`,
+          AND doc.id=n.target_id AND doc.state='pending'))
+        AND (n.kind<>'mail' OR EXISTS(SELECT 1 FROM mail_entries e WHERE e.tenant_id=n.tenant_id
+          AND e.id=n.target_id AND e.member_id=n.member_id AND e.folder='inbox' AND e.read_at IS NULL))`,
     [tenant, id, viewer?.sid, viewer?.member],
   )
   if (!item || quietAt(item.options, item.zone, item.created) || quietAt(item.options, item.zone, new Date()))
@@ -96,6 +100,7 @@ export async function getPushPreview(ctx: Access) {
     message: '새 메시지가 도착했어요.',
     calendar: '일정이 변경됐어요.',
     policy: '정책 알림이 도착했어요.',
+    mail: '새 메일이 도착했어요.',
   }
   let title = '밍글'
   let body = labels[note.kind]

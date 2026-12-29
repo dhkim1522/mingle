@@ -7,6 +7,7 @@ import {
   ClipboardCheck,
   Clock3,
   ListChecks,
+  Mail,
   MailOpen,
   MessagesSquare,
   Settings2,
@@ -41,9 +42,12 @@ const kinds = {
   calendar: { label: '일정', icon: CalendarDays },
   policy: { label: '회사 정책', icon: SlidersHorizontal },
 }
+// New mail is only pushed and never listed, so it is no kind to filter by.
+const mail = { label: '메일', icon: Mail }
 const descriptions: Record<Schema['NotificationCategory'], string> = {
   direct: '새 메시지',
   group: '새 메시지',
+  mail: '새 메일',
   assigned: '내 업무 배정',
   team: '팀 업무 변경',
   approvalRequest: '결재 요청',
@@ -63,6 +67,7 @@ const tones = {
   task: 'blue',
   policy: 'gray',
   correction: 'peach',
+  mail: 'lilac',
 } as const
 type Item = Schema['Notification']
 type Props = {
@@ -71,6 +76,7 @@ type Props = {
   revision: number
   openRoom: (id: string, seq: number) => void
   openApproval: (id: string) => void
+  openMail: (id: string) => void
   showWork: (destination: WorkDestination) => void
   onReview: (correctionId: string) => void
   openAttendance: () => void
@@ -201,6 +207,7 @@ export function Inbox({
   revision,
   openRoom,
   openApproval,
+  openMail,
   showWork,
   onReview,
   openAttendance,
@@ -309,6 +316,8 @@ export function Inbox({
       case 'approval':
         if (session.menus.includes('approvals')) return openApproval(targetId)
         break
+      case 'mail':
+        return openMail(targetId)
       case 'policy':
         return setDetail({ id, policy: await client.request<Schema['Policies']>('/me/policies', { signal }) })
       case 'correction': {
@@ -485,7 +494,7 @@ export function Inbox({
                 <strong>{date === today ? '오늘' : date === yesterday ? '어제' : dayLabel(date)}</strong>
               </div>
               {items.map((item) => {
-                const { icon: Icon, label } = kinds[item.kind]
+                const { icon: Icon, label } = item.kind === 'mail' ? mail : kinds[item.kind]
                 const correction =
                   item.kind === 'correction' &&
                   item.person &&

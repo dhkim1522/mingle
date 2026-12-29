@@ -9874,7 +9874,7 @@ components:
       - nextCursor
     NotificationCategory:
       type: string
-      enum: [direct, group, assigned, team, approvalRequest, approvalResult, attendance, calendar, due, policy]
+      enum: [direct, group, mail, assigned, team, approvalRequest, approvalResult, attendance, calendar, due, policy]
     ReadNotifications:
       type: object
       additionalProperties: false
@@ -9927,10 +9927,10 @@ components:
           description: 이 기기에서 푸시로 받을 종류. 빈 목록도 허용하며 알림 목록과 개수에는 영향을 주지 않는다.
           type: array
           uniqueItems: true
-          maxItems: 9
+          maxItems: 10
           items:
             type: string
-            enum: [direct, group, assigned, team, approvalRequest, approvalResult, attendance, calendar, due]
+            enum: [direct, group, mail, assigned, team, approvalRequest, approvalResult, attendance, calendar, due]
         preview:
           type: string
           enum: [hidden, sender, full]
@@ -10024,6 +10024,7 @@ components:
           - calendar
           - policy
           - correction
+          - mail
         targetId:
           $ref: '#/components/schemas/Id'
         createdAt:

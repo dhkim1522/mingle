@@ -77,6 +77,7 @@ const contracts = {
 const notices = {
   direct: '1:1 대화',
   group: '그룹 대화',
+  mail: '메일',
   assigned: '내 업무 배정',
   team: '팀 업무 변경',
   approvalRequest: '결재 요청',
@@ -345,6 +346,7 @@ export function summary(row: Row, zone: string): [string, ...(string | undefined
               calendar: '일정',
               policy: '정책',
               correction: '근태 정정',
+              mail: '메일',
             }[row.value.kind],
         when(row.value.createdAt) + ' · ' + (row.value.read ? '읽음' : '읽지 않음'),
       ]
