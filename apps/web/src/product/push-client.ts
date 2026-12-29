@@ -94,7 +94,7 @@ export async function leavePush() {
     .catch(() => undefined)
 }
 
-/** Remembers the person's own choice. A login alone never turns push back on after they turned it off. */
+/** Remembers that the person turned push on or off here. A login alone never turns it back on. */
 export async function rememberPush(
   enabled: boolean,
   subscription: Schema['NotificationInput']['subscription'],

@@ -94,6 +94,31 @@ export async function windowsApp(browser, origin, keys) {
     await expect(dialog).toHaveCount(0)
     assert.deepEqual(await calls('set_auto_start'), [{ on: true }])
 
+    // The app allows its commands in the first window only. Saving elsewhere leaves this device's push alone.
+    const second = await context.newPage()
+    await second.addInitScript(() => {
+      window.__TAURI_INTERNALS__ = {
+        invoke: async () => {
+          throw new Error('not allowed')
+        },
+      }
+    })
+    await second.goto(origin + '/app')
+    await button(second, '개인 설정').click()
+    const other = second.getByRole('dialog', { name: '개인 설정' })
+    await button(other, '알림').click()
+    await expect(other.getByText('웹 푸시를 지원하지 않아요')).toBeVisible()
+    await button(other, '저장').click()
+    await expect(other).toHaveCount(0)
+    await second.close()
+    await page.reload()
+    await expect.poll(async () => (await calls('keep_running')).at(-1)).toEqual({ on: true })
+    await button(page, '개인 설정').click()
+    await button(dialog, '알림').click()
+    await expect(push).toBeChecked()
+    await button(dialog, '취소').click()
+    await expect(dialog).toHaveCount(0)
+
     // Turning push off is a choice that the next start keeps.
     await button(page, '개인 설정').click()
     await button(dialog, '알림').click()

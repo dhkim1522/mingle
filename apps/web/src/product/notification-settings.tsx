@@ -87,6 +87,7 @@ export function useNotificationEditor(client: Client | undefined, active: boolea
   const [started, start] = useState(active)
   const action = useAction()
   const fields = useFieldErrors<QuietField>('mn-quiet')
+  const turnedOff = useRef(false)
   const retry = useRef<{ input: string; key: string }>(undefined)
   useEffect(() => {
     if (active) start(true)
@@ -136,11 +137,14 @@ export function useNotificationEditor(client: Client | undefined, active: boolea
         if (status !== 'granted') return
       }
       fields.clear()
+      turnedOff.current = !next
       setEdit({ ...value, enabled: next })
     })
   }
   /** Shows quiet-hour problems under their fields; reveal opens the alerts tab first so focus can land. */
   async function save(reveal?: () => void) {
+    // An app window without the commands for push shows no settings and must not end this device's push.
+    if (permission === 'unsupported' && appPush()) return true
     if (!value || !client || !data || (!edit && data.enabled === enabled && data.configured)) return true
     const options = { ...value.options }
     // An incomplete schedule cannot be corrected while its controls are hidden.
@@ -167,7 +171,8 @@ export function useNotificationEditor(client: Client | undefined, active: boolea
         created = undefined
         if (!enabled && data.enabled) await unsubscribeDevice()
         await clearPushNotifications()
-        await rememberPush(enabled, body.subscription)
+        // Blocked push is not the person's choice. It comes back by itself once it is allowed again.
+        if (enabled || turnedOff.current) await rememberPush(enabled, body.subscription)
         if (value.autoStart !== undefined && value.autoStart !== data.autoStart)
           await setAutoStart(value.autoStart)
         saved = true

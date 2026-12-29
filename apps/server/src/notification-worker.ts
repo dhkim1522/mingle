@@ -80,7 +80,9 @@ export async function processNotifications(
           const ttl = Math.max(0, Math.floor((expires.getTime() - Date.now()) / 1000))
           // The Windows app gets the identifier over its own connection and asks for the text itself.
           if ('endpoint' in registration || registration.platform === 'windows') {
-            if ('platform' in registration)
+            if ('platform' in registration) {
+              // Sockets read events in order, so an event may only be written under the company lock.
+              await db.query('SELECT 1 FROM tenants WHERE id=$1 FOR UPDATE', [tenant])
               await persistEvents(db, tenant, [
                 {
                   tenant,
@@ -91,6 +93,7 @@ export async function processNotifications(
                   audience: { memberId: member },
                 },
               ])
+            }
             return { registration, member, ttl }
           }
           const text = await pushText(db, tenant, entry)
