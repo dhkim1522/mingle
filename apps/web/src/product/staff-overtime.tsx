@@ -9,7 +9,6 @@ import { dayName, problem, Reason, type Shift, type StaffProps, Submit, shiftTim
 import { reviewedBy } from './staff-times'
 import { dayAt, instant, wallClock } from './workspace-data'
 
-/** "+2시간 10분", and whether it still waits for an answer. */
 /** The approved leave that explains why a day ended before the planned time. */
 export function leaveText({ unit, leaveTypeName }: NonNullable<Shift['leave']>, from: string, until: string) {
   if (unit === 'day') return leaveTypeName

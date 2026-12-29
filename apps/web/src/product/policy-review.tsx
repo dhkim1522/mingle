@@ -45,7 +45,7 @@ function Items({ items }: { items: Item[] }) {
 
 type Props = {
   title: string
-  original: { rules: PolicyRules | null; version: number }
+  original: { rules: PolicyRules | null }
   next: PolicyRules
   /** Those who left included. */
   names: PersonLabel[]
