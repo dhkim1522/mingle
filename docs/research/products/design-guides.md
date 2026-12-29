@@ -122,6 +122,15 @@
 
 - **Fluent 2** 아바타에 상태 배지를 붙일 수 있다. 32px 이하에서는 아이콘을 알아보기 어려우므로 툴팁처럼 상태를 글자로도 알려 준다. — [Avatar](https://fluent2.microsoft.design/components/web/react/core/avatar/usage)
 
+## 줄 끝에 버튼이 있거나 없을 때
+
+조사일 2026-12-29 · 일부 줄에만 화살표, X, 복사 버튼이 있는 목록의 배치. 공식 문서로 읽었고 실제 화면은 확인하지 않았다.
+
+- **GitHub** 복사 버튼은 복사할 내용 바로 옆에 두고 항상 보이게 한다. 쓸 수 없는 복사 버튼은 남기지 않고 뺀다. — [Primer Copy](https://primer.style/product/scenario-patterns/copy)
+- **Atlassian** 파일 크기는 파일 이름 아래에 둔다. 삭제 버튼은 삭제할 수 있을 때만 나온다(위치는 적혀 있지 않음). — [File card](https://developer.atlassian.com/platform/forge/ui-kit/components/file-card/)
+- **Google Drive** 사람 이름 옆 화살표로 권한을 없앤다. 소유자 줄의 모양은 적혀 있지 않다. — [공유 중지·변경](https://support.google.com/drive/answer/2494893?hl=en)
+- 버튼이 없는 줄에 빈 자리를 두라고 정한 문서는 찾지 못했다.
+
 ## 확인 필요
 
 - Norman 1988판 “When simple things need pictures, labels, or instructions, the design has failed.”는 원문 미확인이라 쓰지 않는다.
