@@ -13,7 +13,7 @@ android {
     defaultConfig {
         applicationId "app.mingle.dev"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 2
+        versionCode 3
         versionName appVersion
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -35,6 +35,10 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    implementation 'com.google.firebase:firebase-messaging:26.0.3'
 }
 
 apply from: 'capacitor.build.gradle'
+
+// The file comes from the Firebase project and stays out of the repository. Without it the app has no notifications.
+if (file('google-services.json').exists()) apply plugin: 'com.google.gms.google-services'
