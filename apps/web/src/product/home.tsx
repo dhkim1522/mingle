@@ -25,6 +25,7 @@ import {
   useReturnRefresh,
 } from './controls'
 import { dayProgress, daysBetween, dayWorked } from './home-day'
+import { mailTime } from './mail'
 import { CorrectionEditor } from './staff-attendance'
 import { closedState, end, start, useShiftClock } from './staff-clock'
 import { OutsideNote, type Shift, type StaffProps, shiftTimes } from './staff-common'
@@ -46,7 +47,7 @@ function Row({
   end,
   past,
   ...props
-}: { mark: ReactNode; title: string; note: string; end?: ReactNode; past?: boolean } & Pick<
+}: { mark?: ReactNode; title: string; note: string; end?: ReactNode; past?: boolean } & Pick<
   ComponentProps<'button'>,
   'onClick' | 'disabled'
 >) {
@@ -193,11 +194,13 @@ export function Home({
   showWork,
   openApproval,
   openCalendar,
+  openMail,
 }: StaffProps & {
   revision: number
   showWork: (next: WorkDestination) => void
   openApproval: (id: string) => void
   openCalendar: (event?: Schema['CompanyEvent']) => void
+  openMail: (id?: string) => void
 }) {
   const zone = session.timeZone
   const [correction, correct] = useState<Shift>()
@@ -343,7 +346,7 @@ export function Home({
           {!data || !rows ? (
             <Loading error={error} reload={reload} />
           ) : (
-            <div className="home-columns">
+            <div className="home-columns" data-mail={!!data.mail || undefined}>
               <section className="staff-panel" aria-labelledby="home-todo">
                 <div className="home-head">
                   <h2 id="home-todo">할 일</h2>
@@ -365,46 +368,76 @@ export function Home({
                   </Button>
                 )}
               </section>
-              <section className="staff-panel" aria-labelledby="home-events">
-                <div className="home-head">
-                  <h2 id="home-events">오늘 일정</h2>
-                  {!!data.events.length && <Badge tone="neutral">{data.events.length}건</Badge>}
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label="오늘 일정 전체 보기"
-                    onClick={() => openCalendar()}
-                  >
-                    전체 보기
-                    <ArrowRight size={16} />
-                  </Button>
-                </div>
-                {data.events.length ? (
-                  <div className="home-list">
-                    {data.events.map((item) => (
-                      <Row
-                        key={item.id}
-                        mark={<i className="home-bar" aria-hidden="true" />}
-                        title={item.title}
-                        note={[
-                          item.allDay
-                            ? '하루 종일'
-                            : periodLabel(wallClock(item.startsAt, zone), wallClock(item.endsAt, zone)),
-                          item.place,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                        past={Date.parse(item.endsAt) <= instant.getTime()}
-                        onClick={() => openEvent(item)}
-                      />
-                    ))}
+              <div className="home-side">
+                <section className="staff-panel" aria-labelledby="home-events">
+                  <div className="home-head">
+                    <h2 id="home-events">오늘 일정</h2>
+                    {!!data.events.length && <Badge tone="neutral">{data.events.length}건</Badge>}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label="오늘 일정 전체 보기"
+                      onClick={() => openCalendar()}
+                    >
+                      전체 보기
+                      <ArrowRight size={16} />
+                    </Button>
                   </div>
-                ) : (
-                  <Nothing icon={CalendarDays} tone="blue">
-                    오늘 일정이 없어요
-                  </Nothing>
+                  {data.events.length ? (
+                    <div className="home-list">
+                      {data.events.map((item) => (
+                        <Row
+                          key={item.id}
+                          mark={<i className="home-bar" aria-hidden="true" />}
+                          title={item.title}
+                          note={[
+                            item.allDay
+                              ? '하루 종일'
+                              : periodLabel(wallClock(item.startsAt, zone), wallClock(item.endsAt, zone)),
+                            item.place,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                          past={Date.parse(item.endsAt) <= instant.getTime()}
+                          onClick={() => openEvent(item)}
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <Nothing icon={CalendarDays} tone="blue">
+                      오늘 일정이 없어요
+                    </Nothing>
+                  )}
+                </section>
+                {data.mail && (
+                  <section className="staff-panel" aria-labelledby="home-mail">
+                    <div className="home-head">
+                      <h2 id="home-mail">새 메일</h2>
+                      <Badge tone="neutral">{data.mail.unread}건</Badge>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label="새 메일 전체 보기"
+                        onClick={() => openMail()}
+                      >
+                        전체 보기
+                        <ArrowRight size={16} />
+                      </Button>
+                    </div>
+                    <div className="home-list">
+                      {data.mail.items.map((item) => (
+                        <Row
+                          key={item.id}
+                          title={item.subject || '제목 없음'}
+                          note={item.fromName}
+                          end={<small>{mailTime(item.at, zone)}</small>}
+                          onClick={() => openMail(item.id)}
+                        />
+                      ))}
+                    </div>
+                  </section>
                 )}
-              </section>
+              </div>
             </div>
           )}
         </>

@@ -3422,7 +3422,7 @@ paths:
       tags:
       - 업무 공간
       operationId: getHome
-      summary: 오늘 처리할 본인 업무·결재와 오늘 일정 조회
+      summary: 오늘 처리할 본인 업무·결재, 오늘 일정과 안 읽은 메일 조회
       security:
       - Session: []
       responses:
@@ -11704,6 +11704,24 @@ components:
           description: 내가 승인자인 처리 전 정정 요청. 오래 기다린 순서다.
           items:
             $ref: '#/components/schemas/ShiftReview'
+        mail:
+          type: object
+          additionalProperties: false
+          description: 본인이 받은 메일함의 안 읽은 메일. 없으면 생략한다.
+          properties:
+            unread:
+              type: integer
+              minimum: 1
+            items:
+              type: array
+              description: 최신순으로 최대 3건.
+              minItems: 1
+              maxItems: 3
+              items:
+                $ref: '#/components/schemas/HomeMail'
+          required:
+          - unread
+          - items
         shiftGaps:
           type: object
           additionalProperties: false
@@ -11729,7 +11747,25 @@ components:
       - approvals
       - shiftReviews
       - events
-      description: today는 회사 현지 날짜다. 목록은 줄이지 않고 모두 반환한다.
+      description: today는 회사 현지 날짜다. 메일을 뺀 목록은 줄이지 않고 모두 반환한다.
+    HomeMail:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          $ref: '#/components/schemas/Id'
+        fromName:
+          type: string
+        subject:
+          type: string
+        at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - fromName
+      - subject
+      - at
     HomeTask:
       type: object
       additionalProperties: false

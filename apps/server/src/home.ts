@@ -5,13 +5,15 @@ import type { Access } from './core'
 import { anyGap, homeShifts } from './shift-gaps'
 
 type Home = Schema['Home']
+type HomeMail = Schema['HomeMail']
 
 // What the member has to do today, from the records they may already open elsewhere.
-// Nothing is cut off here: the screen shows a few rows and the exact number of the rest.
+// Nothing but mail is cut off here: the screen shows a few rows and the exact number of the rest.
 export async function home(ctx: Access): Promise<Home> {
   const { leadTeamIds, hrAll, hrTeamIds, hrPermissions } = ctx.roles
   const staff = (hrAll || !!hrTeamIds.length) && (!hrPermissions || hrPermissions.includes('attendance'))
   // The first query also tells whether anyone's attendance is waiting, so nobody else pays for looking.
+  // It opens the member's own mailbox too (openMailbox): row security hides mail until then.
   const {
     rows: [{ today, tomorrow, now, ...attendance }],
   } = await ctx.db.query<{
@@ -24,7 +26,7 @@ export async function home(ctx: Access): Promise<Home> {
     waiting: boolean
     gaps: boolean
   }>(
-    `SELECT day::text AS today,(day+1)::text AS tomorrow,now() AS now,
+    `SELECT day::text AS today,(day+1)::text AS tomorrow,now() AS now,set_config('mingle.mailbox',$2,true),
         (monday-7)::text AS from,(monday-1)::text AS through,monday::text AS to,
         CASE WHEN $3 OR $4 OR is_owner THEN EXISTS (SELECT 1 FROM staff_requests r
           WHERE r.tenant_id=$1 AND r.status='pending' AND r.member_id<>$2) ELSE false END AS waiting,
@@ -68,6 +70,16 @@ export async function home(ctx: Access): Promise<Home> {
       ORDER BY "submittedAt",a.id`,
     [ctx.tenant, ctx.member],
   )
+  // Unread mail in the member's own inbox, opened by the first query: the newest three and how many there are.
+  const mail = await ctx.db.query<Omit<HomeMail, 'at'> & { at: Date; unread: number }>(
+    `SELECT e.id,m.from_name AS "fromName",m.subject,e.at,e.unread
+       FROM (SELECT id,message_id,at,count(*) OVER ()::int AS unread FROM mail_entries
+              WHERE tenant_id=$1 AND member_id=$2 AND folder='inbox' AND read_at IS NULL
+              ORDER BY at DESC,id DESC LIMIT 3) e
+       JOIN mail_messages m ON m.tenant_id=$1 AND m.id=e.message_id
+      ORDER BY e.at DESC,e.id DESC`,
+    [ctx.tenant, ctx.member],
+  )
   return {
     today,
     ...(await homeShifts(ctx, attendance)),
@@ -85,5 +97,13 @@ export async function home(ctx: Access): Promise<Home> {
       submittedAt: submittedAt.toISOString(),
     })),
     events: await dayEvents(ctx, today, tomorrow),
+    ...(mail.rows.length
+      ? {
+          mail: {
+            unread: mail.rows[0].unread,
+            items: mail.rows.map(({ unread, at, ...row }) => ({ ...row, at: at.toISOString() })),
+          },
+        }
+      : {}),
   }
 }
