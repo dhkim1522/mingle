@@ -706,7 +706,7 @@ function policy(id, open = false) {
       (approval ? '' : scopeCard(open)) +
       div(
         'policy',
-        card(body) +
+        card('<small>2026년 3월 2일부터 적용</small>' + body) +
           card(
             approval ? title('building-2', '적용 범위') : title('list-checks', '정책 발행'),
             facts([

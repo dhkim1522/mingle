@@ -44,6 +44,17 @@ async function checkPolicyReview(page) {
     await page.evaluate(() => document.fonts.ready)
     const start = await policyTabs.boundingBox()
     await page.getByRole('radio', { name: '교대·야간', exact: true }).check()
+    // The line between two groups stays above the title. A top border on the fieldset would cross it.
+    const line = await page.getByRole('group', { name: '근무 형태' }).evaluate((group) => {
+      const before = group.previousElementSibling
+      return {
+        crossing: getComputedStyle(group).borderTopWidth,
+        above: getComputedStyle(before).borderBottomWidth,
+        clear:
+          group.querySelector('legend').getBoundingClientRect().top >= before.getBoundingClientRect().bottom,
+      }
+    })
+    expect(line).toEqual({ crossing: '0px', above: '1px', clear: true })
     // Hours typed for another work type are still there on the way back.
     await expect(page.getByLabel('근무 시작', { exact: true })).toHaveValue('22:00')
     await page.getByRole('radio', { name: '고정 출퇴근', exact: true }).check()
