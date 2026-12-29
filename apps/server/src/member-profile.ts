@@ -62,8 +62,6 @@ export async function photoContent(ctx: Access): Promise<Reply> {
   return { status: 200, download: { bytes: row.content, name: 'photo.webp' } }
 }
 
-// Raising contact_version makes an admin form opened earlier fail instead of putting the old number back.
-// The member's own version stays, so no other device signs out or reloads while someone is typing.
 // Only the member's own row. A side left out of the request keeps what it had, and null is the default order.
 export async function saveMenuOrder(ctx: Access) {
   const { pc, phone } = ctx.body as Schema['MenuOrderInput']
@@ -75,6 +73,9 @@ export async function saveMenuOrder(ctx: Access) {
   )
   return empty
 }
+
+// Raising contact_version makes an admin form opened earlier fail instead of putting the old number back.
+// The member's own version stays, so no other device signs out or reloads while someone is typing.
 export async function savePhone(ctx: Access) {
   const { workPhone } = ctx.body as Schema['PhoneInput']
   await ctx.db.query(
