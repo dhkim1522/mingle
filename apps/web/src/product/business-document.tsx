@@ -756,10 +756,7 @@ function SubmitRoute({
     )
   return (
     <section className="biz-stack biz-separator">
-      <div className="biz-between">
-        <h3>{preview ? '상신 전 확인' : '결재선'}</h3>
-        <Badge tone="neutral">정책 v{policy.version}</Badge>
-      </div>
+      <h3>{preview ? '상신 전 확인' : '결재선'}</h3>
       {preview ? (
         <>
           <div className="biz-inset">
@@ -985,10 +982,7 @@ function DecisionPanel({
   }
   return (
     <section className="biz-stack biz-separator">
-      <div className="biz-between">
-        <h3>결재 순서</h3>
-        {item.policyVersion && <Badge tone="neutral">정책 v{item.policyVersion}</Badge>}
-      </div>
+      <h3>결재 순서</h3>
       {item.closedReason === 'approverSuspended' && (
         <Notice tone="warning">
           결재자의 계정이 정지돼 결재가 종료됐어요.{author && ' 결재자를 변경해 다시 기안해 주세요.'}

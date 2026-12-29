@@ -185,9 +185,9 @@ const events: Record<string, string> = {
   getRecord: '인사 정보 열람',
   getHistory: '발령 이력 열람',
   listContracts: '계약 문서 목록 조회',
-  listContractVersions: '계약 버전 조회',
+  listContractVersions: '이전 계약 조회',
   addContract: '계약 문서 등록',
-  versionContract: '계약 새 버전 등록',
+  versionContract: '변경 계약 등록',
   editContract: '계약 수정',
   clockIn: '출근 기록',
   clockOut: '퇴근 기록',
@@ -322,10 +322,7 @@ export function summary(row: Row, zone: string): [string, ...(string | undefined
         row.value.reason,
       ]
     case 'contracts':
-      return [
-        row.value.title + ' · v' + row.value.version,
-        name(row.value.memberId) + ' · ' + contracts[row.value.status],
-      ]
+      return [row.value.title, name(row.value.memberId) + ' · ' + contracts[row.value.status]]
     case 'attachments':
       return [
         row.value.name,
@@ -336,10 +333,7 @@ export function summary(row: Row, zone: string): [string, ...(string | undefined
     case 'workPolicies':
     case 'leavePolicies':
     case 'approvalPolicies':
-      return [
-        collections[row.collection] + ' · v' + row.value.version,
-        '적용일 ' + dayLabel(row.value.effectiveFrom, true),
-      ]
+      return [collections[row.collection], '적용일 ' + dayLabel(row.value.effectiveFrom, true)]
     case 'notifications':
       return [
         row.value.category

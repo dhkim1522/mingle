@@ -72,7 +72,7 @@ export function PolicyReview({ title, original, next, names, split, dailyMinutes
             {/* Every value below names its own side, so the column titles are only for the eye. */}
             <div className="biz-diff-row biz-diff-head" aria-hidden="true">
               <span>항목</span>
-              <span>기존 v{original.version}</span>
+              <span>기존</span>
               <span />
               <span>변경 후</span>
             </div>
