@@ -457,6 +457,7 @@ export function WorkFields({ rules, change, fields }: Props<Work>) {
             {reasonAt < 0 && fields.message(key)}
             {schedule.mode === 'fixed' && (
               <ChoiceTabs
+                long
                 label="퇴근 기록"
                 items={[
                   ['button', '버튼으로 기록'],
