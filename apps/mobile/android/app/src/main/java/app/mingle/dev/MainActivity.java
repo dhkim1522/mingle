@@ -12,6 +12,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(SaveFilePlugin.class);
+        registerPlugin(PushPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         if (bridge == null) return;

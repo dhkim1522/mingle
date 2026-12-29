@@ -17,6 +17,7 @@ private class ViewController: CAPBridgeViewController {
 
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(SaveFilePlugin())
+        bridge?.registerPluginInstance(PushPlugin())
         // iPhone has no back button. A swipe from the edge returns to the previous screen.
         webView?.allowsBackForwardNavigationGestures = true
     }
