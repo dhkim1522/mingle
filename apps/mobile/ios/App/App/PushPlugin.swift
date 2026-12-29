@@ -92,7 +92,8 @@ class PushPlugin: CAPPlugin, CAPBridgedPlugin, NotificationHandlerProtocol {
             UIApplication.shared.registerForRemoteNotifications()
             // Some networks block Apple's servers, and iPhone then reports neither success nor failure.
             DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
-                if self.waiting.contains(where: { $0 === call }) { self.fail(nil) }
+                guard let late = self.waiting.firstIndex(where: { $0 === call }) else { return }
+                self.waiting.remove(at: late).reject("The phone could not be registered.")
             }
         }
     }
