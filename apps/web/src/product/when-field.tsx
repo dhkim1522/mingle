@@ -34,7 +34,7 @@ type Side = {
   label: ReactNode
   /** What the inputs are called: "시작" gives "시작 날짜" and "시작 시간". */
   title: string
-  /** The value goes into the form under this name once it is complete. */
+  /** The value goes into the form under this name once it is complete. Its day alone is `${name}Date`. */
   name?: string
   value?: string
   mark?: FieldControl
@@ -83,6 +83,7 @@ function WhenField({
         <Input
           type="date"
           aria-label={`${side.title} 날짜`}
+          name={side.name && `${side.name}Date`}
           value={date}
           min={min}
           {...control(0)}

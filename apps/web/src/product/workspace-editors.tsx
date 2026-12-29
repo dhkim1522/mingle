@@ -463,8 +463,9 @@ export function EventEditor({
     const endsAt = values && read(form, 'end') === end ? values.endsAt : instant(read(form, 'end'), zone)
     const valid = fields.check({
       title: !title && '일정 제목을 입력해 주세요.',
-      start: !startsAt && '시작 시간을 선택해 주세요.',
-      end: !endsAt && '종료 시간을 선택해 주세요.',
+      start:
+        !startsAt && (read(form, 'startDate') ? '시작 시간을 선택해 주세요.' : '시작 날짜를 선택해 주세요.'),
+      end: !endsAt && (read(form, 'endDate') ? '종료 시간을 선택해 주세요.' : '종료 날짜를 선택해 주세요.'),
     })
     if (!valid || !startsAt || !endsAt) return
     void action.run(async () => {

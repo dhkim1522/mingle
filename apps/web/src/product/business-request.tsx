@@ -379,6 +379,7 @@ export function LeaveForm({
   }
   /** In a shift past midnight, the hours before it starts are those of the next morning. */
   const inShift = (time: string) => (hours.endsNextDay && time < hours.start ? 1 : 0) + 'T' + time
+  const nextDay = (time: string) => !!time && inShift(time).startsWith('1') && ' · 다음 날'
   function setHours(next: Partial<typeof hour>) {
     const now = { ...hour, ...next }
     const at = (time: string) =>
@@ -667,6 +668,7 @@ export function LeaveForm({
               <div className="biz-pair biz-hours">
                 <label htmlFor="biz-leave-start">
                   시작 시간
+                  {nextDay(hour.start)}
                   <TimeInput
                     id="biz-leave-start"
                     value={hour.start}
@@ -677,6 +679,7 @@ export function LeaveForm({
                 </label>
                 <label htmlFor="biz-leave-end">
                   종료 시간
+                  {nextDay(hour.end)}
                   <TimeInput
                     id="biz-leave-end"
                     value={hour.end}

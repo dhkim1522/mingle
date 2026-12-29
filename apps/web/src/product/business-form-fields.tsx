@@ -246,7 +246,10 @@ export function invalidValues(fields: FormField[], values: Values, directory?: F
     if (field.kind === 'period') {
       const { start, end } = periodOf(value)
       const half = (at: string) => !!field.time && !!at && !wholeWhen(at)
-      if (!start !== !end || half(start) || half(end))
+      // Only the day is missing where a value starts with its time.
+      if (field.time && start.startsWith('T')) bad[field.id] = '시작 날짜를 선택해 주세요.'
+      else if (field.time && end.startsWith('T')) bad[field.id] = '종료 날짜를 선택해 주세요.'
+      else if (!start !== !end || half(start) || half(end))
         bad[field.id] = field.time
           ? '시작 시간과 종료 시간을 모두 선택해 주세요.'
           : '시작일과 종료일을 모두 선택해 주세요.'

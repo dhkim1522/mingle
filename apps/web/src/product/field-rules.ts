@@ -93,13 +93,10 @@ export const endAfter = <K extends string>(start: K, message: string, same = fal
 
 type Length = { start: string; end: string; length: number }
 const lengths = new WeakMap<HTMLInputElement, Length>()
-const wall = (value: string) => {
-  const [date, time] = value.includes(':') ? ['1970-01-01', ...value.split('T')].slice(-2) : [value, '00:00']
-  return Date.parse(`${date}T${time}Z`)
-}
+const wall = (value: string) => Date.parse(value.includes(':') ? `1970-01-01T${value}Z` : `${value}T00:00Z`)
 /**
  * Moves the end with its start, so the period keeps the length it had. Works on uncontrolled inputs of one
- * kind (date, time or both). A time stays within its day. True when the end was changed.
+ * kind (date or time). A time stays within its day. True when the end was changed.
  */
 export function keepLength(start: HTMLInputElement, end?: HTMLInputElement | null) {
   const began = timeIn(start) ?? ''
@@ -114,9 +111,8 @@ export function keepLength(start: HTMLInputElement, end?: HTMLInputElement | nul
   let next = shown
   if (moves) {
     const iso = new Date(from + length).toISOString()
-    if (began.includes(':') && !began.includes('T'))
-      next = iso.startsWith('1970-01-01') ? iso.slice(11, 16) : '23:59'
-    else next = iso.slice(0, start.type === 'date' ? 10 : 16)
+    if (start.type === 'date') next = iso.slice(0, 10)
+    else next = iso.startsWith('1970-01-01') ? iso.slice(11, 16) : '23:59'
     end.value = next
   }
   lengths.set(start, { start: began, end: moves ? next : '', length })

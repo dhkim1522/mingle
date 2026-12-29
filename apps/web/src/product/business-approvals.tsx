@@ -387,8 +387,12 @@ function Delegations({
       current === 'new' &&
       !fields.check({
         delegate: !delegateId && '대결자를 선택해 주세요.',
-        from: !fromTime && '위임 시작 시간을 입력해 주세요.',
-        to: !toTime && '위임 종료 시간을 입력해 주세요.',
+        from:
+          !fromTime &&
+          (read(values, 'fromDate') ? '위임 시작 시간을 입력해 주세요.' : '위임 시작 날짜를 선택해 주세요.'),
+        to:
+          !toTime &&
+          (read(values, 'toDate') ? '위임 종료 시간을 입력해 주세요.' : '위임 종료 날짜를 선택해 주세요.'),
       })
     )
       return
