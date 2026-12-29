@@ -45,8 +45,15 @@ runs:
         BROWSERS: ${{ inputs.browsers }}
         CACHED: ${{ steps.browsers.outputs.cache-hit }}
       run: |
-        if [ "$CACHED" = true ]; then
-          pnpm exec playwright install-deps $BROWSERS
-        else
-          pnpm exec playwright install --with-deps --only-shell $BROWSERS
+        if [ "$CACHED" != true ]; then
+          pnpm exec playwright install --only-shell $BROWSERS
         fi
+        # The runner image already has what Chromium needs. Installing its dependencies would only add
+        # fonts for other languages, and a slow package mirror has made that take 17 minutes.
+        for browser in $BROWSERS; do
+          if node -e "require('@playwright/test')['$browser'].launch().then((b) => b.close())" 2>/dev/null; then
+            echo "$browser starts without more packages"
+          else
+            pnpm exec playwright install-deps "$browser"
+          fi
+        done
