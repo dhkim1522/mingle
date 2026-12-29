@@ -26,7 +26,7 @@ function service(path: string) {
     )
   )
     return business
-  if (/^\/v1\/(hr\/|me\/shift)/.test(path)) return staff
+  if (/^\/v1\/(hr\/|me\/(shift|overtime))/.test(path)) return staff
 }
 async function dispatch(ctx: Access, path: string): Promise<Reply> {
   if (path.startsWith('/v1/auth/password-links/')) return passwordLink(ctx)

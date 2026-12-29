@@ -44,5 +44,6 @@
   "050": ["050-drive-share.sql"],
   "051": ["051-mail.sql"],
   "052": ["052-lead-route.sql"],
-  "053": ["053-overtime.sql"]
+  "053": ["053-overtime.sql"],
+  "054": ["054-auto-clock-out.sql"]
 }

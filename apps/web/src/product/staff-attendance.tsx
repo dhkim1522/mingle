@@ -16,7 +16,7 @@ import {
   useLoad,
 } from './controls'
 import { useFieldErrors } from './field-errors'
-import { end, start, useShiftClock } from './staff-clock'
+import { closedState, end, start, useShiftClock } from './staff-clock'
 import {
   clockedIn,
   dayName,
@@ -25,17 +25,26 @@ import {
   problem,
   Readout,
   Reason,
-  recorded,
   RequestCard,
+  recorded,
   type Shift,
   type StaffProps,
   Submit,
   shiftTimes,
 } from './staff-common'
-import { leaveText, minutesOf, OvertimeDialog, OvertimeForm, refusedOf } from './staff-overtime'
+import {
+  DayOvertimeDialog,
+  DayOvertimeForm,
+  dayOf,
+  leaveText,
+  minutesOf,
+  OvertimeDialog,
+  OvertimeForm,
+  refusedOf,
+} from './staff-overtime'
 import { reviewedBy, reviewerName, useWorkTimes } from './staff-times'
-import { monthAt, wallClock } from './workspace-data'
 import type { statusTile } from './status-tones'
+import { monthAt, wallClock } from './workspace-data'
 import './staff.css'
 
 function Clock({ sync, zone, since, note }: { sync: number; zone: string; since?: string; note?: string }) {
@@ -83,6 +92,8 @@ export type Correctable = { shift: Shift } | { day: Schema['MissingDay'] }
 type EditorProps = {
   target: Correctable
   refused?: Request
+  /** Starts a day without a record from its planned hours, as the clock-out would have been recorded. */
+  filled?: boolean
   reviewer: Schema['ShiftReviewer']
   saved: () => void
   close: () => void
@@ -95,7 +106,10 @@ export function CorrectionEditor(props: EditorProps) {
   const action = useAction()
   const shift = 'shift' in target ? target.shift : undefined
   const offer = shift?.overtimeOffer
-  const [overtime, setOvertime] = useState(!!offer)
+  // Next to a recorded clock-out there is no offer, but a refused request can still be sent again.
+  const again = !offer && shift?.autoEndsAt ? props.refused : undefined
+  const askable = !!offer || !!again
+  const [overtime, setOvertime] = useState(askable)
   const shared = { ...props, guard, action }
   const show = (label: string) => {
     if (action.busy || overtime === (label === overtimeTab)) return
@@ -108,14 +122,14 @@ export function CorrectionEditor(props: EditorProps) {
   return (
     <Modal
       open
-      title={offer ? '근무 기록' : '근태 정정 요청'}
+      title={askable ? '근무 기록' : '근태 정정 요청'}
       onOpenChange={(open) => {
         if (!open && !action.busy) guard.request(close)
       }}
     >
       {guard.dialog}
       <div className="staff-stack">
-        {offer && (
+        {askable && (
           <Tabs
             label="근무 기록 메뉴"
             items={['시각 정정', overtimeTab]}
@@ -125,6 +139,14 @@ export function CorrectionEditor(props: EditorProps) {
         )}
         {shift && offer && overtime ? (
           <OvertimeForm {...shared} shift={shift} offer={offer} />
+        ) : again && overtime ? (
+          <DayOvertimeForm
+            {...shared}
+            fixed
+            day={dayOf(again, props.session.timeZone)}
+            today={wallClock(new Date().toISOString(), props.session.timeZone).slice(0, 10)}
+            requests={[again]}
+          />
         ) : (
           <CorrectionForm {...shared} />
         )}
@@ -137,6 +159,7 @@ function CorrectionForm({
   client,
   session,
   target,
+  filled,
   reviewer,
   saved,
   close,
@@ -157,8 +180,8 @@ function CorrectionForm({
     fields,
     zone,
     day,
-    startsAt: before,
-    endsAt: after,
+    startsAt: before ?? (filled ? missing?.startsAt : undefined),
+    endsAt: after ?? (filled ? missing?.endsAt : undefined),
     recordedAt: before,
     planned: missing
       ? { start: missing.startsAt, end: missing.endsAt }
@@ -197,6 +220,7 @@ function CorrectionForm({
       <div className="staff-summary">
         <strong>{dayName(day)}</strong>
         <small>기존 기록 · {record}</small>
+        {shift?.autoEndsAt && shift.autoEndsAt === after && <small>퇴근 시각 자동 기록</small>}
       </div>
       {times.inputs}
       <Reason
@@ -275,9 +299,6 @@ function Record({
   )
 }
 
-/** The work day a request is about. One from a blocked clock-in knows only when that was. */
-const dayOf = (r: Request, zone: string) =>
-  r.missingDate ?? wallClock(r.originalStart ?? r.blockedAt ?? r.requestedStart, zone).slice(0, 10)
 const waitingName = (request: Request) => (request.overtime ? '승인 대기' : '정정 검토 중')
 /** What someone asked for about one day, while it waits for an answer. */
 function WaitingRequest({
@@ -338,14 +359,17 @@ function WaitingRequest({
   )
 }
 
+type Row = Shift | Schema['MissingDay'] | Request
 type TimelineProps = StaffProps & {
   initial: string
   revision: string
   requests: Request[]
   view: (request: Request) => void
   correct: (item: Correctable) => void
+  /** Opens overtime for a day that has no record to open. */
+  ask: (day: string) => void
 }
-function Timeline({ client, session, initial, revision, requests, view, correct }: TimelineProps) {
+function Timeline({ client, session, initial, revision, requests, view, correct, ask }: TimelineProps) {
   const [month, move] = useState(initial)
   const next = monthAt(month, 1)
   const pending = requests.filter((r) => r.status === 'pending')
@@ -357,13 +381,27 @@ function Timeline({ client, session, initial, revision, requests, view, correct 
           client.list<Shift>('/me/shifts' + range, { signal }),
           client.list<Schema['MissingDay']>('/me/shift-days' + range, { signal }),
         ])
-        const at = (row: Shift | Schema['MissingDay']) => ('date' in row ? row.startsAt : start(row))
-        return [...shifts, ...days].sort((a, b) => Date.parse(at(b)) - Date.parse(at(a)))
+        return [...shifts, ...days]
       },
       [client, month, next],
     ),
     { keepOnReload: true, revision },
   )
+  const at = (row: Row) =>
+    'requestedStart' in row ? row.requestedStart : 'date' in row ? row.startsAt : start(row)
+  // Overtime on a day without a record shows by itself until approval makes the record.
+  const alone = requests.filter((r, index) => {
+    const day = r.overtime && !r.originalStart && r.status !== 'approved' && dayOf(r, session.timeZone)
+    return (
+      day &&
+      day >= month &&
+      day < next &&
+      requests.findIndex((other) => other.overtime && dayOf(other, session.timeZone) === day) === index &&
+      !data?.some((row) => !('date' in row) && wallClock(start(row), session.timeZone).startsWith(day))
+    )
+  })
+  const rows: Row[] | undefined =
+    data && [...data, ...alone].sort((a, b) => Date.parse(at(b)) - Date.parse(at(a)))
   return (
     <section className="staff-panel staff-records">
       <div className="staff-row">
@@ -380,19 +418,37 @@ function Timeline({ client, session, initial, revision, requests, view, correct 
           </IconButton>
         </div>
       </div>
-      {!data ? (
+      {!rows ? (
         <Loading error={error} reload={reload} />
-      ) : !data.length ? (
+      ) : !rows.length ? (
         <EmptyState icon={Clock3} title="근무 기록이 없어요" />
       ) : (
         <>
           <div className="staff-list">
-            {data.map((row) => {
+            {rows.map((row) => {
               const zone = session.timeZone
+              if ('requestedStart' in row) {
+                const waits = row.status === 'pending'
+                return (
+                  <Record
+                    key={row.id}
+                    date={dayName(dayOf(row, zone))}
+                    note={
+                      <>
+                        {shiftTimes(row.requestedStart, row.requestedEnd, zone, false)}{' '}
+                        <span className="staff-over">+{duration(minutesOf(row))}</span>
+                      </>
+                    }
+                    mark={<StatusBadge name={waits ? waitingName(row) : '반려'} />}
+                    opens={waits ? '요청 내용' : overtimeTab}
+                    open={() => (waits ? view(row) : ask(dayOf(row, zone)))}
+                  />
+                )
+              }
               if ('date' in row) {
                 const waiting =
                   row.state === 'requested'
-                    ? pending.find((r) => !r.shiftId && dayOf(r, zone) === row.date)
+                    ? pending.find((r) => !r.shiftId && !r.overtime && dayOf(r, zone) === row.date)
                     : undefined
                 return (
                   <Record
@@ -442,8 +498,12 @@ function Timeline({ client, session, initial, revision, requests, view, correct 
                   }
                   original={
                     row.correctionId &&
-                    (row.endedAt || !(until || row.missed)
-                      ? shiftTimes(row.startedAt, row.endedAt, zone)
+                    (row.endedAt || row.autoEndsAt || !(until || row.missed)
+                      ? shiftTimes(
+                          row.startedAt,
+                          row.endedAt ?? (until ? (row.autoEndsAt ?? null) : null),
+                          zone,
+                        )
                       : recorded(row.startedAt, null, zone))
                   }
                   tone={!row.missed && (!until || row.correctionId) ? 'mint' : 'gray'}
@@ -455,7 +515,10 @@ function Timeline({ client, session, initial, revision, requests, view, correct 
                     ) : refused ? (
                       <StatusBadge name="반려" />
                     ) : (
-                      row.leftEarly && <StatusBadge name="조퇴" />
+                      <>
+                        {row.late && <StatusBadge name="지각" />}
+                        {row.leftEarly && <StatusBadge name="조퇴" />}
+                      </>
                     )
                   }
                   {...(waiting
@@ -477,10 +540,11 @@ function Hours(props: StaffProps & { visible: boolean }) {
   const [correction, correct] = useState<Correctable>()
   const [another, prepare] = useState(false)
   const [overtime, ask] = useState<Shift>()
+  const [overtimeDay, askDay] = useState<string>()
   const [viewed, view] = useState<string>()
   const clock = useShiftClock({
     ...props,
-    editing: !!correction || !!overtime,
+    editing: !!correction || !!overtime || overtimeDay !== undefined,
     settledToo: () => prepare(false),
   })
   const { action, checked, refresh, reload, settled } = clock
@@ -497,7 +561,7 @@ function Hours(props: StaffProps & { visible: boolean }) {
         <Loading error={clock.error} reload={reload} />
       </div>
     )
-  const { data, today, waiting, leaving, refused, finished, uncertain } = clock
+  const { closed, data, entering, today, waiting, leaving, refused, finished, uncertain } = clock
   const { work, snapshot, requests } = data
   // An overtime request shows on its own day instead.
   const corrections = requests.filter((r) => !r.overtime)
@@ -506,6 +570,28 @@ function Hours(props: StaffProps & { visible: boolean }) {
   const active = snapshot.active
   const zone = session.timeZone
   const schedule = scheduleOf(work, active)
+  const state = uncertain
+    ? action.busy
+      ? '처리 중…'
+      : '확인 필요'
+    : active
+      ? '근무 중'
+      : waiting && !another
+        ? '승인 대기'
+        : finished
+          ? '퇴근 완료'
+          : closed
+            ? closedState(snapshot.auto)
+            : '출근 전'
+  // No record shows overtime where the clock-out records itself, so it is always there to ask for.
+  const typesOvertime = !active && (!!closed || !!finished?.autoEndsAt || !!snapshot.auto?.closed)
+  const missing = snapshot.auto?.missing
+  const asking = requests.some((r) => r.status === 'pending' && dayOf(r, zone) === today)
+  const dayOvertime = (
+    <Button variant="secondary" onClick={() => askDay(asking ? '' : today)}>
+      연장근무 신청
+    </Button>
+  )
   const requestTimes =
     waiting &&
     wallClock(waiting.requestedStart, zone).slice(11) +
@@ -521,23 +607,7 @@ function Hours(props: StaffProps & { visible: boolean }) {
               <IconTile icon={Clock3} size="section" />
               오늘의 근무
             </h2>
-            <div className="staff-inline">
-              <StatusBadge
-                name={
-                  uncertain
-                    ? action.busy
-                      ? '처리 중…'
-                      : '확인 필요'
-                    : active
-                      ? '근무 중'
-                      : waiting && !another
-                        ? '승인 대기'
-                        : finished
-                          ? '퇴근 완료'
-                          : '출근 전'
-                }
-              />
-            </div>
+            <div className="staff-inline">{state && <StatusBadge name={state} />}</div>
           </div>
           <Clock
             sync={data.sync}
@@ -588,14 +658,15 @@ function Hours(props: StaffProps & { visible: boolean }) {
                   ]}
                 />
               )}
-              {!active && !another && (
+              {!active && !another && !closed && (
                 <div className="staff-after">
-                  {!waiting && finished?.overtimeOffer && (
+                  {!waiting && typesOvertime && dayOvertime}
+                  {!waiting && !typesOvertime && finished?.overtimeOffer && (
                     <Button variant="secondary" onClick={() => ask(finished)}>
                       연장근무 신청
                     </Button>
                   )}
-                  {(waiting ? !!waiting.requestedEnd : finished) && work && (
+                  {(waiting ? !!waiting.requestedEnd : finished) && entering && !snapshot.auto?.endsAt && (
                     <Button variant="secondary" onClick={() => prepare(true)}>
                       추가 근무 기록
                     </Button>
@@ -605,16 +676,22 @@ function Hours(props: StaffProps & { visible: boolean }) {
               {(active || another || (waiting ? !waiting.requestedEnd : !finished)) &&
                 (active || work ? (
                   <div className="staff-form">
-                    {schedule && (
+                    {closed === 'leave' ? (
                       <p className="staff-note">
-                        <CalendarDays size={18} /> {schedule.window.start} ~{' '}
-                        {schedule.window.endsNextDay ? '다음 날 ' : ''}
-                        {schedule.window.end}
-                        {schedule.flexStartFrom &&
-                          ' · 출근 ' + schedule.flexStartFrom + ' ~ ' + schedule.flexStartTo}
-                        {!!schedule.breaks.length &&
-                          ' · 휴게 ' + schedule.breaks.map((b) => b.start + ' ~ ' + b.end).join(', ')}
+                        <CalendarDays size={18} /> 오늘은 휴가예요
                       </p>
+                    ) : (
+                      schedule && (
+                        <p className="staff-note">
+                          <CalendarDays size={18} /> {schedule.window.start} ~{' '}
+                          {schedule.window.endsNextDay ? '다음 날 ' : ''}
+                          {schedule.window.end}
+                          {schedule.flexStartFrom &&
+                            ' · 출근 ' + schedule.flexStartFrom + ' ~ ' + schedule.flexStartTo}
+                          {!!schedule.breaks.length &&
+                            ' · 휴게 ' + schedule.breaks.map((b) => b.start + ' ~ ' + b.end).join(', ')}
+                        </p>
+                      )
                     )}
                   </div>
                 ) : (
@@ -625,7 +702,11 @@ function Hours(props: StaffProps & { visible: boolean }) {
                   {alertFor('근무 기록을 저장하지 못했어요. ' + action.error)}
                 </div>
               )}
-              {(leaving || (work && (another || (!waiting && !finished)))) && (
+              {closed && missing?.state === 'missing' && (
+                <Button onClick={() => correct({ day: missing })}>정정 요청</Button>
+              )}
+              {closed && <div className="staff-after">{dayOvertime}</div>}
+              {(leaving || (entering && (another || (!waiting && !finished)))) && (
                 <>
                   <Button loading={action.busy} disabled={clock.reloading} onClick={clock.record}>
                     {leaving ? <LogOut size={17} /> : <LogIn size={17} />}
@@ -656,6 +737,7 @@ function Hours(props: StaffProps & { visible: boolean }) {
             revision={snapshot.serverTime}
             requests={requests}
             view={(request) => view(request.id)}
+            ask={askDay}
             correct={correct}
           />
           {!!corrections.length && (
@@ -674,6 +756,7 @@ function Hours(props: StaffProps & { visible: boolean }) {
         <CorrectionEditor
           {...props}
           target={correction}
+          filled={!!snapshot.auto}
           refused={'shift' in correction ? refusedOf(requests, correction.shift) : undefined}
           reviewer={snapshot.reviewer}
           close={() => {
@@ -692,6 +775,23 @@ function Hours(props: StaffProps & { visible: boolean }) {
           reviewer={snapshot.reviewer}
           zone={zone}
           close={() => view(undefined)}
+        />
+      )}
+      {overtimeDay !== undefined && (
+        <DayOvertimeDialog
+          {...props}
+          day={overtimeDay}
+          today={today}
+          requests={requests}
+          reviewer={snapshot.reviewer}
+          close={() => {
+            askDay(undefined)
+            refresh()
+          }}
+          saved={() => {
+            askDay(undefined)
+            settled()
+          }}
         />
       )}
       {overtime?.overtimeOffer && (

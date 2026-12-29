@@ -16,14 +16,23 @@ import {
   tag,
   tenant,
 } from './core'
+import { dayAfter } from './holidays'
 import { missedRequest, missedShift } from './missed-shift'
-import { missingDays, myMissingDays, scheduledEnd, scheduledStart } from './missing-days'
-import { activeHours, mayArriveLate, withMarks } from './overtime'
+import {
+  asMissingDay,
+  endAutoShifts,
+  missingDays,
+  myMissingDays,
+  scheduledEnd,
+  scheduledStart,
+  settleToday,
+} from './missing-days'
+import { activeHours, mayArriveLate, plannedDay, withMarks } from './overtime'
 import { presenceChanged } from './presence'
 import {
   asLine,
-  includes,
   inCharge,
+  includes,
   type LineRow,
   lineSql,
   loadLine,
@@ -38,7 +47,14 @@ type Shift = Schema['Shift']
 type CorrectionRequest = Schema['CorrectionRequest']
 type ShiftRow = Omit<
   Shift,
-  'etag' | 'startedAt' | 'endedAt' | 'effectiveStartedAt' | 'effectiveEndedAt' | 'plannedStart' | 'plannedEnd'
+  | 'etag'
+  | 'startedAt'
+  | 'endedAt'
+  | 'autoEndsAt'
+  | 'effectiveStartedAt'
+  | 'effectiveEndedAt'
+  | 'plannedStart'
+  | 'plannedEnd'
 > & {
   plannedStart: Date | null
   plannedEnd: Date | null
@@ -46,6 +62,7 @@ type ShiftRow = Omit<
   endedAt: Date | null
   effectiveStartedAt: Date
   effectiveEndedAt: Date | null
+  autoEndsAt: Date | null
   missed: boolean
 }
 
@@ -56,7 +73,7 @@ const planned = (at: typeof scheduledStart) =>
 const shiftColumns = `id, member_id AS "memberId", version, mode, location,
   work_policy_version AS "workPolicyVersion", started_at AS "startedAt", ended_at AS "endedAt",
   effective_start AS "effectiveStartedAt", effective_end AS "effectiveEndedAt", correction_id AS "correctionId",
-  ${planned(scheduledStart)} AS "plannedStart",${planned(scheduledEnd)} AS "plannedEnd",
+  auto_end AS "autoEndsAt",${planned(scheduledStart)} AS "plannedStart",${planned(scheduledEnd)} AS "plannedEnd",
   ${missedShift()} AS missed`
 
 function asShift(row: ShiftRow): Shift {
@@ -74,9 +91,10 @@ function asShift(row: ShiftRow): Shift {
       ? { plannedStart: row.plannedStart.toISOString(), plannedEnd: row.plannedEnd.toISOString() }
       : {}),
     ...(row.missed ? { missed: true } : {}),
-    ...(row.correctionId
+    ...(row.autoEndsAt ? { autoEndsAt: row.autoEndsAt.toISOString() } : {}),
+    ...(row.correctionId || (row.autoEndsAt && row.effectiveEndedAt)
       ? {
-          correctionId: row.correctionId,
+          ...(row.correctionId ? { correctionId: row.correctionId } : {}),
           effectiveStartedAt: row.effectiveStartedAt.toISOString(),
           effectiveEndedAt: row.effectiveEndedAt?.toISOString(),
         }
@@ -155,7 +173,49 @@ async function recordBlock(ctx: Access, block: Omit<Block, 'workDate'>) {
 const clearBlock = (ctx: Access) =>
   ctx.db.query('DELETE FROM staff_blocks WHERE tenant_id=$1 AND member_id=$2', [ctx.tenant, ctx.member])
 
+type Local = { date: string; time: string; timeZone: string; now: Date }
+async function localNow(ctx: Access): Promise<Local> {
+  const { timeZone } = await tenant(ctx)
+  const now = new Date()
+  const [date, time] = new Intl.DateTimeFormat('sv-SE', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  })
+    .format(now)
+    .split(' ')
+  return { date, time, timeZone, now }
+}
+
+const autoSchedule = (rules: Schema['WorkRules']) =>
+  rules.schedules.find((s) => s.mode === rules.enabledModes[0] && s.autoClockOut)
+/**
+ * What the company's recorded clock-out means at this moment. Days off keep both buttons, because they have no
+ * planned end to record. On a work day nobody can clock in once the planned hours, or the leave, leave none.
+ */
+async function autoToday(
+  ctx: Access,
+  { date, timeZone, now }: Local,
+): Promise<Schema['CurrentShift']['auto']> {
+  const policy = await workRules(ctx, ctx.member, date)
+  const schedule = policy && autoSchedule(policy.rules)
+  if (!schedule) return undefined
+  const day = await plannedDay(ctx, policy.rules, schedule, date, timeZone, now)
+  if (!day.working) return {}
+  if (day.off) return { closed: 'leave' }
+  const endsAt = new Date(day.endsAt).toISOString()
+  if (day.endsAt > +now) return { endsAt }
+  await settleToday(ctx, ctx.member)
+  const [missing] = await missingDays(ctx, { memberId: ctx.member, from: date, to: dayAfter(date) })
+  return { endsAt, closed: 'ended', ...(missing ? { missing: asMissingDay(missing) } : {}) }
+}
+
 async function current(ctx: Access): Promise<Schema['CurrentShift']> {
+  const auto = await autoToday(ctx, await localNow(ctx))
   const { rows } = await ctx.db.query<ShiftRow & { requested: boolean }>(
     `SELECT ${shiftColumns}, EXISTS(SELECT 1 FROM staff_requests r WHERE r.tenant_id=staff_shifts.tenant_id
       AND r.shift_id=staff_shifts.id AND r.status='pending') AS requested
@@ -182,6 +242,7 @@ async function current(ctx: Access): Promise<Schema['CurrentShift']> {
     ...(hours ? { activeHours: hours } : {}),
     latestCompleted: completed,
     missed: rows.filter((row) => row.missed && !row.requested).map(asShift),
+    ...(auto ? { auto } : {}),
     ...(blockedAt ? { blockedAt: blockedAt.toISOString() } : {}),
     reviewer: { role, ...(people.length === 1 ? { name: people[0].name } : {}) },
     serverTime: new Date().toISOString(),
@@ -222,18 +283,7 @@ export async function checkInterval(
 
 async function clockIn(ctx: Access) {
   const { mode, location, workPolicyVersion } = ctx.body as Schema['ClockIn']
-  const { timeZone } = await tenant(ctx)
-  const now = new Date()
-  const local = new Intl.DateTimeFormat('sv-SE', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).format(now)
-  const [date, time] = local.split(' ')
+  const { date, time, timeZone, now } = await localNow(ctx)
   const policy = await workRules(ctx, ctx.member, date)
   if (!policy || policy.version !== workPolicyVersion) fail(409, 'POLICY_CHANGED')
   const { rules } = policy
@@ -248,6 +298,9 @@ async function clockIn(ctx: Access) {
         !(await mayArriveLate(ctx, schedule, date, timeZone, now))))
   )
     fail(422, 'FLEX_WINDOW')
+  const day = schedule.autoClockOut && (await plannedDay(ctx, rules, schedule, date, timeZone, now))
+  const autoEnd = day && day.working ? new Date(day.endsAt) : null
+  if (day && day.working && (day.off || day.endsAt <= +now)) fail(409, 'WORKDAY_OVER')
   await checkInterval(ctx, ctx.member, now.toISOString(), null)
   // An unfinished request already stands for the shift in progress, until its work day is over.
   const waiting = await ctx.db.query(
@@ -271,9 +324,9 @@ async function clockIn(ctx: Access) {
   const { id } = await one<{ id: string }>(
     ctx.db,
     `INSERT INTO staff_shifts
-    (tenant_id,member_id,mode,location,work_policy_version,policy,time_zone,work_date,started_at,effective_start)
-    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9) RETURNING id`,
-    [ctx.tenant, ctx.member, mode, location, policy.version, policy, timeZone, date, now],
+    (tenant_id,member_id,mode,location,work_policy_version,policy,time_zone,work_date,started_at,effective_start,auto_end)
+    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$9,$10) RETURNING id`,
+    [ctx.tenant, ctx.member, mode, location, policy.version, policy, timeZone, date, now, autoEnd],
   )
   await audit(ctx, ctx.op, 'shifts', id)
   await presenceChanged(ctx, ctx.member)
@@ -284,7 +337,8 @@ async function clockOut(ctx: Access) {
   const row = await byId(ctx, ctx.params.id)
   check(ctx, row.version)
   // Ending a missed shift now would record the whole night. It is corrected instead.
-  if (row.endedAt || row.effectiveEndedAt || row.missed) fail(409, 'SHIFT_CLOSED')
+  // One with a recorded end closes by itself.
+  if (row.endedAt || row.effectiveEndedAt || row.missed || row.autoEndsAt) fail(409, 'SHIFT_CLOSED')
   // The shift stays open. Ended elsewhere, it is corrected once it counts as missed.
   if (await outsideOffice(ctx)) fail(422, 'OUTSIDE_OFFICE')
   const now = new Date().toISOString()
@@ -337,8 +391,8 @@ export async function requests(
 ) {
   const { rows } = await ctx.db.query<RequestRow>(
     `SELECT id,member_id AS "memberId",version,shift_id AS "shiftId",
-    shift_version AS "shiftVersion",CASE WHEN day_id IS NULL THEN blocked_at END AS "blockedAt",
-    CASE WHEN day_id IS NOT NULL THEN blocked_shift->>'workDate' END AS "missingDate",original_start AS "originalStart",original_end AS "originalEnd",
+    shift_version AS "shiftVersion",CASE WHEN day_id IS NULL AND kind<>'overtime' THEN blocked_at END AS "blockedAt",
+    CASE WHEN day_id IS NOT NULL OR (kind='overtime' AND blocked_at IS NOT NULL) THEN blocked_shift->>'workDate' END AS "missingDate",original_start AS "originalStart",original_end AS "originalEnd",
     requested_start AS "requestedStart",requested_end AS "requestedEnd",reason,requested_at AS "requestedAt",status,
     decided_at AS "decidedAt",decided_by AS "decidedBy",decision_reason AS "decisionReason",
     ${missedRequest} AS missed,kind='overtime' AS overtime
@@ -479,6 +533,76 @@ async function requestOvertime(ctx: Access) {
   return ok((await requests(ctx, ctx.member, id))[0], 201)
 }
 
+/**
+ * Overtime by date, where the clock-out is recorded by itself: no record shows how long someone stayed, so they
+ * say so. It stands beside the day's record. On a day without one, approval makes the shift.
+ */
+async function requestDayOvertime(ctx: Access) {
+  const { date, startsAt, endsAt, reason } = ctx.body as Schema['RequestDayOvertime']
+  const { timeZone } = await tenant(ctx)
+  const policy = await workRules(ctx, ctx.member, date)
+  const schedule = policy && autoSchedule(policy.rules)
+  if (!policy || !schedule) fail(409, 'CONFLICT')
+  const from = Date.parse(startsAt)
+  const until = Date.parse(endsAt)
+  if (!(from < until) || from % 60_000 || until % 60_000 || until - from > longestShift || until > Date.now())
+    fail(422, 'INVALID_SHIFT')
+  const start = new Date(from).toISOString()
+  const end = new Date(until).toISOString()
+  const { same } = await one<{ same: boolean }>(
+    ctx.db,
+    'SELECT ($1::timestamptz AT TIME ZONE $2)::date BETWEEN $3::date AND $3::date+1 AS same',
+    [start, timeZone, date],
+  )
+  if (!same) fail(422, 'INVALID_SHIFT')
+  const day = await plannedDay(ctx, policy.rules, schedule, date, timeZone)
+  // Planned hours without a record are corrected, not added on top.
+  if (day.working && from < day.endsAt && until > day.startsAt) fail(422, 'OUTSIDE_OVERTIME')
+  await checkInterval(ctx, ctx.member, start, end)
+  const { rows: asked } = await ctx.db.query<{ status: string; same: boolean }>(
+    `SELECT status,coalesce(r.blocked_shift->>'workDate',s.work_date::text)=$3 AS same FROM staff_requests r
+    LEFT JOIN staff_shifts s ON s.tenant_id=r.tenant_id AND s.id=r.shift_id
+    WHERE r.tenant_id=$1 AND r.member_id=$2 AND (
+      (r.status='pending' AND coalesce(r.blocked_shift->>'workDate',s.work_date::text)=$3)
+      OR (r.kind='overtime' AND r.status IN ('pending','approved')
+        AND tstzrange(r.requested_start,r.requested_end,'[)') && tstzrange($4::timestamptz,$5::timestamptz,'[)')))`,
+    [ctx.tenant, ctx.member, date, start, end],
+  )
+  if (asked.some((row) => row.status === 'pending' && row.same)) fail(409, 'CONFLICT')
+  if (asked.length) fail(409, 'SHIFT_OVERLAP')
+  const { rows } = await ctx.db.query<{ id: string; end: Date | null }>(
+    `SELECT id,effective_end AS "end" FROM staff_shifts WHERE tenant_id=$1 AND member_id=$2 AND work_date=$3
+    ORDER BY effective_start DESC LIMIT 1`,
+    [ctx.tenant, ctx.member, date],
+  )
+  if (rows[0] && !rows[0].end) fail(409, 'CONFLICT')
+  const note = clean(reason, 1000)
+  const { id } = rows[0]
+    ? await one<{ id: string }>(
+        ctx.db,
+        `INSERT INTO staff_requests(tenant_id,member_id,kind,shift_id,shift_version,original_start,original_end,
+          requested_start,requested_end,reason)
+        SELECT tenant_id,member_id,'overtime',id,version,effective_start,effective_end,$3,$4,$5
+        FROM staff_shifts WHERE tenant_id=$1 AND id=$2 RETURNING id`,
+        [ctx.tenant, rows[0].id, start, end, note],
+      )
+    : await one<{ id: string }>(
+        ctx.db,
+        `INSERT INTO staff_requests(tenant_id,member_id,kind,blocked_at,blocked_shift,requested_start,
+          requested_end,reason) VALUES($1,$2,'overtime',$4,$3,$4,$5,$6) RETURNING id`,
+        [
+          ctx.tenant,
+          ctx.member,
+          { mode: schedule.mode, workPolicyVersion: policy.version, policy, timeZone, workDate: date },
+          start,
+          end,
+          note,
+        ],
+      )
+  await notifyReviewers(ctx, id)
+  return ok((await requests(ctx, ctx.member, id))[0], 201)
+}
+
 async function notifyReviewers(ctx: Access, id: string) {
   const { people } = reviewers(await loadLine(ctx, [ctx.member]), ctx.member)
   await notify(
@@ -575,16 +699,37 @@ async function endBlockedShift(ctx: Access) {
 
 async function createBlockedShift(ctx: Access, row: CorrectionRequest) {
   await checkInterval(ctx, row.memberId, row.requestedStart, row.requestedEnd, undefined, row.missed)
+  // Without a clock-out it goes on like a clock-in of that moment, and ends by itself where that is the rule.
+  let autoEnd: Date | null = null
+  if (!row.requestedEnd) {
+    const { policy, date, zone } = await one<{
+      policy: { rules: Schema['WorkRules'] }
+      date: string
+      zone: string
+    }>(
+      ctx.db,
+      `SELECT blocked_shift->'policy' AS policy,blocked_shift->>'workDate' AS date,blocked_shift->>'timeZone' AS zone
+      FROM staff_requests WHERE tenant_id=$1 AND id=$2`,
+      [ctx.tenant, row.id],
+    )
+    const schedule = autoSchedule(policy.rules)
+    const from = new Date(row.requestedStart)
+    const day =
+      schedule &&
+      (await plannedDay({ ...ctx, member: row.memberId }, policy.rules, schedule, date, zone, from))
+    if (day && day.working && day.endsAt > +from) autoEnd = new Date(day.endsAt)
+  }
   const { id } = await one<{ id: string }>(
     ctx.db,
     `INSERT INTO staff_shifts(tenant_id,member_id,mode,location,work_policy_version,policy,time_zone,work_date,
-      started_at,ended_at,effective_start,effective_end)
+      started_at,ended_at,effective_start,effective_end,auto_end)
     SELECT tenant_id,member_id,blocked_shift->>'mode','office',(blocked_shift->>'workPolicyVersion')::integer,
       blocked_shift->'policy',blocked_shift->>'timeZone',(blocked_shift->>'workDate')::date,
-      requested_start,requested_end,requested_start,requested_end
+      requested_start,requested_end,requested_start,requested_end,$3
     FROM staff_requests WHERE tenant_id=$1 AND id=$2 RETURNING id`,
-    [ctx.tenant, row.id],
+    [ctx.tenant, row.id, autoEnd],
   )
+  await endDue(ctx, row.memberId)
   await ctx.db.query('DELETE FROM staff_blocks WHERE tenant_id=$1 AND member_id=$2 AND blocked_at=$3', [
     ctx.tenant,
     row.memberId,
@@ -600,6 +745,7 @@ async function decision(ctx: Access) {
   await requireReview(ctx, row.memberId)
   check(ctx, row.version)
   if (row.status !== 'pending') fail(409, 'CONFLICT')
+  await endDue(ctx, row.memberId)
   const input = ctx.body as Schema['ReviewCorrection']
   const approve = input.decision === 'approve'
   const note = input.reason !== undefined ? clean(input.reason, 1000) : null
@@ -652,7 +798,13 @@ async function decision(ctx: Access) {
   return ok((await requests(ctx, row.memberId, row.id))[0])
 }
 
+/** The clock alone ends shifts with a recorded end, so whoever looks at one first writes it down. */
+async function endDue(ctx: Access, memberId: string) {
+  if ((await endAutoShifts(ctx, memberId)).length) await presenceChanged(ctx, memberId)
+}
+
 export async function hours(ctx: Access): Promise<Reply> {
+  await endDue(ctx, ctx.member)
   switch (ctx.op) {
     case 'listShifts': {
       const { from, to } = ctx.query
@@ -672,6 +824,8 @@ export async function hours(ctx: Access): Promise<Reply> {
       return requestCorrection(ctx)
     case 'requestOvertime':
       return requestOvertime(ctx)
+    case 'requestDayOvertime':
+      return requestDayOvertime(ctx)
     case 'requestBlockedShift':
       return requestBlockedShift(ctx)
     case 'endBlockedShift':
@@ -708,6 +862,7 @@ export async function replayHours(ctx: Access, id: string): Promise<Reply> {
     [
       'requestCorrection',
       'requestOvertime',
+      'requestDayOvertime',
       'requestBlockedShift',
       'requestMissingDay',
       'endBlockedShift',

@@ -24,6 +24,7 @@ import { driveScreens, driveShareScreens, driveShareTest, driveTest } from './dr
 import { editConflicts } from './edit-conflicts.mjs'
 import { formOwnerTest } from './form-owner.mjs'
 import { formRouteTest } from './form-route.mjs'
+import { autoClockOutTest } from './auto-clock-out.mjs'
 import { flexClockTest } from './flex-clock.mjs'
 import { formerNames } from './former-names.mjs'
 import { holidaysTest, workEveryDay } from './holidays.mjs'
@@ -203,6 +204,8 @@ async function product() {
   console.log('PASS · early leave and overtime: marks, requests, decisions, corrections, leave and isolation')
   await flexClockTest(origin, keys, browser)
   console.log('PASS · flexible hours: clock-in after approved leave and the planned end on home')
+  await autoClockOutTest(origin, keys, browser)
+  console.log('PASS · recorded clock-out: leave, days off, overtime by date, missing days and isolation')
   await staffTest(origin, keys, browser)
   console.log('PASS · attendance, correction, HR scope and contract versions')
   await attendanceNetworkTest(origin, keys, browser)
@@ -253,10 +256,10 @@ async function product() {
   await notificationPreferences(browser, origin, keys)
   console.log('PASS · notification visibility, device preferences, preview, consent and opt-out')
   notificationDelivery(origin)
-  await securityTest(browser, origin, keys)
-  console.log('PASS · account security, sign out other sessions, shared login throttle and outbox delivery')
   // The run signs in about 300 times from one address, the most the server allows in 15 minutes.
   await fixture(origin, (db) => db.query('DELETE FROM login_attempts'))
+  await securityTest(browser, origin, keys)
+  console.log('PASS · account security, sign out other sessions, shared login throttle and outbox delivery')
   await sessionLocks(origin, keys)
   console.log(
     'PASS · same-session requests in parallel, renewal without waiting, expiry, logout, rotation, password and membership races',

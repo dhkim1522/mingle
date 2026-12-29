@@ -57,10 +57,10 @@ async function facts(ctx: Access, memberIds: string[]) {
      )
      SELECT m.id,
        EXISTS(SELECT 1 FROM staff_shifts s WHERE s.tenant_id=m.tenant_id AND s.member_id=m.id
-         AND s.effective_end IS NULL AND s.effective_start<=now() AND NOT ${missedShift('s')}) AS working,
+         AND s.effective_end IS NULL AND s.effective_start<=now() AND (s.auto_end IS NULL OR s.auto_end>now()) AND NOT ${missedShift('s')}) AS working,
        EXISTS(SELECT 1 FROM staff_shifts s WHERE s.tenant_id=m.tenant_id AND s.member_id=m.id
-         AND s.effective_end<=now()
-         AND s.effective_end>=(date_trunc('day',now() AT TIME ZONE t.time_zone) AT TIME ZONE t.time_zone)) AS off,
+         AND coalesce(s.effective_end,s.auto_end)<=now()
+         AND coalesce(s.effective_end,s.auto_end)>=(date_trunc('day',now() AT TIME ZONE t.time_zone) AT TIME ZONE t.time_zone)) AS off,
        EXISTS(SELECT 1 FROM leave_requests l JOIN approvals a ON a.tenant_id=l.tenant_id AND a.id=l.approval_id
          WHERE l.tenant_id=m.tenant_id AND l.member_id=m.id AND a.state='approved' AND l.cancelled_at IS NULL
          AND l.starts_at<=now() AND l.ends_at>now()) AS leave,

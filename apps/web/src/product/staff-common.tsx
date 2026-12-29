@@ -21,6 +21,7 @@ const messages: Record<string, string> = {
   SHIFT_CHANGED: '요청 후 근무 기록이 바뀌었어요. 반려 사유를 남기고 정정 요청을 다시 받아 주세요.',
   INVALID_SHIFT: '출근과 퇴근 시각의 순서를 확인해 주세요. 미래 시각은 기록할 수 없어요.',
   SHIFT_REQUESTED: '승인을 기다리는 출근 요청이 있어요. 퇴근할 때는 퇴근하기를 눌러 주세요.',
+  WORKDAY_OVER: '근무 시간이 끝나 출근을 기록할 수 없어요. 최신 근무를 확인해 주세요.',
   SHIFT_CLOSED: '이미 종료된 근무예요. 현재 근무를 다시 확인해 주세요.',
   CONTRACT_PENDING: '파일이 빠진 계약이 있어요. 먼저 해당 계약에 파일을 등록해 주세요.',
   CONTRACT_CLOSED: '이미 파일을 등록한 계약이에요. 최신 계약을 확인해 주세요.',
@@ -142,17 +143,29 @@ export function DateField({
   label,
   name,
   value,
+  max,
+  onChange,
   field,
   error,
 }: {
   label: string
   name: string
   value?: string | null
+  max?: string
+  onChange?: (value: string) => void
 } & FieldProps) {
   return (
     <label htmlFor={'staff-' + name}>
       {label}
-      <Input id={'staff-' + name} name={name} type="date" defaultValue={value ?? ''} {...field} />
+      <Input
+        id={'staff-' + name}
+        name={name}
+        type="date"
+        max={max}
+        defaultValue={value ?? ''}
+        onChange={onChange && ((event) => onChange(event.target.value))}
+        {...field}
+      />
       {error}
     </label>
   )
@@ -206,13 +219,17 @@ export function RequestTimes({
   // Beside one day, a time asked for on another day has to say so.
   const recordedDay = r.missingDate ?? wallClock(r.originalStart ?? r.requestedStart, zone).slice(0, 10)
   const moved = wallClock(r.requestedStart, zone).slice(0, 10) !== recordedDay
-  if (r.overtime && r.originalStart && r.requestedEnd) {
+  if (r.overtime && r.requestedEnd) {
     const minutes = (Date.parse(r.requestedEnd) - Date.parse(r.requestedStart)) / 60_000
     return (
       <div className="staff-pair">
         <div className="staff-summary">
           <strong>근무 기록</strong>
-          <span>{shiftTimes(r.originalStart, r.originalEnd, zone, dated)}</span>
+          <span>
+            {r.originalStart
+              ? shiftTimes(r.originalStart, r.originalEnd, zone, dated)
+              : `${dated ? `${dayLabel(recordedDay)} ` : ''}출근 기록 없음`}
+          </span>
         </div>
         <div className="staff-summary staff-proposed">
           <strong>연장근무</strong>
