@@ -37,7 +37,7 @@ import {
   updateDomain,
 } from './managed'
 import { myPresence, presences, setPresence } from './presence'
-import { deletePhoto, photoContent, savePhone, savePhoto } from './member-profile'
+import { deletePhoto, photoContent, saveMenuOrder, savePhone, savePhoto } from './member-profile'
 import { orderTeams, placeLast, sortMemberTeams, teamRanks, teams } from './team-order'
 
 export function zone(input: string) {
@@ -360,6 +360,8 @@ export async function directory(ctx: Access): Promise<Reply> {
     case 'setMyPhone':
       await savePhone(ctx)
       return publicMember(ctx, ctx.member)
+    case 'setMyMenuOrder':
+      return saveMenuOrder(ctx)
     case 'getMemberPhoto':
       return photoContent(ctx)
     case 'removeMemberPhoto':

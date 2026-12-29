@@ -253,6 +253,11 @@ function MemberApp({
         timeZone={session.timeZone}
         scope={JSON.stringify([session.membership.tenantId, membership])}
         companyTheme={session.theme}
+        menu={
+          admin
+            ? undefined
+            : { session, onSaved: (menuOrder) => setSession((now) => now && { ...now, menuOrder }) }
+        }
       >
         <Suspense fallback={<Starting />}>
           {admin ? (

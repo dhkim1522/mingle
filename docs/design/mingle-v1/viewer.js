@@ -155,7 +155,7 @@ function enlarge() {
   $('zoomBody').scrollTo(0, 0)
   $('za').hidden = $('zoomBody').clientWidth - 32 >= width
 }
-const personalPages = new Set(['settings', 'settings-work', 'alerts', 'alerts-on', 'alerts-types', 'alerts-quiet', 'alerts-blocked', 'account', 'recovery-email', 'recovery-code', 'password', 'ops-settings'])
+const personalPages = new Set(['settings', 'settings-menu', 'settings-work', 'alerts', 'alerts-on', 'alerts-types', 'alerts-quiet', 'alerts-blocked', 'account', 'recovery-email', 'recovery-code', 'password', 'ops-settings'])
 let profileOrigin = null
 function picture(s) {
   const [h, raw] = links[s.id][width]
@@ -277,7 +277,9 @@ const pathways = {
   'inbox-unread': ['inbox-unread-read', 'inbox'],
   'inbox-unread-read': ['inbox-read', 'inbox-unread'],
   alerts: ['alerts-on', 'alerts-types', 'alerts-quiet', 'alerts-blocked'],
-  settings: ['settings-work', 'alerts', 'account'],
+  'settings-menu': ['today-menu', 'settings'],
+  'today-menu': ['settings-menu', 'today'],
+  settings: ['settings-menu', 'settings-work', 'alerts', 'account'],
   landing: ['board', 'login', 'chat'],
   loading: ['login'],
   'app-loading': ['app-offline', 'app-error', 'login', 'start'],
