@@ -417,6 +417,13 @@ try {
   assert.deepEqual(shownNotes(), [], '계속 실행 안내는 한 번만 나온다')
   // 로그아웃하면 숨은 앱이 남지 않는다.
   await push('(push) => push.keepRunning(false)').catch(() => {})
+  await until('숨은 창 닫힘', async () => {
+    const open = await targets().catch(() => [])
+    return !open.some(({ url }) => url === 'http://127.0.0.1:52210/app')
+  })
+  // 앞에서 연 관리자 창이 남아 있으면 앱은 끝나지 않는다. 마지막 창까지 닫으면 끝난다.
+  await wait(2000)
+  if (app.exitCode === null) closeFrontWindow(app)
   await until('로그아웃한 뒤 종료', () => app.exitCode !== null, 15)
   main.close()
 
