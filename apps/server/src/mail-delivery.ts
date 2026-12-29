@@ -72,10 +72,16 @@ async function deliverNext(db: PoolClient, tenant: string, picked: (id: string) 
   }
   // One statement each, however many recipients: the whole company waits for this lock.
   await db.query(
-    `INSERT INTO mail_entries(tenant_id,member_id,message_id,origin,folder)
-     SELECT $1,member,$2,'received','inbox' FROM unnest($3::text[]) AS member
-     ON CONFLICT (tenant_id,member_id,message_id,origin) DO NOTHING`,
-    [tenant, mail.id, [...people.values()].map((p) => p.id)],
+    // The notice only carries a push, so it is written for people with a device that wants mail.
+    `WITH received AS (
+       INSERT INTO mail_entries(tenant_id,member_id,message_id,origin,folder)
+       SELECT $1,member,$2,'received','inbox' FROM unnest($3::text[]) AS member
+       ON CONFLICT (tenant_id,member_id,message_id,origin) DO NOTHING RETURNING id,member_id)
+     INSERT INTO notices(tenant_id,member_id,kind,target_id,category)
+     SELECT $1,r.member_id,'mail',r.id,'mail' FROM received r WHERE r.member_id<>$4 AND EXISTS (
+       SELECT 1 FROM push_subscriptions s JOIN notification_devices d USING(tenant_id,member_id,device_id)
+       WHERE s.tenant_id=$1 AND s.member_id=r.member_id AND 'mail'=ANY(d.enabled_types))`,
+    [tenant, mail.id, [...people.values()].map((p) => p.id), mail.sender_id],
   )
   await db.query(
     `UPDATE mail_recipients r SET state=CASE WHEN d.reason IS NULL THEN 'delivered' ELSE 'failed' END,

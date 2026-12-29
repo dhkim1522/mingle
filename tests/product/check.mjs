@@ -44,7 +44,7 @@ import { migrateLegacy } from './migration.mjs'
 import { navigation } from './navigation.mjs'
 import { myProfile } from './my-profile.mjs'
 import { notificationDelivery } from './notification-delivery.mjs'
-import { notificationPreferences, notifications } from './notifications.mjs'
+import { mailFromPush, notificationPreferences, notifications } from './notifications.mjs'
 import { office } from './office.mjs'
 import { passwordLinksOff } from './password-links-off.mjs'
 import { onboarding } from './onboarding.mjs'
@@ -254,6 +254,7 @@ async function product() {
   )
   await notifications(origin, keys)
   await notificationPreferences(browser, origin, keys)
+  await mailFromPush(browser, origin, keys)
   console.log('PASS · notification visibility, device preferences, preview, consent and opt-out')
   notificationDelivery(origin)
   // The run signs in about 300 times from one address, the most the server allows in 15 minutes.

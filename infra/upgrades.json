@@ -45,5 +45,6 @@
   "051": ["051-mail.sql"],
   "052": ["052-lead-route.sql"],
   "053": ["053-overtime.sql"],
-  "054": ["054-auto-clock-out.sql"]
+  "054": ["054-auto-clock-out.sql"],
+  "055": ["055-mail-push.sql"]
 }
