@@ -606,6 +606,11 @@ section > .ma-company-name {
   min-height: 40px;
   font-size: var(--font-helper);
 }
+/* The change history has no result column. */
+:where(.ma-history) > .ma-log-head,
+:where(.ma-history) > .ma-log-row {
+  grid-template-columns: minmax(150px, 1.25fr) minmax(0, 1fr) minmax(0, 2.65fr) 16px;
+}
 .ma-log-source {
   display: contents;
 }
@@ -1056,7 +1061,7 @@ section > .ma-company-name {
     grid-column: 1;
     grid-row: 1;
   }
-  .ma-log-row > :is(.ma-log-result, .mg-badge) {
+  .ma-log-row > .mg-badge {
     grid-column: 2;
     grid-row: 1;
   }

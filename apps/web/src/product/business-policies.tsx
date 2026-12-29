@@ -414,10 +414,10 @@ function Editor({
             {!disabled && (current.rules || edited.includes(kind)) && (
               <div className="biz-between">
                 {current.rules ? (
-                  <Badge tone="neutral">
-                    {inherited ? '회사 기본' : '최신 발행'} v{current.version} ·{' '}
-                    {dayLabel(current.effectiveFrom, true)}부터
-                  </Badge>
+                  <div className="biz-inline">
+                    {inherited && <Badge tone="neutral">회사 기본</Badge>}
+                    <small>{dayLabel(current.effectiveFrom, true)}부터 적용</small>
+                  </div>
                 ) : null}
                 {edited.includes(kind) && (
                   <Button
@@ -432,7 +432,7 @@ function Editor({
             )}
             {disabled ? (
               <Notice tone="warning">
-                대상 조직의 기준 버전이 달라요. 같은 버전인 조직만 선택하거나 조직별로 설정해 주세요.
+                대상 조직의 기존 정책이 달라요. 정책이 같은 조직만 선택하거나 조직별로 설정해 주세요.
               </Notice>
             ) : (
               <>
@@ -499,7 +499,7 @@ function Editor({
             </div>
             {split.map((key) => (
               <Notice key={key} tone="warning">
-                {labels[key]} · 조직마다 정책 버전이 달라요. 한 조직씩 선택해 발행해 주세요.
+                {labels[key]} · 조직마다 정책이 달라요. 한 조직씩 선택해 발행해 주세요.
               </Notice>
             ))}
             {dirty.length > 0 && <p>발행 대상 · {dirty.map((key) => labels[key]).join(', ')}</p>}

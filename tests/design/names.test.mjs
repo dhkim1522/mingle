@@ -87,3 +87,22 @@ test('같은 말이라도 뜻이 다른 곳은 막지 않는다', () => {
   }
   assert.deepEqual(wrongNames('팀 업무 변경', admin), [])
 })
+
+test('화면에 버전 번호를 보이지 않는다', () => {
+  // docs/design/design-system.md: only the app update notice speaks of a version.
+  const shown = /버전|\bv\$?\{[^}]*version|['"> ]v['"] ?\+/i
+  const found = (source) =>
+    source
+      .split('\n')
+      .filter((line) => !/^\s*(?:\/\/|\*|\/\*|\{\/\*)/.test(line) && !line.includes('새 버전이 있어요'))
+      .filter((line) => shown.test(line))
+  assert.equal(found('<Badge>정책 v{policy.version}</Badge>').length, 1)
+  assert.equal(found("title + ' · v' + row.version").length, 1)
+  assert.equal(found("item.version ? 'v' + item.version : '—'").length, 1)
+  assert.deepEqual(
+    files
+      .filter((f) => f.startsWith('apps/web/src/'))
+      .flatMap((f) => found(readFileSync(f, 'utf8')).map((line) => `${f}: ${line.trim()}`)),
+    [],
+  )
+})
