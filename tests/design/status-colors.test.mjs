@@ -29,10 +29,8 @@ const kinds = {
       '하루 {minutes(amount)} · 휴게 제외',
       "{entry.minutes > 0 ? '+' : ''} {leaveAmount(entry.minutes, target.dailyMinutes)}",
     ],
-    '정책 번호와 결재 방식': [
-      '정책 v{policy.version}',
-      '정책 v{item.policyVersion}',
-      "{inherited ? '회사 기본' : '최신 발행'} v{current.version} ·{' '} {dayLabel(current.effectiveFrom, true)}부터",
+    '정책과 결재 방식': [
+      '회사 기본',
       '{index + 1} · {modeLabels[stage.mode]}',
       '{modeLabels[stage.mode]}',
       '{defaultLabel}',

@@ -85,7 +85,7 @@ function Editor({
   return (
     <Modal
       open
-      title={correcting ? '계약 수정' : previous ? '새 버전 등록' : '계약 등록'}
+      title={correcting ? '계약 수정' : previous ? '변경 계약 등록' : '계약 등록'}
       onOpenChange={(v) => {
         if (!v && !action.busy) guard.request(close)
       }}
@@ -145,9 +145,7 @@ function VersionInfo({ row, session, actorName }: Registration & { row: Contract
       <div className="staff-row">
         <div className="staff-inline">
           <IconTile icon={FileText} tone="blue" />
-          <b>
-            버전 {row.version} · {row.title}
-          </b>
+          <b>{row.title}</b>
         </div>
         <StatusBadge name={states[row.status]} />
       </div>
@@ -189,7 +187,7 @@ function Versions({
       ))}
     </div>
   ) : (
-    <EmptyState icon={Copies} title="이전 버전이 없어요" />
+    <EmptyState icon={Copies} title="이전 계약이 없어요" />
   )
 }
 
@@ -271,7 +269,7 @@ export function Contracts(props: MemberProps) {
             {row.status !== 'pendingFile' && (
               <div>
                 <Button variant="secondary" size="sm" onClick={() => edit(row)}>
-                  새 버전 등록
+                  변경 계약 등록
                 </Button>
               </div>
             )}
@@ -285,7 +283,7 @@ export function Contracts(props: MemberProps) {
                     onClick={() => show({ ...open, [row.id]: !(open[row.id] ?? row.status === 'scheduled') })}
                   >
                     <Copies size={16} />
-                    {(open[row.id] ?? row.status === 'scheduled') ? '이전 버전 닫기' : '이전 버전 보기'}
+                    {(open[row.id] ?? row.status === 'scheduled') ? '이전 계약 닫기' : '이전 계약 보기'}
                   </Button>
                 </div>
                 {(open[row.id] ?? row.status === 'scheduled') && (

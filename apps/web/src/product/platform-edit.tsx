@@ -185,7 +185,7 @@ export function OwnerEditor({ client, scope, zone, row, target, title, expired, 
           </Notice>
         )}
         {collection === 'contracts' && (
-          <Notice>인사 담당자가 새 버전에 파일을 첨부할 때까지 기존 계약을 유지해요.</Notice>
+          <Notice>인사 담당자가 변경 계약에 파일을 첨부할 때까지 기존 계약을 유지해요.</Notice>
         )}
         {inputs.map((f) => (
           <label key={f.key} htmlFor={'op-' + f.key}>
