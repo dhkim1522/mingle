@@ -26,7 +26,8 @@ public class PushService extends FirebaseMessagingService {
             JSONObject note = PushBox.open(PushBox.key(this), data.get("box"));
             show(this, note.getString("id"), note.getString("title"), note.getString("body"), note.getBoolean("sound"));
         } catch (GeneralSecurityException | JSONException | IllegalArgumentException error) {
-            show(this, null, getString(R.string.app_name), data.get("plain"), true);
+            // The sound setting is inside the box as well, so an unreadable one stays quiet.
+            show(this, null, getString(R.string.app_name), data.get("plain"), false);
         }
     }
 

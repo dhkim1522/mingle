@@ -4,6 +4,21 @@ import FirebaseMessaging
 import UIKit
 import UserNotifications
 
+/// iPhone reports the notification that opened a closed app before the web screen exists.
+/// Capacitor takes over as the delegate once it does.
+class FirstTap: NSObject, UNUserNotificationCenterDelegate {
+    var id: String?
+
+    func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        id = response.notification.request.content.userInfo["id"] as? String
+        completionHandler()
+    }
+}
+
 /// Notifications for the web screens. `apps/web/src/product/device.ts` is the only caller.
 @objc(PushPlugin)
 class PushPlugin: CAPPlugin, CAPBridgedPlugin, NotificationHandlerProtocol {
@@ -18,11 +33,12 @@ class PushPlugin: CAPPlugin, CAPBridgedPlugin, NotificationHandlerProtocol {
         CAPPluginMethod(name: "opened", returnType: CAPPluginReturnPromise)
     ]
     private let center = UNUserNotificationCenter.current()
-    private var opened: String?
+    private static let tap = FirstTap()
     private var waiting: [CAPPluginCall] = []
 
     /// The file comes from the Firebase project and stays out of the repository. Without it the app has no notifications.
     static func configure() {
+        UNUserNotificationCenter.current().delegate = tap
         if Bundle.main.url(forResource: "GoogleService-Info", withExtension: "plist") != nil { FirebaseApp.configure() }
     }
 
@@ -42,14 +58,14 @@ class PushPlugin: CAPPlugin, CAPBridgedPlugin, NotificationHandlerProtocol {
 
     func didReceive(response: UNNotificationResponse) {
         guard let id = response.notification.request.content.userInfo["id"] as? String else { return }
-        opened = id
+        Self.tap.id = id
         bridge?.webView?.evaluateJavaScript("dispatchEvent(new Event('mingle:notification'))")
     }
 
     @objc func opened(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
-            call.resolve(self.opened.map { ["id": $0] } ?? [:])
-            self.opened = nil
+            call.resolve(Self.tap.id.map { ["id": $0] } ?? [:])
+            Self.tap.id = nil
         }
     }
 
@@ -74,6 +90,10 @@ class PushPlugin: CAPPlugin, CAPBridgedPlugin, NotificationHandlerProtocol {
         DispatchQueue.main.async {
             self.waiting.append(call)
             UIApplication.shared.registerForRemoteNotifications()
+            // Some networks block Apple's servers, and iPhone then reports neither success nor failure.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
+                if self.waiting.contains(where: { $0 === call }) { self.fail(nil) }
+            }
         }
     }
 
@@ -121,7 +141,7 @@ class PushPlugin: CAPPlugin, CAPBridgedPlugin, NotificationHandlerProtocol {
     @objc func clear(_ call: CAPPluginCall) {
         center.removeAllDeliveredNotifications()
         DispatchQueue.main.async {
-            self.opened = nil
+            Self.tap.id = nil
             call.resolve()
         }
     }

@@ -2,10 +2,11 @@ package app.mingle.dev;
 
 import android.Manifest;
 import android.app.NotificationManager;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.os.Build;
 import com.getcapacitor.JSObject;
-import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -68,13 +69,18 @@ public class PushPlugin extends Plugin {
 
     @PermissionCallback
     private void answered(PluginCall call) {
+        saved().edit().putBoolean("asked", true).apply();
         permission(call);
     }
 
-    /** After one refusal only the phone's own settings change it, so the app does not ask at every start. */
+    private SharedPreferences saved() {
+        return getContext().getSharedPreferences("push", Context.MODE_PRIVATE);
+    }
+
+    /** After one answer only the phone's own settings change it, so the app does not ask at every start. */
     private JSObject status() {
         boolean ask = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-            && getPermissionState("alerts") == PermissionState.PROMPT;
+            && !saved().getBoolean("asked", false);
         boolean on = getContext().getSystemService(NotificationManager.class).areNotificationsEnabled();
         return new JSObject().put("status", on ? "granted" : ask ? "default" : "denied");
     }
