@@ -243,3 +243,25 @@
 - 허용 IP와 위치를 둘 다 만족해야 출근되는 설정, 출입 기록과 출근 기록을 나란히 대조하는 화면
 - 익명 설문의 응답자를 서비스 운영자도 볼 수 없다고 밝힌 문서
 - 세금계산서 발행을 요청하는 기본 결재 양식의 항목
+
+## 예약 발령
+
+확인일 2026-12-29 · #222
+
+- 네이버웍스는 예약을 고칠 수 없고 취소한 뒤 다시 등록한다. 발령일 전에 그 부서가 삭제되면 부서 이동 발령을 취소한다. [구성원](https://help.worksmobile.com/ko/admin-guides/manage-service/hr/member/)
+- Sage People은 대기 중인 변경을 같은 화면에 보여 주고, 하루 한 번 도는 작업으로 적용일에 반영한다. [미래 적용일](https://help-people.sage.com/Content/SP_PeopleMngt/ER/SP_PM_JobHistory_CreatingFutureDated.htm)
+- Oracle은 근무 관계를 끝내면 예정된 변경을 모두 없앤다. [퇴사와 예정된 변경](https://docs.oracle.com/en/cloud/saas/human-resources/fawhr/can-i-terminate-a-work-relationship-if-there-are-future-dated.html)
+- NetSuite는 ‘반영 실패’ 상태를 두고 인사 담당에게 문의하라고 안내한다. [변경 요청 상태](https://docs.oracle.com/en/cloud/saas/netsuite/ns-online-help/section_156321938922.html)
+- 확인하지 못한 것: 예약을 한 사람에 한 건으로 제한하는 사례, 반영 실패를 자동으로 알리는 사례.
+
+## 개인 메뉴 순서
+
+확인일 2026-12-29 · #229
+
+- Slack은 사용자가 환경설정에서 메뉴를 고르고, 끈 메뉴는 ‘More’에 넣는다. [탐색 막대](https://slack.com/help/articles/212596808-Adjust-your-sidebar-preferences)
+- Teams는 사용자가 앱을 고정한다. [앱 고정](https://support.microsoft.com/en-us/office/pin-an-app-for-easy-access-in-microsoft-teams-3045fd44-6604-4ba7-8ecc-1c0d525e89ec) 모바일 하단 메뉴는 모바일 앱의 더보기에서 따로 편집한다. [텍사스 주립대 안내](https://services.txst.edu/TDClient/39/ITAC/KB/ArticleDet?ID=571)
+- 네이버웍스는 관리자가 정한다. [PC앱 설정](https://help.worksmobile.com/ko/admin-guides/settings/customize/pc-app/) 모바일 하단은 홈과 관리자가 정한 서비스 4개다. [모바일 메뉴](https://help.worksmobile.com/ko/use-guides/home/mobile/menu/)
+- Todoist는 하단 메뉴를 기기마다 저장하고 ‘Restore defaults’를 둔다. [하단 메뉴 편집](https://www.todoist.com/help/todoist/features/customize-the-todoist-navigation-bar-L4qpkI0xj)
+- Linkus는 하단 네 자리를 넘는 메뉴를 더보기에 넣는다. [메뉴 편집](https://help.yeastar.com/en/p-series-linkus-cloud-edition/mobile-client-user-guide/customize-navigation-bar.html)
+- Salesforce는 메뉴의 앞 네 개를 모바일 하단에 보여 준다. [모바일 메뉴](https://trailhead.salesforce.com/en/content/learn/modules/salesforce1_mobile_app/salesforce1_mobile_app_navigation)
+- 확인하지 못한 것: 메뉴 순서를 계정에 저장한다고 밝힌 사례.
