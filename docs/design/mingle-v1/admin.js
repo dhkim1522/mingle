@@ -711,7 +711,6 @@ function policy(id, open = false) {
             approval ? title('building-2', '적용 범위') : title('list-checks', '정책 발행'),
             facts([
               ...(approval ? [['대상', '회사 전체']] : []),
-              ['발행 버전', 'v1'],
               ['적용일', '2026년 12월 1일'],
             ]),
             note('발행 전에는 구성원에게 기존 기준이 적용돼요.'),
@@ -743,7 +742,7 @@ function policyReview() {
       between(`<h3>${name} · 회사 전체</h3>`, tag(changes.length + '개 변경', 'gray')) +
         div(
           'pdtable',
-          div('pdrow head', '<span>항목</span><span>기존 v1</span><span></span><span>변경 후</span>') +
+          div('pdrow head', '<span>항목</span><span>기존</span><span></span><span>변경 후</span>') +
             changes
               .map(([item, scope, before, after]) =>
                 div(

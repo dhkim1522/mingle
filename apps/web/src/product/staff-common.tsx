@@ -23,7 +23,7 @@ const messages: Record<string, string> = {
   SHIFT_REQUESTED: '승인을 기다리는 출근 요청이 있어요. 퇴근할 때는 퇴근하기를 눌러 주세요.',
   SHIFT_CLOSED: '이미 종료된 근무예요. 현재 근무를 다시 확인해 주세요.',
   CONTRACT_PENDING: '파일이 빠진 계약이 있어요. 먼저 해당 계약에 파일을 등록해 주세요.',
-  CONTRACT_CLOSED: '이미 파일을 등록한 버전이에요. 최신 버전을 확인해 주세요.',
+  CONTRACT_CLOSED: '이미 파일을 등록한 계약이에요. 최신 계약을 확인해 주세요.',
   NO_CHANGES: '변경된 내용이 없어요. 수정할 항목을 확인해 주세요.',
   CARRY_CONFLICT: '이월 기한과 이미 처리한 이월 기록을 확인해 주세요.',
   INVALID_LEAVE_PERIOD: '대상 기간과 이월 가능 여부를 확인해 주세요.',
