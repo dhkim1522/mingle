@@ -379,7 +379,8 @@ export async function plannedDay(
     !(await daysOff(ctx, hours.date, hours.date)).length
   const leaves = await approvedLeaves(ctx, dayAfter(hours.date, -1), hours.date)
   const { until, leave } = endAfterLeave(hours, hours, schedule, leaves)
-  return { working, startsAt: hours.startsAt, endsAt: until, off: !!leave && until <= hours.startsAt }
+  const startsAt = startAfterLeave(hours, hours, schedule, leaves)
+  return { working, startsAt, endsAt: until, off: !!leave && until <= startsAt }
 }
 
 /** Approved leave moves the recorded end of a shift that ends by itself. A corrected end is left alone. */
@@ -405,9 +406,9 @@ export async function moveAutoEnds(source: Access, member: string) {
     [ctx.tenant, member],
   )
   for (const { id, rules, schedule, date, zone, start, end } of rows) {
-    const { endsAt } = await plannedDay(ctx, rules, schedule, date, zone, start)
-    // Leave approved for time that was worked cannot end the record before it began.
-    if (endsAt === +end || endsAt <= +start) continue
+    const { endsAt, off } = await plannedDay(ctx, rules, schedule, date, zone, start)
+    // Leave approved for time that was worked, or for the whole day, leaves the record as it is.
+    if (off || endsAt === +end || endsAt <= +start) continue
     await ctx.db.query(
       `UPDATE staff_shifts SET auto_end=$3,effective_end=CASE WHEN $3<=now() THEN $3::timestamptz END,version=version+1
       WHERE tenant_id=$1 AND id=$2`,

@@ -213,7 +213,9 @@ function validateWork(rules: Schema['WorkRules']) {
       (!schedule.flexStartFrom || !schedule.flexStartTo || schedule.flexStartFrom > schedule.flexStartTo)
     )
       fail(422, 'INVALID_SCHEDULE')
-    if (schedule.autoClockOut && schedule.mode !== 'fixed') fail(422, 'INVALID_SCHEDULE')
+    // Hours that end the next day would take a morning clock-in for the coming night's.
+    if (schedule.autoClockOut && (schedule.mode !== 'fixed' || schedule.window.endsNextDay))
+      fail(422, 'INVALID_SCHEDULE')
     const normalized = scheduleMinutes(schedule)
     if (schedule.mode === 'fixed' && normalized.duration !== rules.dailyMinutes) fail(422, 'INVALID_SCHEDULE')
   }

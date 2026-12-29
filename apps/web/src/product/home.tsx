@@ -98,6 +98,7 @@ function Punch({ clock, zone, now }: { clock: Clock; zone: string; now: string }
           workdays: work?.workdays,
           daysOff: work?.daysOff,
           onLeave: closed === 'leave',
+          over: closed === 'ended',
         })
   const pressable = leaving || (entering && !waiting && !finished)
   const title = active

@@ -14,4 +14,6 @@ ALTER TABLE staff_requests
       (requested_start>original_start-interval '1 minute' AND requested_end<=original_end)
       OR requested_start>=original_end OR requested_end<=original_start)))));
 -- Rollback: keep the column. A server from 053 shows an open shift until someone clocks out, and the days it
--- missed are corrected. Set effective_end=auto_end first for open shifts whose auto_end has passed.
+-- missed are corrected. Its clock-out sets ended_at, which the check above refuses beside auto_end. So first run
+-- UPDATE staff_shifts SET effective_end=auto_end WHERE effective_end IS NULL AND auto_end<=now(); and then
+-- UPDATE staff_shifts SET auto_end=NULL WHERE effective_end IS NULL;

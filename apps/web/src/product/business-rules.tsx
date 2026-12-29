@@ -451,11 +451,13 @@ export function WorkFields({ rules, change, fields }: Props<Work>) {
             <WindowFields
               title="근무"
               value={schedule.window}
-              change={(window) => update({ window })}
+              change={(window) =>
+                update({ window, ...(window.endsNextDay ? { autoClockOut: undefined } : {}) })
+              }
               invalid={at(-1)}
             />
             {reasonAt < 0 && fields.message(key)}
-            {schedule.mode === 'fixed' && (
+            {schedule.mode === 'fixed' && !schedule.window.endsNextDay && (
               <ChoiceTabs
                 long
                 label="퇴근 기록"

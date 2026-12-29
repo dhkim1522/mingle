@@ -25,6 +25,10 @@ export async function autoClockOutTest(origin, keys, browser) {
   const policy = { rules: bad, reason: '시험', effectiveFrom: new Date().toISOString().slice(0, 10) }
   const none = { 'If-Match': '"v0"' }
   assert.equal(await admin.request('PUT', '/admin/policies/work', policy, 422, none), 'INVALID_SCHEDULE')
+  // Nor do hours that end the next day: a clock-in at 06:10 would be taken for the coming night.
+  const nightly = { ...fixed, window: { start: '21:00', end: '06:00', endsNextDay: true } }
+  const overnight = { ...policy, rules: { ...rules, allowOvernight: true, schedules: [nightly] } }
+  assert.equal(await admin.request('PUT', '/admin/policies/work', overnight, 422, none), 'INVALID_SCHEDULE')
   await publish(admin, 'work', rules)
   await publish(admin, 'leave', {
     targetTeamIds: [],
@@ -49,7 +53,7 @@ export async function autoClockOutTest(origin, keys, browser) {
   })
   const team = await admin.post('/admin/teams', { name: '제품팀' })
   const lead = await admin.colleague('lead', '서지안', [team.id], { leadTeamIds: [team.id] })
-  const [member, half, absent, off, resting, moved] = await Promise.all(
+  const [member, half, absent, off, resting, moved, morning, late] = await Promise.all(
     [
       ['yun', '이윤서'],
       ['half', '한가람'],
@@ -57,6 +61,8 @@ export async function autoClockOutTest(origin, keys, browser) {
       ['off', '정다온'],
       ['resting', '최하늘'],
       ['moved', '윤슬'],
+      ['morning', '오하린'],
+      ['late', '문이든'],
     ].map(([id, name]) => admin.colleague(id, name, [team.id])),
   )
   // The server's clock cannot be moved, so the company moves to a time zone where it is that hour now.
@@ -153,6 +159,26 @@ export async function autoClockOutTest(origin, keys, browser) {
   await leaveFrom(resting, `${at('00:00')}`, at('00:00', 1), 'day')
   assert.deepEqual((await current(resting)).auto, { closed: 'leave' })
   assert.equal(await resting.post('/me/shifts', clock, 409), 'WORKDAY_OVER')
+
+  // Afternoon leave ends the day when it begins. A morning without a clock-in is corrected, not lost.
+  await leaveFrom(morning, at('13:00'), at('18:00'))
+  assert.equal(await morning.post('/me/shifts', clock, 409), 'WORKDAY_OVER')
+  const noon = (await current(morning)).auto
+  assert.deepEqual(
+    [noon.closed, noon.endsAt, noon.missing.startsAt, noon.missing.endsAt],
+    ['ended', at('13:00'), at('09:00'), at('13:00')],
+  )
+  const fixing = await morning.post(
+    `/me/shift-days/${noon.missing.id}/correction-requests`,
+    { requestedStart: at('09:00'), requestedEnd: at('13:00'), reason: '출근을 누르지 못함' },
+    201,
+    match(noon.missing),
+  )
+  assert.equal(fixing.status, 'pending')
+  // A whole day of leave approved after the clock-in leaves the record as it is.
+  const came = await late.post('/me/shifts', clock)
+  await leaveFrom(late, at('00:00'), at('00:00', 1), 'day')
+  assert.equal((await late.get('/me/shifts/' + came.id)).autoEndsAt, at('18:00'))
 
   // The time comes without a press. Whoever looks first writes it down, and tomorrow starts afresh.
   await pass(shift, 24)

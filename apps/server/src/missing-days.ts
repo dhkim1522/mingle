@@ -1,6 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import { type Access, type Company, tag } from './core'
 import { dayAfter, daysOff } from './holidays'
+import { plannedDay } from './overtime'
 
 const dayMs = 86_400_000
 // Days checked in one run. A longer gap is caught up by the next runs.
@@ -63,14 +64,15 @@ const writeDay = (ctx: Company, date: string, zone: string, today?: { memberId?:
       AND (chosen.rules->'workdays') @> to_jsonb(extract(isodow FROM $2::date)::int)
       AND NOT EXISTS (SELECT 1 FROM staff_shifts x WHERE x.tenant_id=member.tenant_id AND x.member_id=member.id
         AND ${clockedInFor('x', '$2::date', 'plan')})
-      AND (NOT $4 OR (plan.auto AND plan.ends_at<=now())) AND ($5::text IS NULL OR member.id=$5)
+      AND (NOT $4 OR (plan.auto AND ($5::text IS NOT NULL OR plan.ends_at<=now()))) AND ($5::text IS NULL OR member.id=$5)
     ON CONFLICT DO NOTHING`,
     [ctx.tenant, date, zone, !!today, today?.memberId ?? null],
   )
 
 /**
  * Where the clock-out is recorded by itself, nobody can clock in any more once the planned hours are over. That
- * day is written down at once, so its correction does not have to wait for midnight.
+ * day is written down at once, so its correction does not have to wait for midnight. A caller that names the
+ * member has seen that the hours are over, which afternoon leave brings forward.
  */
 export async function settleToday(ctx: Company, memberId?: string) {
   const { rows } = await ctx.db.query<{ zone: string; date: string }>(
@@ -124,33 +126,51 @@ export type MissingDay = {
 /**
  * Days that still have no clock-in. A shift, a holiday or approved leave added later answers the day.
  * A day settled as an absence stays in the list, because the member may still ask to correct it.
+ * Where the clock-out is recorded by itself, leave for part of the day answers only that part: nobody can clock
+ * in for the rest once it is over.
  */
 export async function missingDays(
   ctx: Company,
   where: { memberId?: string; id?: string; from?: string; to?: string },
 ): Promise<MissingDay[]> {
-  const { rows } = await ctx.db.query<MissingDay>(
+  const { rows: found } = await ctx.db.query<
+    MissingDay & { onLeave: boolean; rules: Schema['WorkRules']; schedule: Schema['Schedule']; zone: string }
+  >(
     `SELECT d.id,d.version,d.member_id AS "memberId",d.work_date::text AS date,d.starts_at AS "startsAt",
       d.ends_at AS "endsAt",d.result,d.reason,
       EXISTS (SELECT 1 FROM staff_requests r WHERE r.tenant_id=d.tenant_id AND r.member_id=d.member_id
-        AND r.status='pending' AND r.kind<>'overtime' AND (r.day_id=d.id OR r.blocked_shift->>'workDate'=d.work_date::text)) AS requested
+        AND r.status='pending' AND r.kind<>'overtime' AND (r.day_id=d.id OR r.blocked_shift->>'workDate'=d.work_date::text)) AS requested,
+      taken."onLeave",d.policy->'rules' AS rules,plan.schedule,d.time_zone AS zone
     FROM staff_missing_days d
-    WHERE d.tenant_id=$1 AND d.ends_at<=now() AND d.result IS DISTINCT FROM 'worked'
-      AND ($2::text IS NULL OR d.member_id=$2) AND ($3::text IS NULL OR d.id=$3)
-      AND ($4::date IS NULL OR d.work_date>=$4) AND ($5::date IS NULL OR d.work_date<$5)
-      AND NOT EXISTS (SELECT 1 FROM staff_shifts s WHERE s.tenant_id=d.tenant_id AND s.member_id=d.member_id
-        AND (${clockedInFor('s', 'd.work_date', 'd')} OR tstzrange(s.effective_start,coalesce(s.effective_end,s.effective_start),'[]')
-          && tstzrange(d.starts_at,d.ends_at,'[)')))
-      AND NOT EXISTS (SELECT 1 FROM leave_requests l
+    CROSS JOIN LATERAL (SELECT value AS schedule FROM jsonb_array_elements(d.policy#>'{rules,schedules}')
+      WHERE value->>'mode'=d.mode LIMIT 1) plan
+    CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 FROM leave_requests l
         JOIN approvals a ON a.tenant_id=l.tenant_id AND a.id=l.approval_id AND a.state='approved'
         WHERE l.tenant_id=d.tenant_id AND l.member_id=d.member_id AND l.cancelled_at IS NULL
           AND (EXISTS (SELECT 1 FROM jsonb_array_elements(l.portions) part,jsonb_array_elements(part->'days') slot
               WHERE slot->>'date'=d.work_date::text)
             OR (l.starts_at<=d.starts_at AND l.ends_at>=d.ends_at)
-            OR (jsonb_array_length(l.portions)=0 AND l.starts_at<d.ends_at AND l.ends_at>d.starts_at)))
+            OR (jsonb_array_length(l.portions)=0 AND l.starts_at<d.ends_at AND l.ends_at>d.starts_at))) AS "onLeave") taken
+    WHERE d.tenant_id=$1 AND CASE WHEN taken."onLeave" THEN coalesce((plan.schedule->>'autoClockOut')::boolean,false)
+        ELSE d.ends_at<=now() END AND d.result IS DISTINCT FROM 'worked'
+      AND ($2::text IS NULL OR d.member_id=$2) AND ($3::text IS NULL OR d.id=$3)
+      AND ($4::date IS NULL OR d.work_date>=$4) AND ($5::date IS NULL OR d.work_date<$5)
+      AND NOT EXISTS (SELECT 1 FROM staff_shifts s WHERE s.tenant_id=d.tenant_id AND s.member_id=d.member_id
+        AND (${clockedInFor('s', 'd.work_date', 'd')} OR tstzrange(s.effective_start,coalesce(s.effective_end,s.effective_start),'[]')
+          && tstzrange(d.starts_at,d.ends_at,'[)')))
     ORDER BY d.work_date DESC,d.id`,
     [ctx.tenant, where.memberId, where.id, where.from, where.to],
   )
+  const rows: MissingDay[] = []
+  for (const { onLeave, rules, schedule, zone, ...day } of found) {
+    if (onLeave) {
+      const rest = await plannedDay({ ...ctx, member: day.memberId }, rules, schedule, day.date, zone)
+      if (rest.off || rest.endsAt > Date.now()) continue
+      day.startsAt = new Date(rest.startsAt)
+      day.endsAt = new Date(rest.endsAt)
+    }
+    rows.push(day)
+  }
   if (!rows.length) return rows
   const closed = new Set(
     (await daysOff(ctx, rows[rows.length - 1].date, rows[0].date)).map(({ date }) => date),
