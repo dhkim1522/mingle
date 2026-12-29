@@ -1,12 +1,142 @@
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
-import { loginPage } from './managed-login.mjs'
+import { api } from './access.mjs'
+import { fixture, loginPage } from './managed-login.mjs'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true }).first()
 const viewport = (page) => page.locator('meta[name="viewport"]').getAttribute('content')
 // What the Android shell does for the back button (`apps/mobile/android/.../MainActivity.java`).
 const back = (page) =>
   page.evaluate(() => !window.dispatchEvent(new Event('mingle:back', { cancelable: true })))
+
+async function openAlerts(page) {
+  await button(page, '더보기').click()
+  await button(page.getByRole('dialog', { name: '더보기' }), '개인 설정').click()
+  const dialog = page.getByRole('dialog', { name: '개인 설정' })
+  await button(dialog, '알림').click()
+  return dialog
+}
+
+/** The Windows app keeps running for notifications, shows them itself and stops after a sign-out. */
+export async function windowsApp(browser, origin, keys) {
+  const sender = api(origin)
+  await sender.login('yun', keys.yun, 'sand')
+  const context = await browser.newContext()
+  await context.addInitScript(() => {
+    window.calls = []
+    const state = { auto: false, opened: null }
+    window.pressed = (id) => {
+      state.opened = id
+      window.dispatchEvent(new Event('mingle:notification'))
+    }
+    window.__TAURI_INTERNALS__ = {
+      invoke: async (command, args) => {
+        window.calls.push([command, args])
+        if (command === 'push_permission') return 'granted'
+        if (command === 'auto_start') return state.auto
+        if (command === 'set_auto_start') state.auto = args.on
+        if (command === 'push_opened') {
+          const id = state.opened
+          state.opened = null
+          return id
+        }
+        return false
+      },
+    }
+  })
+  try {
+    const page = await context.newPage()
+    page.setDefaultTimeout(10000)
+    await loginPage(page, origin, keys, 'min')
+    const calls = (name) =>
+      page.evaluate(
+        (name) => window.calls.filter(([command]) => command === name).map(([, args]) => args),
+        name,
+      )
+    await expect.poll(async () => (await calls('keep_running')).at(-1)).toEqual({ on: true })
+
+    // The queue itself is checked elsewhere. Here one delivery is marked as sent to this app.
+    const { id: memberId } = (await sender.get('/members')).items.find(
+      (item) => item.displayName === '김하늘',
+    )
+    const room = await sender.post('/rooms', { kind: 'direct', otherMemberIds: [memberId] }, [200, 201])
+    const { id } = await sender.post(`/rooms/${room.id}/messages`, {
+      clientMessageId: randomUUID(),
+      body: 'Windows 알림 확인',
+    })
+    await fixture(origin, (db) =>
+      db.query(
+        `WITH q AS (UPDATE push_deliveries d SET attempts=1 FROM notices n, push_subscriptions s
+            WHERE d.tenant_id='sand' AND n.tenant_id='sand' AND n.id=d.notice_id AND n.target_id=$1
+              AND s.tenant_id='sand' AND s.member_id=d.member_id AND s.device_id=d.device_id
+              AND s.registration->>'platform'='windows' RETURNING d.id)
+          INSERT INTO realtime_events(tenant_id,event_id,topic,resource_id,revision,audience)
+          SELECT 'sand',gen_random_uuid(),'push.ready',id,1,jsonb_build_object('memberId',$2::text) FROM q`,
+        [id, memberId],
+      ),
+    )
+    await expect.poll(async () => (await calls('push_show')).length).toBe(1)
+    const [{ note }] = await calls('push_show')
+    assert.deepEqual([note.title, note.body, note.sound], ['밍글', '새 메시지가 도착했어요.', true])
+    await page.evaluate((id) => window.pressed(id), note.id)
+    await expect(page.getByText('Windows 알림 확인').first()).toBeVisible()
+
+    await button(page, '개인 설정').click()
+    const dialog = page.getByRole('dialog', { name: '개인 설정' })
+    await button(dialog, '알림').click()
+    const push = dialog.getByRole('switch', { name: '이 기기 푸시 알림' })
+    const auto = dialog.getByRole('switch', { name: 'Windows 시작 시 자동 실행' })
+    await expect(push).toBeChecked()
+    await expect(auto).not.toBeChecked()
+    await auto.click()
+    await button(dialog, '저장').click()
+    await expect(dialog).toHaveCount(0)
+    assert.deepEqual(await calls('set_auto_start'), [{ on: true }])
+
+    // The app allows its commands in the first window only. Saving elsewhere leaves this device's push alone.
+    const second = await context.newPage()
+    await second.addInitScript(() => {
+      window.__TAURI_INTERNALS__ = {
+        invoke: async () => {
+          throw new Error('not allowed')
+        },
+      }
+    })
+    await second.goto(origin + '/app')
+    await button(second, '개인 설정').click()
+    const other = second.getByRole('dialog', { name: '개인 설정' })
+    await button(other, '알림').click()
+    await expect(other.getByText('웹 푸시를 지원하지 않아요')).toBeVisible()
+    await button(other, '저장').click()
+    await expect(other).toHaveCount(0)
+    await second.close()
+    await page.reload()
+    await expect.poll(async () => (await calls('keep_running')).at(-1)).toEqual({ on: true })
+    await button(page, '개인 설정').click()
+    await button(dialog, '알림').click()
+    await expect(push).toBeChecked()
+    await button(dialog, '취소').click()
+    await expect(dialog).toHaveCount(0)
+
+    // Turning push off is a choice that the next start keeps.
+    await button(page, '개인 설정').click()
+    await button(dialog, '알림').click()
+    await push.click()
+    await expect(auto).toHaveCount(0)
+    await button(dialog, '저장').click()
+    await expect(dialog).toHaveCount(0)
+    assert.deepEqual((await calls('keep_running')).at(-1), { on: false })
+    await page.reload()
+    await expect(button(page, '개인 설정')).toBeVisible()
+    await button(page, '개인 설정').click()
+    await button(dialog, '알림').click()
+    await expect(push).not.toBeChecked()
+    assert.deepEqual(await calls('keep_running'), [])
+  } finally {
+    await context.close()
+  }
+}
 
 /** The same screens inside the iPhone and Android shells, with the native side replaced by a recorder. */
 export async function phoneApp(browser, origin, keys) {
@@ -20,11 +150,26 @@ export async function phoneApp(browser, origin, keys) {
     await context.addInitScript((name) => {
       window.saved = []
       window.answer = async () => ({ saved: true })
+      window.push = { status: 'default', calls: [] }
       // The phones' web views have no save picker of their own.
       window.showSaveFilePicker = undefined
+      const pushPlugin = (method) => {
+        const { push } = window
+        push.calls.push(method)
+        if (method === 'request') push.status = 'granted'
+        if (method === 'register')
+          return { platform: name, token: 'check_'.repeat(8) + name, key: 'A'.repeat(43) }
+        if (method === 'opened') {
+          const { id } = push
+          push.id = undefined
+          return { id }
+        }
+        return { status: push.status }
+      }
       window.Capacitor = {
         getPlatform: () => name,
-        nativePromise: (...call) => {
+        nativePromise: async (...call) => {
+          if (call[0] === 'Push') return pushPlugin(call[1])
           window.saved.push(call)
           return window.answer()
         },
@@ -36,6 +181,16 @@ export async function phoneApp(browser, origin, keys) {
       await loginPage(page, origin, keys, 'min')
       await expect(button(page, '더보기')).toBeVisible()
       assert.equal((await viewport(page)).includes('viewport-fit=cover'), platform === 'ios')
+
+      // The first login asks once and turns push on without a visit to the settings.
+      const pushed = () => page.evaluate(() => window.push.calls)
+      await expect.poll(async () => (await pushed()).includes('register')).toBe(true)
+      assert.equal((await pushed()).filter((name) => name === 'request').length, 1)
+      const settings = await openAlerts(page)
+      await expect(settings.getByRole('switch', { name: '이 기기 푸시 알림' })).toBeChecked()
+      await expect(settings.getByText('Windows 시작 시 자동 실행')).toHaveCount(0)
+      assert.equal(await back(page), true)
+      await expect(settings).toHaveCount(0)
 
       assert.equal(await back(page), false, 'Without a dialog the shell goes back itself')
       await button(page, '더보기').click()

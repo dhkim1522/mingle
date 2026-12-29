@@ -65,13 +65,15 @@ const only = process.env.MINGLE_LAYOUT_PROFILE
 assert.ok(!only || ['default', 'dark-large'].includes(only), 'MINGLE_LAYOUT_PROFILE: default | dark-large')
 const profiles = ['default', 'dark-large'].filter((profile) => !only || profile === only)
 const browser = await chromium.launch()
-// The Windows app is stood in for by its two commands: the first install fails, the retry succeeds.
+// The Windows app is stood in for by its two update commands: the first install fails, the retry succeeds.
+// Like version 0.1.1, it refuses the commands for notifications.
 async function updateNotice(context) {
   const page = await context.newPage()
   await page.addInitScript(() => {
     window.calls = []
     window.__TAURI_INTERNALS__ = {
       invoke: async (command) => {
+        if (!command.endsWith('_update')) throw new Error('not allowed')
         window.calls.push(command)
         if (command === 'check_update') return true
         if (window.calls.length < 3) throw new Error('offline')

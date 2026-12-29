@@ -1,6 +1,6 @@
 # 네이버웍스
 
-조사일 2026-12-26 · 범위: 메시지와 업무 연결, 근태(출퇴근 IP는 2026-12-24), 화면 모드, 구성원 추가와 이메일 항목(2026-12-20), 알림 목록, 일정의 수정 표시, 홈, 업무 댓글, 일괄 승인, 주소록, 내 상태, 프로필(2026-12-26), 회사 로고, 회사 이름과 도메인 설정(2026-12-25), 대화방 안 검색과 관리자 메뉴 구성(2026-12-26), 지출결의서(2026-12-23), 역할 이름과 서비스별 메뉴 이름(2026-12-26). 앞의 세 항목은 2026-12-13~14 기록을 옮김(재확인 안 함).
+조사일 2026-12-26 · 범위: 앱 알림과 자동 실행(2026-12-30), 메시지와 업무 연결, 근태(출퇴근 IP는 2026-12-24), 화면 모드, 구성원 추가와 이메일 항목(2026-12-20), 알림 목록, 일정의 수정 표시, 홈, 업무 댓글, 일괄 승인, 주소록, 내 상태, 프로필(2026-12-26), 회사 로고, 회사 이름과 도메인 설정(2026-12-25), 대화방 안 검색과 관리자 메뉴 구성(2026-12-26), 지출결의서(2026-12-23), 역할 이름과 서비스별 메뉴 이름(2026-12-26). 앞의 세 항목은 2026-12-13~14 기록을 옮김(재확인 안 함).
 
 ## 메시지와 업무 연결
 
@@ -161,6 +161,11 @@
 - 캘린더, 할 일, 프로젝트는 각각 다른 서비스다. 공지는 게시글의 속성이고 별도 메뉴는 도움말에 없다. — [캘린더 타입](https://help.worksmobile.com/ko/use-guides/calendar/calendar/calendar-type/), [내 할 일](https://help.worksmobile.com/ko/use-guides/task/task-list/my-task/), [필독](https://help.worksmobile.com/ko/use-guides/board/check-post/view-must-read-post/)
 - Admin은 기본환경, 구성원(구성원·조직·그룹·직책/직급/사용자 유형), 보안(관리자 권한 포함), 서비스, 통계, 감사 등으로 나눈다. — [Admin](https://help.worksmobile.com/ko/admin-guides/overview/), [관리자 권한][role]
 - 2024년 통합 때 ‘대표 관리자’는 ‘최고 관리자’, ‘구성원 서비스’는 ‘인사’, ‘내 공간’은 ‘내 업무’로 바꿨다. — [서비스명 변경](https://naver.worksmobile.com/whats-new/workplace-user-notice/change-in-screen/service-name-change/), [최고 관리자](https://naver.worksmobile.com/whats-new/workplace-user-notice/feature-change/supreme-admin-operation-auhority-changed/)
+
+## 앱 알림과 자동 실행
+
+- 모바일은 ‘내용 미리보기’를 켜거나 끈다. PC 앱은 팝업에 보낸 사람과 내용을 표시할지 고른다. 기본값은 확인 못 함. — [기본 알림 설정](https://help.worksmobile.com/ko/use-guides/message/settings/set-message-notification/general-notification-setting/)
+- PC 앱에 ‘Windows 시작 시 자동 실행’ 설정이 있다. 창을 닫았을 때의 동작은 확인 못 함. — [기본 설정](https://help.worksmobile.com/ko/use-guides/message/settings/general/general-setting/)
 
 ## 확인 필요
 

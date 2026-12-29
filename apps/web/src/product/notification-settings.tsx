@@ -4,12 +4,15 @@ import { Button, Modal, Notice, Select, Switch, TimeInput } from '@mingle/ui'
 import { Bell, ChevronDown, ChevronUp, LockKeyhole, TriangleAlert } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Client } from './api'
+import { appPush, autoStart, setAutoStart } from './device'
 import { Loading, useAction, useLoad } from './controls'
 import { useFieldErrors } from './field-errors'
 import {
   clearPushNotifications,
   devicePath,
   pushPermission,
+  rememberPush,
+  requestPermission,
   sampleMessage,
   subscribeDevice,
   testNotification,
@@ -19,7 +22,8 @@ import './notification-settings.css'
 
 type Options = Schema['NotificationOptions']
 type Settings = Schema['NotificationSettings']
-type Draft = Pick<Settings, 'options' | 'enabled'>
+/** Starting with Windows is a setting of the Windows app itself, so the server never sees it. */
+type Draft = Pick<Settings, 'options' | 'enabled'> & { autoStart?: boolean }
 type Legacy = Record<'message' | 'task' | 'approval' | 'correction', boolean>
 type PushType = Options['pushTypes'][number]
 const categories: Record<PushType, string> = {
@@ -79,10 +83,11 @@ function validate(options: Options): Partial<Record<QuietField, string>> | undef
 // Keep the draft alive when another personal settings tab is selected.
 export function useNotificationEditor(client: Client | undefined, active: boolean, old: Legacy) {
   const [edit, setEdit] = useState<Draft>()
-  const [permission, setPermission] = useState(pushPermission)
+  const [checked, setPermission] = useState<Awaited<ReturnType<typeof pushPermission>>>()
   const [started, start] = useState(active)
   const action = useAction()
   const fields = useFieldErrors<QuietField>('mn-quiet')
+  const turnedOff = useRef(false)
   const retry = useRef<{ input: string; key: string }>(undefined)
   useEffect(() => {
     if (active) start(true)
@@ -92,18 +97,22 @@ export function useNotificationEditor(client: Client | undefined, active: boolea
       if (!client || !started) return
       const path = devicePath()
       const settings = await client.request<Settings>(path, { signal })
-      return { ...settings, path }
+      const permission = await pushPermission(settings)
+      const windows = appPush()?.windows && permission !== 'unsupported'
+      return { ...settings, path, permission, autoStart: windows ? await autoStart() : undefined }
     },
     [client, started],
   )
   const { data, error, reload } = useLoad(load)
-  const value = data && (edit ?? { options: initialOptions(data, old), enabled: data.enabled })
-  const supported = !!data?.publicKey
-  const enabled = !!value?.enabled && supported && permission === 'granted'
+  const value =
+    data && (edit ?? { options: initialOptions(data, old), enabled: data.enabled, autoStart: data.autoStart })
+  const permission = checked ?? data?.permission ?? 'unsupported'
+  const enabled = !!value?.enabled && permission === 'granted'
   useEffect(() => {
-    if (!started) return
+    if (!data) return
+    const settings = data
     function refresh() {
-      if (!document.hidden) setPermission(pushPermission())
+      if (!document.hidden) void pushPermission(settings).then(setPermission)
     }
     window.addEventListener('focus', refresh)
     document.addEventListener('visibilitychange', refresh)
@@ -111,31 +120,31 @@ export function useNotificationEditor(client: Client | undefined, active: boolea
       window.removeEventListener('focus', refresh)
       document.removeEventListener('visibilitychange', refresh)
     }
-  }, [started])
-  function change(next: Partial<Options>) {
+  }, [data])
+  function change(next: Partial<Options>, autoStart = value?.autoStart) {
     if (!value) return
     action.setError('')
     if (next.quiet !== undefined) fields.clear()
     if (next.days) fields.clear('days')
-    setEdit({ enabled, options: { ...value.options, ...next } })
+    setEdit({ enabled, options: { ...value.options, ...next }, autoStart })
   }
   function toggle(next: boolean) {
     if (!value) return
     void action.run(async () => {
       if (next) {
-        const status =
-          Notification.permission === 'default'
-            ? await Notification.requestPermission()
-            : Notification.permission
+        const status = await requestPermission()
         setPermission(status)
         if (status !== 'granted') return
       }
       fields.clear()
-      setEdit({ enabled: next, options: value.options })
+      turnedOff.current = !next
+      setEdit({ ...value, enabled: next })
     })
   }
   /** Shows quiet-hour problems under their fields; reveal opens the alerts tab first so focus can land. */
   async function save(reveal?: () => void) {
+    // An app window without the commands for push shows no settings and must not end this device's push.
+    if (permission === 'unsupported' && appPush()) return true
     if (!value || !client || !data || (!edit && data.enabled === enabled && data.configured)) return true
     const options = { ...value.options }
     // An incomplete schedule cannot be corrected while its controls are hidden.
@@ -162,11 +171,15 @@ export function useNotificationEditor(client: Client | undefined, active: boolea
         created = undefined
         if (!enabled && data.enabled) await unsubscribeDevice()
         await clearPushNotifications()
+        // Blocked push is not the person's choice. It comes back by itself once it is allowed again.
+        if (enabled || turnedOff.current) await rememberPush(enabled, body.subscription)
+        if (value.autoStart !== undefined && value.autoStart !== data.autoStart)
+          await setAutoStart(value.autoStart)
         saved = true
       } catch {
         // A rejected opt-in must not leave a new push subscription behind.
         await created?.unsubscribe().catch(() => false)
-        setPermission(pushPermission())
+        setPermission(await pushPermission(data))
         action.setError('저장하지 못했어요. 연결을 확인하고 다시 저장해 주세요.')
       }
     })
@@ -176,12 +189,12 @@ export function useNotificationEditor(client: Client | undefined, active: boolea
     action.setError('')
     fields.clear()
     // Going back to the defaults never turns off the push this person opened the tab to adjust.
-    setEdit({ enabled, options: defaults })
+    setEdit({ enabled, options: defaults, autoStart: data?.autoStart === undefined ? undefined : false })
   }
   return {
     value,
     enabled,
-    permission: supported ? permission : ('unsupported' as const),
+    permission,
     change,
     toggle,
     save,
@@ -209,7 +222,11 @@ const messages = {
 // A page cannot ask again once blocked, and each browser keeps the setting somewhere else.
 function blockedHelp() {
   const agent = navigator.userAgent
-  if (/iPhone|iPad|iPod/.test(agent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
+  if (
+    appPush() ||
+    /iPhone|iPad|iPod/.test(agent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  )
     return '알림이 막혀 있어요. 기기 설정의 알림에서 밍글을 허용해 주세요.'
   if (/Safari\//.test(agent) && !/Chrome|Chromium|Android/.test(agent))
     return '브라우저에서 알림이 막혀 있어요. Safari 설정의 웹사이트에서 알림을 허용해 주세요.'
@@ -330,12 +347,14 @@ function QuietHours({
 
 function Delivery({
   options,
+  autoStart,
   change,
   action,
   fields,
   timeZone,
 }: {
   options: Options
+  autoStart?: boolean
   change: Editor['change']
   action: Editor['action']
   fields: Editor['fields']
@@ -391,6 +410,16 @@ function Delivery({
         <Switch label="방해 금지" checked={quiet} onCheckedChange={(quiet) => change({ quiet })} />
       </div>
       {quiet && <QuietHours options={options} change={change} fields={fields} timeZone={timeZone} />}
+      {autoStart !== undefined && (
+        <div className="mp-row">
+          <strong>Windows 시작 시 자동 실행</strong>
+          <Switch
+            label="Windows 시작 시 자동 실행"
+            checked={autoStart}
+            onCheckedChange={(on) => change({}, on)}
+          />
+        </div>
+      )}
       <PushTypes pushTypes={options.pushTypes} change={change} />
     </>
   )
@@ -445,6 +474,7 @@ export function NotificationSettings({ editor, timeZone }: { editor: Editor; tim
       {enabled && (
         <Delivery
           options={value.options}
+          autoStart={value.autoStart}
           change={change}
           action={action}
           fields={editor.fields}

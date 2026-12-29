@@ -1,8 +1,11 @@
+import { randomUUID } from 'node:crypto'
 import type { Pool, PoolClient } from 'pg'
 import { sendNotification } from 'web-push'
 import { test } from './config'
-import { validRegistration, vapidKeys } from './notification-options'
-import { delivery } from './push-preview'
+import { reachable, vapidKeys } from './notification-options'
+import { type PhoneTransport, phoneMessage, sendToPhone } from './phone-push'
+import { delivery, pushText } from './push-preview'
+import { persistEvents } from './realtime'
 
 // Recompute eligibility from the live task. A restart later on the same
 // working day is safe, and a new assignee/date has its own unique key.
@@ -39,7 +42,13 @@ async function transaction<T>(pool: Pool, tenant: string, run: (db: PoolClient) 
 }
 
 type Transport = typeof sendNotification
-export async function processNotifications(pool: Pool, tenant: string, send: Transport, maintain = false) {
+export async function processNotifications(
+  pool: Pool,
+  tenant: string,
+  send: Transport,
+  maintain = false,
+  sendPhone: PhoneTransport = sendToPhone,
+) {
   const ids = await transaction(pool, tenant, async (db) => {
     if (maintain) {
       await db.query('DELETE FROM push_deliveries WHERE tenant_id=$1 AND expires_at<=clock_timestamp()', [
@@ -64,28 +73,56 @@ export async function processNotifications(pool: Pool, tenant: string, send: Tra
   for (let offset = 0; offset < ids.length; offset += 3) {
     await Promise.all(
       ids.slice(offset, offset + 3).map(async (id) => {
-        const entry = await transaction(pool, tenant, (db) => delivery(db, tenant, id))
-        const vapidDetails = vapidKeys()
-        if (!entry || !validRegistration(entry.item.registration) || !vapidDetails) {
+        const ready = await transaction(pool, tenant, async (db) => {
+          const entry = await delivery(db, tenant, id)
+          if (!entry || !reachable(entry.item.registration)) return
+          const { registration, member, expires } = entry.item
+          const ttl = Math.max(0, Math.floor((expires.getTime() - Date.now()) / 1000))
+          // The Windows app gets the identifier over its own connection and asks for the text itself.
+          if ('endpoint' in registration || registration.platform === 'windows') {
+            if ('platform' in registration) {
+              // Sockets read events in order, so an event may only be written under the company lock.
+              await db.query('SELECT 1 FROM tenants WHERE id=$1 FOR UPDATE', [tenant])
+              await persistEvents(db, tenant, [
+                {
+                  tenant,
+                  type: 'push.ready',
+                  eventId: randomUUID(),
+                  resourceId: id,
+                  version: 1,
+                  audience: { memberId: member },
+                },
+              ])
+            }
+            return { registration, member, ttl }
+          }
+          const text = await pushText(db, tenant, entry)
+          const plain = await pushText(db, tenant, entry, 'hidden')
+          if (!text || !plain) return
+          const sound = entry.item.options.sound
+          const secret = { id: entry.note.id, ...text, sound }
+          const message = phoneMessage(registration, { id, ttl, sound, plain: plain.body, secret })
+          return { message }
+        })
+        if (!ready) {
           await transaction(pool, tenant, (db) =>
             db.query('DELETE FROM push_deliveries WHERE tenant_id=$1 AND id=$2', [tenant, id]),
           )
           return
         }
-        const {
-          registration: { endpoint, ...keys },
-          member,
-          expires,
-        } = entry.item
         let permanentFailure = false
         let expired = false
         try {
-          await send({ endpoint, keys }, JSON.stringify({ id, membershipId: member }), {
-            vapidDetails,
-            TTL: Math.max(0, Math.floor((expires.getTime() - Date.now()) / 1000)),
-            topic: id.replaceAll('-', ''),
-            timeout: 5000,
-          })
+          if (ready.message) await sendPhone(ready.message)
+          else if (ready.registration && 'endpoint' in ready.registration) {
+            const { endpoint, ...keys } = ready.registration
+            await send({ endpoint, keys }, JSON.stringify({ id, membershipId: ready.member }), {
+              vapidDetails: vapidKeys() ?? undefined,
+              TTL: ready.ttl,
+              topic: id.replaceAll('-', ''),
+              timeout: 5000,
+            })
+          }
         } catch (error) {
           const status = (error as { statusCode?: number }).statusCode
           if (!status || status >= 500 || status === 429 || status === 408) return

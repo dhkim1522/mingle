@@ -9947,6 +9947,37 @@ components:
         sound:
           type: boolean
     PushRegistration:
+      description: 알림을 보낼 곳. 브라우저 구독, Windows 앱, 휴대폰 앱 중 하나다.
+      anyOf:
+      - $ref: '#/components/schemas/WebPushRegistration'
+      - $ref: '#/components/schemas/WindowsPushRegistration'
+      - $ref: '#/components/schemas/PhonePushRegistration'
+    WindowsPushRegistration:
+      description: Windows 앱은 실시간 연결로 식별자만 받고 알림을 직접 표시한다.
+      type: object
+      additionalProperties: false
+      required: [platform]
+      properties:
+        platform:
+          type: string
+          const: windows
+    PhonePushRegistration:
+      type: object
+      additionalProperties: false
+      required: [platform, token, key]
+      properties:
+        platform:
+          type: string
+          enum: [ios, android]
+        token:
+          description: Firebase가 이 설치본에 준 전송 토큰
+          type: string
+          pattern: ^[A-Za-z0-9_:-]{20,512}$
+        key:
+          description: 앱이 만든 AES-256 키(base64url). 알림의 제목과 내용을 이 키로 암호화해 보낸다.
+          type: string
+          pattern: ^[A-Za-z0-9_-]{43}$
+    WebPushRegistration:
       type: object
       additionalProperties: false
       required: [endpoint, p256dh, auth]
@@ -10000,7 +10031,7 @@ components:
     NotificationSettings:
       type: object
       additionalProperties: false
-      required: [options, enabled, configured, publicKey]
+      required: [options, enabled, configured, publicKey, phone]
       properties:
         options:
           $ref: '#/components/schemas/NotificationOptions'
@@ -10011,6 +10042,9 @@ components:
           type: boolean
         publicKey:
           type: [string, 'null']
+        phone:
+          description: 서버가 휴대폰 앱에 알림을 보낼 수 있는지 여부
+          type: boolean
     NotificationInput:
       type: object
       additionalProperties: false
@@ -15897,6 +15931,7 @@ components:
           - groups.changed
           - organization.changed
           - mail.changed
+          - push.ready
           - session.revoked
         resourceId:
           $ref: '#/components/schemas/Id'

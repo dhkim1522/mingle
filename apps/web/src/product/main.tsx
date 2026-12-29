@@ -29,7 +29,7 @@ import { managementFonts, memberFonts, signInFonts } from './font-ranges'
 
 import './product.css'
 import { Preferences } from './preferences'
-import { clearPushNotifications } from './push-client'
+import { leavePush } from './push-client'
 
 // Load additional ranges alongside the corresponding screen, after authentication.
 const Admin = lazy(async () => {
@@ -57,7 +57,7 @@ function backToMingle() {
 }
 const channel = new BroadcastChannel('mingle.identity')
 function announce() {
-  void clearPushNotifications()
+  void leavePush()
   channel.postMessage('invalidate')
 }
 
@@ -416,7 +416,7 @@ function Root() {
   useEffect(() => () => account.close(), [account])
   const leave = useCallback(
     (note = '') => {
-      void clearPushNotifications()
+      void leavePush()
       sessionStorage.removeItem('mingle.lastRoom')
       document.title = '로그인'
       go(admin ? '/login?next=admin' : '/login')

@@ -3857,7 +3857,22 @@ export interface components {
             body: string;
             sound: boolean;
         };
-        PushRegistration: {
+        /** @description 알림을 보낼 곳. 브라우저 구독, Windows 앱, 휴대폰 앱 중 하나다. */
+        PushRegistration: components["schemas"]["WebPushRegistration"] | components["schemas"]["WindowsPushRegistration"] | components["schemas"]["PhonePushRegistration"];
+        /** @description Windows 앱은 실시간 연결로 식별자만 받고 알림을 직접 표시한다. */
+        WindowsPushRegistration: {
+            /** @constant */
+            platform: "windows";
+        };
+        PhonePushRegistration: {
+            /** @enum {string} */
+            platform: "ios" | "android";
+            /** @description Firebase가 이 설치본에 준 전송 토큰 */
+            token: string;
+            /** @description 앱이 만든 AES-256 키(base64url). 알림의 제목과 내용을 이 키로 암호화해 보낸다. */
+            key: string;
+        };
+        WebPushRegistration: {
             endpoint: string;
             p256dh: string;
             auth: string;
@@ -3880,6 +3895,8 @@ export interface components {
             /** @description 현재 소속으로 이 기기에서 설정을 저장한 적이 있는지 여부 */
             configured: boolean;
             publicKey: string | null;
+            /** @description 서버가 휴대폰 앱에 알림을 보낼 수 있는지 여부 */
+            phone: boolean;
         };
         NotificationInput: {
             options: components["schemas"]["NotificationOptions"];
@@ -6072,7 +6089,7 @@ export interface components {
         PresenceEvent: {
             eventId: components["schemas"]["Id"];
             /** @enum {string} */
-            type: "room.changed" | "task.changed" | "calendar.changed" | "approval.changed" | "leave.changed" | "settings.changed" | "permissions.changed" | "presence.changed" | "groups.changed" | "organization.changed" | "mail.changed" | "session.revoked";
+            type: "room.changed" | "task.changed" | "calendar.changed" | "approval.changed" | "leave.changed" | "settings.changed" | "permissions.changed" | "presence.changed" | "groups.changed" | "organization.changed" | "mail.changed" | "push.ready" | "session.revoked";
             resourceId: components["schemas"]["Id"];
             version: number;
             /** @description 읽은 위치 갱신 이벤트에서만 해당 구성원의 세션에 전달하는 순번. */

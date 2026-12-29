@@ -91,8 +91,23 @@ export async function delivery(db: PoolClient, tenant: string, id: string, viewe
 }
 
 export async function getPushPreview(ctx: Access) {
-  const { item, note } = (await delivery(ctx.db, ctx.tenant, ctx.params.id, ctx)) ?? fail(404, 'NOT_FOUND')
-  const { preview, sound } = item.options
+  const entry = (await delivery(ctx.db, ctx.tenant, ctx.params.id, ctx)) ?? fail(404, 'NOT_FOUND')
+  const text = (await pushText(ctx.db, ctx.tenant, entry)) ?? fail(404, 'NOT_FOUND')
+  return ok({
+    notificationId: entry.note.id,
+    ...text,
+    sound: entry.item.options.sound,
+  } satisfies Schema['PushPreview'])
+}
+
+type Entry = NonNullable<Awaited<ReturnType<typeof delivery>>>
+/** What the device may show. Nothing when the message was deleted in the meantime. */
+export async function pushText(
+  db: PoolClient,
+  tenant: string,
+  { item, note }: Entry,
+  preview = item.options.preview,
+) {
   const labels = {
     approval: '결재 알림이 도착했어요.',
     correction: '근태 알림이 도착했어요.',
@@ -109,7 +124,7 @@ export async function getPushPreview(ctx: Access) {
   if (note.kind === 'message' && preview !== 'hidden') {
     const {
       rows: [row],
-    } = await ctx.db.query<{ sender: string; room: string; excerpt: string | null }>(
+    } = await db.query<{ sender: string; room: string; excerpt: string | null }>(
       // An unnamed group reads as it does in the list: the other participants.
       `SELECT m.display_name AS sender,${roomName('others.names')} AS room,
               CASE WHEN $3 THEN left(msg.body,80) END AS excerpt
@@ -122,9 +137,9 @@ export async function getPushPreview(ctx: Access) {
            WHERE p.tenant_id=r.tenant_id AND p.room_id=r.id
         ) others ON true
         WHERE msg.tenant_id=$1 AND msg.id=$2 AND msg.deleted_at IS NULL`,
-      [ctx.tenant, note.targetId, preview === 'full', item.member],
+      [tenant, note.targetId, preview === 'full', item.member],
     )
-    if (!row) fail(404, 'NOT_FOUND')
+    if (!row) return
     title = row.sender
     if (row.excerpt) body = row.excerpt
     // A call by name says who called, then the room and the start of the message.
@@ -133,5 +148,5 @@ export async function getPushPreview(ctx: Access) {
       body = row.excerpt ? `${row.room}\n${row.excerpt}` : row.room
     }
   }
-  return ok({ notificationId: note.id, title, body, sound } satisfies Schema['PushPreview'])
+  return { title, body }
 }

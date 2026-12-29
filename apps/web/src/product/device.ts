@@ -1,3 +1,5 @@
+import type { Schema } from '@mingle/contracts'
+
 /**
  * 기기 기능을 부르는 유일한 곳이다. 화면은 웹인지 설치형 앱인지 구분하지 않고 이 함수만 쓴다.
  * 앱마다 방식이 다른 기능은 여기서 나누고, 화면·업무 규칙은 넣지 않는다.
@@ -79,13 +81,69 @@ window.addEventListener('mingle:back', (event) => {
   if (dialog || used) event.preventDefault()
 })
 
-type AppCommands = { invoke: (command: 'check_update' | 'install_update') => Promise<unknown> }
+/** Windows 앱(`apps/desktop`)이 서버 화면의 첫 창에만 넣어 주는 명령이다. */
+type AppCommands = { invoke: (command: string, args?: object) => Promise<unknown> }
+const desktop = () => (window as { __TAURI_INTERNALS__?: AppCommands }).__TAURI_INTERNALS__
+
+export type AppPush = {
+  windows: boolean
+  /** 앱이 알림을 지원하지 않는 예전 버전이면 오류를 던진다. */
+  permission(): Promise<NotificationPermission>
+  request(): Promise<NotificationPermission>
+  register(): Promise<Schema['PushRegistration']>
+  show(note: { id?: string; title: string; body: string; sound: boolean }): Promise<unknown>
+  clear(): Promise<unknown>
+  /** 누른 알림을 한 번만 돌려준다. 앱은 알림을 누를 때마다 `mingle:notification` 이벤트를 보낸다. */
+  opened(): Promise<string | null>
+  /** 창을 닫아도 알림을 받도록 계속 실행한다. 휴대폰은 앱을 닫아도 알림을 받으므로 할 일이 없다. */
+  keepRunning(on: boolean): Promise<unknown>
+}
+/** 설치형 앱의 알림. 웹 브라우저에는 없다. */
+export function appPush(): AppPush | undefined {
+  const app = desktop()
+  if (app) {
+    const permission = () => app.invoke('push_permission') as Promise<NotificationPermission>
+    return {
+      windows: true,
+      permission,
+      // Windows allows a new app's notifications without asking.
+      request: permission,
+      register: async () => ({ platform: 'windows' }),
+      show: (note) => app.invoke('push_show', { note }),
+      clear: () => app.invoke('push_clear'),
+      opened: () => app.invoke('push_opened') as Promise<string | null>,
+      keepRunning: (on) => app.invoke('keep_running', { on }),
+    }
+  }
+  const mobile = phone()
+  if (!mobile) return
+  const call = async <T>(method: string, options = {}) =>
+    (await mobile.nativePromise('Push', method, options)) as T
+  type Status = { status: NotificationPermission }
+  return {
+    windows: false,
+    permission: async () => (await call<Status>('permission')).status,
+    request: async () => (await call<Status>('request')).status,
+    register: () => call('register'),
+    show: (note) => call('show', note),
+    clear: () => call('clear'),
+    opened: async () => (await call<{ id?: string }>('opened')).id ?? null,
+    keepRunning: async () => undefined,
+  }
+}
+
+/** Windows를 켤 때 앱도 함께 실행할지. Windows 앱에만 있다. */
+export const autoStart = async () => (await desktop()?.invoke('auto_start')) === true
+export const setAutoStart = async (on: boolean) => {
+  await desktop()?.invoke('set_auto_start', { on })
+}
+
 /**
  * Windows 앱에 새 버전이 있으면 설치 함수를 돌려준다. 웹·모바일 앱이거나 확인하지 못했으면 아무것도 돌려주지 않는다.
  * 설치가 시작되면 앱이 닫혔다가 다시 열리고, 실패하면 오류를 던지며 지금 앱을 그대로 쓴다.
  */
 export async function findUpdate(): Promise<(() => Promise<void>) | undefined> {
-  const app = (window as { __TAURI_INTERNALS__?: AppCommands }).__TAURI_INTERNALS__
+  const app = desktop()
   if (!app || !(await app.invoke('check_update').catch(() => false))) return
   return async () => {
     await app.invoke('install_update')

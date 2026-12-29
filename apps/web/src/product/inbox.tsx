@@ -20,6 +20,7 @@ import { ApiError, type Client } from './api'
 import { modeLabels, unitLabels, workLabels } from './business-common'
 import { useGrantClock } from './business-document'
 import { alertFor, Loading, useAction, useLoad } from './controls'
+import { appPush } from './device'
 import { RequestCard } from './staff-common'
 import { ShiftReviewDialog } from './staff-gaps'
 import {
@@ -162,9 +163,8 @@ export function useInbox(client: Client, revision: number) {
     }
     // Let an open editor finish before navigating from a system notification.
     let waiting: MutationObserver | undefined
-    const receive = ({ data }: MessageEvent) => {
-      const id = data?.notificationId
-      if (data?.type !== 'mingle-open-notification' || typeof id !== 'string' || !noticeId.test(id)) return
+    const follow = (id: unknown) => {
+      if (typeof id !== 'string' || !noticeId.test(id)) return
       waiting?.disconnect()
       const openLink = () => {
         if (document.querySelector('[role="dialog"],[role="alertdialog"]')) return
@@ -175,11 +175,22 @@ export function useInbox(client: Client, revision: number) {
       waiting.observe(document.body, { childList: true, subtree: true })
       openLink()
     }
+    const receive = ({ data }: MessageEvent) => {
+      if (data?.type === 'mingle-open-notification') follow(data.notificationId)
+    }
+    // An app keeps the pressed notification until this screen is ready to ask for it.
+    const pressed = () =>
+      void appPush()
+        ?.opened()
+        .then(follow, () => undefined)
+    pressed()
+    window.addEventListener('mingle:notification', pressed)
     navigator.serviceWorker?.addEventListener('message', receive)
     document.addEventListener('visibilitychange', visible)
     const timer = window.setInterval(visible, 60000)
     return () => {
       waiting?.disconnect()
+      window.removeEventListener('mingle:notification', pressed)
       navigator.serviceWorker?.removeEventListener('message', receive)
       document.removeEventListener('visibilitychange', visible)
       window.clearInterval(timer)
