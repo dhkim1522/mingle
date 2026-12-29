@@ -87,16 +87,17 @@
 .biz-between {
   justify-content: space-between;
 }
-/* The delete button stays level with the time inputs, even when a line of help follows one of them. */
-.biz-between > .biz-columns {
-  flex-basis: 334px;
+/* The delete button sits on the line of the names, so the breaks are as wide as the hours above them. */
+.biz-break {
+  position: relative;
+  min-width: 0;
 }
-@media (min-width: 701px) {
-  .biz-between > .biz-columns + .mg-btn {
-    align-self: flex-start;
-    min-height: var(--field-height);
-    margin-top: calc(var(--font-label) * var(--leading-label) + var(--field-gap));
-  }
+.biz-break > .mg-btn {
+  position: absolute;
+  top: calc((var(--font-label) * var(--leading-label) - 40px) / 2);
+  right: 0;
+  min-height: 40px;
+  padding: 0 4px;
 }
 .biz-actions {
   justify-content: flex-end;

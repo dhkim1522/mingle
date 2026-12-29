@@ -443,7 +443,7 @@ export function WorkFields({ rules, change, fields }: Props<Work>) {
             <div className="biz-between">
               <h3>{workLabels[schedule.mode]}</h3>
               {amount ? (
-                <Badge tone="neutral">하루 {minutes(amount)} · 휴게 제외</Badge>
+                <Badge tone="neutral">하루 {minutes(amount)}</Badge>
               ) : (
                 <StatusBadge name="확인 필요">시간표 확인 필요</StatusBadge>
               )}
@@ -481,7 +481,7 @@ export function WorkFields({ rules, change, fields }: Props<Work>) {
               const title = `휴게 ${index + 1}`
               return (
                 <Fragment key={rowOf(pause)}>
-                  <div className="biz-between">
+                  <div className="biz-break">
                     <WindowFields
                       title={title}
                       value={pause}

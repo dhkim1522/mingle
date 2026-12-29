@@ -204,6 +204,14 @@
   font-weight: 650;
   white-space: nowrap;
 }
+.staff-over-day {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-block: -3px;
+}
 .staff-gaps > button {
   width: 100%;
   text-align: left;

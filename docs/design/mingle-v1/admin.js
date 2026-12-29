@@ -670,9 +670,9 @@ function policy(id, open = false) {
       block(
         'clock-3',
         '기본 근무표',
-        between(b('고정 출퇴근'), tag('하루 8시간 · 휴게 제외', 'gray')) +
+        between(b('고정 출퇴근'), tag('하루 8시간', 'gray')) +
           two(sel('출근 시각', '09:00'), sel('퇴근 시각', '18:00')) +
-          inp('휴게 시간', '12:00 ~ 13:00'),
+          `<div style="position:relative">${two(sel('휴게 1 시작', '12:00'), sel('휴게 1 종료', '13:00'))}<small style="position:absolute;top:0;right:4px;color:var(--deep);font-weight:600">휴게 1 삭제</small></div>`,
         'peach',
       ),
     block(

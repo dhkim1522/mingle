@@ -286,15 +286,14 @@
 .msw-profile-data p {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
   gap: var(--fact-gap);
 }
 .msw-profile-data p > span {
   color: var(--muted);
   flex: none;
 }
-.msw-profile-data p > :last-child {
-  text-align: right;
+.msw-profile-data p > span:first-child {
+  width: 56px;
 }
 .msw-address {
   display: grid;
@@ -588,7 +587,6 @@
 .msw-profile-data .msw-presence-text {
   white-space: normal;
   overflow-wrap: anywhere;
-  text-align: right;
 }
 .msw-status-list {
   max-height: none;
@@ -703,14 +701,6 @@
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   gap: 10px;
 }
-/* Every value ends at the same point: each row reaches 10px into the panel for the pencil's touch area,
-   and lines without a pencil keep its place. */
-.msw-my-data > * {
-  margin-right: -10px;
-}
-.msw-my-data form {
-  margin-right: 10px;
-}
 .msw-my-data .msw-line {
   display: inline-flex;
   flex: 0 1 auto;
@@ -720,11 +710,6 @@
   color: inherit;
   overflow-wrap: anywhere;
 }
-.msw-my-data .msw-line > i {
-  flex: none;
-  width: 16px;
-  margin-right: 10px;
-}
 .msw-my-data .msw-line > .mx-edit {
   flex: none;
   margin-left: -10px;
@@ -732,6 +717,10 @@
 .msw-my-data .msw-line > .mg-btn {
   margin-block: -8px;
   padding-inline: 10px;
+}
+/* Without a value the button is the value, so its words start where values start. */
+.msw-my-data .msw-line > .mg-btn:first-child {
+  margin-left: -10px;
 }
 .msw-my-data .msw-presence {
   color: var(--ink);
@@ -807,10 +796,7 @@
   flex: 0 1 auto;
   color: inherit;
 }
-/* The button keeps its touch size without making the line taller, and its icon ends where values end. */
-.msw-profile-data p:has(> .msw-contact) {
-  margin-right: -10px;
-}
+/* The button keeps its touch size without making the line taller. */
 .msw-contact .mg-icon {
   --icon-size: 16px;
   flex: none;

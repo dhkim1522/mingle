@@ -95,7 +95,8 @@
   .ma-assignment label {
     grid-column: 1 / -1;
   }
-  .ma-assignment:has(.mg-icon) label:first-child {
+  /* One removable team narrows every field, so they all end at the same point. */
+  .ma-membership:has(.ma-assignment .mg-icon) .ma-assignment label {
     grid-column: 1;
   }
   .ma-assignment .mg-icon {

@@ -323,7 +323,7 @@ async function policy(page, { touch }) {
   await page.keyboard.press('Tab')
   await enter(field('근무 종료'), '1830', '18:30', touch)
   await page.keyboard.press('Tab')
-  await expect(page.getByText('하루 9시간 · 휴게 제외', { exact: true })).toBeVisible()
+  await expect(page.getByText('하루 9시간', { exact: true })).toBeVisible()
   await button(page, '휴게 추가').click()
   await enter(field('휴게 1 시작'), '1215', '12:15', touch)
   await page.keyboard.press('Tab')

@@ -529,7 +529,10 @@ export async function overtimeLayout({ page, origin, inspect }) {
   await page.reload()
   await page.locator('.home-columns').waitFor()
   await attendance()
-  await expect(page.getByText('+2시간 10분 · 승인 대기').first()).toBeVisible()
+  // The length and its state are two things: the length keeps its colour and the label ends the line.
+  const waiting = page.locator('.staff-over-day')
+  await expect(waiting.locator('.staff-over')).toHaveText('+2시간 10분')
+  await expect(waiting.getByText('승인 대기', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: '연장근무 신청', exact: true })).toHaveCount(0)
   await inspect('attendance-overtime-waiting')
   for (const path of Object.keys(routes)) await page.unroute(origin + '/v1' + path)

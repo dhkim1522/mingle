@@ -124,6 +124,8 @@ const flow = (names, at) =>
       })
       .join('<hr>'),
   )
+// The size, or why the file was refused, follows the name. Only the button stays at the end.
+const fileName = (name, note) => `<b style="flex:0 1 auto">${name}</b><small style="flex:1 0 auto">${note}</small>`
 // File-upload fields reuse this block in the screen specifications.
 function fileAttachment(name, refused) {
   const picker = div(
@@ -133,11 +135,11 @@ function fileAttachment(name, refused) {
       '<small class="file-attachment-mobile">눌러서 파일을 선택해 주세요.</small>'),
   )
   const row = name
-    ? div('file-attachment-row', i('file-text', 16) + b(name) + small('1 KB') + i('x', 16))
+    ? div('file-attachment-row', i('file-text', 16) + fileName(name, '1 KB') + i('x', 16))
     : ''
   // 첨부할 수 없는 파일은 크기 자리에 이유를 적는다.
   const blocked = refused
-    ? div('file-attachment-row', i('file-text', 16) + b(refused[0]) + small(refused[1]) + i('x', 16))
+    ? div('file-attachment-row', i('file-text', 16) + fileName(...refused) + i('x', 16))
     : ''
   return div('file-attachment', picker + small('파일당 최대 20MB') + row + blocked)
 }
