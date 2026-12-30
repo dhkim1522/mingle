@@ -377,7 +377,7 @@ async function retiredChoices(page, label) {
     await button(page, '내 기안').click()
     await page
       .locator('.biz-list button')
-      .filter({ hasText: dayText(label) })
+      .filter({ hasText: '개인 휴가 신청' })
       .filter({ hasText: '회수' })
       .first()
       .click()

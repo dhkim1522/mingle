@@ -503,7 +503,8 @@ async function checkLeave(author, lead, suffix) {
   await form.request.click()
   await expect(panel).toHaveCount(0)
   await button(lead, '결재 대기').click()
-  await row(lead, listed).filter({ hasText: '개인 휴가 신청' }).first().click()
+  // The list leaves out the days of the leave. The newest request is on top.
+  await row(lead, '개인 휴가 신청').first().click()
   await expect(doc(lead).getByText(`반차 검토 ${suffix}`, { exact: true })).toBeVisible()
   await button(doc(lead), '승인').click()
   await button(doc(lead), '승인 확정').click()

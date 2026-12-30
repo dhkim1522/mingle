@@ -112,7 +112,7 @@ export async function listApprovals(ctx: Access) {
   const { approver } = await one<{ approver: boolean }>(
     ctx.db,
     `SELECT EXISTS(SELECT 1 FROM approval_steps WHERE tenant_id=$1 AND approver_id=$2)
-         OR EXISTS(SELECT 1 FROM delegations WHERE tenant_id=$1 AND delegate_id=$2 AND NOT revoked) AS approver`,
+         OR EXISTS(SELECT 1 FROM delegations WHERE tenant_id=$1 AND delegate_id=$2) AS approver`,
     [ctx.tenant, ctx.member],
   )
   const items = selected.map((row) => row.item)
