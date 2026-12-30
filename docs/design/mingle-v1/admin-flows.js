@@ -10,6 +10,7 @@ const HOLIDAY_CSS = `
 .hd-row > b{ flex: 0 0 76px;}
 .hd-row > small{ flex: 0 0 20px;}
 .hd-name{ flex: 1; min-width: 0;}
+.hd-row > .iconbtn{ margin-right: 3.5px;}
 .hd-pair{ display: grid; grid-template-columns: 1fr 1fr; gap: 14px;}
 @media (max-width: 700px){ .hd-pair{ grid-template-columns: 1fr;}}
 `

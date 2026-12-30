@@ -367,7 +367,7 @@ function formPreview() {
     formEditor(),
     'approval-form-edit',
     '지출결의서',
-    div('fe-pc', div('tabs', div('selected', i('monitor', 16) + 'PC 폭') + div('', i('smartphone', 16) + '휴대폰 폭'))) +
+    div('fe-pc', div('tabs', div('selected', i('monitor', 16) + 'PC 폭') + div('', i('smartphone', 16) + '모바일 폭'))) +
       stack(
         inp(required('문서 제목'), '제목을 입력해 주세요', 'hint'),
         fieldRows(formFields, (at) => formControl(formFields[at])),

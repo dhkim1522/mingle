@@ -19,19 +19,22 @@ fn server() -> &'static str {
     })
 }
 
-/// 서버 화면의 첫 창에만 업데이트와 알림 명령을 허용한다. 파일·셸 같은 다른 기기 기능은 열지 않는다.
+/// 서버 화면에만 명령을 허용한다. 알림 설정은 관리자 시스템 같은 새 창에서도 바꾸고, 업데이트와 누른 알림 열기는 첫 창만 맡는다.
+/// 파일·셸 같은 다른 기기 기능은 열지 않는다.
 pub fn allow_commands(app: &AppHandle) -> tauri::Result<()> {
+    let allow = |name: &str| CapabilityBuilder::new(name).local(false).remote(format!("{}/*", server())).window(MAIN);
     app.add_capability(
-        CapabilityBuilder::new("server")
-            .local(false)
-            .remote(format!("{}/*", server()))
-            .window(MAIN)
+        allow("main")
             .permission("allow-check-update")
             .permission("allow-install-update")
+            .permission("allow-push-opened"),
+    )?;
+    app.add_capability(
+        allow("push-settings")
+            .window("window-*")
             .permission("allow-push-permission")
             .permission("allow-push-show")
             .permission("allow-push-clear")
-            .permission("allow-push-opened")
             .permission("allow-keep-running")
             .permission("allow-auto-start")
             .permission("allow-set-auto-start"),

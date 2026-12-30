@@ -215,14 +215,10 @@ type Editor = ReturnType<typeof useNotificationEditor>
 const messages: Record<'ios' | 'unsupported' | 'waiting' | 'update', [string, string?, string?]> = {
   ios: [
     '홈 화면에서 푸시를 켤 수 있어요',
-    'Safari 공유 메뉴에서 홈 화면에 추가한 뒤 밍글을 열어 주세요.',
+    'Safari 공유 메뉴에서 홈 화면에 추가한 뒤 앱을 열어 주세요.',
     'iPhone에서는 Safari의 공유 메뉴에서 홈 화면에 추가한 뒤 앱을 열어 주세요.',
   ],
-  unsupported: [
-    '웹 푸시를 지원하지 않아요',
-    '다른 브라우저에서 밍글을 열어 주세요.',
-    '웹 푸시를 지원하는 브라우저에서 열어 주세요.',
-  ],
+  unsupported: ['현재 브라우저는 푸시 알림을 지원하지 않습니다.'],
   waiting: ['아직 모바일 기기 푸시를 지원하지 않아요'],
   update: ['푸시를 받으려면 앱을 업데이트해 주세요'],
 }

@@ -157,7 +157,8 @@
 /* The date and weekday keep their columns, so the names line up down the year. */
 .ma-holidays li {
   display: grid;
-  grid-template-columns: 76px 20px minmax(0, 1fr) auto auto;
+  /* The last column is as wide as a switch, so the menu button sits on the same centre line. */
+  grid-template-columns: 76px 20px minmax(0, 1fr) auto 43px;
   align-items: center;
   gap: 0 10px;
   min-height: 57px;
@@ -175,6 +176,9 @@
 .ma-holidays li > .mg-switch {
   grid-column: 4 / -1;
   justify-self: end;
+}
+.ma-holidays li > .mg-icon {
+  justify-self: center;
 }
 .ma-closure-yearly {
   flex-wrap: nowrap;
