@@ -286,7 +286,7 @@ export async function adminUpdates(browser, origin, keys) {
     await modal.locator('[name=password]').fill(keys.owner)
     await button(modal, '저장').click()
     await expect(modal).toHaveCount(0)
-    await expect(ops.locator('.ma-company-name')).toContainText(renamed)
+    await expect(ops.locator('.mx-header h1')).toHaveText(renamed)
 
     // A company changed elsewhere is reported, not overwritten.
     await button(ops, '회사 정보 수정').click()
@@ -302,7 +302,7 @@ export async function adminUpdates(browser, origin, keys) {
     await button(modal, '저장').click()
     await expect(modal).toHaveCount(0)
     await expect(ops.getByRole('alert').first()).toBeVisible()
-    await expect(ops.locator('.ma-company-name strong')).toHaveText(name)
+    await expect(ops.locator('.mx-header h1')).toHaveText(name)
 
     await expect(admin.getByText(account.email, { exact: true })).toBeVisible()
     await act(/운영 정지/, '운영 상태 전환 확인', '운영 정지')

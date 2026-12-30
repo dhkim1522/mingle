@@ -409,7 +409,7 @@ async function failing(page, origin, { min }) {
   await expect(page.getByText('nobody@sand.mingle.test 주소를 찾을 수 없어')).toBeVisible()
   await expect(page.getByText('sejin@hanbit.example 회사 밖으로는 아직')).toBeVisible()
   for (const name of ['답장', '전달']) await expect(button(page, name)).toHaveCount(0)
-  await button(page, '주소 고쳐 다시 전송').click()
+  await button(page, '주소 고쳐 재전송').click()
   await expect(field(page, '내용')).toHaveValue('견적 부탁드립니다.')
   await expect(button(page, /빼기$/)).toHaveCount(2)
   // Nothing was changed, so nothing is saved.

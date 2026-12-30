@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from 'react'
+import { type ComponentProps, useId, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -275,6 +275,8 @@ export type ManagementLayoutProps = {
   bodyElement?: 'main' | 'section'
   variant: 'admin' | 'platform'
   profile?: string
+  /** The colour this person has on every screen. */
+  profileTone?: ComponentProps<typeof Avatar>['tone']
   /** The company role beside the name. */
   role?: '최고관리자' | '관리자' | '인사 담당자'
   scope: string
@@ -293,6 +295,7 @@ export function ManagementLayout({
   scope,
   logo,
   profile,
+  profileTone = 'lilac',
   role: companyRole = '관리자',
   items,
   activeId,
@@ -390,7 +393,7 @@ export function ManagementLayout({
         >
           <span
             className="mg-avatar"
-            data-tone="lilac"
+            data-tone={profileTone}
             data-initial={owner ? '운영' : Array.from(user).slice(-2).join('')}
             aria-hidden
           />

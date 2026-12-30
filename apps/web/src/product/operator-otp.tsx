@@ -169,7 +169,7 @@ export function OperatorOtp({ step, answer, back }: Props) {
           </label>
           {alertFor(error)}
           <Button type="submit" size="lg" loading={busy}>
-            확인하고 다시 등록
+            확인하고 재등록
           </Button>
           <p className="mx-gate-copy">복구 코드도 없으면 서버 관리자에게 초기화를 요청해 주세요.</p>
         </form>

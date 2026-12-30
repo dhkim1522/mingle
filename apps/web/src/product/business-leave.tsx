@@ -100,7 +100,7 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
         canApply &&
         !item.change && (
           <div className="mx-actions">
-            <Button onClick={go(() => start({ item, change: false }))}>다시 신청</Button>
+            <Button onClick={go(() => start({ item, change: false }))}>재신청</Button>
           </div>
         )
       )
@@ -170,7 +170,11 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
             {visible.length ? (
               <div className="biz-cards biz-balances">
                 {visible.map((entry) => (
-                  <div className="biz-balance" key={entry.leaveType + entry.fromDate}>
+                  <div
+                    className="biz-balance"
+                    data-none={!entry.remainingMinutes || undefined}
+                    key={entry.leaveType + entry.fromDate}
+                  >
                     <div className="biz-between">
                       <b>{entry.leaveTypeName ?? label(entry.leaveType)}</b>
                       {!isCurrent(entry) && (

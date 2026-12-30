@@ -581,7 +581,7 @@ function Editor({
               </Button>
               <Button loading={save.busy} onClick={publish} disabled={!publishable}>
                 <Check size={16} />
-                {conflict ? '다시 발행' : '정책 발행'}
+                {conflict ? '재발행' : '정책 발행'}
               </Button>
             </div>
           </div>

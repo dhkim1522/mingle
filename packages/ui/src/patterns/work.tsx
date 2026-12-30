@@ -226,7 +226,6 @@ export interface TaskCardProps {
   tone?: Tone
   /** 이름 아바타 대신 보일 담당자 아바타(30px). 프로필 사진을 보일 때 넘긴다. */
   avatar?: ReactNode
-  projectTone?: Tone
   selected?: boolean
   showStatus?: boolean
   readOnly?: boolean
@@ -244,7 +243,6 @@ export function TaskCard({
   status,
   tone,
   avatar,
-  projectTone = 'lilac',
   selected,
   showStatus,
   readOnly,
@@ -262,11 +260,7 @@ export function TaskCard({
       onDragStart={onDragStart}
     >
       <div className="mg-task-head">
-        {project && (
-          <span className="mg-task-project" data-tone={projectTone}>
-            {project}
-          </span>
-        )}
+        {project && <span className="mg-task-project">{project}</span>}
         {readOnly && (
           <span className="mg-task-locked" title="작성자, 담당자와 조직장만 수정할 수 있어요">
             읽기 전용

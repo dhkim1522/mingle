@@ -310,6 +310,7 @@ function MemberApp({
               client={client}
               company={session.membership.tenantName}
               name={security.displayName}
+              memberId={session.membership.membershipId}
               photoId={security.photoId}
               onClose={() => showSecurity(undefined)}
               onChanged={() => quit('비밀번호를 변경했어요. 새 비밀번호로 로그인해 주세요.')}

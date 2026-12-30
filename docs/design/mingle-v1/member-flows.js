@@ -3,6 +3,7 @@ const ADDRESS_CSS = `.member-flow .address-head { display: flex; flex-wrap: wrap
 // 내 프로필과 사진 화면에서만 쓴다.
 const FACTS_CSS =
   '<style>.member-flow .panel .facts > .between{justify-content:flex-start}.member-flow .panel .facts .muted{width:56px}.member-flow .panel .facts b{text-align:left}</style>'
+const MORE_CSS = `<style>.member-flow .modal .btn:not(.primary){justify-content:flex-start;gap:14px;min-height:48px;padding:0 4px;border:0;background:none;box-shadow:none;color:var(--ink);font-size:15px;font-weight:600} .member-flow .modal .btn svg{color:var(--muted)} .member-flow .modal .stack{gap:0} .member-flow .modal hr{width:100%;margin:8px 0;border:0;border-top:1px solid var(--stroke)}</style>`
 const MINE_CSS = `<style>.member-flow .cam-wrap { position: relative; display: inline-block;} .member-flow .cam { position: absolute; right: -4px; bottom: -3px; display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid var(--stroke); border-radius: 50%; background: #fff; box-shadow: 0 2px 8px #22214724; color: var(--violet);} .member-flow .cam-wrap > .avatar { width: 75px; height: 75px; font-size: 24px;} .member-flow .me-pen { flex: none; width: 16px; height: 16px; color: var(--muted);} .member-flow .me-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px;} .member-flow .me-two .off { opacity: 0.45;} .member-flow .me-save { display: flex; justify-content: flex-end; gap: 8px;} .member-flow .me-save .btn { min-height: 36px; padding: 7px 14px; font-size: 13px;} .member-flow .me-now { display: grid; place-items: center; height: 180px; border-radius: 16px; background: var(--canvas, #f7f8fc);} .member-flow .me-now > .avatar { width: 96px; height: 96px; font-size: 30px;} .member-flow .me-crop { position: relative; display: grid; place-items: center; height: 260px; overflow: hidden; border-radius: 16px; background: #dcd5fd;} .member-flow .me-crop > svg { width: 260px; height: 260px;} .member-flow .me-crop::after { content: ''; position: absolute; top: 50%; left: 50%; width: 212px; height: 212px; margin: -106px; border-radius: 50%; box-shadow: 0 0 0 400px rgb(37 40 66 / 50%), inset 0 0 0 2px #fff;} .member-flow .me-zoom { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; color: var(--muted);} .member-flow .me-zoom > div { height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--violet) 12%, #e1e3ee 12%);}</style>`
 icons['camera'] =
   '<path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"/><circle cx="12" cy="13" r="3"/>'
@@ -178,10 +179,11 @@ function memberFlow(key) {
           flex(shot('김하늘'), copy('김하늘', '내 프로필')) + flex(small('회의 중'), i('chevron-right', 18)),
           'between',
         ),
-        btn('일정', 'company-calendar', 'calendar-days'),
+        MORE_CSS + btn('일정', 'company-calendar', 'calendar-days'),
         btn('드라이브', 'drive', 'hard-drive'),
         btn('주소록', 'contacts', 'contact-round'),
         btn('근태', 'attendance', 'clock-3'),
+        '<hr>',
         btn('관리자 시스템', 'home', 'external-link'),
         btn('개인 설정', 'settings', 'settings'),
       ),

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { MemberAvatar } from './photos'
 import { alertFor, useAction, useCommand } from './controls'
 import { PeopleField } from './people-picker'
-import { avatarTone, type Directory, type Member, memberLabel, type Room } from './workspace-data'
+import { type Directory, type Member, memberLabel, type Room } from './workspace-data'
 import { useLeave } from './workspace-profile'
 
 // One dialog with two steps. Anyone in the room may invite colleagues of the
@@ -61,7 +61,6 @@ export function People({
                 <MemberAvatar
                   memberId={id}
                   name={memberLabel(directory, id)}
-                  tone={avatarTone(id)}
                   onDuty={person?.presence?.onDuty}
                 />
                 <span>{memberLabel(directory, id)}</span>

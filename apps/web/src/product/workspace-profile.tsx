@@ -3,7 +3,7 @@ import { useRef } from 'react'
 import { CopyButton } from './controls'
 import { MemberAvatar } from './photos'
 import { PresenceText } from './presence'
-import { avatarTone, type Directory, groupsOf, type Member } from './workspace-data'
+import { type Directory, groupsOf, type Member } from './workspace-data'
 
 // The next dialog opens once this one is gone, so that focus moves to it.
 export function useLeave(close: () => void) {
@@ -41,12 +41,7 @@ export function MemberProfile({
     <Modal width="narrow" title="구성원 프로필" open onOpenChange={close} onAfterClose={onAfterClose}>
       <div className="msw-form">
         <div className="msw-profile">
-          <MemberAvatar
-            memberId={person.id}
-            name={person.displayName}
-            tone={avatarTone(person.id)}
-            size={75}
-          />
+          <MemberAvatar memberId={person.id} name={person.displayName} size={75} />
           <h2>{person.displayName}</h2>
           {person.title && <p>{person.title}</p>}
         </div>

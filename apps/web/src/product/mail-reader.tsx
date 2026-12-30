@@ -196,7 +196,7 @@ function Failures({ failures, retry }: { failures: Schema['MailFailure'][]; retr
           })}
         </div>
         <Button size="sm" variant="secondary" onClick={retry}>
-          {failures.every((f) => f.reason === 'undelivered') ? '다시 전송' : '주소 고쳐 다시 전송'}
+          {failures.every((f) => f.reason === 'undelivered') ? '재전송' : '주소 고쳐 재전송'}
         </Button>
       </Notice>
     </div>

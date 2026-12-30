@@ -23,7 +23,7 @@ const digitsOf = (value: string) => value.replace(/\D/g, '').slice(0, 6)
 
 /** Registers or corrects the address for password resets. It changes only once the mailed digits match. */
 export function RecoveryEmail({ client, account, onBusy, onClose, onSaved }: Props) {
-  // Kept in memory only, so that '다시 전송' does not ask for the password again.
+  // Kept in memory only, so that '재전송' does not ask for the password again.
   const [sent, setSent] = useState<Sent>()
   const [code, setCode] = useState('')
   const [left, setLeft] = useState(0)
@@ -114,8 +114,8 @@ export function RecoveryEmail({ client, account, onBusy, onClose, onSaved }: Pro
             () => client.request<void>(path + '/confirm', { method: 'POST', body: { code: digits } }),
             {
               INVALID_CODE: ['code', '숫자가 맞지 않아요. 다시 확인해 주세요.'],
-              CODE_EXPIRED: ['code', '입력 시간이 지났어요. ‘다시 전송’을 눌러 새 숫자를 받아 주세요.'],
-              CODE_LIMIT: ['code', '여러 번 틀렸어요. ‘다시 전송’을 눌러 새 숫자를 받아 주세요.'],
+              CODE_EXPIRED: ['code', '입력 시간이 지났어요. ‘재전송’을 눌러 새 숫자를 받아 주세요.'],
+              CODE_LIMIT: ['code', '여러 번 틀렸어요. ‘재전송’을 눌러 새 숫자를 받아 주세요.'],
             },
           )
           onSaved()
@@ -156,7 +156,7 @@ export function RecoveryEmail({ client, account, onBusy, onClose, onSaved }: Pro
             })
           }
         >
-          다시 전송
+          재전송
         </Button>
       </div>
       {alertFor(error)}

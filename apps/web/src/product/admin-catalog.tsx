@@ -137,14 +137,9 @@ export function CatalogView({
             />
             {filtered.length ? (
               <div className="mx-list ma-members">
-                {filtered.slice(0, limit).map((m, index) => (
+                {filtered.slice(0, limit).map((m) => (
                   <div key={m.id}>
-                    <MemberAvatar
-                      memberId={m.id}
-                      name={m.displayName}
-                      size={39}
-                      tone={(['lilac', 'blue', 'rose', 'mint', 'peach'] as const)[index % 5]}
-                    />
+                    <MemberAvatar memberId={m.id} name={m.displayName} size={39} />
                     <div className="mx-grow">
                       <b>{m.displayName}</b>{' '}
                       <StatusBadge

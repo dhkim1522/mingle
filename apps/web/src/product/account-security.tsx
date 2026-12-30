@@ -3,17 +3,18 @@ import type { Schema } from '@mingle/contracts'
 import { Avatar, Button, IconTile, Input, Modal, Notice, toast } from '@mingle/ui'
 import { KeyRound, Mail, MonitorSmartphone } from 'lucide-react'
 import { usePhoto } from './photos'
-import { usePreferences } from './preferences'
 import type { Client } from './api'
 import { alertFor, Loading, StatusBadge, submitted, useAction, useLoad } from './controls'
 import { useFieldErrors } from './field-errors'
 import { checkNewPassword, passwordCodes, passwordFieldRules } from './password-rules'
 import { RecoveryEmail } from './recovery-email'
 import { type StatusName } from './status-tones'
+import { avatarTone } from './workspace-data'
 
 type Props = {
   client: Client
   name?: string
+  memberId?: string
   photoId?: string
   company?: string
   onClose: () => void
@@ -29,8 +30,7 @@ type Row = {
   onOpen: () => void
 }
 
-export function AccountSecurity({ client, company, name, photoId, onClose, onChanged }: Props) {
-  const { openPreferences } = usePreferences()
+export function AccountSecurity({ client, company, name, memberId, photoId, onClose, onChanged }: Props) {
   const photo = usePhoto(client, photoId)
   const path = company ? '/auth/security' : '/platform/security'
   const load = useCallback(
@@ -177,7 +177,7 @@ export function AccountSecurity({ client, company, name, photoId, onClose, onCha
       ) : (
         <div className="mx-form">
           <div className="mx-inline">
-            <Avatar name={name ?? '운영자'} src={photo} />
+            <Avatar name={name ?? '운영자'} tone={memberId ? avatarTone(memberId) : undefined} src={photo} />
             <div className="mx-grow">
               <strong>{name ?? '플랫폼 운영자'}</strong>
               <small>{data.email}</small>
@@ -210,14 +210,6 @@ export function AccountSecurity({ client, company, name, photoId, onClose, onCha
           <div className="mx-actions">
             <Button variant="secondary" onClick={onClose}>
               닫기
-            </Button>
-            <Button
-              onClick={() => {
-                onClose()
-                openPreferences()
-              }}
-            >
-              개인 설정
             </Button>
           </div>
         </div>

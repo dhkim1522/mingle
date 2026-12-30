@@ -183,7 +183,7 @@ svg.lucide {
   border-radius: var(--radius);
   font-weight: 600;
 }
-.mg-navigation > button:hover {
+.mg-navigation > button:not([aria-current="page"]):hover {
   background: var(--surface);
   color: var(--ink);
 }
@@ -376,9 +376,7 @@ button svg {
   object-position: left;
 }
 [data-mode="dark"] .mg-wordmark {
-  background: white;
-  border-radius: var(--tag-radius);
-  padding: 4px;
+  content: url("../../assets/src/wordmark-dark.svg");
 }
 .mg-avatar img {
   height: 100%;
@@ -661,6 +659,20 @@ textarea.mg-field {
   :is(.mg-check input, .mg-checkbox)[type="checkbox"]:disabled {
     cursor: not-allowed;
   }
+  /* Browsers fill an empty radio with grey on dark pages, which reads as disabled. */
+  [data-mode="dark"] input[type="radio"]:not(.mg-pick-row input) {
+    appearance: none;
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    border: 1.5px solid var(--muted);
+    border-radius: 50%;
+    background: var(--surface);
+  }
+  [data-mode="dark"] input[type="radio"]:not(.mg-pick-row input):checked {
+    border: 5px solid var(--accent-ink);
+  }
 }
 .mg-switch {
   flex: none;
@@ -675,7 +687,10 @@ textarea.mg-field {
   vertical-align: middle;
   transition: background var(--duration-base);
 }
-.mg-switch[data-state="checked"] {
+[data-mode="dark"] .mg-switch {
+  background: var(--field-line);
+}
+:is(.mg-switch, [data-mode="dark"] .mg-switch)[data-state="checked"] {
   background: var(--accent);
 }
 .mg-switch > span {
@@ -745,6 +760,9 @@ textarea.mg-field {
   background: #292c5038;
   backdrop-filter: blur(3px);
 }
+[data-mode="dark"] .mg-overlay {
+  background: #08091a99;
+}
 .mg-modal {
   position: fixed;
   inset: var(--inset-top) var(--inset-right) var(--inset-bottom) var(--inset-left);
@@ -761,6 +779,12 @@ textarea.mg-field {
   color: var(--ink);
   box-shadow: var(--shadow);
   outline: none;
+}
+/* A shadow draws the line without taking width from the content. */
+[data-mode="dark"] .mg-modal {
+  box-shadow:
+    0 0 0 1px var(--button-line),
+    var(--shadow);
 }
 .mg-modal[data-width="narrow"] {
   --modal-width: 478px;
@@ -1506,7 +1530,7 @@ fieldset.mg-themes {
   width: 22px;
   height: 22px;
   place-items: center;
-  color: var(--accent);
+  color: var(--accent-ink);
 }
 .mg-pick-step {
   display: grid;

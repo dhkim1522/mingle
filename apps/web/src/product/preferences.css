@@ -2,13 +2,11 @@ html[data-mode="light"] {
   color-scheme: only light;
 }
 html[data-text-size="large"] {
+  --font-section: 19px;
   --font-body: 16px;
   --font-helper: 14px;
   --font-group: 18px;
   --font-message: 18px;
-}
-html[data-text-size="large"] :is(.mg-modal input, .mg-modal textarea) {
-  font-size: 18px;
 }
 html[data-text-size="large"] {
   --font-tab: 15px;
@@ -16,6 +14,10 @@ html[data-text-size="large"] {
   --font-input: 16px;
   --font-name: 17px;
   --font-caption: 13px;
+}
+html[data-text-size="large"] .msw-pair :is(input, button) {
+  height: 46px;
+  min-height: 0;
 }
 html[data-motion="reduced"] *,
 html[data-motion="reduced"] *::before,

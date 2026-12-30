@@ -60,7 +60,6 @@ import { Attendance } from './staff-attendance'
 import { Chat, useOutbox } from './workspace-chat'
 import {
   autoRoomName,
-  avatarTone,
   type Directory,
   groupsOf,
   type Member,
@@ -166,6 +165,8 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
     const stored = sessionStorage.getItem('mingle.lastRoom')
     return stored?.startsWith(roomScope) ? stored.slice(roomScope.length) : ''
   })
+  // Kept across sign-ins so that the conversation left open is the one shown again.
+  const roomKey = 'mingle.room.' + session.membership.membershipId
   const [target, setTarget] = useState<number>()
   const [work, setWork] = useState<WorkDestination>()
   const [approval, setApproval] = useState<string>()
@@ -399,10 +400,11 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
   // restore drafts, messages or a room outside the current room list.
   useEffect(() => {
     if (!rooms.rows) return
-    if (roomId && rooms.rows.some((room) => room.id === roomId))
+    if (roomId && rooms.rows.some((room) => room.id === roomId)) {
       sessionStorage.setItem('mingle.lastRoom', roomScope + roomId)
-    else sessionStorage.removeItem('mingle.lastRoom')
-  }, [rooms.rows, roomId, roomScope])
+      localStorage.setItem(roomKey, roomId)
+    } else sessionStorage.removeItem('mingle.lastRoom')
+  }, [rooms.rows, roomId, roomScope, roomKey])
   // The mobile list and room occupy the same space. A restored room needs
   // a list entry as well, including when rotating from a desktop layout.
   const inRoom = area === 'chat' && roomId && rooms.rows?.some((room) => room.id === roomId)
@@ -581,7 +583,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
             onClick={() => showMore('profile')}
           >
             {self ? (
-              <MemberAvatar memberId={me} name={self.displayName} tone={avatarTone(me)} size={39} />
+              <MemberAvatar memberId={me} name={self.displayName} size={39} />
             ) : (
               <UserRound size={22} aria-hidden />
             )}
@@ -612,15 +614,13 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
             width="narrow"
             onAfterClose={afterClose}
           >
-            <div className="msw-form">
+            <div className="msw-form msw-more-menu">
               <Button
                 variant="ghost"
                 className="msw-mine"
                 onClick={() => openFromMenu(() => showMore('profile'))}
               >
-                {self && (
-                  <MemberAvatar memberId={me} name={self.displayName} tone={avatarTone(me)} size={40} />
-                )}
+                {self && <MemberAvatar memberId={me} name={self.displayName} size={40} />}
                 <span>
                   <strong>{self?.displayName}</strong>
                   <small>내 프로필</small>
@@ -630,7 +630,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
               </Button>
               {inRoom && !inbox.open && (
                 <Button
-                  variant="secondary"
+                  variant="ghost"
                   onClick={() => openFromMenu(inbox.toggle)}
                   aria-description={bell['aria-description']}
                 >
@@ -643,7 +643,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
                 return (
                   <Button
                     key={id}
-                    variant="secondary"
+                    variant="ghost"
                     aria-description={id === 'chat' && moreNews ? unreadText : undefined}
                     onClick={() => openFromMenu(() => openExtra(id))}
                   >
@@ -652,9 +652,10 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
                   </Button>
                 )
               })}
+              <hr />
               {canManage && (
                 <Button
-                  variant="secondary"
+                  variant="ghost"
                   onClick={() => {
                     openAdmin()
                     showMore(undefined)
@@ -663,7 +664,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
                   <ExternalLink size={18} /> 관리자 시스템
                 </Button>
               )}
-              <Button variant="secondary" onClick={() => openFromMenu(() => settings())}>
+              <Button variant="ghost" onClick={() => openFromMenu(() => settings())}>
                 <Settings size={18} />
                 개인 설정
               </Button>
@@ -780,6 +781,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
                   allRooms={roomRows ?? []}
                   acknowledgeRead={acknowledgeRead}
                   roomId={roomId}
+                  lastRoom={() => localStorage.getItem(roomKey)}
                   target={target}
                   enter={enter}
                   newRoom={(person) => setRoomDialog(person ?? 'new')}
@@ -1033,11 +1035,7 @@ function AddressBook({
               {visible.map((member) => (
                 <div className="msw-person" key={member.id}>
                   <button type="button" onClick={() => (member.id === me ? myProfile() : choose(member.id))}>
-                    <MemberAvatar
-                      memberId={member.id}
-                      name={member.displayName}
-                      tone={avatarTone(member.id)}
-                    />
+                    <MemberAvatar memberId={member.id} name={member.displayName} />
                     <span>
                       <b>{member.displayName}</b>
                       {shown?.leaderId === member.id && <Badge>그룹장</Badge>}

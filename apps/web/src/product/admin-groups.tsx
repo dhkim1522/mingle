@@ -124,14 +124,9 @@ export function GroupsPanel({
             {current.description && <p>{current.description}</p>}
             {people.length ? (
               <div className="mx-list ma-members">
-                {people.map((m, index) => (
+                {people.map((m) => (
                   <div key={m.id}>
-                    <MemberAvatar
-                      memberId={m.id}
-                      name={m.displayName}
-                      size={39}
-                      tone={(['lilac', 'blue', 'rose', 'mint', 'peach'] as const)[index % 5]}
-                    />
+                    <MemberAvatar memberId={m.id} name={m.displayName} size={39} />
                     <div className="mx-grow">
                       <b>{m.displayName}</b> {m.id === current.leaderId && <Badge>그룹장</Badge>}
                       {m.status === 'suspended' && <StatusBadge name="정지" />}

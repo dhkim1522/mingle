@@ -565,7 +565,7 @@ async function checkLeave(author, lead, suffix) {
   // The moved leave shows when it ended, and only the new one can be asked for again.
   await expect(panel.getByText('취소 시각', { exact: true })).toBeVisible()
   await expect(panel.getByText('취소한 사람', { exact: true })).toHaveCount(0)
-  await expect(button(panel, '다시 신청')).toHaveCount(0)
+  await expect(button(panel, '재신청')).toHaveCount(0)
   await author.keyboard.press('Escape')
   await expect(panel).toHaveCount(0)
   await filter.selectOption('approved')

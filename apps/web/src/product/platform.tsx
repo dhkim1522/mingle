@@ -450,9 +450,10 @@ function Console({
           access
             ? '회사 자료'
             : tenant
-              ? '고객사 상세'
+              ? tenant.name
               : (menu.find((item) => item.id === section)?.label ?? '플랫폼 운영')
         }
+        badge={tenant && !access && <StatusBadge name={states[tenant.state]} />}
       >
         {access ? (
           <Button variant="secondary" onClick={end} loading={busy}>
@@ -502,7 +503,6 @@ function Console({
           </>
         ) : tenant ? (
           <>
-            <CompanyName tenant={tenant} />
             <div className="ma-pair ma-company">
               <section className="ma-card">
                 <div className="mx-row">

@@ -10,7 +10,7 @@ import {
   useState,
 } from 'react'
 import { MemberAvatar } from './photos'
-import { avatarTone, type Directory, groupsOf, memberLabel } from './workspace-data'
+import { type Directory, groupsOf, memberLabel } from './workspace-data'
 import './workspace-mention.css'
 
 type Room = Schema['Room']
@@ -270,12 +270,7 @@ export function MentionPicker({
                 onMouseEnter={() => setActive(i)}
               >
                 {option.id ? (
-                  <MemberAvatar
-                    memberId={option.id}
-                    name={option.name}
-                    tone={avatarTone(option.id)}
-                    onDuty={option.onDuty}
-                  />
+                  <MemberAvatar memberId={option.id} name={option.name} onDuty={option.onDuty} />
                 ) : (
                   <span className="msw-mention-all" aria-hidden>
                     @

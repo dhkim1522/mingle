@@ -30,7 +30,7 @@ export const weekLabel = (from: string, through: string) =>
 function PersonHead({ id, name, note }: { id: string; name: string; note: string }) {
   return (
     <div className="staff-person-head">
-      <MemberAvatar memberId={id} name={name} tone="blue" />
+      <MemberAvatar memberId={id} name={name} />
       <div>
         <strong>{name}</strong>
         <small>{note}</small>

@@ -20,7 +20,9 @@ export async function workspace(browser, origin, keys) {
       await loginPage(page, origin, keys, alias)
       await expect(page).toHaveURL(/\/app$/)
       await button(page, '대화').click()
-      await expect(page.locator('.msw-new-room')).toBeVisible()
+      await expect(
+        page.locator('.msw-rooms .msw-between').getByRole('button', { name: '새 대화' }),
+      ).toBeVisible()
       return page
     }
     const [lead, member] = await Promise.all([signIn(contexts[0], 'min'), signIn(contexts[1], 'yun')])
@@ -628,7 +630,7 @@ export async function workspace(browser, origin, keys) {
     await expect(button(lead.getByRole('dialog', { name: '내 프로필' }), '로그아웃')).toBeVisible()
     await lead.keyboard.press('Escape')
     await button(lead, '대화 목록').click()
-    await lead.locator('.msw-new-room').click()
+    await lead.locator('.msw-rooms .msw-between').getByRole('button', { name: '새 대화' }).click()
     const group = lead.getByRole('dialog')
     // One list decides the kind: nobody, one person (1:1) or several (group).
     const chosen = peopleField(group, '대화 상대')

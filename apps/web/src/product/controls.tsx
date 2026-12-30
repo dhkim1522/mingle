@@ -335,10 +335,25 @@ export function EditButton({ label, className = '', ...props }: ComponentProps<t
   )
 }
 
-export function Header({ title, children }: { title: string; children?: ReactNode }) {
+export function Header({
+  title,
+  badge,
+  children,
+}: {
+  title: string
+  badge?: ReactNode
+  children?: ReactNode
+}) {
   return (
     <header className="mx-header">
-      <h1>{title}</h1>
+      {badge ? (
+        <div className="mx-titled">
+          <h1>{title}</h1>
+          {badge}
+        </div>
+      ) : (
+        <h1>{title}</h1>
+      )}
       <div className="mx-inline">{children}</div>
     </header>
   )
@@ -373,7 +388,6 @@ const fixedControls = [
   '.mg-management nav',
   '.msw-rail',
   '.msw-conversation footer',
-  '.msw-new-room',
   '.drive-float',
   '.drive-uploads',
   '.mg-modal :is(.mx-actions, .biz-actions, .mp-actions)',

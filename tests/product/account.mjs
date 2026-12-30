@@ -172,7 +172,7 @@ export async function account(browser, origin, keys) {
     await expect(dialog).toHaveCount(0)
     // Details open at once. Only an action asks for a reason and the operator's password.
     await button(/모래상자/).click()
-    await expect(page.getByRole('heading', { name: '고객사 상세' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '모래상자', level: 1 })).toBeVisible()
     await expect(dialog).toHaveCount(0)
     await button(/회사 자료 열람/).click()
     await button('접근 시작', dialog).click()
@@ -214,7 +214,7 @@ export async function account(browser, origin, keys) {
     await expect(kinds).toHaveValue('teams')
     await expect(page.getByText(name, { exact: true })).toBeVisible()
     await button('나가기').click()
-    await expect(page.getByRole('heading', { name: '고객사 상세' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '모래상자', level: 1 })).toBeVisible()
     await expect(page.getByText(name, { exact: true })).toHaveCount(0)
     await button('운영 기록').click()
     const entry = page.locator('.ma-log-row').filter({ hasText: reason })

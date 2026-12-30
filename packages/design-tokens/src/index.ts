@@ -73,7 +73,7 @@ export const modes = {
     'button-line': '#484C67',
     'button-ink': '#D6DAEE',
     'error-line': '#FF7794',
-    'tab-bg': '#151624',
+    'tab-bg': '#35374A',
     lilac: '#C7BAFF',
     'lilac-bg': '#40376A',
     mint: '#79DEC1',

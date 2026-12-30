@@ -132,7 +132,9 @@ export function appearanceIssues(landing = false) {
     match('width', box.width, 43)
     match('height', box.height, 24)
     if (control.getAttribute('aria-checked') === 'false' && !matchMedia('(forced-colors: active)').matches) {
-      const color = tokens.getPropertyValue('--muted').trim()
+      // On dark pages the grey of the text would outshine the switch that is on.
+      const dark = document.documentElement.dataset.mode === 'dark'
+      const color = tokens.getPropertyValue(dark ? '--field-line' : '--muted').trim()
       const rgb = color.match(/[a-f\d]{2}/gi).map((hex) => parseInt(hex, 16))
       if (style.backgroundColor !== 'rgb(' + rgb.join(', ') + ')') issues.add('스위치 꺼짐 색상')
     }
@@ -148,6 +150,7 @@ export function appearanceIssues(landing = false) {
       if (control.matches('.mg-tabs button, .msw-contact > .mg-icon, .mg-icon.mx-edit')) size = 16
       if (control.matches('.mg-navigation > button'))
         size = control.matches('.msw-rail > button') ? 22 : token('icon-nav')
+      if (control.matches('.msw-more-menu > .mg-btn:not(.msw-mine)')) size = token('icon-nav')
       // On a phone the actions for chosen mails are icons without words.
       if (control.matches('.msw-mail-tools > .mg-btn') && innerWidth <= 700) size = token('icon-action')
       match('width', style.width, size)

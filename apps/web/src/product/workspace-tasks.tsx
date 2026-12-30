@@ -1,5 +1,4 @@
 import {
-  Avatar,
   Badge,
   Button,
   EmptyState,
@@ -25,6 +24,7 @@ import {
   Search,
   SquareCheck,
   UsersRound,
+  Users,
 } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useBoardMoves } from './board-moves'
@@ -595,7 +595,7 @@ function TeamPanel({
               })}
             >
               <div className="msw-row">
-                <Avatar name={team.name} />
+                <IconTile icon={Users} />
                 <span>
                   <b>{team.name}</b>
                   <small>{session.membership.tenantName}</small>

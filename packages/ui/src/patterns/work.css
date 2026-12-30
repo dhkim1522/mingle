@@ -223,24 +223,22 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.mg-task-project[data-tone="peach"],
 .mg-schedule-item[data-kind="absence"] {
   background: var(--peach-bg);
   color: var(--peach);
 }
-.mg-task-project[data-tone="blue"],
 .mg-schedule-item:is([data-kind="event"], [data-kind="meeting"]) {
   background: var(--blue-bg);
   color: var(--blue);
 }
-.mg-task-project[data-tone="mint"],
 .mg-schedule-item:is([data-kind="done"], [data-kind="company"]) {
   background: var(--mint-bg);
   color: var(--mint);
 }
-.mg-task-project[data-tone="rose"] {
-  background: var(--rose-bg);
-  color: var(--rose);
+/* Only the column names the state, so every project looks the same in all of them. */
+.mg-task-project {
+  background: var(--gray-bg);
+  color: var(--gray);
 }
 .mg-task-title {
   text-align: left;
