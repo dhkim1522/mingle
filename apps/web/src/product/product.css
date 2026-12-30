@@ -994,6 +994,15 @@
   background: transparent;
   padding: 0;
 }
+/* The actions share both edges with the facts above them. */
+.mx-security-facts + .mx-list {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.mx-security-facts + .mx-list > * {
+  padding-inline: 0;
+}
 
 .mx-login-actions {
   display: flex;

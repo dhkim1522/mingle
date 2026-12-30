@@ -81,7 +81,7 @@ window.addEventListener('mingle:back', (event) => {
   if (dialog || used) event.preventDefault()
 })
 
-/** Windows 앱(`apps/desktop`)이 서버 화면의 첫 창에만 넣어 주는 명령이다. */
+/** Windows 앱(`apps/desktop`)의 명령이다. 새 창에는 알림 설정에 쓰는 명령만 허용한다. */
 type AppCommands = { invoke: (command: string, args?: object) => Promise<unknown> }
 const desktop = () => (window as { __TAURI_INTERNALS__?: AppCommands }).__TAURI_INTERNALS__
 
@@ -98,7 +98,7 @@ export type AppPush = {
   /** 창을 닫아도 알림을 받도록 계속 실행한다. 휴대폰은 앱을 닫아도 알림을 받으므로 할 일이 없다. */
   keepRunning(on: boolean): Promise<unknown>
 }
-/** 앱은 0.2.0부터 알림을 지원한다. 최신 Windows 앱도 두 번째 창부터는 명령을 거절하므로 버전으로 구분한다. */
+/** 앱은 0.2.0부터 알림을 지원한다. */
 export const appBeforePush = () => /\bMingleApp\/0\.[01]\./.test(navigator.userAgent)
 
 /** 설치형 앱의 알림. 웹 브라우저에는 없다. */

@@ -422,7 +422,7 @@ export async function notificationPreferences(browser, origin, keys) {
     // Even without browser push support the account still has its full list.
     await page.evaluate(() => Reflect.deleteProperty(window, 'Notification'))
     await open()
-    await expect(dialog).toContainText('웹 푸시를 지원하지 않아요')
+    await expect(dialog).toContainText('현재 브라우저는 푸시 알림을 지원하지 않습니다.')
     await expect(push).toHaveCount(0)
     await expect(types).toHaveCount(0)
     await expect(dialog.getByRole('switch')).toHaveCount(0)

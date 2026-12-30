@@ -7,8 +7,8 @@ import { FormInputs, invalidValues, missing, type Values, withAuthor } from './b
 import type { FormDirectory } from './business-form-picker'
 import { useFieldErrors } from './field-errors'
 
-const widths = ['PC 폭', '휴대폰 폭'] as const
-const widthIcons = { 'PC 폭': Monitor, '휴대폰 폭': Smartphone }
+const widths = ['PC 폭', '모바일 폭'] as const
+const widthIcons = { 'PC 폭': Monitor, '모바일 폭': Smartphone }
 
 /** Lets an administrator fill in the form as a member would. Everything typed here is dropped on close. */
 export function FormPreview({

@@ -16,6 +16,9 @@ const TRAY: &str = "background";
 /// 알림을 켜고 로그인한 동안에만 작업 표시줄 아이콘을 두고, 그동안은 창을 닫아도 앱을 끝내지 않는다.
 #[tauri::command]
 pub fn keep_running(app: AppHandle, on: bool) -> tauri::Result<()> {
+    if on {
+        window::keep_main(&app);
+    }
     if on == app.tray_by_id(TRAY).is_some() {
         return Ok(());
     }

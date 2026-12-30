@@ -102,7 +102,7 @@ export async function windowsApp(browser, origin, keys) {
     await expect(dialog).toHaveCount(0)
     assert.deepEqual(await calls('set_auto_start'), [{ on: true }])
 
-    // The app allows its commands in the first window only. Saving elsewhere leaves this device's push alone.
+    // Version 0.2.0 allows its commands in the first window only. Saving elsewhere leaves this device's push alone.
     const second = await context.newPage()
     const sent = []
     second.on('request', (request) => request.method() === 'PUT' && sent.push(request.url()))
@@ -117,7 +117,7 @@ export async function windowsApp(browser, origin, keys) {
     await button(second, '개인 설정').click()
     const other = second.getByRole('dialog', { name: '개인 설정' })
     await button(other, '알림').click()
-    await expect(other.getByText('웹 푸시를 지원하지 않아요')).toBeVisible()
+    await expect(other.getByText('푸시를 받으려면 앱을 업데이트해 주세요')).toBeVisible()
     await button(other, '저장').click()
     await expect(other).toHaveCount(0)
     // Reloading the first window would register it again, so the requests are what show it.

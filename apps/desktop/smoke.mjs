@@ -101,6 +101,8 @@ if (location.pathname === '/admin') {
   await report('done', true)
 }`
 let broken = false
+// 화면이 시험 순서를 다시 시작하지 않고 기기 연결 코드만 갖게 한다.
+let idle = false
 const server = createServer(async (request, response) => {
   if (broken) {
     response.writeHead(503, { 'Content-Type': 'text/html; charset=utf-8' })
@@ -138,7 +140,10 @@ const server = createServer(async (request, response) => {
     response.setHeader('Content-Type', 'image/svg+xml')
     return response.end('<svg xmlns="http://www.w3.org/2000/svg"/>')
   }
-  const code = { '/run.js': script, '/device.js': device }[pathname]
+  const code = {
+    '/run.js': idle ? "import * as device from '/device.js'\nwindow.device = device" : script,
+    '/device.js': device,
+  }[pathname]
   if (code) response.setHeader('Content-Type', 'text/javascript')
   response.end(code ?? 'ok')
 })
@@ -329,6 +334,15 @@ try {
   const admin = await attach('관리자 새 창', address)
   await showWindows()
   await admin.heading('/admin')
+  // 알림 설정은 관리자 시스템에서도 바꾼다. 누른 알림을 여는 일은 첫 창만 한다.
+  assert.equal(await admin.run('device.appPush().permission()'), 'granted')
+  await admin.run('device.setAutoStart(true)')
+  assert.ok(startsWithWindows() && (await admin.run('device.autoStart()')), '새 창에서 자동 실행을 켠다')
+  await admin.run('device.setAutoStart(false)')
+  await admin.run('device.appPush().keepRunning(true)')
+  await admin.run('device.appPush().keepRunning(false)')
+  await admin.run('device.appPush().clear()')
+  await assert.rejects(admin.run('device.appPush().opened()'), /not allowed/)
   await stop(server)
   void admin.send('Page.reload').catch(() => {})
   await admin.heading('인터넷에 연결되지 않았어요')
@@ -416,24 +430,53 @@ try {
   await hide()
   assert.deepEqual(shownNotes(), [], '계속 실행 안내는 한 번만 나온다')
   await push('(push, note) => push.show(note)', note)
+  idle = true
+  await main.run("void window.open('/admin?tab=2', '_blank', 'noopener,noreferrer')")
+  const other = await attach('남은 관리자 창', 'http://127.0.0.1:52210/admin?tab=2')
+  await until('남은 관리자 창 준비', () => other.read('!!window.device').then((ready) => ready === true))
   // 로그아웃하면 숨은 앱이 남지 않는다.
+  const mainClosed = () =>
+    until('숨은 창 닫힘', async () => {
+      const open = await targets().catch(() => [])
+      return !open.some(({ url }) => url === 'http://127.0.0.1:52210/app')
+    })
   await push('(push) => push.keepRunning(false)').catch(() => {})
-  await until('숨은 창 닫힘', async () => {
-    const open = await targets().catch(() => [])
-    return !open.some(({ url }) => url === 'http://127.0.0.1:52210/app')
-  })
-  // 앞에서 연 관리자 창이 남아 있으면 앱은 끝나지 않는다. 마지막 창까지 닫으면 끝난다.
-  await wait(2000)
-  if (app.exitCode === null) closeFrontWindow(app)
+  await mainClosed()
+  main.close()
+  // 첫 창 없이 관리자 창에서 알림을 켜도, 알림을 받을 첫 창이 숨은 채로 생긴다.
+  await other.run('device.appPush().keepRunning(true)')
+  const kept = await attach('숨은 첫 창', 'http://127.0.0.1:52210/app')
+  await until('숨은 첫 창 준비', () =>
+    kept.read('document.visibilityState').then((state) => state === 'hidden'),
+  )
+  // 두 창이 같은 알림을 받아도 첫 창만 띄운다. 테스트 알림은 새 창에서도 띄운다.
+  const show = (value) => other.run(`device.appPush().show(${JSON.stringify(value)})`)
+  await show({ id: 'note-2', title: '이윤서', body: '두 번 뜨는 알림', sound: false })
+  await show({ title: '밍글', body: '테스트 알림', sound: false })
+  await until('새 창의 테스트 알림', () => shownNotes().some((text) => text.includes('테스트 알림')), 5)
+  assert.ok(
+    !shownNotes().some((text) => text.includes('두 번 뜨는 알림')),
+    '새 창은 받은 알림을 띄우지 않는다',
+  )
+  kept.close()
+  await other.run('device.appPush().keepRunning(false)')
+  await mainClosed()
+  other.close()
+  // 관리자 창이 남아 있으면 앱은 끝나지 않는다. 마지막 창까지 닫으면 끝난다.
+  assert.equal(app.exitCode, null, '관리자 창이 남아 있으면 계속 실행된다')
+  for (let count = 0; count < 5 && app.exitCode === null; count++) {
+    closeFrontWindow(app)
+    await wait(3000)
+  }
   await until('로그아웃한 뒤 종료', () => app.exitCode !== null, 15)
   assert.deepEqual(shownNotes(), [], '끝난 앱의 알림은 눌러도 열 수 없으므로 남기지 않는다')
-  main.close()
 
   await wait(2000)
   await close(app)
   visits.length = 0
   seen.delete('setup')
   offers = []
+  idle = false
   app = launch()
   await until('다시 실행', () => visits.length)
   assert.match(visits[0].cookie ?? '', /mingle-smoke=1/, '앱을 다시 열어도 로그인 정보가 남는다')

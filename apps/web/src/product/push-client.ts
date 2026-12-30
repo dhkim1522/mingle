@@ -31,8 +31,8 @@ export async function pushPermission({
   if (app) {
     if (!app.windows && !phone) return 'waiting'
     if (appBeforePush()) return 'update'
-    // A second window of the Windows app may not use the commands.
-    return app.permission().catch(() => 'unsupported' as const)
+    // Version 0.2.0 of the Windows app refuses these commands outside its first window.
+    return app.permission().catch(() => 'update' as const)
   }
   return publicKey ? browserPermission() : 'unsupported'
 }

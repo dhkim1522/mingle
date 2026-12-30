@@ -170,7 +170,7 @@ export async function approvalFormEditor({ page, inspect, width, large, origin, 
   await chooseOne(dialog, '구성원', '이윤서')
   await expect(person).toHaveText('이윤서')
   await expect(dialog.getByRole('textbox', { name: '부서' })).toHaveValue(/팀$/)
-  await button('휴대폰 폭', dialog).click()
+  await button('모바일 폭', dialog).click()
   assert.equal(Math.round((await dialog.boundingBox()).width), 406)
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog', { name: '새 양식', exact: true })).toBeVisible()

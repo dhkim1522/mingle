@@ -19,19 +19,22 @@ fn server() -> &'static str {
     })
 }
 
-/// 서버 화면의 첫 창에만 업데이트와 알림 명령을 허용한다. 파일·셸 같은 다른 기기 기능은 열지 않는다.
+/// 서버 화면에만 명령을 허용한다. 알림 설정은 관리자 시스템 같은 새 창에서도 바꾸고, 업데이트와 누른 알림 열기는 첫 창만 맡는다.
+/// 파일·셸 같은 다른 기기 기능은 열지 않는다.
 pub fn allow_commands(app: &AppHandle) -> tauri::Result<()> {
+    let allow = |name: &str| CapabilityBuilder::new(name).local(false).remote(format!("{}/*", server())).window(MAIN);
     app.add_capability(
-        CapabilityBuilder::new("server")
-            .local(false)
-            .remote(format!("{}/*", server()))
-            .window(MAIN)
+        allow("main")
             .permission("allow-check-update")
             .permission("allow-install-update")
+            .permission("allow-push-opened"),
+    )?;
+    app.add_capability(
+        allow("push-settings")
+            .window("window-*")
             .permission("allow-push-permission")
             .permission("allow-push-show")
             .permission("allow-push-clear")
-            .permission("allow-push-opened")
             .permission("allow-keep-running")
             .permission("allow-auto-start")
             .permission("allow-set-auto-start"),
@@ -54,6 +57,16 @@ pub fn show_main(app: &AppHandle) {
     });
 }
 
+/// 알림은 첫 창의 화면이 받는다. 첫 창 없이 관리 창에서 알림을 켰으면 숨긴 채로 만든다.
+pub fn keep_main(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        if app.get_webview_window(MAIN).is_none() && main_window(&app).visible(false).build().is_ok() {
+            hide_main(&app);
+        }
+    });
+}
+
 /// 화면도 함께 숨겨야 웹이 보고 있지 않다고 알고, 열어 둔 대화를 읽음으로 바꾸지 않는다.
 pub fn hide_main(app: &AppHandle) {
     if let Some(window) = app.get_webview_window(MAIN) {
@@ -63,9 +76,13 @@ pub fn hide_main(app: &AppHandle) {
 }
 
 pub fn open_main(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+    main_window(app).build()
+}
+
+fn main_window(app: &AppHandle) -> Builder<'_> {
     // 연결 화면이 서버에 닿는지 확인한 뒤 서버 화면으로 넘어간다.
     let start = WebviewUrl::App(format!("index.html#{}", server()).into());
-    prepare(app, WebviewWindowBuilder::new(app, MAIN, start)).build()
+    prepare(app, WebviewWindowBuilder::new(app, MAIN, start))
 }
 
 fn prepare<'a>(app: &AppHandle, builder: Builder<'a>) -> Builder<'a> {
