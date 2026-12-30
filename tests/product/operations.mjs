@@ -400,6 +400,8 @@ async function reviewWithReference(author, lead, reviewer, suffix) {
   await expect(button(doc(reviewer), '회수')).toHaveCount(0)
   await button(doc(reviewer), '닫기').click()
   await returnToTab(lead)
+  // The first request adds 결재 대기 to the open page without moving the person there.
+  await button(lead, '결재 대기').click()
   await row(lead, title).click()
   await expect(doc(lead).getByText('review.txt', { exact: true })).toBeVisible()
   await expect(doc(lead).getByText('기안자가 검토한 내용')).toBeVisible()
