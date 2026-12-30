@@ -1373,6 +1373,12 @@ function people(id) {
   }
 }
 
+// 상자 밖의 줄도 푸시 상자의 안쪽 여백에 맞춘다.
+const ALERT_CSS = (() => {
+  const inset = (px) => `.alert-line,.alert-form>.between,.alert-options>.between,.alert-options>.stack{padding-inline:${px}px}.alert-options .alert-line>.between{padding-inline:0}`
+  return `<style>${inset(15)}@media(max-width:700px){${inset(13)}}</style>`
+})()
+
 function notificationSettings(id) {
   const blocked = id === 'alerts-blocked'
   const on = id !== 'alerts' && !blocked
@@ -1382,7 +1388,7 @@ function notificationSettings(id) {
   const toggle = (enabled) => div('switch'+(enabled?' on':''),'')
   const categories = ['1:1 대화','그룹 대화','메일','내 업무 배정','팀 업무 변경','결재 요청','결재 결과','근태','일정 변경','업무 마감 전날']
   const pushes = [true,false,true,true,false,true,false,true,false,false]
-  const summary = go(on?'alerts':'alerts-on', i('bell',20)+copy('이 기기 푸시 알림',on||blocked?'':'켜면 알림 권한을 요청해요.')+toggle(on),'alert-push lilac') +
+  const summary = go(on?'alerts':'alerts-on', copy('이 기기 푸시 알림',on||blocked?'':'켜면 알림 권한을 요청해요.')+toggle(on),'alert-push lilac') +
     (blocked ? note('브라우저에서 알림이 막혀 있어요. 주소창 왼쪽의 아이콘을 눌러 알림을 허용해 주세요.','peach','circle-alert') : '')
   const details = on ? div('alert-options',
     line('메시지 미리보기',filterSelect('모두 숨김')),
@@ -1397,5 +1403,5 @@ function notificationSettings(id) {
     div('alert-form',summary,details,
       on ? go(types?'alerts-on':'alerts-types',line('종류별 푸시 설정',flex(small('기본값'),i(types?'chevron-up':'chevron-down',17)))) : '',
       types?categories.map((name,j)=>line(name,toggle(pushes[j]))).join(''):'',
-      between(small('이 기기에서만 적용돼요.'),btn('기본값으로',null,'history','link')))),footer('leave'),adminLink,false,'alert-dialog')
+      between(small('이 기기에서만 적용돼요.'),btn('기본값으로',null,'history','link')))),footer('leave'),adminLink,false,'alert-dialog') + ALERT_CSS
 }

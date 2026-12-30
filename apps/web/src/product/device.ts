@@ -98,6 +98,9 @@ export type AppPush = {
   /** 창을 닫아도 알림을 받도록 계속 실행한다. 휴대폰은 앱을 닫아도 알림을 받으므로 할 일이 없다. */
   keepRunning(on: boolean): Promise<unknown>
 }
+/** 앱은 0.2.0부터 알림을 지원한다. 최신 Windows 앱도 두 번째 창부터는 명령을 거절하므로 버전으로 구분한다. */
+export const appBeforePush = () => /\bMingleApp\/0\.[01]\./.test(navigator.userAgent)
+
 /** 설치형 앱의 알림. 웹 브라우저에는 없다. */
 export function appPush(): AppPush | undefined {
   const app = desktop()

@@ -166,6 +166,7 @@
 
 - 모바일은 ‘내용 미리보기’를 켜거나 끈다. PC 앱은 팝업에 보낸 사람과 내용을 표시할지 고른다. 기본값은 확인 못 함. — [기본 알림 설정](https://help.worksmobile.com/ko/use-guides/message/settings/set-message-notification/general-notification-setting/)
 - PC 앱에 ‘Windows 시작 시 자동 실행’ 설정이 있다. 창을 닫았을 때의 동작은 확인 못 함. — [기본 설정](https://help.worksmobile.com/ko/use-guides/message/settings/general/general-setting/)
+- 애플리케이션 정보에서 현재 버전과 최신 버전을 보여 주고, 다르면 업데이트하도록 안내한다. — [애플리케이션 정보](https://help.worksmobile.com/ko/use-guides/settings/app-information/)
 
 ## 확인 필요
 

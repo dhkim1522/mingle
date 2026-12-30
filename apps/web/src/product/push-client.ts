@@ -1,6 +1,6 @@
 import type { Schema } from '@mingle/contracts'
 import type { Client } from './api'
-import { appPush } from './device'
+import { appBeforePush, appPush } from './device'
 
 const scope = '/app'
 const key = 'mingle.notification-device.v1'
@@ -8,7 +8,8 @@ const key = 'mingle.notification-device.v1'
 const offKey = 'mingle.app-push-off.v1'
 const tokenKey = 'mingle.app-push-token.v1'
 type Settings = Schema['NotificationSettings']
-type Permission = NotificationPermission | 'ios' | 'unsupported'
+/** `waiting`: the server cannot send to phones yet. `update`: the app is from before push. */
+type Permission = NotificationPermission | 'ios' | 'unsupported' | 'waiting' | 'update'
 
 // One browser installation can switch companies. The server separately binds
 // this id to a membership, the current session and the browser subscription.
@@ -21,15 +22,16 @@ export function devicePath() {
   return '/notifications/devices/' + id
 }
 
-/** What this device allows now. A server that cannot send to this kind of device counts as unsupported. */
+/** What this device allows now, or why it cannot have push. */
 export async function pushPermission({
   publicKey,
   phone,
 }: Pick<Settings, 'publicKey' | 'phone'>): Promise<Permission> {
   const app = appPush()
   if (app) {
-    if (!app.windows && !phone) return 'unsupported'
-    // An app from before push has no such command.
+    if (!app.windows && !phone) return 'waiting'
+    if (appBeforePush()) return 'update'
+    // A second window of the Windows app may not use the commands.
     return app.permission().catch(() => 'unsupported' as const)
   }
   return publicKey ? browserPermission() : 'unsupported'

@@ -34,6 +34,16 @@
   min-height: 60px;
   padding-block: 6px;
 }
+/* Rows start and end where the content of the coloured push row does. */
+.mn-options .mp-row,
+.mn-options .mn-privacy,
+.mn-options .mn-quiet,
+.mp[data-alerts] .mn-footer {
+  padding-inline: 15px;
+}
+.mn-options > :is(.mn-device, .mg-notice) + .mp-row {
+  border-top: 0;
+}
 .mn-options strong {
   font-size: var(--font-name);
   font-weight: 700;
@@ -70,9 +80,6 @@
 }
 .mn-device + .mg-notice {
   margin-top: 4px;
-}
-.mn-device > svg {
-  color: var(--accent-ink);
 }
 .mn-sample {
   border: 1px solid var(--line);
@@ -124,7 +131,6 @@
 }
 .mn-options .mn-preview {
   margin-top: 4px;
-  border-top: 0;
 }
 .mn-options .mn-expand {
   text-align: start;
@@ -192,6 +198,12 @@
     padding: 11px 13px;
     gap: 9px;
   }
+  .mn-options .mp-row,
+  .mn-options .mn-privacy,
+  .mn-options .mn-quiet,
+  .mp[data-alerts] .mn-footer {
+    padding-inline: 13px;
+  }
   .mn-unavailable > svg {
     display: none;
   }
@@ -203,7 +215,6 @@
   }
 }
 @media (max-width: 365px) {
-  .mn-device > svg,
   .mn-privacy svg {
     display: none;
   }
