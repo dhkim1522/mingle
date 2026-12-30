@@ -25,7 +25,7 @@ export async function windowsApp(browser, origin, keys) {
   const context = await browser.newContext()
   await context.addInitScript(() => {
     window.calls = []
-    const state = { auto: false, opened: null }
+    const state = { opened: null }
     window.pressed = (id) => {
       state.opened = id
       window.dispatchEvent(new Event('mingle:notification'))
@@ -34,8 +34,9 @@ export async function windowsApp(browser, origin, keys) {
       invoke: async (command, args) => {
         window.calls.push([command, args])
         if (command === 'push_permission') return 'granted'
-        if (command === 'auto_start') return state.auto
-        if (command === 'set_auto_start') state.auto = args.on
+        // Windows keeps this over a restart of the app.
+        if (command === 'auto_start') return localStorage.getItem('test.auto') === 'true'
+        if (command === 'set_auto_start') localStorage.setItem('test.auto', String(args.on))
         if (command === 'push_opened') {
           const id = state.opened
           state.opened = null

@@ -38,7 +38,7 @@
 .mn-options .mp-row,
 .mn-options .mn-privacy,
 .mn-options .mn-quiet,
-.mn-footer {
+.mp[data-alerts] .mn-footer {
   padding-inline: 15px;
 }
 .mn-options > :is(.mn-device, .mg-notice) + .mp-row {
@@ -201,7 +201,7 @@
   .mn-options .mp-row,
   .mn-options .mn-privacy,
   .mn-options .mn-quiet,
-  .mn-footer {
+  .mp[data-alerts] .mn-footer {
     padding-inline: 13px;
   }
   .mn-unavailable > svg {

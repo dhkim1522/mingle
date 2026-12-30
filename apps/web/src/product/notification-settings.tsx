@@ -126,7 +126,8 @@ export function useNotificationEditor(client: Client | undefined, active: boolea
     action.setError('')
     if (next.quiet !== undefined) fields.clear()
     if (next.days) fields.clear('days')
-    setEdit({ enabled, options: { ...value.options, ...next }, autoStart })
+    // Blocked push only looks off. It must not become off because something else changed.
+    setEdit({ ...value, options: { ...value.options, ...next }, autoStart })
   }
   function toggle(next: boolean) {
     if (!value) return
@@ -189,7 +190,11 @@ export function useNotificationEditor(client: Client | undefined, active: boolea
     action.setError('')
     fields.clear()
     // Going back to the defaults never turns off the push this person opened the tab to adjust.
-    setEdit({ enabled, options: defaults, autoStart: data?.autoStart === undefined ? undefined : false })
+    setEdit({
+      enabled: !!value?.enabled,
+      options: defaults,
+      autoStart: data?.autoStart === undefined ? undefined : false,
+    })
   }
   return {
     value,
