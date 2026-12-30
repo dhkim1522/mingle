@@ -36,7 +36,7 @@ test('v1 component states work offline at desktop and mobile widths', async ({ p
   const toggle = guide.locator('[data-kind="switch"]')
   await toggle.locator('.try').click()
   const control = toggle.locator('.live button')
-  await expect(control).toHaveCSS('background-color', 'rgb(176, 179, 205)')
+  await expect(control).toHaveCSS('background-color', 'rgb(86, 90, 118)')
   await control.click()
   await expect(control).toBeChecked()
   await guide.locator('[data-filter="fields"]').click()
