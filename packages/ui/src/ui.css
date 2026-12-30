@@ -1579,7 +1579,7 @@ fieldset.mg-themes {
 .mg-file-picker:not([data-compact]) {
   display: flex;
   position: relative;
-  justify-content: center;
+  justify-content: flex-start;
   align-items: center;
   gap: 10px;
   min-height: 76px;

@@ -104,7 +104,7 @@ export function OrgTree({ nodes, selectedId, onSelect }: OrgTreeProps) {
 }
 
 const decisions = {
-  submitted: ['상신', 'neutral'],
+  submitted: ['결재 요청', 'neutral'],
   pending: ['결재 대기', 'warning'],
   approved: ['승인', 'success'],
   rejected: ['반려', 'rose'],

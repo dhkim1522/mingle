@@ -99,7 +99,7 @@ function registration(id) {
     step ? confirm : company + owner + env,
     step
       ? footer('create-company', '고객사 등록', 'created', '이전')
-      : footer('ops', '다음 ' + i('arrow-right', 16), invalid ? 'create-company' : 'review'),
+      : footer('ops', '다음', invalid ? 'create-company' : 'review'),
     steps('정보 입력', '등록 확인', step),
     true,
   )

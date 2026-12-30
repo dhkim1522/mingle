@@ -59,7 +59,7 @@ export async function onboarding(browser, origin, keys) {
     await role.selectOption('member')
     await dialog.getByRole('button', { name: /겸직 해제$/ }).click()
     await expect(dialog.getByLabel('겸직 조직', { exact: true })).toHaveCount(0)
-    await button(dialog, '발급 내용 확인').click()
+    await button(dialog, '다음').click()
     await admin.keyboard.press('Escape')
     await button(admin, '계속 작성').click()
     await expect(dialog.getByText(new RegExp(username)).first()).toBeVisible()

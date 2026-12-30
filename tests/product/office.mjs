@@ -18,8 +18,8 @@ async function submitAndWithdraw(page, label) {
   const panel = dialog(page)
   if (!(await routeSteps(panel).count())) await choosePeople(peopleField(panel, '결재자'), '김하늘')
   await expect(routeSteps(panel)).toHaveText([/김하늘/])
-  await button(panel, '결재선 검토').click()
-  await button(panel, '상신').click()
+  await button(panel, '다음').click()
+  await button(panel, '결재 요청').click()
   await withdraw(page, label)
 }
 async function withdraw(page, label) {
@@ -54,14 +54,14 @@ async function rewrite(page) {
   // Focus returns to the field that was being written, which must not catch the amount.
   await expect(panel.getByLabel('본문')).toBeFocused()
   await panel.getByLabel('금액').fill('1500')
-  await button(panel, '결재선 확인').click()
+  await button(panel, '다음').click()
   await submitAndWithdraw(page, title)
   await button(panel, '다시 기안').click()
   await expect(panel.getByLabel('문서 제목')).toHaveValue(title)
   await expect(panel.getByLabel('본문')).toHaveValue('수정 전 문서')
   await expect(panel.getByLabel('금액')).toHaveValue('1,500')
   await panel.getByLabel('본문').fill('재기안한 문서')
-  await button(panel, '결재선 확인').click()
+  await button(panel, '다음').click()
   await expect(panel.getByText('재기안한 문서', { exact: true })).toBeVisible()
   await expect(peopleField(panel, '결재자')).toBeVisible()
   await expect(routeSteps(panel)).toHaveCount(0)

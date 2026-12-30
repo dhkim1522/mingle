@@ -291,7 +291,9 @@ export function LeaveForm({
     return (
       <Modal title={title} open onOpenChange={close}>
         {work && leave && unit && schedule ? (
-          <Notice tone="warning">결재 정책이 없어 상신할 수 없어요. 관리자에게 설정을 요청해 주세요.</Notice>
+          <Notice tone="warning">
+            결재 정책이 없어 결재를 요청할 수 없어요. 관리자에게 설정을 요청해 주세요.
+          </Notice>
         ) : (
           <Notice tone="warning">현재 근무·휴가 정책을 확인할 수 없어요. 관리자에게 문의해 주세요.</Notice>
         )}
