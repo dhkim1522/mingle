@@ -75,6 +75,20 @@ export async function chatStart(browser, origin, keys) {
     await me.request('PUT', `/rooms/${rooms[0].id}/hidden`, { hidden: true }, 204)
     await reopen()
     await expect(title('라온')).toBeVisible()
+    // Leaving the open conversation: the most recent one takes its place right away.
+    const { id } = await me.post('/rooms', {
+      kind: 'group',
+      name: '점심 모임',
+      otherMemberIds: friends.map((friend) => friend.id),
+    })
+    await row('점심 모임').click()
+    await expect(title('점심 모임')).toBeVisible()
+    await row('점심 모임').click({ button: 'right' })
+    await page.getByRole('menuitem', { name: '대화방 나가기' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: '나가기', exact: true }).click()
+    await expect(title('라온')).toBeVisible()
+    await expect(page.getByLabel('메시지 보내기')).toBeVisible()
+    assert.ok(!(await me.get('/rooms')).items.some((room) => room.id === id))
     // A phone starts from the list.
     await page.setViewportSize({ width: 390, height: 844 })
     await reopen()

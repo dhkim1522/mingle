@@ -310,8 +310,9 @@ async function product() {
   await approveTogether(browser, origin, keys)
   console.log('PASS · answering several documents together, refused and lost answers, delegated documents')
   await approvalList(browser, origin, keys)
-  await chatStart(browser, origin, keys)
   console.log('PASS · approval boxes by role, own history, status filter and submission dates')
+  await chatStart(browser, origin, keys)
+  console.log('PASS · first chat screen: unread, last conversation, leaving, search and no conversation')
   await formRouteTest(browser, origin, keys)
   console.log(
     'PASS · forms approved by the leads above the author: fixed route, changes, fallback, isolation',

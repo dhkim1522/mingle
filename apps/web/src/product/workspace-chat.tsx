@@ -468,9 +468,12 @@ export function Chat(props: ChatProps) {
   // With nothing left to read, a wide screen shows the conversation opened last instead of an empty half.
   // After leaving or hiding it, the most recent one takes its place. A search under way stays on screen.
   const last = props.lastRoom()
+  // The list still has the conversation just left until it is loaded again.
+  const [gone, setGone] = useState('')
+  const staying = rooms.rows?.filter((item) => item.id !== gone)
   const recent =
     !narrow && !roomId && !next && !keyword
-      ? (rooms.rows?.find((item) => item.id === last) ?? rooms.rows?.[0])?.id
+      ? (staying?.find((item) => item.id === last) ?? staying?.[0])?.id
       : undefined
   // biome-ignore lint/correctness/useExhaustiveDependencies: enter changes with every render.
   useEffect(() => {
@@ -650,6 +653,7 @@ export function Chat(props: ChatProps) {
             close={() => setRoomDialog(undefined)}
             changed={rooms.reload}
             left={(id) => {
+              setGone(id)
               if (id === roomId) enter('')
               rooms.reload()
             }}
