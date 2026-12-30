@@ -9,10 +9,12 @@ import { useFieldErrors } from './field-errors'
 import { checkNewPassword, passwordCodes, passwordFieldRules } from './password-rules'
 import { RecoveryEmail } from './recovery-email'
 import { type StatusName } from './status-tones'
+import { avatarTone } from './workspace-data'
 
 type Props = {
   client: Client
   name?: string
+  memberId?: string
   photoId?: string
   company?: string
   onClose: () => void
@@ -28,7 +30,7 @@ type Row = {
   onOpen: () => void
 }
 
-export function AccountSecurity({ client, company, name, photoId, onClose, onChanged }: Props) {
+export function AccountSecurity({ client, company, name, memberId, photoId, onClose, onChanged }: Props) {
   const photo = usePhoto(client, photoId)
   const path = company ? '/auth/security' : '/platform/security'
   const load = useCallback(
@@ -175,7 +177,7 @@ export function AccountSecurity({ client, company, name, photoId, onClose, onCha
       ) : (
         <div className="mx-form">
           <div className="mx-inline">
-            <Avatar name={name ?? '운영자'} src={photo} />
+            <Avatar name={name ?? '운영자'} tone={memberId ? avatarTone(memberId) : undefined} src={photo} />
             <div className="mx-grow">
               <strong>{name ?? '플랫폼 운영자'}</strong>
               <small>{data.email}</small>

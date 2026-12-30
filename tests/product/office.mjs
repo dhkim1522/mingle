@@ -56,7 +56,7 @@ async function rewrite(page) {
   await panel.getByLabel('금액').fill('1500')
   await button(panel, '다음').click()
   await submitAndWithdraw(page, title)
-  await button(panel, '다시 기안').click()
+  await button(panel, '재기안').click()
   await expect(panel.getByLabel('문서 제목')).toHaveValue(title)
   await expect(panel.getByLabel('본문')).toHaveValue('수정 전 문서')
   await expect(panel.getByLabel('금액')).toHaveValue('1,500')
@@ -249,7 +249,7 @@ async function nightShift(page) {
   await expect(routeSteps(panel)).toHaveText([/김하늘/])
   await form.request.click()
   await withdraw(page, dayText(next))
-  await button(panel, '휴가 다시 신청').click()
+  await button(panel, '휴가 재신청').click()
   await expect(form.unit('반반차')).toHaveAttribute('aria-pressed', 'true')
   await expect(form.time(quarter)).toHaveAttribute('aria-pressed', 'true')
   await expect(routeSteps(panel)).toHaveText([/김하늘/])
@@ -381,7 +381,7 @@ async function retiredChoices(page, label) {
       .filter({ hasText: '회수' })
       .first()
       .click()
-    await button(panel, '휴가 다시 신청').click()
+    await button(panel, '휴가 재신청').click()
   }
   const estimate = async (expected) => {
     await expect.poll(() => sent.length).toBe(1)

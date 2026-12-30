@@ -686,7 +686,7 @@ async function review(owner, large) {
     await open()
     await expect(dialog.getByRole('heading', { name: /^근무 시간 · .+, .+/ })).toBeVisible()
     await click('정책 발행', dialog)
-    await expect(btn('다시 발행', dialog)).toBeEnabled()
+    await expect(btn('재발행', dialog)).toBeEnabled()
     await expect(dialog.getByText(/^다른 관리자가 먼저 정책을 변경했어요/)).toBeVisible()
     await expect(dialog.getByText('2개 변경', { exact: true })).toBeVisible()
     await inspect('policy-review-conflict')
@@ -2531,7 +2531,7 @@ async function review(owner, large) {
           .getByRole('button', { name: '보낸 메일' })
           .click()
         await page.locator('.msw-mail-row').filter({ hasText: '소식지 인쇄' }).click()
-        await page.getByRole('button', { name: '주소 고쳐 다시 전송' }).waitFor()
+        await page.getByRole('button', { name: '주소 고쳐 재전송' }).waitFor()
         await inspect('mail-failed')
         await item('mail-write', '메일 쓰기')
         await page.getByLabel('받는 사람', { exact: true }).fill('이윤서')
@@ -3614,8 +3614,8 @@ async function review(owner, large) {
         await expect(hidToast).toHaveText('대화를 숨겼어요되돌리기')
         await expect(directRow).toHaveCount(0)
         await expect(hidToast).toBeInViewport()
-        // PC keeps the open room and shows the toast above the composer; phones above 새 대화.
-        const below = w === 390 ? page.locator('.msw-new-room') : page.locator('.msw-conversation footer')
+        // PC keeps the open room and shows the toast above the composer; phones above the menu.
+        const below = w === 390 ? page.locator('.mg-navigation') : page.locator('.msw-conversation footer')
         const [toastBox, belowBox] = await Promise.all([hidToast.boundingBox(), below.boundingBox()])
         assert.ok(toastBox.y + toastBox.height <= belowBox.y, '숨김 토스트가 아래 버튼을 가립니다')
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))

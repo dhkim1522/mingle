@@ -20,6 +20,7 @@ import { boundaries } from './boundaries.mjs'
 import { businessTest } from './business.mjs'
 import { capacity } from './capacity.mjs'
 import { chatImages } from './chat-images.mjs'
+import { chatStart } from './chat-start.mjs'
 import { companyCalendar } from './company-calendar.mjs'
 import { companyLogo } from './company-logo.mjs'
 import { driveScreens, driveShareScreens, driveShareTest, driveTest } from './drive.mjs'
@@ -309,6 +310,7 @@ async function product() {
   await approveTogether(browser, origin, keys)
   console.log('PASS · answering several documents together, refused and lost answers, delegated documents')
   await approvalList(browser, origin, keys)
+  await chatStart(browser, origin, keys)
   console.log('PASS · approval boxes by role, own history, status filter and submission dates')
   await formRouteTest(browser, origin, keys)
   console.log(

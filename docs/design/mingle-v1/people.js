@@ -178,7 +178,7 @@ function preferences(id) {
             shortcut('monitor', '다른 기기 로그아웃', '', null, 'blue'),
         ),
       ),
-      footer(back, '개인 설정', 'settings', '닫기'),
+      div('actions', btn('닫기', back, '', 'soft')),
     )
   if (id === 'recovery-email')
     return modal(
@@ -196,7 +196,7 @@ function preferences(id) {
       stack(
         note('haneul@example.com', 'lilac', 'mail'),
         inp('메일로 받은 6자리 숫자', '482 913'),
-        between(small('9분 41초 남음'), btn('다시 전송', 'recovery-code', '', 'link')),
+        between(small('9분 41초 남음'), btn('재전송', 'recovery-code', '', 'link')),
       ),
       footer('account', '등록', 'account'),
     )
@@ -604,7 +604,7 @@ function attendance(id = 'attendance') {
     title('calendar-check', '휴가 잔여량', 'mint'),
     two(
       div('balance lilac', b('연차') + (booked ? '<h2>14일</h2>' + div('', '부여 15일 · 사용 1일') : '<h2>15일</h2>' + div('', '부여 15일 · 사용 0일'))),
-      div('balance mint', b('보상 휴가') + '<h2>4시간</h2>' + div('', '부여 4시간 · 사용 0일')),
+      div('balance lilac', b('보상 휴가') + '<h2>4시간</h2>' + div('', '부여 4시간 · 사용 0일')),
     ),
     small('2026년 1월 1일 ~ 12월 31일 · 1일 8시간 기준'),
   )
@@ -1029,7 +1029,7 @@ function operatorSignIn(id) {
     const codes = ['7KQ2-M5XD', 'B4TN-6IHF', 'R3WC-3JLE', 'P5ZG-V2SA', 'QHMD-K7QT', 'C3XF-4NBR', 'L6JA-W4PE', 'T2VS-5GKH']
     return show('key-round', muted('기기를 잃어버렸을 때 한 번씩 쓸 수 있어요.') + div('cc', codes.map((x) => `<span>${x}</span>`).join('')) + div('ct', btn('내려받기', id, 'download') + btn('복사', id, 'copy')) + main('저장했어요', 'ops'))
   }
-  return show('key-round', inp('복구 코드', '7KQ2-M5XD') + main('확인하고 다시 등록', 'operator-enroll') + muted('복구 코드도 없으면 서버 관리자에게 초기화를 요청해 주세요.'), btn('로그인으로 돌아가기', 'login', 'arrow-left', 'link'))
+  return show('key-round', inp('복구 코드', '7KQ2-M5XD') + main('확인하고 재등록', 'operator-enroll') + muted('복구 코드도 없으면 서버 관리자에게 초기화를 요청해 주세요.'), btn('로그인으로 돌아가기', 'login', 'arrow-left', 'link'))
 }
 
 function people(id) {

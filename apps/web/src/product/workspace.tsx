@@ -165,6 +165,8 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
     const stored = sessionStorage.getItem('mingle.lastRoom')
     return stored?.startsWith(roomScope) ? stored.slice(roomScope.length) : ''
   })
+  // Kept across sign-ins so that the conversation left open is the one shown again.
+  const roomKey = 'mingle.room.' + session.membership.membershipId
   const [target, setTarget] = useState<number>()
   const [work, setWork] = useState<WorkDestination>()
   const [approval, setApproval] = useState<string>()
@@ -398,10 +400,11 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
   // restore drafts, messages or a room outside the current room list.
   useEffect(() => {
     if (!rooms.rows) return
-    if (roomId && rooms.rows.some((room) => room.id === roomId))
+    if (roomId && rooms.rows.some((room) => room.id === roomId)) {
       sessionStorage.setItem('mingle.lastRoom', roomScope + roomId)
-    else sessionStorage.removeItem('mingle.lastRoom')
-  }, [rooms.rows, roomId, roomScope])
+      localStorage.setItem(roomKey, roomId)
+    } else sessionStorage.removeItem('mingle.lastRoom')
+  }, [rooms.rows, roomId, roomScope, roomKey])
   // The mobile list and room occupy the same space. A restored room needs
   // a list entry as well, including when rotating from a desktop layout.
   const inRoom = area === 'chat' && roomId && rooms.rows?.some((room) => room.id === roomId)
@@ -778,6 +781,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
                   allRooms={roomRows ?? []}
                   acknowledgeRead={acknowledgeRead}
                   roomId={roomId}
+                  lastRoom={() => localStorage.getItem(roomKey)}
                   target={target}
                   enter={enter}
                   newRoom={(person) => setRoomDialog(person ?? 'new')}

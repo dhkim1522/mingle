@@ -237,8 +237,8 @@
 }
 /* Only the column names the state, so every project looks the same in all of them. */
 .mg-task-project {
-  background: var(--soft);
-  color: var(--muted);
+  background: var(--gray-bg);
+  color: var(--gray);
 }
 .mg-task-title {
   text-align: left;

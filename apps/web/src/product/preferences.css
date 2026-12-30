@@ -15,6 +15,10 @@ html[data-text-size="large"] {
   --font-name: 17px;
   --font-caption: 13px;
 }
+html[data-text-size="large"] .msw-pair :is(input, button) {
+  height: 46px;
+  min-height: 0;
+}
 html[data-motion="reduced"] *,
 html[data-motion="reduced"] *::before,
 html[data-motion="reduced"] *::after {

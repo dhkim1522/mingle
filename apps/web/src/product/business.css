@@ -122,8 +122,8 @@
   color: var(--accent-ink);
 }
 .biz-balances .biz-balance[data-none] {
-  background: var(--soft);
-  color: var(--muted);
+  background: var(--gray-bg);
+  color: var(--gray);
 }
 .biz-balance .biz-total {
   display: block;

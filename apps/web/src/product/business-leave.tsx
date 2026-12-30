@@ -100,7 +100,7 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
         canApply &&
         !item.change && (
           <div className="mx-actions">
-            <Button onClick={go(() => start({ item, change: false }))}>다시 신청</Button>
+            <Button onClick={go(() => start({ item, change: false }))}>재신청</Button>
           </div>
         )
       )

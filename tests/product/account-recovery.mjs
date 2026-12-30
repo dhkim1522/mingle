@@ -387,14 +387,14 @@ async function screens(browser, origin, keys) {
     await expect(code).toHaveValue(/^\d{3} \d{3}$/)
     await button('등록').click()
     await reads('숫자가 맞지 않아요. 다시 확인해 주세요.')
-    await button('다시 전송').click()
+    await button('재전송').click()
     await reads('이메일은 60초 후에 다시 보낼 수 있어요.')
     await fixture(origin, (db) =>
       db.query("UPDATE recovery_requests SET requested_at=now()-interval '61 seconds' WHERE account_id=$1", [
         user.account,
       ]),
     )
-    await button('다시 전송').click()
+    await button('재전송').click()
     await expect(code).toHaveValue('')
     await expect(page.locator('.mg-toast')).toContainText('확인 메일을 다시 보냈어요.')
     // Pasted as the mail shows it, or with a space.

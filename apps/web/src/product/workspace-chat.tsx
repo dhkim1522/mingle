@@ -241,6 +241,7 @@ type ChatProps = {
   allRooms: Room[]
   acknowledgeRead: (roomId: string, seq: number) => void
   roomId: string
+  lastRoom: () => string | null
   target?: number
   enter: (id: string, seq?: number) => void
   newRoom: (person?: Member) => void
@@ -464,8 +465,13 @@ export function Chat(props: ChatProps) {
     }
   }
   const next = rooms.rows?.find((item) => item.unreadCount > 0)
-  // With nothing left to read, a wide screen shows the latest conversation instead of an empty half.
-  const recent = !narrow && !roomId && !next ? rooms.rows?.[0]?.id : undefined
+  // With nothing left to read, a wide screen shows the conversation opened last instead of an empty half.
+  // After leaving or hiding it, the most recent one takes its place. A search under way stays on screen.
+  const last = props.lastRoom()
+  const recent =
+    !narrow && !roomId && !next && !keyword
+      ? (rooms.rows?.find((item) => item.id === last) ?? rooms.rows?.[0])?.id
+      : undefined
   // biome-ignore lint/correctness/useExhaustiveDependencies: enter changes with every render.
   useEffect(() => {
     if (recent) enter(recent)

@@ -235,8 +235,7 @@
   letter-spacing: -0.035em;
 }
 .msw-form small,
-.msw-directory small,
-.msw-contacts small {
+.msw-directory small {
   display: block;
   margin-top: 4px;
   color: var(--muted);
@@ -378,8 +377,7 @@
   overflow-wrap: anywhere;
 }
 .msw-person b,
-.msw-pick b,
-.msw-contacts b {
+.msw-pick b {
   font-size: var(--font-name);
   line-height: 1.45;
   letter-spacing: -0.035em;
@@ -665,7 +663,7 @@
   margin-bottom: 8px;
 }
 .msw-more-menu > .mg-btn:not(.msw-mine) {
-  --icon-size: 20px;
+  --icon-size: var(--icon-nav);
   justify-content: flex-start;
   gap: 14px;
   min-height: 48px;

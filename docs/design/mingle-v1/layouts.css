@@ -419,13 +419,19 @@
     grid-template-columns: 1fr;
     flex: 1;
   }
-  .showlist .welcome,
+  .showlist .body > .welcome,
   .showlist .talk,
   .showroom .rooms,
   .showroom .mobiletop,
   .showroom .mobilebottom,
   .teams {
     display: none !important;
+  }
+  .showlist .room.picked {
+    background: none;
+  }
+  .rooms .welcome .kit {
+    display: none;
   }
   .chatheader {
     padding: 13px 11px;

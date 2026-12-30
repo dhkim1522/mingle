@@ -243,8 +243,7 @@ function company(id) {
         ),
     )
   return opsPage(
-    header('고객사 상세', btn('고객사 목록', 'ops', 'arrow-left')) +
-      name +
+    header('모래상자', btn('고객사 목록', 'ops', 'arrow-left')).replace('</h1>', '</h1>' + tag('운영 중', 'mint')).replace('<div><h1>', '<div class="flex"><h1>') +
       div(
         'two company-info',
         card(

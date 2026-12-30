@@ -148,6 +148,7 @@ export function appearanceIssues(landing = false) {
       if (control.matches('.mg-tabs button, .msw-contact > .mg-icon, .mg-icon.mx-edit')) size = 16
       if (control.matches('.mg-navigation > button'))
         size = control.matches('.msw-rail > button') ? 22 : token('icon-nav')
+      if (control.matches('.msw-more-menu > .mg-btn')) size = token('icon-nav')
       // On a phone the actions for chosen mails are icons without words.
       if (control.matches('.msw-mail-tools > .mg-btn') && innerWidth <= 700) size = token('icon-action')
       match('width', style.width, size)

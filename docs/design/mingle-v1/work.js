@@ -136,7 +136,9 @@ function forwardTargets() {
 }
 
 function chats(id) {
+  // 안 읽은 대화가 없으면 PC는 마지막에 열었던 대화를 보여 준다. start-empty는 대화방이 하나도 없는 첫 사용이다.
   const first = id === 'start',
+    empty = id === 'start-empty',
     searchMode = id === 'message-search',
     // 돋보기는 열어 둔 대화만 찾는다. 모든 대화를 찾는 message-search는 목록의 검색 칸이 연다.
     // 목록에서 여러 건이 맞은 대화방을 누르면 같은 검색어로 chat-find가 이어진다.
@@ -190,7 +192,7 @@ function chats(id) {
         personName === groupName ? box('hash') : face(personName, c),
         div('copy', between(b(personName), small(extra + time + after)) + between(small(info), badge ? tag(badge) : '')),
       ),
-      'room ' + (key && dm === (key === 'direct') && !first && !unread && !menu && !pinned && !fromDirect ? 'picked' : ''),
+      'room ' + (key && dm === (key === 'direct') && !unread && !menu && !pinned && !fromDirect ? 'picked' : ''),
     )
   const roomItem = (icon, text, to, extra = '') =>
     go(
@@ -271,6 +273,14 @@ function chats(id) {
       ),
       'room' + (picked ? ' picked' : ''),
     )
+  const welcome = () => div(
+    'welcome',
+    kit +
+      `<h2>${unread ? '안 읽은 대화가 있어요' : '대화를 시작해 볼까요?'}</h2>` +
+      (unread
+        ? main('새 메시지 읽기', 'chat', 'messages-square')
+        : main('새 대화', 'new-room', 'plus')),
+  )
   const list = div(
     'rooms',
     between(`<h2>대화</h2>`, ic('square-pen', 'new-room')) +
@@ -302,7 +312,8 @@ function chats(id) {
               ],
               unread ? 'unread' : 'start',
             ),
-            small(pinned ? '고정' : '그룹 대화'),
+            empty ? div('phone', welcome()) : '',
+            empty ? '' : small(pinned ? '고정' : '그룹 대화'),
             (fromDirect
               ? go(
                   'direct-invited',
@@ -316,23 +327,22 @@ function chats(id) {
                   'room picked',
                 )
               : '') +
-            room(
+            (empty ? '' : room(
               groupName,
               renamed ? '하늘님이 대화방 이름을 변경했어요' : '모바일에서 체험 신청부터…',
               renamed ? '12:03' : '11:57',
               'chat',
-              first || unread || menu || pinned || directMenu || hid ? '3' : '',
+              unread || menu || pinned || directMenu || hid ? '3' : '',
               undefined,
               pinned ? mark('pin', '고정됨') : '',
               called ? '<span class="roomat" role="img" aria-label="나를 멘션한 메시지">@</span>' : '',
-            ),
-            !unread
+            )),
+            !unread && !empty
               ? small('1:1 대화') +
                   (hid ? '' : room('이윤서', '확인 메일 문구 정리했어요.', '11:06', 'direct', '', 'blue')) +
                   room('박솔', '시안 한번 확인 부탁드려요.', '어제', null, '', 'pink', pinned ? mark('bell-off', '알림 꺼짐') : '')
               : '',
-          )) +
-      main('새 대화', 'new-room', 'plus'),
+          )),
   )
   const bubble = (n, time, text, extra = '', highlight = false) => {
     const me = !n
@@ -436,7 +446,7 @@ function chats(id) {
                 '',
                 edit && 'editing',
               ) +
-              div('dateline fresh', '여기부터 새 메시지') +
+              (first ? '' : div('dateline fresh', '여기부터 새 메시지')) +
               bubble(
                 '이윤서',
                 '오전 11:57',
@@ -508,24 +518,10 @@ function chats(id) {
       ) +
       findPane,
   )
-  const welcome = div(
-    'welcome',
-    kit +
-      `<h2>${unread ? '안 읽은 대화가 있어요' : '누구와 대화할까요?'}</h2>` +
-      (unread
-        ? main('새 메시지 읽기', 'chat', 'messages-square')
-        : stack(
-            flex(
-              go('direct', flex(face('이윤서', 'blue'), copy('이윤서', '제품팀')), 'panel'),
-              go('contacts', flex(face('박솔', 'pink'), copy('박솔', '디자인팀')), 'panel'),
-            ),
-            main('동료 찾아보기', 'contacts', 'search'),
-          )),
-  )
   return desk(
     'start',
-    list + (first || unread ? welcome : talk) + roomMenu + (capturing ? captureLayer() : ''),
-    'messenger ' + (first || unread || searchMode || menu || pinned || directMenu || hid ? 'showlist' : 'showroom'),
+    list + (empty || unread ? welcome() : talk) + roomMenu + (capturing ? captureLayer() : ''),
+    'messenger ' + (first || empty || unread || searchMode || menu || pinned || directMenu || hid ? 'showlist' : 'showroom'),
   )
 }
 const tasks = [
@@ -566,7 +562,7 @@ function boards(id = 'board') {
               .map(([t, n, d, c]) =>
                 go(
                   d === '17' ? 'detail' : null,
-                  between(tag('홈페이지 개편', ['lilac', 'blue', 'mint'][j]), i('ellipsis', 17)) +
+                  between(tag('홈페이지 개편', 'gray'), i('ellipsis', 17)) +
                     `<h4>${t}</h4>` +
                     between(
                       // 오늘은 12월 15일이다. 끝내지 않은 지난 업무에만 홈과 같은 라벨을 붙인다.
@@ -1057,7 +1053,7 @@ function work(id) {
     )
   if (['company-event', 'company-audience', 'member-event', 'company-holiday', 'audience-folded', 'audience-summary', 'audience-expanded', 'audience-applied', 'audience-applied-expanded'].includes(id))
     return scheduleRegistration(id)
-  if (['start', 'chat', 'chat-find', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-menu', 'room-refresh-error', 'message-edit', 'message-edited', 'chat-joined', 'direct-invited', 'message-menu', 'message-forwarded', 'room-menu', 'direct-menu', 'room-hidden', 'room-pinned', 'room-renamed', 'mention-pick', 'mention-shown', 'capture', 'capture-attached', 'capture-preparing', 'chat-image', 'room-notice', 'notice-open', 'notice-posted', 'notice-removed'].includes(id))
+  if (['start', 'start-empty', 'chat', 'chat-find', 'message-search', 'message-reply', 'unread', 'direct', 'message-sending', 'send-error', 'send-error-menu', 'room-refresh-error', 'message-edit', 'message-edited', 'chat-joined', 'direct-invited', 'message-menu', 'message-forwarded', 'room-menu', 'direct-menu', 'room-hidden', 'room-pinned', 'room-renamed', 'mention-pick', 'mention-shown', 'capture', 'capture-attached', 'capture-preparing', 'chat-image', 'room-notice', 'notice-open', 'notice-posted', 'notice-removed'].includes(id))
     return chats(id)
   if (id.startsWith('mail')) return mails(id)
   if (id === 'image-view') return imageViewer(chats('chat-image'))
@@ -1560,7 +1556,7 @@ function mails(id) {
         'mail-fail',
         i('circle-alert', 17),
         '<span><b>sejin@hanbit.example</b> 주소를 찾을 수 없어 전달하지 못했어요.</span>',
-        btn('주소 고쳐 다시 전송', 'mail-write'),
+        btn('주소 고쳐 재전송', 'mail-write'),
       ) +
         div(
           'mail-read',

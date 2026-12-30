@@ -475,7 +475,7 @@ function DraftEditor({
         {recovery.draft && (
           <Notice>
             자동 저장한 내용을 불러왔어요.{' '}
-            {template && '다시 기안할 문서를 복사하려면 먼저 이 내용을 저장하거나 버려 주세요.'}
+            {template && '재기안할 문서를 복사하려면 먼저 이 내용을 저장하거나 버려 주세요.'}
           </Notice>
         )}
         <label htmlFor="biz-title">

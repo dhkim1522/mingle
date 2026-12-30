@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { expect } from '@playwright/test'
+import { api } from './access.mjs'
+import { freshCompany } from './fresh-company.mjs'
+import { loginPage } from './managed-login.mjs'
+
+/** What 대화 shows before a conversation is chosen. */
+export async function chatStart(browser, origin, keys) {
+  const operator = api(origin, 'platform')
+  await operator.login('owner', keys.owner)
+  const admin = await freshCompany(origin, operator, keys.owner, '대화 시작')
+  const team = await admin.post('/admin/teams', { name: '제품팀' })
+  const me = await admin.colleague('ga', '가람', [team.id])
+  const friends = [
+    await admin.colleague('na', '나래', [team.id]),
+    await admin.colleague('ra', '라온', [team.id]),
+  ]
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ko-KR' })
+  try {
+    let page = await context.newPage()
+    page.setDefaultTimeout(10000)
+    const button = (name) => page.getByRole('button', { name, exact: true })
+    const title = (name) => page.getByRole('heading', { name, exact: true })
+    // A new browser window forgets the open conversation, not the one that was open last.
+    const reopen = async () => {
+      const size = page.viewportSize()
+      await page.close()
+      page = await context.newPage()
+      page.setDefaultTimeout(10000)
+      await page.setViewportSize(size)
+      await page.goto(origin + '/app')
+      await button('대화').click()
+    }
+    await loginPage(page, origin, { [me.email]: me.password }, me.email)
+    await button('대화').click()
+
+    // Nobody has talked yet: one large button, also in place of the list on a phone.
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      await expect(title('대화를 시작해 볼까요?').filter({ visible: true })).toHaveCount(1)
+      const start = page.getByRole('button', { name: '새 대화', exact: true }).filter({ hasText: '새 대화' })
+      await start.filter({ visible: true }).click()
+      await expect(page.getByRole('dialog', { name: '새 대화' })).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+    }
+
+    const rooms = []
+    for (const friend of friends) {
+      const room = await friend.post('/rooms', { kind: 'direct', otherMemberIds: [me.id] })
+      await friend.post(`/rooms/${room.id}/messages`, {
+        clientMessageId: randomUUID(),
+        body: '안녕하세요',
+        attachmentIds: [],
+      })
+      rooms.push(room)
+    }
+    // Something is unread: it opens from the middle, and nothing opens by itself.
+    await reopen()
+    await expect(title('안 읽은 대화가 있어요')).toBeVisible()
+    await button('새 메시지 읽기').click()
+    await expect(title('라온')).toBeVisible()
+    const row = (name) => page.getByRole('complementary').getByRole('button', { name: new RegExp(name) })
+    await expect.poll(async () => (await me.get('/rooms')).items.map((r) => r.unreadCount)).toEqual([0, 1])
+    await row('나래').click()
+    await expect(title('나래')).toBeVisible()
+    await expect.poll(async () => (await me.get('/rooms')).items.map((r) => r.unreadCount)).toEqual([0, 0])
+
+    // All read: the conversation opened last, although another one is more recent.
+    assert.equal((await me.get('/rooms')).items[0].id, rooms[1].id)
+    await reopen()
+    await expect(title('나래')).toBeVisible()
+    // It is hidden: the most recent one instead.
+    await me.request('PUT', `/rooms/${rooms[0].id}/hidden`, { hidden: true }, 204)
+    await reopen()
+    await expect(title('라온')).toBeVisible()
+    // A phone starts from the list.
+    await page.setViewportSize({ width: 390, height: 844 })
+    await reopen()
+    await expect(row('라온')).toBeVisible()
+    await expect(page.getByLabel('메시지 보내기')).toHaveCount(0)
+    // Widening the window does not cover a search with a conversation.
+    const search = page.getByLabel('구성원·대화방·메시지 검색')
+    await search.fill('라온')
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await expect(page.getByRole('region', { name: '검색 결과', exact: true })).toBeVisible()
+    await expect(page.getByLabel('메시지 보내기')).toHaveCount(0)
+    await search.fill('')
+    await expect(title('라온')).toBeVisible()
+  } finally {
+    await context.close()
+  }
+}

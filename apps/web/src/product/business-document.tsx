@@ -183,9 +183,8 @@ export function DocumentDialog(props: DocumentProps) {
     choose(pickValue)
     setPicking(false)
   }
-  const title = copying
-    ? '다시 기안'
-    : creating || editing || (item?.state === 'draft' && general)
+  const title =
+    creating || editing || copying || (item?.state === 'draft' && general)
       ? '새 기안'
       : item?.state === 'draft'
         ? '결재선 확인'
@@ -350,12 +349,12 @@ export function DocumentDialog(props: DocumentProps) {
                       >
                         <RotateCcw size={16} />
                         {item.state === 'draft'
-                          ? '다시 계산'
+                          ? '재계산'
                           : moves
-                            ? '날짜 변경 다시 요청'
+                            ? '날짜 변경 재요청'
                             : item.leave
-                              ? '휴가 다시 신청'
-                              : '다시 기안'}
+                              ? '휴가 재신청'
+                              : '재기안'}
                       </Button>
                     )}
                     {props.footer}
@@ -1002,7 +1001,7 @@ function DecisionPanel({
       <h3>결재 순서</h3>
       {item.closedReason === 'approverSuspended' && (
         <Notice tone="warning">
-          결재자의 계정이 정지돼 결재가 종료됐어요.{author && ' 결재자를 변경해 다시 기안해 주세요.'}
+          결재자의 계정이 정지돼 결재가 종료됐어요.{author && ' 결재자를 변경해 재기안해 주세요.'}
         </Notice>
       )}
       {item.closedReason === 'leaveCancelled' && (

@@ -73,7 +73,7 @@ import { MemberAvatar, PhotoProvider } from './photos'
 import { usePreferences } from './preferences'
 import { HR } from './staff-hr'
 import { orderable, TeamOrder } from './team-order'
-import { dayLabel } from './workspace-data'
+import { avatarTone, dayLabel } from './workspace-data'
 import { statusTile } from './status-tones'
 
 const preferencesTab = { id: 'preferences', utility: true, label: '개인 설정', icon: <Settings size={20} /> }
@@ -221,6 +221,7 @@ function PeopleAdmin({ session, client, correctionId, onExit, onLogout, onAccess
       scope={name}
       logo={<ShellLogo client={client} logo={session.logo} company={name} />}
       profile={people?.find((person) => person.id === me)?.displayName ?? peopleRole}
+      profileTone={avatarTone(me)}
       role={peopleRole}
       items={[...adminTabs.filter((tab) => tab.id === 'hr'), preferencesTab, logoutTab]}
       activeId="hr"
@@ -445,6 +446,7 @@ function CompanyAdmin({
         scope={name}
         logo={<ShellLogo client={client} logo={session.logo} company={name} />}
         profile={ownProfile?.displayName ?? '관리자'}
+        profileTone={avatarTone(me)}
         role={session.owner ? '최고관리자' : '관리자'}
         items={sections}
         activeId={section}

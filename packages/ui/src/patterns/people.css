@@ -309,7 +309,7 @@
   font-weight: 600;
   border-radius: var(--radius);
 }
-.mg-management nav button:hover,
+.mg-management nav button:not([aria-current="page"]):hover,
 .mg-profile-options button:hover,
 .mg-profile:hover {
   background: var(--canvas);

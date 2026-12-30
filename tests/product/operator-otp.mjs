@@ -163,10 +163,10 @@ async function screens(browser, origin, keys) {
     await heading('복구 코드 입력')
     const recovery = page.getByLabel('복구 코드')
     await recovery.fill('AAAA-AAAA')
-    await button('확인하고 다시 등록').click()
+    await button('확인하고 재등록').click()
     await expect(page.getByText(/^복구 코드가 맞지 않아요/)).toBeVisible()
     await recovery.fill(codes[0])
-    await button('확인하고 다시 등록').click()
+    await button('확인하고 재등록').click()
     await register()
   } finally {
     await context.close()
