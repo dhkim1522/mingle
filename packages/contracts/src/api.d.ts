@@ -5363,7 +5363,7 @@ export interface components {
         ApprovalPage: {
             items: components["schemas"]["Approval"][];
             nextCursor: string | null;
-            /** @description 결재자로 지정됐거나 철회되지 않은 위임을 받은 적이 있는지 알려 준다. 아니면 화면에서 결재 대기와 처리 내역을 보이지 않는다. */
+            /** @description 결재자로 지정됐거나 위임받은 적이 있는지 알려 준다. 철회되거나 끝난 위임도 포함한다. 아니면 화면에서 결재 대기와 처리 내역을 보이지 않는다. */
             approver: boolean;
         };
         DelegationPage: {

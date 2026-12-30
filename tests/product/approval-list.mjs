@@ -144,16 +144,21 @@ export async function approvalList(browser, origin, keys) {
     await expect(mine.rows).toHaveText([`승인된 문서${day}승인 완료`])
     await mine.page.getByLabel('제목 검색').fill('없는 문서')
     await expect(mine.page.getByText('검색 결과가 없어요')).toBeVisible()
+    // The first request brings 결재 대기 to a page that is already open. The person stays where they were,
+    // although they never chose a box, and keeps the filter and the search.
+    await submit(first, '처음 받은 결재', [author])
+    await expect(mine.tabs).toHaveText(['결재 대기', '내 기안', '처리 내역', '참조'])
+    await expect(mine.tabs.nth(1)).toHaveAttribute('aria-pressed', 'true')
+    await expect(mine.state).toHaveValue('approved')
+    await mine.page.getByLabel('제목 검색').fill('')
+    await expect(mine.rows).toHaveText([`승인된 문서${day}승인 완료`])
+
     // Another box starts without the filter and the search of this one.
     await mine.tabs.last().click()
     await expect(mine.state).toHaveValue('')
     await expect(mine.page.getByLabel('제목 또는 작성자 검색')).toHaveValue('')
     await expect(mine.page.getByText('문서가 없어요')).toBeVisible()
 
-    // The first request brings 결재 대기 to a page that is already open, without moving the person.
-    await submit(first, '처음 받은 결재', [author])
-    await expect(mine.tabs).toHaveText(['결재 대기', '내 기안', '처리 내역', '참조'])
-    await expect(mine.tabs.last()).toHaveAttribute('aria-pressed', 'true')
     await mine.page.close()
 
     // A reader sees the real status of a document.
@@ -186,7 +191,7 @@ export async function approvalList(browser, origin, keys) {
     await context.close()
   }
 
-  // Being trusted with someone's approvals also counts, until it is taken back.
+  // Being trusted with someone's approvals also counts, even after it was taken back.
   const grant = await first.post('/me/delegations', {
     delegateId: reader.id,
     scope: 'all',
@@ -195,5 +200,5 @@ export async function approvalList(browser, origin, keys) {
   })
   assert.equal((await box(reader, 'inbox')).approver, true)
   await first.post(`/me/delegations/${grant.id}/revoke`, undefined, 200, match(grant))
-  assert.equal((await box(reader, 'inbox')).approver, false)
+  assert.equal((await box(reader, 'inbox')).approver, true)
 }

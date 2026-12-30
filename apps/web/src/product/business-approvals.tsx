@@ -96,6 +96,8 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
   )
   const box = opened && shown.includes(opened) ? opened : shown[0]
   const known = approver !== undefined
+  // Stay in the first box shown. The first request adds 결재 대기 in front without moving anyone.
+  if (known && !opened) switchBox(box)
   const documents = useBusinessData(
     useCallback(
       async (signal: AbortSignal) => {
