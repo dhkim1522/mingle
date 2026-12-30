@@ -94,7 +94,7 @@
 
 | 버전 | 확정일 | 변경 내용 | 관련 PR |
 | --- | --- | --- | --- |
-| v1.100 | 2026-12-30 | [휴일](design/mingle-v1/index.html#holidays)의 회사 휴무일 버튼을 스위치와 같은 중앙에 맞추고, 제품의 [계정 보안](design/mingle-v1/index.html#account) 목록에서 설계서에 없던 테두리 상자를 뺐습니다. Windows 앱에서도 관리자 시스템에서 [알림](design/mingle-v1/index.html#alerts)을 설정합니다. [양식 미리 보기](design/mingle-v1/index.html#approval-form-preview)의 ‘휴대폰 폭’은 ‘모바일 폭’으로 바꿨습니다. | [#PRNUM](https://github.com/dhkim1522/mingle/pull/PRNUM) |
+| v1.100 | 2026-12-30 | [휴일](design/mingle-v1/index.html#holidays)의 회사 휴무일 버튼을 스위치와 같은 중앙에 맞추고, 제품의 [계정 보안](design/mingle-v1/index.html#account) 목록에서 설계서에 없던 테두리 상자를 뺐습니다. Windows 앱에서도 관리자 시스템에서 [알림](design/mingle-v1/index.html#alerts)을 설정합니다. [양식 미리 보기](design/mingle-v1/index.html#approval-form-preview)의 ‘휴대폰 폭’은 ‘모바일 폭’으로 바꿨습니다. | [#282](https://github.com/dhkim1522/mingle/pull/282) |
 | v1.99 | 2026-12-30 | [알림 설정](design/mingle-v1/index.html#alerts)의 줄을 ‘이 기기 푸시 알림’ 상자의 안쪽 여백에 맞추고 종 아이콘을 뺐습니다. Windows 앱에서는 푸시를 꺼도 ‘Windows 시작 시 자동 실행’을 보여 줍니다. 푸시를 쓸 수 없는 앱에는 다른 브라우저 대신 앱 업데이트나 아직 지원하지 않는다는 안내를 보여 줍니다. | [#281](https://github.com/dhkim1522/mingle/pull/281) |
 | v1.98 | 2026-12-30 | Windows와 휴대폰 앱에서도 [알림](design/mingle-v1/index.html#alerts)을 받습니다. 앱은 처음부터 알림을 켜고 웹과 같은 [미리보기](design/mingle-v1/index.html#alerts-on)와 종류 설정을 씁니다. 알림을 켠 Windows 앱은 창을 닫아도 계속 실행하며, [방해 금지](design/mingle-v1/index.html#alerts-quiet) 아래에 ‘Windows 시작 시 자동 실행’ 스위치를 둡니다. | [#278](https://github.com/dhkim1522/mingle/pull/278) |
 | v1.97 | 2026-12-29 | [개인 설정의 메뉴 탭](design/mingle-v1/index.html#settings-menu)에서 PC 왼쪽 메뉴와 휴대폰 하단 메뉴의 순서를 각자 정합니다. 홈과 더보기의 자리는 고정입니다. [순서를 바꾼 사람](design/mingle-v1/index.html#today-menu)에게는 PC 메뉴 구분선이 없고, 휴대폰에서 대화를 더보기로 옮기면 안 읽은 대화가 있을 때 더보기에 점을 붙입니다. | [#276](https://github.com/dhkim1522/mingle/pull/276) |
