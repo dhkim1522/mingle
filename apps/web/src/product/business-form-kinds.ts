@@ -18,6 +18,7 @@ import {
   MessageSquareText,
   Minus,
   Paperclip,
+  Parasol,
   Sheet,
   TextQuote,
   UserRound,
@@ -80,6 +81,11 @@ export function formIcon(form: { name: string; fields: FormField[] }): LucideIco
   if (/출장/.test(form.name)) return BriefcaseBusiness
   if (form.fields.some((f) => f.kind === 'file')) return Files
   return FileText
+}
+/** The kind of a document in a list. Its colour is the status, so only the shape comes from here. */
+export function documentIcon({ kind, form }: Pick<Schema['Approval'], 'kind' | 'form'>): LucideIcon {
+  if (kind === 'leave') return Parasol
+  return form ? formIcon(form) : FileText
 }
 export function formTone(index: number) {
   return tones[index % tones.length]

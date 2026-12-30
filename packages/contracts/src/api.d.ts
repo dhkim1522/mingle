@@ -5303,6 +5303,11 @@ export interface components {
             steps: components["schemas"]["Step"][];
             referenceIds: components["schemas"]["Id"][];
             state: components["schemas"]["ApprovalState"];
+            /**
+             * Format: date-time
+             * @description 결재를 요청한 시각이다. 초안에는 없다.
+             */
+            submittedAt?: string;
             attachmentIds: components["schemas"]["Id"][];
             /** @enum {string} */
             closedReason?: "approverSuspended" | "leaveCancelled";
@@ -5358,6 +5363,8 @@ export interface components {
         ApprovalPage: {
             items: components["schemas"]["Approval"][];
             nextCursor: string | null;
+            /** @description 결재자로 지정됐거나 철회되지 않은 위임을 받은 적이 있는지 알려 준다. 아니면 화면에서 결재 대기와 처리 내역을 보이지 않는다. */
+            approver: boolean;
         };
         DelegationPage: {
             items: components["schemas"]["Delegation"][];
@@ -12355,7 +12362,7 @@ export interface operations {
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 한 번에 반환할 최대 항목 수 */
                 limit?: components["parameters"]["Limit"];
-                /** @description 결재함 종류 */
+                /** @description 결재함 종류. history는 본인이 결재자인 문서 가운데 직접 처리했거나 이미 끝난 문서다. */
                 box: "inbox" | "sent" | "drafts" | "history" | "reference";
             };
             header: {

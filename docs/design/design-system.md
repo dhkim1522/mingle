@@ -450,9 +450,9 @@ PC는 팀 탐색 폭 211px 옆에 할 일·진행 중·완료 세 열을 간격 
 
 ### 결재
 
-문서명과 기안자를 왼쪽에, 상태 태그를 오른쪽에 둡니다. 기안 내용과 결재선을 나눠 확인합니다. 승인·반려는 처리 의견 아래에 배치하고 참조·열람은 읽기 전용임을 표시합니다.
+목록은 문서 이름 아래에 작성자와 작성 날짜만 두고, 상태 태그를 오른쪽에 둡니다. 아이콘 모양은 문서 유형을 나타냅니다. 양식은 양식 선택과 같은 아이콘을, 휴가는 파라솔을 씁니다. 색은 상태 태그와 같습니다. 결재 대기처럼 모두 같은 상태인 목록에는 상태 태그와 필터를 두지 않습니다. 기안 내용과 결재선은 문서를 열어 나눠 확인합니다. 승인·반려는 처리 의견 아래에 배치합니다.
 
-[결재 대기](mingle-v1/index.html#approvals) · [문서를 고름](mingle-v1/index.html#approvals-picked) · [일괄 승인 확인](mingle-v1/index.html#approvals-confirm) · [일괄 반려 확인](mingle-v1/index.html#approvals-reject) · [새 기안](mingle-v1/index.html#compose) · [결재선 확인](mingle-v1/index.html#route) · [결재 요청 확인](mingle-v1/index.html#route-review) · [결재 문서 검토](mingle-v1/index.html#document) · [참조·열람](mingle-v1/index.html#reference)
+[결재 대기](mingle-v1/index.html#approvals) · [문서를 고름](mingle-v1/index.html#approvals-picked) · [일괄 승인 확인](mingle-v1/index.html#approvals-confirm) · [일괄 반려 확인](mingle-v1/index.html#approvals-reject) · [새 기안](mingle-v1/index.html#compose) · [결재선 확인](mingle-v1/index.html#route) · [결재 요청 확인](mingle-v1/index.html#route-review) · [결재 문서 검토](mingle-v1/index.html#document) · [참조](mingle-v1/index.html#reference)
 
 ### 근태·인사
 

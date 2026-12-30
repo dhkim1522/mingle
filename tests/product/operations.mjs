@@ -393,7 +393,7 @@ async function draft(page, title, edit = false) {
 async function reviewWithReference(author, lead, reviewer, suffix) {
   const title = `문서 검토 ${suffix}`
   await draft(author, title, true)
-  await button(reviewer, '참조·열람').click()
+  await button(reviewer, '참조').click()
   await row(reviewer, title).click()
   await expect(doc(reviewer).getByText(/^참조 · /)).toBeVisible()
   await expect(button(doc(reviewer), '승인')).toHaveCount(0)

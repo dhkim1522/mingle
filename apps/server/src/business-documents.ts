@@ -38,13 +38,16 @@ export async function canSeeBusinessNotice(ctx: Access, kind: 'approval' | 'poli
   return !!result.rowCount
 }
 
+// Documents settled before the column existed have no time of submission.
+const submittedAt = 'COALESCE(a.submitted_at,a.updated_at)'
+
 // Only pass internal=true for the scoped owner or the result of a just-authorized transition.
 async function documentRows(ctx: Access, id?: string, internal = false, memberId?: string) {
   const { rows } = await ctx.db.query<DocumentRow>(
     `SELECT permitted.delegated,jsonb_strip_nulls(jsonb_build_object(
        'id',a.id,'title',a.title,'authorId',a.author_id,'version',a.version,'kind',a.kind,'body',a.body,
        'amountKrw',a.amount_krw,'policyVersion',a.policy_version,'referenceIds',a.reference_ids,
-       'attachmentIds',a.attachment_ids,'state',a.state,'form',a.form,'values',a.form_values,
+       'attachmentIds',a.attachment_ids,'state',a.state,'submittedAt',CASE WHEN a.state<>'draft' THEN ${submittedAt} END,'form',a.form,'values',a.form_values,
        'closedReason',CASE WHEN a.state='systemClosed' THEN coalesce(a.closed_reason,'approverSuspended') END,
        'steps',COALESCE((SELECT jsonb_agg(jsonb_build_object('id',s.id,'order',s.position,'mode',s.mode,
              'approverId',s.approver_id,'actualActorId',s.actual_actor_id,'delegationId',s.delegation_id,
@@ -59,7 +62,7 @@ async function documentRows(ctx: Access, id?: string, internal = false, memberId
        AND ($5::text IS NULL OR a.author_id=$5 OR $5=ANY(a.reference_ids) OR EXISTS(
          SELECT 1 FROM approval_steps actor WHERE actor.tenant_id=a.tenant_id AND actor.approval_id=a.id
           AND (actor.approver_id=$5 OR actor.actual_actor_id=$5)))
-      ORDER BY a.updated_at DESC,a.id`,
+      ORDER BY CASE WHEN a.state='draft' THEN a.updated_at ELSE ${submittedAt} END DESC,a.id`,
     [ctx.tenant, internal, internal ? null : ctx.member, id, memberId],
   )
   return rows.map(({ document, delegated }) => ({
@@ -97,19 +100,23 @@ export async function listApprovals(ctx: Access) {
           )
         )
       case 'history':
-        return (
-          !['draft', 'pending'].includes(item.state) || item.steps.some((s) => s.actualActorId === ctx.member)
+        // What I answered, and what ended before my turn. Documents I wrote or only read have their own box.
+        return item.steps.some(
+          (step) =>
+            step.actualActorId === ctx.member || (item.state !== 'pending' && step.approverId === ctx.member),
         )
       default:
         return false
     }
   })
-  return ok(
-    page(
-      ctx,
-      selected.map((row) => row.item),
-    ),
+  const { approver } = await one<{ approver: boolean }>(
+    ctx.db,
+    `SELECT EXISTS(SELECT 1 FROM approval_steps WHERE tenant_id=$1 AND approver_id=$2)
+         OR EXISTS(SELECT 1 FROM delegations WHERE tenant_id=$1 AND delegate_id=$2 AND NOT revoked) AS approver`,
+    [ctx.tenant, ctx.member],
   )
+  const items = selected.map((row) => row.item)
+  return ok({ ...page(ctx, items), approver })
 }
 
 export function editable(ctx: Access, doc: Approval) {

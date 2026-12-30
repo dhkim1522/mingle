@@ -8,17 +8,17 @@ import { developmentPort, workspace } from '../../scripts/local-runtime.mjs'
 import { appearanceIssues, frameIssues, recordMenuCoverage } from './appearance.mjs'
 import { approvalFormEditor } from './approval-editor.mjs'
 import { approvalFormLayout } from './approval-forms.mjs'
+import { autoClockOutLayout } from './auto-clock-out.mjs'
 import { fieldsHold } from './field-alignment.mjs'
 import { formOwnerLayout } from './form-owner.mjs'
-import { autoClockOutLayout } from './auto-clock-out.mjs'
 import { homeLayout, press } from './home.mjs'
+import { checkLanding } from './landing.mjs'
+import { clearMails, seedMails } from './mail-box.mjs'
+import { address, appCode, forgetOperator, localDirectory, testSite } from './managed-login.mjs'
 import { menuOrderLayout } from './menu-order.mjs'
 import { missedShiftsLayout } from './missed-shifts.mjs'
-import { overtimeLayout } from './overtime.mjs'
-import { checkLanding } from './landing.mjs'
-import { address, appCode, forgetOperator, localDirectory, testSite } from './managed-login.mjs'
-import { clearMails, seedMails } from './mail-box.mjs'
 import { seedNotifications, simulatePush } from './notifications.mjs'
+import { overtimeLayout } from './overtime.mjs'
 import { choosePeople, fillWhen, leaveForm, peopleField, peopleList } from './people.mjs'
 import { fixDisplayTime, visualInstant } from './visual-fixture.mjs'
 
@@ -55,7 +55,7 @@ const stableTabs = new Map([
       approvals: '결재 대기',
       sent: '내 기안',
       history: '처리 내역',
-      reference: '참조·열람',
+      reference: '참조',
     },
   ],
   ['근태 메뉴', { attendance: '내 근무', leave: '내 휴가' }],
@@ -2676,6 +2676,21 @@ async function review(owner, large) {
       await click('결재')
       const emptyQueue = page.getByText('문서가 없어요', { exact: true })
       if (sampleNotifications) await expect(emptyQueue).toBeVisible()
+      // Nobody has asked the sample member for an approval, so two boxes are left out.
+      await expect(page.getByRole('group', { name: '결재함' }).getByRole('button')).toHaveText([
+        '내 기안',
+        '참조',
+      ])
+      await inspect('approvals-member')
+      // The rest looks at the boxes of an approver. The answer changes for this screen only.
+      const boxes = origin + '/v1/approvals?*box=inbox*'
+      await page.route(boxes, async (route) => {
+        const response = await route.fetch()
+        await route.fulfill({ response, json: { ...(await response.json()), approver: true } })
+      })
+      await page.reload()
+      await click('결재')
+      if (sampleNotifications) await expect(emptyQueue).toBeVisible()
       await inspect('approvals')
       // Keep the unread fixture local to the inbox. Other screens also cover the empty badge.
       if (sampleNotifications)
@@ -2818,7 +2833,7 @@ async function review(owner, large) {
       for (const [key, n] of [
         ['sent', '내 기안'],
         ['history', '처리 내역'],
-        ['reference', '참조·열람'],
+        ['reference', '참조'],
       ])
         await item(key, n)
       await click('위임 관리')
@@ -2885,6 +2900,7 @@ async function review(owner, large) {
             body: '',
             amountKrw: 86000 + n,
             state: 'pending',
+            submittedAt: '2026-12-29T01:24:00.000Z',
             authorId: 'shown-author',
             referenceIds: [],
             steps: people.items.map(({ id }, i) => ({
@@ -2895,14 +2911,14 @@ async function review(owner, large) {
               state: 'active',
             })),
           }))
-          await route.fulfill({ json: { items, nextCursor: null } })
+          await route.fulfill({ json: { items, nextCursor: null, approver: true } })
         })
         await page.reload()
         await click('결재')
         await expect(page.locator('.biz-list > button')).toHaveCount(14)
         await inspect('approvals-waiting')
         const head = page.locator('.biz-search')
-        const field = page.getByRole('searchbox', { name: '제목 또는 기안자 검색' })
+        const field = page.getByRole('searchbox', { name: '제목 또는 작성자 검색' })
         const places = async () => {
           const [a, b] = [
             await field.boundingBox(),

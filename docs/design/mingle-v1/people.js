@@ -265,61 +265,79 @@ function preferences(id) {
     ops ? '' : adminLink,
   )
 }
+// 결재자로 지정된 적이 없는 사람에게는 내 기안과 참조만 보여 준다.
 const approvalTabs = [
   ['approvals', '결재 대기'],
   ['sent', '내 기안'],
   ['history', '처리 내역'],
-  ['reference', '참조·열람'],
+  ['reference', '참조'],
+]
+const memberTabs = [
+  ['sent-member', '내 기안'],
+  ['reference-member', '참조'],
 ]
 // 평소 목록에는 ‘일괄 처리’만 둔다. 누르면 체크박스가 나타나고 고른 뒤 ‘N건 선택’ 옆에서 처리한다.
 const QUEUE_CSS = `.queue>.flex:first-child{margin-right:auto}
-@media(max-width:700px){.queue{display:flex!important;flex-flow:row wrap!important;align-items:center;gap:8px}.queue>.search{order:9;width:100%}.queue .btn{padding-inline:15px}}`
+@media(max-width:700px){.queue{display:flex!important;flex-flow:row wrap!important;align-items:center;gap:8px}.queue>.search{order:9;width:100%}.queue .btn{padding-inline:15px}.queue.filtered>.flex:first-child{flex:0 0 100%}.queue.filtered>.search{flex:1;width:auto;min-width:0}.queue.filtered>.filter-select{flex:none;order:10}}`
+// 아이콘 모양은 문서 유형, 색은 상태다. 줄에는 작성자와 작성 날짜만 두고 금액·기간은 문서에서 본다.
 function approvals(id = 'approvals', picked) {
   const picking = picked !== undefined
+  const [key, only] = id.split('-')
   const mark = (on, some) => div('tick' + (on || some ? ' on' : ''), on ? i('check', 13) : some ? i('minus', 13) : '')
   const data = {
     approvals: [
-      ['휴가 신청 · 연차 1일', '이윤서 · 제품팀', '결재 대기', 'peach', 'document'],
-      ['디자인 자료 구입 요청', '박솔 · 디자인팀', '결재 대기', 'peach'],
+      ['휴가 신청 · 연차 1일', '이윤서 · 12월 14일', '결재 대기', 'peach', 'parasol', 'document'],
+      ['디자인 자료 구입 요청', '박솔 · 12월 13일', '결재 대기', 'peach', 'sheet'],
     ],
-    // 작성 중인 문서를 맨 위에 모아 쓰다 만 기안을 바로 찾게 한다.
+    // 작성 중인 문서를 맨 위에 모아 쓰다 만 기안을 바로 찾게 한다. 요청하기 전이라 날짜가 없다.
     sent: [
-      ['휴가 신청 · 연차 1일', '김하늘 · 나만 볼 수 있음', '작성 중', 'gray', 'request'],
-      ['연말 워크숍 진행 요청', '김하늘 · 나만 볼 수 있음', '작성 중', 'gray', 'compose'],
-      ['연말 워크숍 진행 요청', '김하늘 · 1단계 검토 중', '진행 중', 'blue'],
-      ['신규 입사자 장비 신청', '김하늘 · 처리 완료', '승인', 'mint'],
+      ['휴가 신청 · 연차 1일', '', '작성 중', 'gray', 'parasol', 'request'],
+      ['연말 워크숍 진행 요청', '', '작성 중', 'gray', 'file-text', 'compose'],
+      ['신규 서비스 출시 일정 변경', '12월 12일', '결재 중', 'blue', 'file-text'],
+      ['신규 입사자 장비 신청', '12월 11일', '승인 완료', 'mint', 'sheet'],
+      ['부산 전시회 참관', '12월 10일', '반려', 'pink', 'briefcase-business'],
     ],
     history: [
-      ['휴가 신청 · 연차 1일', '이윤서 · 제품팀', '승인', 'mint'],
-      ['기획 자료 인쇄 요청', '이윤서 · 제품팀', '반려', 'pink'],
+      ['협력사 계약 검토 요청', '박솔 · 12월 13일', '결재 중', 'blue', 'file-text'],
+      ['휴가 신청 · 연차 1일', '이윤서 · 12월 12일', '승인 완료', 'mint', 'parasol'],
+      ['기획 자료 인쇄 요청', '이윤서 · 12월 11일', '반려', 'pink', 'sheet'],
+      ['홍보 영상 외주 비용', '박솔 · 12월 10일', '회수', 'gray', 'sheet'],
     ],
-    reference: [['분기별 운영 보고서', '이윤서 · 열람 전용', '참조', 'blue']],
+    reference: [
+      ['분기별 운영 보고서', '이윤서 · 12월 14일', '결재 중', 'blue', 'file-text'],
+      ['신규 입사자 노트북 구입', '박솔 · 12월 11일', '승인 완료', 'mint', 'sheet'],
+    ],
   }
-  const rows = data[id]
-    .map(([t, d, status, c, to], j) => {
-      const end = flex(div('pc', small('12월 ' + (14 - j) + '일')), tag(status, c))
-      if (!picking) return shortcut('file-text', t, d, to, c, end)
+  const waiting = key === 'approvals'
+  const rows = data[key]
+    .map(([t, d, status, c, icon, to], j) => {
+      // 결재 대기는 모두 같은 상태라 라벨을 두지 않는다.
+      const end = waiting ? '' : tag(status, c)
+      if (!picking) return shortcut(icon, t, d, to, c, end)
       const pick = go(picked ? 'approvals-picking' : 'approvals-picked', mark(j < picked))
-      return line(flex(pick, box('file-text', c), copy(t, d)), end, to)
+      return line(flex(pick, box(icon, c), copy(t, d)), end, to)
     })
     .join('')
+  const name = approvalTabs.find(([k]) => k === key)[1]
   return desk(
     'approvals',
     header('결재', flex(btn('위임 관리', 'delegation', 'user-round-check'), main('새 기안', 'compose-pick', 'plus'))) +
-      tabs(approvalTabs, id) +
+      tabs(only ? memberTabs : approvalTabs, id) +
       card(
         div(
-          'row queue',
+          'row queue' + (waiting ? '' : ' filtered'),
           picking
             ? flex(
-                go(picked ? 'approvals-picking' : 'approvals-picked', mark(picked === data[id].length, picked)),
+                go(picked ? 'approvals-picking' : 'approvals-picked', mark(picked === data[key].length, picked)),
                 b(picked ? picked + '건 선택' : '전체 선택'),
               )
-            : flex(b(pages[id].name), tag(data[id].length + '건')),
+            : flex(b(name), tag(data[key].length + '건')),
           picked ? flex(btn('반려', 'approvals-reject'), main('승인', 'approvals-confirm')) : '',
           picked ? '<span class="pc" style="flex:1"></span>' : '',
-          search('제목 또는 기안자 검색'),
-          id === 'approvals' ? btn(picking ? '취소' : '일괄 처리', picking ? 'approvals' : 'approvals-picking') : '',
+          search(key === 'sent' ? '제목 검색' : '제목 또는 작성자 검색'),
+          waiting
+            ? btn(picking ? '취소' : '일괄 처리', picking ? 'approvals' : 'approvals-picking')
+            : filterSelect('모든 상태'),
         ),
         div('', rows),
       ) +
@@ -1025,7 +1043,7 @@ function people(id) {
   if (id.startsWith('alerts-')) return notificationSettings(id)
   if (['ops-settings', 'settings', 'settings-menu', 'settings-work', 'alerts', 'password', 'account', 'recovery-email', 'recovery-code'].includes(id))
     return preferences(id)
-  if (approvalTabs.some(([k]) => k === id)) return approvals(id)
+  if ([...approvalTabs, ...memberTabs].some(([k]) => k === id)) return approvals(id)
   if (id === 'approvals-picking') return approvals('approvals', 0)
   if (id === 'approvals-picked') return approvals('approvals', 2)
   if (id === 'approvals-confirm') return approvalsConfirm()
