@@ -458,6 +458,19 @@
   color: var(--mint);
   background: var(--mint-bg);
 }
+.mx-titled {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.mx-titled > h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.mx-titled > .mg-badge {
+  flex: none;
+}
 .ma-company-name {
   max-width: 100%;
   flex-wrap: nowrap;

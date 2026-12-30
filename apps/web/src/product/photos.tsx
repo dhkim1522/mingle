@@ -1,6 +1,7 @@
 import { Avatar } from '@mingle/ui'
 import { type ComponentProps, createContext, type ReactNode, use, useEffect, useMemo, useState } from 'react'
 import type { Client } from './api'
+import { avatarTone } from './workspace-data'
 
 // The page's security policy allows data: images, not blob: ones. The bytes behind an address
 // never change, so one read serves every place in this tab.
@@ -94,12 +95,12 @@ export function PhotoProvider({
   return <Photos value={value}>{children}</Photos>
 }
 
-/** A member's avatar: the photo they set, or the last two letters of the name. */
+/** A member's avatar: the photo they set, or the last two letters of the name on their own colour. */
 export function MemberAvatar({
   memberId,
   ...props
 }: Omit<ComponentProps<typeof Avatar>, 'src'> & { memberId: string }) {
   const photos = use(Photos)
   const src = usePhoto(photos?.client, photos?.ids.get(memberId))
-  return <Avatar {...props} src={src} />
+  return <Avatar tone={avatarTone(memberId)} {...props} src={src} />
 }

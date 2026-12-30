@@ -61,7 +61,6 @@ import { Files, type RefusedFile, RefusedFiles, uploadAttachment } from './files
 import { usePreferences } from './preferences'
 import {
   autoRoomName,
-  avatarTone,
   type Directory,
   groupsOf,
   isOnDuty,
@@ -94,7 +93,7 @@ import {
   useRoomHidden,
   useRoomPreferences,
 } from './workspace-room-menu'
-import { ChatSearch, Excerpt, MessageSearch, PersonButton, type RoomHit } from './workspace-search'
+import { ChatSearch, Excerpt, MessageSearch, type RoomHit } from './workspace-search'
 import type { WorkDestination } from './workspace-tasks'
 
 type Draft = { id: string; body: string; ids: string[]; scanning?: boolean; replyToSeq?: number }
@@ -370,7 +369,7 @@ export function Chat(props: ChatProps) {
     revisit((n) => n + 1)
     enter(id, seq)
   }
-  const colleagues = directory.members.filter((member) => member.id !== directory.me).slice(0, 2)
+  const alone = directory.members.every((member) => member.id === directory.me)
   const searchInput = useRef<HTMLInputElement>(null)
   const room = allRooms.find((item) => item.id === roomId)
   const list = useRef<HTMLDivElement>(null)
@@ -464,6 +463,23 @@ export function Chat(props: ChatProps) {
       if (starting.current?.turn === turn) starting.current = undefined
     }
   }
+  const next = rooms.rows?.find((item) => item.unreadCount > 0)
+  // With nothing left to read, a wide screen shows the latest conversation instead of an empty half.
+  const recent = !narrow && !roomId && !next ? rooms.rows?.[0]?.id : undefined
+  // biome-ignore lint/correctness/useExhaustiveDependencies: enter changes with every render.
+  useEffect(() => {
+    if (recent) enter(recent)
+  }, [recent])
+  const first = alone ? (
+    <h1>등록된 동료가 없어요</h1>
+  ) : (
+    <>
+      <h1>대화를 시작해 볼까요?</h1>
+      <Button onClick={() => newRoom()}>
+        <Plus size={16} aria-hidden />새 대화
+      </Button>
+    </>
+  )
   const filtered = rooms.rows?.filter((item) => filter === '전체' || item.unreadCount > 0) ?? []
   function roomRow(item: Room, hit?: RoomHit) {
     const draft = outbox.drafts.get(item.id)
@@ -495,7 +511,6 @@ export function Chat(props: ChatProps) {
               <MemberAvatar
                 memberId={partner(item, directory.me)}
                 name={item.name}
-                tone={avatarTone(partner(item, directory.me))}
                 onDuty={partnerOf(directory, item)?.presence?.onDuty}
               />
             </span>
@@ -549,7 +564,7 @@ export function Chat(props: ChatProps) {
             active={filter}
             onChange={(value) => {
               choose(value)
-              if (value === '안 읽음') enter('')
+              if (value === '안 읽음' && next) enter('')
             }}
           />
         )}
@@ -600,17 +615,17 @@ export function Chat(props: ChatProps) {
                       </section>
                     )
                   })}
-                  {!filtered.length && (
-                    <p>{filter !== '전체' ? '안 읽은 메시지가 없어요.' : '참여한 대화방이 없어요.'}</p>
-                  )}
+                  {!filtered.length &&
+                    (narrow && !rooms.rows.length ? (
+                      <div className="msw-first">{first}</div>
+                    ) : (
+                      <p>{filter !== '전체' ? '안 읽은 메시지가 없어요.' : '참여한 대화방이 없어요.'}</p>
+                    ))}
                 </>
               )}
             </>
           )}
         </div>
-        <Button className="msw-new-room" onClick={() => newRoom()}>
-          <Plus size={16} aria-hidden />새 대화
-        </Button>
         {roomDialog && (
           <RoomDialogs
             client={directory.client}
@@ -686,47 +701,18 @@ export function Chat(props: ChatProps) {
         </div>
       ) : (
         <main className="msw-main msw-intro">
-          {rooms.rows && (
+          {rooms.rows && (next || !rooms.rows.length) && (
             <section className="msw-start">
               <img src={kit} alt="" width={245} />
-              {filter === '안 읽음' && !keyword ? (
+              {next ? (
                 <>
-                  <h1>{filtered.length ? '안 읽은 대화가 있어요' : '모든 대화를 읽었어요'}</h1>
-                  {filtered.length > 0 && (
-                    <Button onClick={() => enter(filtered[0].id)}>
-                      <MessagesSquare size={17} />새 메시지 읽기
-                    </Button>
-                  )}
+                  <h1>안 읽은 대화가 있어요</h1>
+                  <Button onClick={() => enter(next.id)}>
+                    <MessagesSquare size={17} />새 메시지 읽기
+                  </Button>
                 </>
               ) : (
-                <>
-                  <h1>{colleagues.length ? '누구와 대화할까요?' : '등록된 동료가 없어요'}</h1>
-                  <div className="msw-contacts">
-                    {colleagues.map((person) => {
-                      const direct = rooms.rows?.find(
-                        (room) => room.kind === 'direct' && room.memberIds.includes(person.id),
-                      )
-                      return (
-                        <PersonButton
-                          key={person.id}
-                          person={person}
-                          onClick={() => (direct ? enter(direct.id) : newRoom(person))}
-                        >
-                          <span>
-                            <b>{person.displayName}</b>
-                            <small>{groupsOf(directory, person)}</small>
-                          </span>
-                        </PersonButton>
-                      )
-                    })}
-                  </div>
-                  {colleagues.length > 0 && (
-                    <Button onClick={() => newRoom()}>
-                      <Search size={17} />
-                      동료 찾아보기
-                    </Button>
-                  )}
-                </>
+                first
               )}
             </section>
           )}
@@ -1605,7 +1591,6 @@ function Conversation({
                     <MemberAvatar
                       memberId={counterpart.id}
                       name={room.name}
-                      tone={avatarTone(counterpart.id)}
                       onDuty={counterpart.presence?.onDuty}
                     />
                   </span>
@@ -1614,11 +1599,7 @@ function Conversation({
               ) : room.kind === 'direct' ? (
                 <span className="msw-counterpart">
                   <span aria-hidden>
-                    <MemberAvatar
-                      memberId={partner(room, me)}
-                      name={room.name}
-                      tone={avatarTone(partner(room, me))}
-                    />
+                    <MemberAvatar memberId={partner(room, me)} name={room.name} />
                   </span>
                   <span>{room.name}</span>
                 </span>
@@ -1761,7 +1742,6 @@ function Conversation({
                       <MemberAvatar
                         memberId={m.senderId}
                         name={memberLabel(directory, m.senderId)}
-                        tone={avatarTone(m.senderId)}
                         onDuty={isOnDuty(directory, m.senderId)}
                       />
                     }

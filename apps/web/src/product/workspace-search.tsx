@@ -3,15 +3,7 @@ import { Button } from '@mingle/ui'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { MemberAvatar } from './photos'
 import { errorMessage, Loading, stamp } from './controls'
-import {
-  avatarTone,
-  type Directory,
-  groupsOf,
-  isOnDuty,
-  type Member,
-  memberLabel,
-  type Room,
-} from './workspace-data'
+import { type Directory, groupsOf, isOnDuty, type Member, memberLabel, type Room } from './workspace-data'
 
 type Results = Schema['MessageSearchPage']
 export type RoomHit = Schema['MessageSearchRooms']['items'][number]
@@ -41,12 +33,7 @@ export function PersonButton({
 }) {
   return (
     <button type="button" onClick={onClick}>
-      <MemberAvatar
-        memberId={person.id}
-        name={person.displayName}
-        tone={avatarTone(person.id)}
-        onDuty={person.presence?.onDuty}
-      />
+      <MemberAvatar memberId={person.id} name={person.displayName} onDuty={person.presence?.onDuty} />
       {children}
     </button>
   )
@@ -258,7 +245,6 @@ export function MessageSearch({
             <MemberAvatar
               memberId={hit.senderId}
               name={memberLabel(directory, hit.senderId)}
-              tone={avatarTone(hit.senderId)}
               onDuty={isOnDuty(directory, hit.senderId)}
             />
             <span>

@@ -8,7 +8,7 @@ import { type DriveItem, everyone, type Grant, grantName, teamPeople } from './d
 import { useFieldErrors } from './field-errors'
 import { PeopleField } from './people-picker'
 import { MemberAvatar } from './photos'
-import { avatarTone, type Directory, groupsOf } from './workspace-data'
+import { type Directory, groupsOf } from './workspace-data'
 
 const roles = { edit: '편집', view: '보기' }
 const all = 'everyone'
@@ -103,7 +103,7 @@ export function ShareDialog({
           <strong>만든 사람</strong>
           <div className="drive-people">
             <div>
-              <MemberAvatar memberId={maker} name={makerName} tone={avatarTone(maker)} size={36} />
+              <MemberAvatar memberId={maker} name={makerName} size={36} />
               <span>
                 <b>{makerName}</b>
                 <small>{about(maker)}</small>
@@ -156,7 +156,7 @@ export function ShareDialog({
               return (
                 <li key={grant.kind + id}>
                   {grant.kind === 'member' ? (
-                    <MemberAvatar memberId={id} name={title} tone={avatarTone(id)} size={36} />
+                    <MemberAvatar memberId={id} name={title} size={36} />
                   ) : (
                     <IconTile icon={UsersRound} tone="mint" />
                   )}

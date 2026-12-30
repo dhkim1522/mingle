@@ -472,7 +472,7 @@ function DocumentBody(props: ContentProps & Lock & LastStep & { edit: () => void
     <>
       <div className="biz-between">
         <div className="biz-person">
-          <MemberAvatar memberId={item.authorId} name={nameOf(names, item.authorId)} tone="blue" />
+          <MemberAvatar memberId={item.authorId} name={nameOf(names, item.authorId)} />
           <div className="biz-grow">
             <strong>{nameOf(names, item.authorId)}</strong>
             <small>{item.form?.name ?? kindLabels[item.kind]}</small>

@@ -2,13 +2,11 @@ html[data-mode="light"] {
   color-scheme: only light;
 }
 html[data-text-size="large"] {
+  --font-section: 19px;
   --font-body: 16px;
   --font-helper: 14px;
   --font-group: 18px;
   --font-message: 18px;
-}
-html[data-text-size="large"] :is(.mg-modal input, .mg-modal textarea) {
-  font-size: 18px;
 }
 html[data-text-size="large"] {
   --font-tab: 15px;

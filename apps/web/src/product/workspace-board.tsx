@@ -7,7 +7,7 @@ import { MemberAvatar } from './photos'
 import { useBoardDrag } from './board-drag'
 import { columns, type Target, type useBoardMoves } from './board-moves'
 import { daysBetween } from './home-day'
-import { avatarTone, canEdit, type Directory, memberLabel, type Project, type Task } from './workspace-data'
+import { canEdit, type Directory, memberLabel, type Project, type Task } from './workspace-data'
 import { statusTile } from './status-tones'
 
 type BoardProps = {
@@ -133,14 +133,12 @@ export function TaskBoard({ directory, today, projects, results, changes, create
                         item.dueOn && item.status !== 'done' ? daysBetween(item.dueOn, today) : undefined
                       }
                       project={projects[project]?.name}
-                      projectTone={tone === 'gray' ? 'lilac' : tone}
                       assignee={item.assigneeId ? memberLabel(directory, item.assigneeId) : undefined}
                       avatar={
                         item.assigneeId && (
                           <MemberAvatar
                             memberId={item.assigneeId}
                             name={memberLabel(directory, item.assigneeId)}
-                            tone={avatarTone(item.assigneeId)}
                             size={30}
                           />
                         )

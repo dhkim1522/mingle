@@ -3,7 +3,6 @@ import type { Schema } from '@mingle/contracts'
 import { Avatar, Button, IconTile, Input, Modal, Notice, toast } from '@mingle/ui'
 import { KeyRound, Mail, MonitorSmartphone } from 'lucide-react'
 import { usePhoto } from './photos'
-import { usePreferences } from './preferences'
 import type { Client } from './api'
 import { alertFor, Loading, StatusBadge, submitted, useAction, useLoad } from './controls'
 import { useFieldErrors } from './field-errors'
@@ -30,7 +29,6 @@ type Row = {
 }
 
 export function AccountSecurity({ client, company, name, photoId, onClose, onChanged }: Props) {
-  const { openPreferences } = usePreferences()
   const photo = usePhoto(client, photoId)
   const path = company ? '/auth/security' : '/platform/security'
   const load = useCallback(
@@ -210,14 +208,6 @@ export function AccountSecurity({ client, company, name, photoId, onClose, onCha
           <div className="mx-actions">
             <Button variant="secondary" onClick={onClose}>
               닫기
-            </Button>
-            <Button
-              onClick={() => {
-                onClose()
-                openPreferences()
-              }}
-            >
-              개인 설정
             </Button>
           </div>
         </div>

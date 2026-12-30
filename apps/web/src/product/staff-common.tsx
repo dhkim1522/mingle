@@ -287,7 +287,7 @@ export function RequestCard({
     <article className="staff-panel staff-request">
       <div className="staff-row">
         <div className="staff-inline">
-          {person && <MemberAvatar memberId={r.memberId} name={person} tone="blue" />}
+          {person && <MemberAvatar memberId={r.memberId} name={person} />}
           <strong>{person ?? (r.overtime ? '연장근무 신청' : '근무 시각 정정')}</strong>
         </div>
         <StatusBadge

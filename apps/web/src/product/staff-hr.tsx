@@ -769,11 +769,7 @@ export function HR(props: StaffProps & { correctionId?: string; addRank?: () => 
                             }
                           }}
                         >
-                          <MemberAvatar
-                            memberId={p.id}
-                            name={p.name}
-                            tone={person?.id === p.id ? 'lilac' : 'blue'}
-                          />
+                          <MemberAvatar memberId={p.id} name={p.name} />
                           <div className="staff-grow">
                             <strong>{p.name}</strong>
                             <small>

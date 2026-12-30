@@ -529,7 +529,7 @@ function CompanyAdmin({
                                 icon,
                                 tone: statusTile(label),
                                 value: counts[id] + '명',
-                                note: id === 'expired' ? '임시 비밀번호 만료' : undefined,
+                                note: id === 'expired' && counts[id] ? '임시 비밀번호 만료' : undefined,
                                 onClick: () => {
                                   go('members')
                                   filterMembers(id)
@@ -732,15 +732,10 @@ function CompanyAdmin({
                             ))}
                           {filtered.length || extra.length ? (
                             <div className="mx-list ma-members">
-                              {[...filtered, ...extra].map((m, index) => {
+                              {[...filtered, ...extra].map((m) => {
                                 const content = (
                                   <>
-                                    <MemberAvatar
-                                      memberId={m.id}
-                                      name={m.displayName}
-                                      size={39}
-                                      tone={(['lilac', 'blue', 'rose', 'mint', 'peach'] as const)[index % 5]}
-                                    />
+                                    <MemberAvatar memberId={m.id} name={m.displayName} size={39} />
                                     <span className="mx-grow">
                                       <b>{m.displayName}</b> {m.id === me && <Badge>나</Badge>}
                                       {extra.includes(m) && <Badge>겸직</Badge>}

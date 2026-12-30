@@ -762,9 +762,6 @@ export function WorkPreview({ id, go }: { id: number; go: (id: number) => void }
                           key={t.id}
                           {...t}
                           selected={t.id === selected}
-                          projectTone={
-                            t.project === projects[1] ? 'peach' : t.project === projects[2] ? 'blue' : 'lilac'
-                          }
                           tone={people[t.assignee]}
                           onOpen={() => openEditor(t)}
                           onStatusChange={(s) => move(t, s)}
