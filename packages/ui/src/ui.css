@@ -763,9 +763,6 @@ textarea.mg-field {
 [data-mode="dark"] .mg-overlay {
   background: #08091a99;
 }
-[data-mode="dark"] .mg-modal {
-  border: 1px solid var(--button-line);
-}
 .mg-modal {
   position: fixed;
   inset: var(--inset-top) var(--inset-right) var(--inset-bottom) var(--inset-left);
@@ -782,6 +779,12 @@ textarea.mg-field {
   color: var(--ink);
   box-shadow: var(--shadow);
   outline: none;
+}
+/* A shadow draws the line without taking width from the content. */
+[data-mode="dark"] .mg-modal {
+  box-shadow:
+    0 0 0 1px var(--button-line),
+    var(--shadow);
 }
 .mg-modal[data-width="narrow"] {
   --modal-width: 478px;
