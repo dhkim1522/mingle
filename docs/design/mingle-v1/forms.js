@@ -454,7 +454,7 @@ function formCompose(state = '') {
     ),
     off
       ? footer('sent', '다른 양식 선택', 'compose-pick', '임시 저장')
-      : footer('sent', '결재선 확인', miss ? 'compose-form-missing' : 'route-form', '임시 저장'),
+      : footer('sent', '다음', miss ? 'compose-form-missing' : 'route-form', '임시 저장'),
     flow(draftSteps, 1),
   )
 }
@@ -479,7 +479,7 @@ function formComposeItems() {
       div('fx-divider', '정산 정보'),
       inp('내용 (선택)', '', 'area'),
     ),
-    footer('sent', '결재선 확인', 'route-form', '임시 저장'),
+    footer('sent', '다음', 'route-form', '임시 저장'),
     flow(draftSteps, 1),
   )
 }
@@ -515,7 +515,7 @@ function formComposePurchase() {
       stack(b('견적서 (선택)'), fileAttachment('견적서.pdf')),
       inp('내용 (선택)', '', 'area'),
     ),
-    footer('sent', '결재선 확인', 'route-form', '임시 저장'),
+    footer('sent', '다음', 'route-form', '임시 저장'),
     flow(draftSteps, 1),
   )
 }
@@ -533,7 +533,7 @@ const composeDefault = (icon, tone, name, subject, rows) =>
         ...rows,
         inp('내용 (선택)', '', 'area'),
       ),
-    footer('sent', '결재선 확인', 'route-form', '임시 저장'),
+    footer('sent', '다음', 'route-form', '임시 저장'),
     flow(draftSteps, 1),
   )
 const composeProposal = () =>
@@ -591,7 +591,7 @@ function formComposeTransfer() {
       inp('내용 (선택)', '', 'area'),
       small('결재를 요청하기 전까지 나만 볼 수 있어요.'),
     ),
-    footer('sent', '결재선 확인', 'route-form', '임시 저장'),
+    footer('sent', '다음', 'route-form', '임시 저장'),
     flow(draftSteps, 1),
   )
 }
@@ -599,7 +599,7 @@ function formRoute(lead = false) {
   return modal(
     approvals(),
     'compose-form',
-    '결재선 확인',
+    '새 기안',
     stack(
       div('panel', copy('연말 워크숍 비용 정산', '지출결의서 · 이윤서 · 450,000원')),
       between(title('workflow', '순차 결재'), tag(lead ? '조직장 자동 지정' : '양식 기본 결재선', 'lilac')),
@@ -608,7 +608,7 @@ function formRoute(lead = false) {
       stack(b('참조자'), small('지정된 참조자가 없어요.')),
       flex(lead ? btn('참조자 수정') : btn('결재선 수정', 'route')),
     ),
-    footer('compose-form', '결재선 검토', 'route', '이전'),
+    footer('compose-form', '다음', 'route-review', '이전'),
     flow(draftSteps, 2),
   )
 }

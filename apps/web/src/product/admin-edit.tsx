@@ -60,6 +60,8 @@ type EditorProps = {
   me: string
   owner: boolean
   onReviewTitle: (title?: string) => void
+  /** The account form shows its summary before saving. */
+  onReview: (review: boolean) => void
   onEdited: () => void
   onAccessChange: () => void
   overview: Schema['AdminOverview']
@@ -394,7 +396,7 @@ function MemberEditor({
   client,
   submit,
   onAccessChange,
-  onReviewTitle,
+  onReview,
   onEdited,
   catalog,
   settings,
@@ -615,7 +617,7 @@ function MemberEditor({
               () =>
                 fields.guard(apply, accountCodes, () => {
                   confirm(false)
-                  onReviewTitle()
+                  onReview(false)
                 }),
               member ? '구성원 정보를 저장했어요.' : '계정을 발급했어요.',
               like && { kind: 'issue', teamIds, title: contact.title, userType },
@@ -624,7 +626,7 @@ function MemberEditor({
         >
           {submit(action, () => {
             confirm(false)
-            onReviewTitle()
+            onReview(false)
           })}
         </form>
       </div>
@@ -637,7 +639,7 @@ function MemberEditor({
       onSubmit={submitted(() => {
         if (verify()) {
           confirm(true)
-          onReviewTitle(member ? '변경 내용 확인' : '발급 내용 확인')
+          onReview(true)
         }
       })}
     >
@@ -920,7 +922,7 @@ function MemberEditor({
           취소
         </Button>
         <Button type="submit" disabled={busy}>
-          {member ? '변경 내용 확인' : '발급 내용 확인'}
+          다음
         </Button>
       </div>
     </form>

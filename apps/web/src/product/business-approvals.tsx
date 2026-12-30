@@ -325,7 +325,7 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
                 own
                   ? item.state === 'withdrawn'
                     ? '문서를 회수했어요.'
-                    : '문서를 상신했어요.'
+                    : '결재를 요청했어요.'
                   : '결재를 처리했어요.',
               )
             }

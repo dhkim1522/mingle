@@ -1049,7 +1049,7 @@ function people(id) {
           inp('금액 (선택)', '450,000원'),
           inp('내용', '팀 워크숍을 위한 공간 대관비와 준비물 구입비를 요청합니다.', 'area'),
         ),
-        footer('sent', '결재선 확인', 'route', '임시 저장'),
+        footer('sent', '다음', 'route', '임시 저장'),
         flow(draftSteps, 1),
       )
     case 'route':
@@ -1059,7 +1059,7 @@ function people(id) {
       return modal(
         approvals(),
         open ? 'route' : 'compose',
-        '결재선 확인',
+        '새 기안',
         stack(
           div('panel', copy('연말 워크숍 진행 요청', '김하늘 · 450,000원')),
           b('결재선'),
@@ -1070,10 +1070,31 @@ function people(id) {
           flex(btn('병렬 합의 추가', '', 'plus')),
           sel(counted('참조자 (선택)', 1), '이윤서'),
         ),
-        footer('compose', '결재 요청', 'sent', '이전'),
+        footer('compose', '다음', 'route-review', '이전'),
         flow(draftSteps, 2),
       )
     }
+    case 'route-review':
+      return modal(
+        approvals(),
+        'route',
+        '새 기안',
+        stack(
+          div('panel', copy('연말 워크숍 진행 요청', '김하늘 · 450,000원')),
+          b('요청 전 확인'),
+          div(
+            'panel',
+            facts([
+              ['1단계', '박솔'],
+              ['2단계', '정다은'],
+              ['참조자', '이윤서'],
+            ]),
+          ),
+          note('요청 후에는 본문과 결재선을 수정할 수 없어요. 첫 결재자가 처리하기 전까지 회수할 수 있어요.'),
+        ),
+        footer('route', '결재 요청', 'sent', '이전'),
+        flow(draftSteps, 3),
+      )
     case 'document':
       return modal(
         approvals(),

@@ -27,7 +27,6 @@ import {
 import { ManagementLayout } from '@mingle/ui/patterns/people'
 import {
   ArrowLeft,
-  ArrowRight,
   Building2,
   ChevronRight,
   CirclePause,
@@ -925,43 +924,28 @@ function Console({
                   } else registrationGuard.request(close)
                 }}
               >
-                {panel === 'new' && review ? (
-                  <>
-                    <ArrowLeft size={16} />
-                    이전
-                  </>
-                ) : (
-                  '취소'
-                )}
+                {panel === 'new' && review ? '이전' : '취소'}
               </Button>
               <Button
                 type="submit"
                 loading={busy}
                 variant={panel === 'state' && nextState === 'suspended' ? 'danger' : 'primary'}
               >
-                {panel === 'new' ? (
-                  review ? (
-                    '등록'
-                  ) : (
-                    <>
-                      다음 <ArrowRight size={16} />
-                    </>
-                  )
-                ) : panel === 'scope' ? (
-                  '접근 시작'
-                ) : panel === 'state' ? (
-                  nextState === 'active' ? (
-                    '운영 재개'
-                  ) : (
-                    '운영 정지'
-                  )
-                ) : panel === 'edit' ? (
-                  '저장'
-                ) : panel === 'reissue' ? (
-                  '최고관리자 복구'
-                ) : (
-                  '로그아웃'
-                )}
+                {panel === 'new'
+                  ? review
+                    ? '등록'
+                    : '다음'
+                  : panel === 'scope'
+                    ? '접근 시작'
+                    : panel === 'state'
+                      ? nextState === 'active'
+                        ? '운영 재개'
+                        : '운영 정지'
+                      : panel === 'edit'
+                        ? '저장'
+                        : panel === 'reissue'
+                          ? '최고관리자 복구'
+                          : '로그아웃'}
               </Button>
             </div>
           </form>

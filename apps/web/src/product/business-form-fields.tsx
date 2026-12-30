@@ -69,7 +69,7 @@ const periodOf = (value: unknown) => {
 }
 const joinPeriod = (start: string, end: string) => (start || end ? `${start}/${end}` : '')
 
-export const formSteps = ['양식 선택', '문서 작성', '결재선 확인']
+export const formSteps = ['양식', '작성', '결재선', '요청']
 
 export function snapshotOf(form: ApprovalForm): FormDef {
   return { id: form.id, version: form.version, name: form.name, fields: form.fields }

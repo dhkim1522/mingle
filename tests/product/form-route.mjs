@@ -3,7 +3,7 @@ import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { freshCompany } from './fresh-company.mjs'
 import { fixture, loginPage } from './managed-login.mjs'
-import { choosePeople, peopleField } from './people.mjs'
+import { choosePeople, draftStep, peopleField } from './people.mjs'
 
 const url = '/admin/approval-forms'
 const match = (item) => ({ 'If-Match': item.etag })
@@ -327,7 +327,7 @@ async function screens({ browser, origin, admin, author, lead, boss, spare, form
     const draft = (title) => write(author, title, { formVersion: kept.version })
     await draft('자동 결재 화면')
     const page = await open(author)
-    const route = page.getByRole('dialog', { name: '결재선 확인', exact: true })
+    const route = draftStep(page, '결재선', '요청')
     const show = async (title) => {
       await page.goto(origin + '/app')
       await page.locator('nav').getByRole('button', { name: '결재', exact: true }).first().click()
@@ -350,16 +350,18 @@ async function screens({ browser, origin, admin, author, lead, boss, spare, form
     await shot(page, 'route-lead-reference')
     await choosePeople(peopleField(route, '참조자'), '사랑')
     // The lead changes while the route is reviewed: it is said, and the new route is shown to check.
-    await button(route, '결재선 검토').click()
-    await expect(route.getByText('상신 전 확인', { exact: true })).toBeVisible()
+    await button(route, '다음').click()
+    await expect(route.getByText('요청 전 확인', { exact: true })).toBeVisible()
+    await expect(route.locator('[aria-current=step]')).toHaveText('4요청')
     await shot(page, 'route-lead-review')
     await setLeads(lead)
-    await button(route, '상신').click()
+    await button(route, '결재 요청').click()
     await expect(route.getByText('결재선이 바뀌었어요. 다시 확인해 주세요.')).toBeVisible()
     await expect(route.getByText('나래')).toHaveCount(0)
-    await button(route, '결재선 검토').click()
+    await expect(route.locator('[aria-current=step]')).toHaveText('3결재선')
+    await button(route, '다음').click()
     await expect(route.getByText(/다온/)).toBeVisible()
-    await button(route, '상신').click()
+    await button(route, '결재 요청').click()
     await expect(route).toHaveCount(0)
     const [sent] = (await author.get('/approvals?box=sent&limit=100')).items.filter(
       (d) => d.title === '자동 결재 화면',
@@ -380,7 +382,7 @@ async function screens({ browser, origin, admin, author, lead, boss, spare, form
     await choosePeople(peopleField(route, '결재자'), '라온')
     // Now a lead can be settled, so the server refuses the choice and the fixed route takes its place.
     await setLeads(spare)
-    await button(route, '결재선 검토').click()
+    await button(route, '다음').click()
     await expect(route.getByText('결재선이 바뀌었어요. 다시 확인해 주세요.')).toBeVisible()
     await expect(route.getByText('조직장 자동 지정', { exact: true })).toBeVisible()
     await expect(route.getByText('라온')).toHaveCount(0)

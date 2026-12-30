@@ -32,6 +32,12 @@ export async function chooseOne(scope, name, person) {
   await expect(field).toBeFocused()
 }
 
+/** The new document window on one of its steps. Its title and the button for the next step stay the same. */
+export const draftStep = (page, ...steps) =>
+  page
+    .getByRole('dialog', { name: '새 기안', exact: true })
+    .filter({ has: page.locator('[aria-current=step]', { hasText: new RegExp(steps.join('|')) }) })
+
 /** The chosen approval steps, one line each. */
 export const routeSteps = (scope) => scope.locator('.mg-pick-lines > li')
 

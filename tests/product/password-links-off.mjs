@@ -85,7 +85,7 @@ export async function passwordLinksOff(browser, origin, keys) {
       await dialog.locator('[name=username]').fill('legacy' + width)
       await dialog.locator('[name=displayName]').fill('가상 신입')
       await dialog.getByLabel('주 소속 조직', { exact: true }).selectOption({ label: '제품팀' })
-      await button('발급 내용 확인').click()
+      await button('다음').click()
       await expect(dialog.getByText(/임시 비밀번호는 발급 직후/)).toBeVisible()
       await dialog.getByRole('button', { name: '발급', exact: true }).click()
       await expect(dialog.locator('[name=temporaryPassword]')).toBeVisible()

@@ -332,9 +332,9 @@ async function submit(page, reference = false) {
     await choosePeople(peopleField(panel, '참조자'), '박솔')
     await expect(peopleField(panel, '참조자')).toHaveText('박솔')
   }
-  await button(panel, '결재선 검토').click()
-  await expect(panel.getByRole('heading', { name: '상신 전 확인' })).toBeVisible()
-  await button(panel, '상신').click()
+  await button(panel, '다음').click()
+  await expect(panel.getByRole('heading', { name: '요청 전 확인' })).toBeVisible()
+  await button(panel, '결재 요청').click()
   await expect(panel).toHaveCount(0)
 }
 
@@ -357,11 +357,11 @@ async function draft(page, title, edit = false) {
     await expect(panel.getByText(/최신 정보를 불러오지 못했어요/)).toHaveCount(0)
     await expect(panel.getByLabel('본문')).toHaveValue('공개 전 초안')
   }
-  await button(panel, '결재선 확인').click()
+  await button(panel, '다음').click()
   if (edit) {
     await button(panel, '초안 편집').click()
     await panel.getByLabel('본문').fill('기안자가 검토한 내용')
-    await button(panel, '결재선 확인').click()
+    await button(panel, '다음').click()
     await expect(panel.getByText('기안자가 검토한 내용')).toBeVisible()
     // The upload makes a new version, so the review waits until the document is read again.
     const reads = /\/v1\/approvals\/[^/?]+$/
@@ -382,7 +382,7 @@ async function draft(page, title, edit = false) {
     })
     await uploaded
     await reread
-    await expect(button(panel, '결재선 검토')).toBeDisabled()
+    await expect(button(panel, '다음')).toBeDisabled()
     release()
     await expect(panel.getByText('review.txt', { exact: true })).toBeVisible()
     await page.unroute(reads)

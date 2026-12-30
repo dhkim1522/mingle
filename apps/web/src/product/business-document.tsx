@@ -1,7 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import { Badge, Button, Modal, Notice, Steps, Textarea } from '@mingle/ui'
-import { Check, ChevronRight, FilePenLine, RotateCcw } from 'lucide-react'
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { Check, FilePenLine, RotateCcw } from 'lucide-react'
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { MemberAvatar } from './photos'
 import { ApiError } from './api'
 import {
@@ -100,6 +100,7 @@ export function DocumentDialog(props: DocumentProps) {
   const [editing, edit] = useState(false)
   const [copying, copy] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [confirming, setConfirming] = useState(false)
   // Active forms of this company. A form document checks whether its form is still in use.
   const formList = useBusinessData(
     useCallback(
@@ -184,13 +185,11 @@ export function DocumentDialog(props: DocumentProps) {
   }
   const title = copying
     ? '다시 기안'
-    : creating
+    : creating || editing || (item?.state === 'draft' && general)
       ? '새 기안'
-      : editing
-        ? '초안 편집'
-        : item?.state === 'draft'
-          ? '결재선 확인'
-          : (item?.title ?? '결재 상세')
+      : item?.state === 'draft'
+        ? '결재선 확인'
+        : (item?.title ?? '결재 상세')
   function saved(next: Approval, closeAfterSave = false) {
     guard.reset()
     edit(false)
@@ -224,7 +223,10 @@ export function DocumentDialog(props: DocumentProps) {
         </Modal>
       )}
       {(creating || editing || copying || (item?.state === 'draft' && general)) && (
-        <Steps items={formSteps} current={showPicker ? 0 : creating || copying || editing ? 1 : 2} />
+        <Steps
+          items={formSteps}
+          current={showPicker ? 0 : creating || copying || editing ? 1 : confirming ? 3 : 2}
+        />
       )}
       <RefreshNotice retry={props.readers.retryRefresh} />
       <RefreshNotice retry={doc.retryRefresh} />
@@ -338,6 +340,7 @@ export function DocumentDialog(props: DocumentProps) {
                       edit={() => edit(true)}
                       saved={saved}
                       lock={setBusy}
+                      confirming={setConfirming}
                     />
                     {canCopy && (
                       <Button
@@ -417,7 +420,16 @@ function LeaveFacts({
 }
 
 type Lock = { lock: (busy: boolean) => void }
-function DocumentBody(props: ContentProps & Lock & { edit: () => void }) {
+type LastStep = { confirming: (on: boolean) => void }
+/** Moves the step marker to the last step for as long as the final check is on the screen. */
+function AtLastStep({ confirming }: LastStep) {
+  useLayoutEffect(() => {
+    confirming(true)
+    return () => confirming(false)
+  }, [confirming])
+  return null
+}
+function DocumentBody(props: ContentProps & Lock & LastStep & { edit: () => void }) {
   const {
     item,
     readers: { names },
@@ -538,13 +550,14 @@ function SubmitRoute({
   reload,
   saved,
   lock,
+  confirming,
   uploading,
   activeForms,
   leads,
   formsState,
   previous,
   fix,
-}: ContentProps & Lock & { uploading: boolean; previous?: () => void; fix?: () => void }) {
+}: ContentProps & Lock & LastStep & { uploading: boolean; previous?: () => void; fix?: () => void }) {
   const policy = policies.approval
   const modes = policy?.enabledModes ?? []
   const amount = item.amountKrw
@@ -601,7 +614,11 @@ function SubmitRoute({
   const fields = useFieldErrors<'route'>('biz-route')
   const [routeIssue, setRouteIssue] = useState<StageIssue>()
   if (!policy)
-    return <Notice tone="warning">결재 정책이 없어 상신할 수 없어요. 관리자에게 설정을 요청해 주세요.</Notice>
+    return (
+      <Notice tone="warning">
+        결재 정책이 없어 결재를 요청할 수 없어요. 관리자에게 설정을 요청해 주세요.
+      </Notice>
+    )
   // Who approves depends on the form, so nothing is chosen or sent before it is known.
   if (item.form && !activeForms) return <Loading {...formsState} />
   const directory = { people, names, teams, session }
@@ -626,8 +643,7 @@ function SubmitRoute({
       loading={flow.busy}
       disabled={uploading || (auto && !policyRoute.data && !policyRoute.error)}
     >
-      {preview ? '상신' : '결재선 검토'}
-      <ChevronRight size={16} />
+      {preview ? '결재 요청' : '다음'}
     </Button>
   )
   function blame(issue: StageIssue) {
@@ -756,9 +772,10 @@ function SubmitRoute({
     )
   return (
     <section className="biz-stack biz-separator">
-      <h3>{preview ? '상신 전 확인' : '결재선'}</h3>
+      <h3>{preview ? '요청 전 확인' : '결재선'}</h3>
       {preview ? (
         <>
+          <AtLastStep confirming={confirming} />
           <div className="biz-inset">
             <strong>
               {preview.source === 'policy'
@@ -770,7 +787,7 @@ function SubmitRoute({
             <Route names={names} stages={preview.stages} refs={preview.referenceIds} />
           </div>
           <Notice>
-            상신 후에는 본문과 결재선을 수정할 수 없어요. 첫 결재자가 처리하기 전까지 회수할 수 있어요.
+            요청 후에는 본문과 결재선을 수정할 수 없어요. 첫 결재자가 처리하기 전까지 회수할 수 있어요.
           </Notice>
         </>
       ) : (
@@ -838,7 +855,7 @@ function SubmitRoute({
               flow.setError('')
             }}
           >
-            {lead ? '이전' : '결재선 수정'}
+            이전
           </Button>
         )}
         {previous && editingRoute && !preview && (
@@ -1052,7 +1069,7 @@ function DecisionPanel({
         <form className="biz-stack biz-separator" onSubmit={submitted(decide)} noValidate>
           <b>
             {choice.type === 'withdraw'
-              ? '상신한 문서를 회수할까요?'
+              ? '결재를 요청한 문서를 회수할까요?'
               : choice.type === 'approve'
                 ? '이 문서를 승인할까요?'
                 : '문서를 반려할까요?'}

@@ -81,8 +81,8 @@ export async function recoveryTest(origin, keys, author, reviewer) {
     { times: 1 },
   )
   await panel.getByLabel('금액').fill('0')
-  await button(panel, '결재선 확인').click()
-  await expect(button(panel, '결재선 확인')).toBeEnabled()
+  await button(panel, '다음').click()
+  await expect(button(panel, '다음')).toBeEnabled()
   await expect(panel.getByText(/자동 저장 ·/)).toBeVisible()
   assert.deepEqual((await app.get(path)).draft, value)
   assert.equal(
@@ -103,7 +103,7 @@ export async function recoveryTest(origin, keys, author, reviewer) {
   await expect(panel.getByLabel('문서 제목')).toHaveValue(value.title)
   await expect(panel.getByLabel('본문')).toHaveValue(value.body)
   await expect(panel.getByLabel('금액')).toHaveValue('0')
-  await button(panel, '결재선 확인').click()
+  await button(panel, '다음').click()
   await button(panel, '초안 편집').click()
   assert.deepEqual(await app.get(path), { etag: empty })
   const doc = (await app.get('/approvals?box=drafts')).items.find((d) => d.title === value.title)

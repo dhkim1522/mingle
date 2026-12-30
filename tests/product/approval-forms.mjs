@@ -5,7 +5,7 @@ import { api } from './access.mjs'
 import { program, zip } from './program-files.mjs'
 import { fieldsHold } from './field-alignment.mjs'
 import { fixture } from './managed-login.mjs'
-import { chooseOne, choosePeople, fillWhen, peopleField, peopleList } from './people.mjs'
+import { chooseOne, choosePeople, draftStep, fillWhen, peopleField, peopleList } from './people.mjs'
 
 const url = '/admin/approval-forms'
 export const transferForm = '이체(지급) 신청서'
@@ -683,7 +683,7 @@ export async function approvalFormLayout(page, origin, keys, inspect, large = fa
   }
   const form = await admin.post(url, input, 201)
   const button = (name, scope = page) => scope.getByRole('button', { name, exact: true })
-  const draft = page.getByRole('dialog', { name: '새 기안', exact: true })
+  const draft = draftStep(page, '양식', '작성')
   await button('돌아가기').click()
   if (large) {
     await button('개인 설정').click()
@@ -702,7 +702,7 @@ export async function approvalFormLayout(page, origin, keys, inspect, large = fa
   const title = '양식 버전 확인용 기안'
   await draft.getByLabel('문서 제목').fill(title)
   await inspect('compose-form')
-  await button('결재선 확인', draft).click()
+  await button('다음', draft).click()
   await expect(draft.getByText('검증 목적을 입력해 주세요.', { exact: true })).toBeVisible()
   await expect(draft.getByLabel('검증 목적')).toBeFocused()
   await inspect('compose-form-missing')
@@ -743,23 +743,23 @@ export async function approvalFormLayout(page, origin, keys, inspect, large = fa
     fields: [{ ...input.fields[0], label: '바뀐 목적' }, ...input.fields.slice(1)],
   }
   const updated = await admin.request('PUT', `${url}/${form.id}`, updatedInput, 200, match(form))
-  await button('결재선 확인', draft).click()
+  await button('다음', draft).click()
   const update = page.getByRole('dialog', { name: '양식이 변경됐어요', exact: true })
   await expect(update).toBeVisible()
   await inspect('compose-form-changed')
   await button('계속 작성', update).click()
   await expect(draft.getByLabel('검증 목적')).toHaveValue('기존 입력')
-  await button('결재선 확인', draft).click()
+  await button('다음', draft).click()
   await button('최신 양식 확인', update).click()
   await expect(draft.getByLabel('바뀐 목적')).toHaveValue('기존 입력')
   await expect(draft.getByText('영수증.txt', { exact: true })).toBeVisible()
-  await button('결재선 확인', draft).click()
-  const route = page.getByRole('dialog', { name: '결재선 확인', exact: true })
+  await button('다음', draft).click()
+  const route = draftStep(page, '결재선', '요청')
   await expect(route.getByText('금액 기준으로 지정된 결재선', { exact: true })).toBeVisible()
   await expect(route.getByText('지정된 참조자가 없어요.', { exact: true })).toBeVisible()
   await inspect('route-form')
-  await button('결재선 검토', route).click()
-  await expect(button('상신', route)).toBeVisible()
+  await button('다음', route).click()
+  await expect(button('결재 요청', route)).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(route).toHaveCount(0)
   await admin.request('PUT', `${url}/${form.id}`, { ...updatedInput, active: false }, 200, match(updated))
@@ -881,8 +881,8 @@ async function leadLayout({ page, origin, admin, button, route, inspect, client,
     await button('참조자 수정', route).click()
     await expect(peopleField(route, '참조자')).toBeVisible()
     await inspect('route-form-lead-reference')
-    await button('결재선 검토', route).click()
-    await expect(button('상신', route)).toBeVisible()
+    await button('다음', route).click()
+    await expect(button('결재 요청', route)).toBeVisible()
     await inspect('route-form-lead-review')
     await page.keyboard.press('Escape')
     await expect(route).toHaveCount(0)
@@ -911,7 +911,7 @@ async function stepButtons({ page, admin, button, writer, large }) {
   const steps = [
     ['결재 대기', title, '승인', '이 문서를 승인할까요?'],
     ['결재 대기', title, '반려', '문서를 반려할까요?'],
-    ['내 기안', '새 항목 화면 검증', '회수', '상신한 문서를 회수할까요?'],
+    ['내 기안', '새 항목 화면 검증', '회수', '결재를 요청한 문서를 회수할까요?'],
   ]
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -983,7 +983,7 @@ async function absenceLayout({ page, admin, button, draft, route, inspect, boss 
   await fillWhen(draft, '기간 시작', '2026-12-29T13:00')
   await draft.getByLabel('기간 종료 날짜').fill('2026-12-29')
   // A day without its time is no value, and only the empty field is marked.
-  await button('결재선 확인', draft).click()
+  await button('다음', draft).click()
   await expect(draft.getByText('시작 시간과 종료 시간을 모두 선택해 주세요.')).toBeVisible()
   await expect(draft.getByLabel('기간 종료 시간')).toHaveAttribute('aria-invalid', 'true')
   await expect(draft.getByLabel('기간 종료 날짜')).not.toHaveAttribute('aria-invalid', 'true')
@@ -993,9 +993,9 @@ async function absenceLayout({ page, admin, button, draft, route, inspect, boss 
   await draft.getByLabel('기간 종료 시간').fill('18:00')
   await expect(draft.getByText('종료 시간을 시작 시간보다 늦게 선택해 주세요.')).toHaveCount(0)
   await inspect('compose-form-absence')
-  await button('결재선 확인', draft).click()
-  await button('결재선 검토', route).click()
-  await button('상신', route).click()
+  await button('다음', draft).click()
+  await button('다음', route).click()
+  await button('결재 요청', route).click()
   await expect(route).toHaveCount(0)
   await button('내 기안').click()
   await page
@@ -1023,7 +1023,7 @@ async function transferLayout({ page, admin, button, draft, route, inspect }) {
   await button('다음', draft).click()
   await draft.getByLabel('문서 제목').fill('12월 사무용품 대금 지급')
   await expect(peopleField(draft, '신청자')).not.toHaveText('구성원을 선택해 주세요')
-  await button('결재선 확인', draft).click()
+  await button('다음', draft).click()
   await expect(draft.getByText('받는 곳을 입력해 주세요.', { exact: true })).toBeVisible()
   await expect(draft.getByLabel('받는 곳')).toBeFocused()
   await draft.getByLabel('받는 곳').fill('달빛문구')
@@ -1036,10 +1036,10 @@ async function transferLayout({ page, admin, button, draft, route, inspect }) {
   const team = draft.getByRole('combobox', { name: '부서' })
   if (await team.count()) await team.selectOption({ index: 1 })
   await inspect('compose-form-transfer')
-  await button('결재선 확인', draft).click()
+  await button('다음', draft).click()
   await expect(route.getByText(/330,000원/).first()).toBeVisible()
-  await button('결재선 검토', route).click()
-  await button('상신', route).click()
+  await button('다음', route).click()
+  await button('결재 요청', route).click()
   await expect(route).toHaveCount(0)
   await admin.request('PUT', `${url}/${form.id}`, { ...input, active: false }, 200, match(form))
 }
@@ -1059,10 +1059,10 @@ async function newDefaultsLayout({ page, admin, button, draft, route, inspect, l
     await fill()
     await button(`표 합계 ${total} 넣기`, draft).click()
     await inspect(scene)
-    await button('결재선 확인', draft).click()
+    await button('다음', draft).click()
     await expect(route.getByText(new RegExp(total)).first()).toBeVisible()
-    await button('결재선 검토', route).click()
-    await button('상신', route).click()
+    await button('다음', route).click()
+    await button('결재 요청', route).click()
     await expect(route).toHaveCount(0)
     await admin.request('PUT', `${url}/${form.id}`, { ...input, name, active: false }, 200, match(form))
   }
@@ -1184,8 +1184,8 @@ async function staleLayout({ page, origin, keys, admin, button, route, boss }) {
     await button('결재').click()
     await button('내 기안').click()
     await page.getByRole('button', { name: new RegExp(moved) }).click()
-    await button('결재선 검토', route).click()
-    const editor = page.getByRole('dialog', { name: '초안 편집', exact: true })
+    await button('다음', route).click()
+    const editor = draftStep(page, '작성')
     const team = editor.getByRole('combobox', { name: '부서' })
     await expect(team).toBeFocused()
     await expect(team).toHaveValue('')
@@ -1200,15 +1200,15 @@ async function staleLayout({ page, origin, keys, admin, button, route, boss }) {
       if (call.request().method() === 'GET') await new Promise((done) => setTimeout(done, 2000))
       await call.continue().catch(() => {})
     })
-    await button('결재선 확인', editor).click()
-    await button('결재선 검토', route).click()
-    await button('상신', route).click()
+    await button('다음', editor).click()
+    await button('다음', route).click()
+    await button('결재 요청', route).click()
     await page.unroute(slow)
     await expect(route).toHaveCount(0)
     // With one department left there is nothing to choose: it is set right and said plainly.
     await button('내 기안').click()
     await page.getByRole('button', { name: new RegExp(settled) }).click()
-    await button('결재선 검토', route).click()
+    await button('다음', route).click()
     const fixed = editor.getByRole('textbox', { name: '부서' })
     await expect(fixed).toHaveValue('디자인팀')
     await expect(fixed).toBeFocused()
@@ -1216,9 +1216,9 @@ async function staleLayout({ page, origin, keys, admin, button, route, boss }) {
     await expect(told).toBeVisible()
     await expect(told).not.toHaveClass(/mg-field-error/)
     await expect(fixed).not.toHaveAttribute('aria-invalid', 'true')
-    await button('결재선 확인', editor).click()
-    await button('결재선 검토', route).click()
-    await button('상신', route).click()
+    await button('다음', editor).click()
+    await button('다음', route).click()
+    await button('결재 요청', route).click()
     await expect(route).toHaveCount(0)
     // A required item left empty in a draft leads back to it. A single department is filled in and said.
     const gap = '부서를 비워 둔 기안'
@@ -1227,13 +1227,13 @@ async function staleLayout({ page, origin, keys, admin, button, route, boss }) {
     await button('결재').click()
     await button('내 기안').click()
     await page.getByRole('button', { name: new RegExp(gap) }).click()
-    await button('결재선 검토', route).click()
+    await button('다음', route).click()
     await expect(fixed).toHaveValue('디자인팀')
     await expect(editor.getByText('박솔님의 부서를 디자인팀으로 채웠어요.')).toBeVisible()
     await expect(fixed).not.toHaveAttribute('aria-invalid', 'true')
-    await button('결재선 확인', editor).click()
-    await button('결재선 검토', route).click()
-    await button('상신', route).click()
+    await button('다음', editor).click()
+    await button('다음', route).click()
+    await button('결재 요청', route).click()
     await expect(route).toHaveCount(0)
     // The same holds for a form that names no one, where there is no directory to wait for.
     const plain = await admin.post(
@@ -1255,14 +1255,14 @@ async function staleLayout({ page, origin, keys, admin, button, route, boss }) {
     await button('결재').click()
     await button('내 기안').click()
     await page.getByRole('button', { name: new RegExp(blank) }).click()
-    await button('결재선 검토', route).click()
+    await button('다음', route).click()
     const why = editor.getByLabel('사유')
     await expect(why).toBeFocused()
     await expect(why).toHaveAttribute('aria-invalid', 'true')
     await why.fill('행사 준비')
-    await button('결재선 확인', editor).click()
-    await button('결재선 검토', route).click()
-    await button('상신', route).click()
+    await button('다음', editor).click()
+    await button('다음', route).click()
+    await button('결재 요청', route).click()
     await expect(route).toHaveCount(0)
     await admin.request(
       'PUT',
@@ -1329,7 +1329,7 @@ async function newKindsLayout({ page, admin, button, draft, route, inspect, larg
   await draft.getByLabel('문서 제목').fill(input.name)
   await draft.getByLabel('출장 기간 시작일').fill('2026-12-23')
   await draft.getByLabel('출장 기간 종료일').fill('2026-12-21')
-  await button('결재선 확인', draft).click()
+  await button('다음', draft).click()
   await expect(draft.getByText('종료일을 시작일과 같거나 늦게 선택해 주세요.')).toBeVisible()
   await expect(draft.getByLabel('출장 기간 시작일')).toBeFocused()
   await draft.getByLabel('출장 기간 종료일').fill('2026-12-24')
@@ -1362,7 +1362,7 @@ async function newKindsLayout({ page, admin, button, draft, route, inspect, larg
   await expect(team.getByRole('option')).toHaveCount(3)
   await expect(team).toHaveValue('')
   // Someone in two departments must choose one before filing.
-  await button('결재선 확인', draft).click()
+  await button('다음', draft).click()
   await expect(draft.getByText(`${long}를 선택해 주세요.`)).toBeVisible()
   await team.selectOption({ label: '디자인팀' })
   const people = peopleField(draft, '동행자')
@@ -1397,7 +1397,7 @@ async function newKindsLayout({ page, admin, button, draft, route, inspect, larg
   await expect(issue).toBeVisible()
   await cost.fill('-500')
   await draft.getByLabel('명함').focus()
-  await button('결재선 확인', draft).click()
+  await button('다음', draft).click()
   await expect(cost).toBeFocused()
   await expect(cost).toHaveAttribute('aria-invalid', 'true')
   await expect(issue).toBeVisible()
@@ -1426,7 +1426,7 @@ async function newKindsLayout({ page, admin, button, draft, route, inspect, larg
       await expect(cost).not.toHaveAttribute('aria-invalid', 'true')
     },
   })
-  await button('결재선 확인', draft).click()
+  await button('다음', draft).click()
   await expect(count).toBeFocused()
   await count.fill('1.5')
   await expect(count).not.toHaveAttribute('aria-invalid', 'true')
@@ -1434,7 +1434,7 @@ async function newKindsLayout({ page, admin, button, draft, route, inspect, larg
   await button('행 추가', draft).click()
   await button('행 추가', draft).click()
   await draft.getByLabel('3행 금액').fill('-7')
-  await button('결재선 확인', draft).click()
+  await button('다음', draft).click()
   await expect(draft.getByLabel('3행 금액')).toBeFocused()
   await draft.getByLabel('2행 수량').fill('2')
   await button('2행 삭제', draft).click()
@@ -1451,9 +1451,9 @@ async function newKindsLayout({ page, admin, button, draft, route, inspect, larg
   await expect(total).toHaveValue('30,000')
   await expect(button('표 합계 30,000원 넣기', draft)).toHaveCount(0)
   await inspect('compose-form-items')
-  await button('결재선 확인', draft).click()
-  await button('결재선 검토', route).click()
-  await button('상신', route).click()
+  await button('다음', draft).click()
+  await button('다음', route).click()
+  await button('결재 요청', route).click()
   await expect(route).toHaveCount(0)
   await button('내 기안').click()
   await page

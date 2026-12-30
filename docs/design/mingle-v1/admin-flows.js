@@ -294,16 +294,17 @@ function adminFlow(id) {
         block('shield-check', '회사 권한', checks(['관리자', '인사 담당자'], 0), 'peach'),
       footer(
         'members',
-        add ? '발급 내용 확인' : '변경 내용 확인',
+        '다음',
         add ? (scope ? 'issue-check' : 'limited-check') : single ? 'single-check' : 'roles-check',
       ),
+      steps('정보 입력', add ? '발급 확인' : '변경 확인'),
     )
   const reviewAccount = (issuing, limited = false) => {
     const back = issuing ? (limited ? 'issue-limited' : 'issue') : limited ? 'roles-single' : 'roles'
     return modal(
       members(),
       back,
-      issuing ? '발급 내용 확인' : '변경 내용 확인',
+      issuing ? '새 계정 발급' : '소속·역할 관리',
       stack(
         person(
           issuing ? '한가람' : '박솔',
@@ -332,8 +333,8 @@ function adminFlow(id) {
             )
           : muted('저장하면 구성원이 다시 로그인해야 해요.'),
       ),
-      footer(back, issuing ? '계정 발급' : '저장', issuing ? 'issued' : 'members', '이전'),
-      '',
+      footer(back, issuing ? '발급' : '저장', issuing ? 'issued' : 'members', '이전'),
+      steps('정보 입력', issuing ? '발급 확인' : '변경 확인', true),
       false,
       'narrow',
     )

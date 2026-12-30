@@ -12,6 +12,7 @@ import {
   Notice,
   SearchField,
   Select,
+  Steps,
   Tabs,
   toast,
 } from '@mingle/ui'
@@ -274,8 +275,10 @@ function CompanyAdmin({
   const [memberFilter, filterMembers] = useState<'all' | MemberState>('all')
   const [edit, setEdit] = useState<AdminEdit>()
   const [reviewTitle, setReviewTitle] = useState<string>()
+  const [reviewing, setReviewing] = useState(false)
   const open = (next?: AdminEdit) => {
     setReviewTitle(undefined)
+    setReviewing(false)
     setEdit(next)
   }
   const [issued, share] = useState<{ batch: Schema['IssuedBatch']; again?: AdminEdit }>()
@@ -886,6 +889,14 @@ function CompanyAdmin({
           onOpenChange={(v) => {
             if (!v && !busy) editorGuard.request(close)
           }}
+          steps={
+            edit?.kind === 'issue' || edit?.kind === 'member' ? (
+              <Steps
+                items={['정보 입력', edit.kind === 'issue' ? '발급 확인' : '변경 확인']}
+                current={reviewing ? 1 : 0}
+              />
+            ) : undefined
+          }
           title={
             reviewTitle ??
             (edit?.kind === 'catalog'
@@ -910,6 +921,7 @@ function CompanyAdmin({
             >
               <Editor
                 onReviewTitle={setReviewTitle}
+                onReview={setReviewing}
                 onEdited={editorGuard.markEdited}
                 edit={edit}
                 cancel={() => {

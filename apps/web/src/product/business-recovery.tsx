@@ -570,7 +570,9 @@ function DraftEditor({
       )}
       {status === 'changed' && (
         <Notice tone="warning">
-          {filed ? '다른 창에서 이미 상신했어요.' : '다른 곳에서 내용을 변경했거나 보관 기간이 끝났어요.'}{' '}
+          {filed
+            ? '다른 창에서 이미 결재를 요청했어요.'
+            : '다른 곳에서 내용을 변경했거나 보관 기간이 끝났어요.'}{' '}
           지금 작성한 내용은 별도 초안으로 저장할 수 있어요.
         </Notice>
       )}
@@ -616,7 +618,7 @@ function DraftEditor({
           <Button onClick={(event) => changeForm(event.currentTarget)}>다른 양식 선택</Button>
         ) : (
           <Button type="submit" disabled={!!conflict && status !== 'changed'} loading={action.busy}>
-            {status === 'changed' ? '저장' : '결재선 확인'}
+            {status === 'changed' ? '저장' : '다음'}
           </Button>
         )}
       </div>

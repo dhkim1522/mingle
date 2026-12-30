@@ -147,12 +147,11 @@ const flow = (names, at) =>
 const fileName = (name, note) => `<b style="flex:0 1 auto">${name}</b><small style="flex:1 0 auto">${note}</small>`
 // File-upload fields reuse this block in the screen specifications.
 function fileAttachment(name, refused) {
-  const picker = div(
-    'file-attachment-block',
+  const picker = `<div class="file-attachment-block" style="justify-content:flex-start">${
     i('paperclip', 17) + div('file-attachment-copy', b('파일 첨부') +
       '<small class="file-attachment-pc">파일을 끌어 놓거나 눌러서 선택해 주세요.</small>' +
-      '<small class="file-attachment-mobile">눌러서 파일을 선택해 주세요.</small>'),
-  )
+      '<small class="file-attachment-mobile">눌러서 파일을 선택해 주세요.</small>')
+  }</div>`
   const row = name
     ? div('file-attachment-row', i('file-text', 16) + fileName(name, '1 KB') + i('x', 16))
     : ''
@@ -239,11 +238,11 @@ const routeLines = (...names) =>
       .join(''),
   )
 
-const draftSteps = ['양식 선택', '문서 작성', '결재선 확인']
+const draftSteps = ['양식', '작성', '결재선', '요청']
 const footer = (to, label = '저장', target, back = '취소', danger = false) =>
   div(
     'actions',
-    btn(back, to, back === '이전' ? 'arrow-left' : '', 'soft') +
+    btn(back, to, '', 'soft') +
       btn(label, target || to, '', danger ? 'danger' : 'primary'),
   )
 function modal(base, close, name, body, actions = '', sub = '', art = false, extra = '') {
