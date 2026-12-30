@@ -118,6 +118,13 @@
 - **SAP Fiori** 화면 전체 동작은 화면 머리나 바닥에, 표의 동작은 표 도구 모음이나 줄에 둔다(검색 요약만 확인). — [Action placement](https://www.sap.com/design-system/fiori-design-web/v1-142/foundations/best-practices/global-patterns/action-placement)
 - 확인하지 못함: KRDS 버튼 문서, Material 3 버튼 개수 규칙.
 
+## 여러 단계의 버튼 이름
+
+조사일 2026-12-30 · 검색 결과의 본문 요약으로 확인했다.
+
+- Windows: 되돌릴 수 있는 이동에만 ‘다음’을 쓰고, 실행하는 마지막 단계는 ‘인쇄’, ‘설치’처럼 그 일의 이름을 쓴다. ‘마침’은 무엇을 하는지 분명하지 않아 되도록 쓰지 않는다. — [Wizards](https://learn.microsoft.com/en-us/windows/win32/uxguide/win-wizards)
+- GOV.UK: 중간 단계는 모두 ‘계속’으로 통일하고 ‘다음’은 쓰지 않는다. 저장까지 하면 ‘저장하고 계속’이다. — [Question pages](https://design-system.service.gov.uk/patterns/question-pages/), [Button](https://design-system.service.gov.uk/components/button/)
+
 ## 아바타의 상태 배지
 
 - **Fluent 2** 아바타에 상태 배지를 붙일 수 있다. 32px 이하에서는 아이콘을 알아보기 어려우므로 툴팁처럼 상태를 글자로도 알려 준다. — [Avatar](https://fluent2.microsoft.design/components/web/react/core/avatar/usage)
