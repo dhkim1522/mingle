@@ -1,7 +1,7 @@
 use std::sync::Mutex;
 
 use serde::Deserialize;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 
 use crate::window::{self, MAIN};
 
@@ -45,7 +45,11 @@ pub fn push_permission(app: AppHandle) -> &'static str {
 }
 
 #[tauri::command]
-pub fn push_show(app: AppHandle, note: Note) -> Result<(), String> {
+pub fn push_show(app: AppHandle, window: WebviewWindow, note: Note) -> Result<(), String> {
+    // 그룹웨어를 두 창에서 열면 둘 다 같은 알림을 받는다. 첫 창만 띄우고, 새 창은 식별자가 없는 테스트 알림만 띄운다.
+    if note.id.is_some() && window.label() != MAIN && app.get_webview_window(MAIN).is_some() {
+        return Ok(());
+    }
     show(&app, note)
 }
 
