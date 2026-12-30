@@ -105,6 +105,11 @@
 .biz-search .mg-search {
   width: min(256px, 100%);
 }
+.biz-search > select.biz-state-filter {
+  flex: none;
+  width: auto;
+  min-width: 118px;
+}
 /* 칸 오류 문구(.mg-field-error)와 대신 고친 안내(.biz-field-note)는 자기 색을 쓴다 */
 .biz-body .biz-muted,
 .biz-body small:where(:not(.mg-field-error, .biz-field-note)),
@@ -465,6 +470,18 @@
   }
   .biz-approvals .biz-search .mg-search {
     order: 1;
+  }
+  /* The filter shares the line of the search box, under the name of the list. */
+  .biz-approvals .biz-search:has(> .biz-state-filter) > .biz-heading.biz-heading {
+    flex: 0 0 100%;
+  }
+  .biz-approvals .biz-search:has(> .biz-state-filter) .mg-search {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
+  .biz-search > .biz-state-filter {
+    order: 2;
   }
   .biz-verdicts {
     margin-right: 0;

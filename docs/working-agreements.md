@@ -94,6 +94,7 @@
 
 | 버전 | 확정일 | 변경 내용 | 관련 PR |
 | --- | --- | --- | --- |
+| v1.102 | 2026-12-30 | [결재 목록](design/mingle-v1/index.html#approvals)을 결재 대기, 내 기안, 처리 내역, 참조로 나눕니다. 결재자로 지정되거나 위임받은 적이 없으면 [내 기안과 참조만](design/mingle-v1/index.html#sent-member) 보여 줍니다. 처리 내역은 본인이 결재자인 문서만 모읍니다. 줄에는 문서 이름, 작성자, 작성 날짜와 상태만 두고 금액·휴가 기간은 문서에서 봅니다. 상태로 골라 볼 수 있으며, 아이콘 모양은 문서 유형을, 색은 상태를 나타냅니다. | [#284](https://github.com/dhkim1522/mingle/pull/284) |
 | v1.101 | 2026-12-30 | 여러 단계인 창의 버튼은 마지막 전까지 ‘다음’으로 통일하고, 창 제목은 끝까지 바꾸지 않으며 모든 단계를 표시합니다. [새 기안](design/mingle-v1/index.html#compose)은 숨어 있던 마지막 확인을 [‘요청’ 단계](design/mingle-v1/index.html#route-review)로 보여 주고 ‘상신’ 대신 ‘결재 요청’을 씁니다. [계정 발급](design/mingle-v1/index.html#issue-check)과 [소속·역할 관리](design/mingle-v1/index.html#roles-check)에도 단계를 표시하고, [고객사 등록](design/mingle-v1/index.html#create-company)의 화살표를 뺐습니다. 파일 첨부 칸은 왼쪽에 맞춥니다. | [#283](https://github.com/dhkim1522/mingle/pull/283) |
 | v1.100 | 2026-12-30 | [휴일](design/mingle-v1/index.html#holidays)의 회사 휴무일 버튼을 스위치와 같은 중앙에 맞추고, 제품의 [계정 보안](design/mingle-v1/index.html#account) 목록에서 설계서에 없던 테두리 상자를 뺐습니다. Windows 앱에서도 관리자 시스템에서 [알림](design/mingle-v1/index.html#alerts)을 설정합니다. [양식 미리 보기](design/mingle-v1/index.html#approval-form-preview)의 ‘휴대폰 폭’은 ‘모바일 폭’으로 바꿨습니다. | [#282](https://github.com/dhkim1522/mingle/pull/282) |
 | v1.99 | 2026-12-30 | [알림 설정](design/mingle-v1/index.html#alerts)의 줄을 ‘이 기기 푸시 알림’ 상자의 안쪽 여백에 맞추고 종 아이콘을 뺐습니다. Windows 앱에서는 푸시를 꺼도 ‘Windows 시작 시 자동 실행’을 보여 줍니다. 푸시를 쓸 수 없는 앱에는 다른 브라우저 대신 앱 업데이트나 아직 지원하지 않는다는 안내를 보여 줍니다. | [#281](https://github.com/dhkim1522/mingle/pull/281) |

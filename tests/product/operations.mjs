@@ -393,13 +393,15 @@ async function draft(page, title, edit = false) {
 async function reviewWithReference(author, lead, reviewer, suffix) {
   const title = `문서 검토 ${suffix}`
   await draft(author, title, true)
-  await button(reviewer, '참조·열람').click()
+  await button(reviewer, '참조').click()
   await row(reviewer, title).click()
   await expect(doc(reviewer).getByText(/^참조 · /)).toBeVisible()
   await expect(button(doc(reviewer), '승인')).toHaveCount(0)
   await expect(button(doc(reviewer), '회수')).toHaveCount(0)
   await button(doc(reviewer), '닫기').click()
   await returnToTab(lead)
+  // The first request adds 결재 대기 to the open page without moving the person there.
+  await button(lead, '결재 대기').click()
   await row(lead, title).click()
   await expect(doc(lead).getByText('review.txt', { exact: true })).toBeVisible()
   await expect(doc(lead).getByText('기안자가 검토한 내용')).toBeVisible()
@@ -503,7 +505,8 @@ async function checkLeave(author, lead, suffix) {
   await form.request.click()
   await expect(panel).toHaveCount(0)
   await button(lead, '결재 대기').click()
-  await row(lead, listed).filter({ hasText: '개인 휴가 신청' }).first().click()
+  // The list leaves out the days of the leave. The newest request is on top.
+  await row(lead, '개인 휴가 신청').first().click()
   await expect(doc(lead).getByText(`반차 검토 ${suffix}`, { exact: true })).toBeVisible()
   await button(doc(lead), '승인').click()
   await button(doc(lead), '승인 확정').click()

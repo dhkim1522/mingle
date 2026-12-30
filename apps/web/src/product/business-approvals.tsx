@@ -11,15 +11,7 @@ import {
   Select,
   toast,
 } from '@mingle/ui'
-import {
-  ChevronRight,
-  ClipboardCheck,
-  FileText,
-  Plus,
-  Search,
-  UserRoundCheck,
-  UserRoundPlus,
-} from 'lucide-react'
+import { ChevronRight, ClipboardCheck, Plus, Search, UserRoundCheck, UserRoundPlus } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import {
   type Approval,
@@ -38,6 +30,7 @@ import {
   useWrite,
 } from './business-common'
 import { DocumentDialog, grantState, useGrantClock } from './business-document'
+import { documentIcon } from './business-form-kinds'
 import { useRecovery } from './business-recovery'
 import { type Answerable, AnswerTogether, answerables, type Verdict } from './business-together'
 import { alertFor, Loading, read, StatusBadge, submitted, useAction, useDiscardGuard } from './controls'
@@ -46,38 +39,41 @@ import { endAfter, type FieldRule } from './field-rules'
 import { PeopleField } from './people-picker'
 import { statusTile } from './status-tones'
 import { WhenPair, whenRule } from './when-field'
-import { instant, wallClock } from './workspace-data'
+import { dayLabel, instant, wallClock } from './workspace-data'
 
 const boxes = {
   inbox: '결재 대기',
   sent: '내 기안',
   history: '처리 내역',
-  reference: '참조·열람',
+  reference: '참조',
 }
 type Box = keyof typeof boxes
 
-function documentDescription(box: Box, item: Approval) {
-  if (item.state === 'draft') return '나만 볼 수 있음'
-  if (box === 'reference') return '열람 전용'
-  if (box === 'sent' && item.state === 'pending') {
-    const current = item.steps.find((step) => step.state === 'active')
-    if (current) return `${current.order}단계 검토 중`
-  }
-  return kindLabels[item.kind]
+// Which statuses a filter shows. Everything that ended without a decision counts as 취소.
+const filters = {
+  draft: '작성 중',
+  pending: '결재 중',
+  approved: '승인 완료',
+  rejected: '반려',
+  cancelled: '취소',
+}
+type Filter = keyof typeof filters
+
+function filterOf({ state, leave }: Approval): Filter {
+  return leave?.cancelledAt || state === 'withdrawn' || state === 'systemClosed' ? 'cancelled' : state
 }
 
-/** The status shown in this box. A document I only read is marked 참조 instead. */
-function documentStatus(box: Box, item: Approval) {
-  if (item.leave?.cancelledAt) return item.leave.moved ? '날짜 변경' : '휴가 취소'
-  if (box === 'reference') return
-  return box === 'inbox' && item.state === 'pending' ? '결재 대기' : stateLabels[item.state]
+function documentStatus({ state, leave }: Approval) {
+  if (leave?.cancelledAt) return leave.moved ? '날짜 변경' : '휴가 취소'
+  return stateLabels[state]
 }
 
 export function Approvals(props: BusinessProps & { initialApprovalId?: string }) {
   const { client, session } = props
   const readers = useReaders(client)
-  const [box, switchBox] = useState<Box>('inbox')
+  const [opened, switchBox] = useState<Box>()
   const [query, search] = useState('')
+  const [filter, show] = useState<Filter>()
   const [id, open] = useState(props.initialApprovalId ?? '')
   const newCopy = useRecovery(client, !id ? 'new' : undefined)
   const [delegating, showDelegations] = useState(false)
@@ -85,21 +81,40 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
   const [picking, showPicks] = useState(false)
   const [picked, pick] = useState<string[]>([])
   const [asked, ask] = useState<{ verdict: Verdict; documents: Answerable[] }>()
+  // Someone nobody ever asked for an approval has nothing to wait for, so they see their own documents only.
+  const role = useBusinessData(
+    useCallback(
+      (signal: AbortSignal) =>
+        client.request<Schema['ApprovalPage']>('/approvals?box=inbox&limit=1', { signal }),
+      [client],
+    ),
+    { keepEditor: true },
+  )
+  const approver = role.data?.approver
+  const shown = (Object.keys(boxes) as Box[]).filter(
+    (key) => approver || key === 'sent' || key === 'reference',
+  )
+  const box = opened && shown.includes(opened) ? opened : shown[0]
+  const known = approver !== undefined
+  // Stay in the first box shown. The first request adds 결재 대기 in front without moving anyone.
+  if (known && !opened) switchBox(box)
   const documents = useBusinessData(
     useCallback(
       async (signal: AbortSignal) => {
+        if (!known) return
         const list = (name: string) => client.list<Approval>(`/approvals?box=${name}`, { signal })
         // Unfinished documents come first, so a person finds what they still have to send.
         if (box === 'sent') return (await Promise.all([list('drafts'), list('sent')])).flat()
         return list(box)
       },
-      [box, client],
+      [box, client, known],
     ),
   )
   const update = useCallback(() => {
     documents.reload()
     readers.reload()
-  }, [documents.reload, readers.reload])
+    role.reload()
+  }, [documents.reload, readers.reload, role.reload])
   const now = useGrantClock(readers.data?.delegations ?? [], update)
   const endPicking = () => {
     showPicks(false)
@@ -108,16 +123,21 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
   const select = (next: Box) => {
     switchBox(next)
     search('')
+    show(undefined)
     endPicking()
   }
   const list = readers.data
-    ? documents.data?.filter((row) =>
-        [row.title, nameOf(readers.data?.names ?? [], row.authorId)]
-          .join(' ')
-          .toLowerCase()
-          .includes(query.trim().toLowerCase()),
-      )
+    ? documents.data
+        ?.filter((row) =>
+          [row.title, box === 'sent' ? '' : nameOf(readers.data?.names ?? [], row.authorId)]
+            .join(' ')
+            .toLowerCase()
+            .includes(query.trim().toLowerCase()),
+        )
+        .filter((row) => !filter || filterOf(row) === filter)
     : undefined
+  const field = box === 'sent' ? '제목 검색' : '제목 또는 작성자 검색'
+  const narrowed = !!query.trim() || !!filter
   const waiting =
     box === 'inbox' && documents.data && readers.data
       ? answerables(documents.data, session.membership.membershipId, readers.data.delegations, now)
@@ -153,7 +173,7 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
         </div>
       </header>
       <fieldset className="mg-tabs biz-tabs" aria-label="결재함">
-        {(Object.keys(boxes) as Box[]).map((key) => (
+        {(known ? shown : []).map((key) => (
           <button
             type="button"
             aria-pressed={box === key}
@@ -184,8 +204,8 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
         </Notice>
       )}
       <RefreshNotice retry={readers.retryRefresh} />
-      {!readers.data ? (
-        <Loading {...readers} />
+      {!readers.data || !known ? (
+        <Loading {...(readers.data ? role : readers)} />
       ) : (
         <section className="biz-card">
           <div className="biz-between biz-search" data-picking={choosing || undefined}>
@@ -219,11 +239,29 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
               </div>
             )}
             <SearchField
-              label="제목 또는 기안자 검색"
-              placeholder="제목 또는 기안자 검색"
+              label={field}
+              placeholder={field}
               value={query}
               onChange={(e) => search(e.target.value)}
             />
+            {box !== 'inbox' && (
+              <Select
+                compact
+                aria-label="결재 상태"
+                className="biz-state-filter"
+                value={filter ?? ''}
+                onChange={(e) => show((e.target.value || undefined) as Filter | undefined)}
+              >
+                <option value="">모든 상태</option>
+                {(Object.keys(filters) as Filter[])
+                  .filter((key) => key !== 'draft' || box === 'sent')
+                  .map((key) => (
+                    <option key={key} value={key}>
+                      {filters[key]}
+                    </option>
+                  ))}
+              </Select>
+            )}
             {(choosing || waiting.length > 1) && (
               <Button
                 variant="secondary"
@@ -238,8 +276,8 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
             <Loading {...documents} />
           ) : list.length === 0 ? (
             <EmptyState
-              icon={query.trim() ? Search : ClipboardCheck}
-              title={query.trim() ? '검색 결과가 없어요' : '문서가 없어요'}
+              icon={narrowed ? Search : ClipboardCheck}
+              title={narrowed ? '검색 결과가 없어요' : '문서가 없어요'}
             >
               {query.trim() && (
                 <Button size="sm" variant="secondary" onClick={() => search('')}>
@@ -250,7 +288,13 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
           ) : (
             <div className="biz-list">
               {list.map((item) => {
-                const status = documentStatus(box, item)
+                const status = documentStatus(item)
+                // Everything in 결재 대기 has one status, so the rows leave it out.
+                const tone = box === 'inbox' ? 'peach' : statusTile(status)
+                const about = [
+                  box !== 'sent' && nameOf(readers.data?.names ?? [], item.authorId),
+                  item.submittedAt && dayLabel(wallClock(item.submittedAt, session.timeZone)),
+                ].filter(Boolean)
                 const row = (
                   <button
                     type="button"
@@ -259,17 +303,12 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
                       open(item.id)
                     }}
                   >
-                    <IconTile icon={FileText} tone={status ? statusTile(status) : 'blue'} />
+                    <IconTile icon={documentIcon(item)} tone={tone} />
                     <span className="biz-grow">
                       <strong className="biz-list-title">{item.title}</strong>
-                      <small>
-                        {nameOf(readers.data?.names ?? [], item.authorId)} · {documentDescription(box, item)}
-                        {item.amountKrw !== undefined && ` · ${item.amountKrw.toLocaleString('ko-KR')}원`}
-                        {item.leave &&
-                          ` · ${period(item.leave.period.startsAt, item.leave.period.endsAt, session.timeZone)}`}
-                      </small>
+                      {!!about.length && <small>{about.join(' · ')}</small>}
                     </span>
-                    {status ? <StatusBadge name={status} /> : <Badge tone="blue">참조</Badge>}
+                    {box !== 'inbox' && <StatusBadge name={status} />}
                     <ChevronRight size={16} />
                   </button>
                 )

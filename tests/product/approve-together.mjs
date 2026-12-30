@@ -67,7 +67,7 @@ export async function approveTogether(browser, origin, keys) {
     await page.locator('nav').getByRole('button', { name: '결재', exact: true }).first().click()
     const rows = page.locator('.biz-list > *')
     const head = page.locator('.biz-search')
-    const search = page.getByRole('searchbox', { name: '제목 또는 기안자 검색' })
+    const search = page.getByRole('searchbox', { name: '제목 또는 작성자 검색' })
     const start = () => button('일괄 처리').click()
     await expect(rows).toHaveCount(3)
     await shot('list')

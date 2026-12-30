@@ -67,7 +67,7 @@ async function rewrite(page) {
   await expect(routeSteps(panel)).toHaveCount(0)
   await button(panel, '닫기').click()
   await button(page, '내 기안').click()
-  const search = page.getByLabel('제목 또는 기안자 검색')
+  const search = page.getByLabel('제목 검색')
   await search.fill(title)
   await button(page, '내 기안').click()
   await expect(search).toHaveValue(title)
@@ -377,7 +377,7 @@ async function retiredChoices(page, label) {
     await button(page, '내 기안').click()
     await page
       .locator('.biz-list button')
-      .filter({ hasText: dayText(label) })
+      .filter({ hasText: '개인 휴가 신청' })
       .filter({ hasText: '회수' })
       .first()
       .click()
