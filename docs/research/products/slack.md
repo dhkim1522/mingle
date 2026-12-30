@@ -124,6 +124,7 @@
 ## 앱 알림과 자동 실행
 
 - PC와 휴대폰 알림은 기본으로 켜져 있고 미리보기 포함 여부를 고른다. Windows 앱은 창을 닫아도 알림 영역에서 계속 실행하는 것이 기본이며 끌 수 있다. — [알림 설정](https://slack.com/help/articles/201355156-Configure-your-Slack-notifications)
+- 지원이 끝난 버전의 PC·모바일 앱에는 업데이트하라는 알림을 띄우고, 업데이트할 때까지 쓸 수 없게 한다. — [지원 기간](https://slack.com/intl/en-au/help/articles/1500001836081-Slacks-deprecation-schedule)
 - Enterprise 관리자는 관리하지 않는 휴대폰의 알림에 보일 내용을 제한할 수 있다. — [휴대폰 암호](https://slack.com/help/articles/360033808693)
 
 ## 확인 필요

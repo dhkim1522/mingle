@@ -89,6 +89,13 @@ export async function windowsApp(browser, origin, keys) {
     const auto = dialog.getByRole('switch', { name: 'Windows 시작 시 자동 실행' })
     await expect(push).toBeChecked()
     await expect(auto).not.toBeChecked()
+    // Every switch ends where the one in the coloured push row does.
+    const ends = await dialog
+      .getByRole('switch')
+      .evaluateAll((all) =>
+        all.filter((el) => el.checkVisibility()).map((el) => Math.round(el.getBoundingClientRect().right)),
+      )
+    assert.ok(ends.length > 3 && new Set(ends).size === 1, 'switches end at ' + ends)
     await auto.click()
     await button(dialog, '저장').click()
     await expect(dialog).toHaveCount(0)
@@ -114,6 +121,16 @@ export async function windowsApp(browser, origin, keys) {
     await expect(other).toHaveCount(0)
     // Reloading the first window would register it again, so the requests are what show it.
     assert.ok(!sent.some((url) => url.includes('/notifications/devices/')))
+    // An app from before push is asked to update. The browser's advice would be wrong there.
+    await second.addInitScript(() => {
+      const agent = navigator.userAgent + ' MingleApp/0.1.1 (windows)'
+      Object.defineProperty(navigator, 'userAgent', { get: () => agent })
+    })
+    await second.reload()
+    await button(second, '개인 설정').click()
+    await button(other, '알림').click()
+    await expect(other.getByText('푸시를 받으려면 앱을 업데이트해 주세요')).toBeVisible()
+    await expect(button(other, '자세히')).toHaveCount(0)
     await second.close()
     await page.reload()
     await expect.poll(async () => (await calls('keep_running')).at(-1)).toEqual({ on: true })
@@ -127,10 +144,13 @@ export async function windowsApp(browser, origin, keys) {
     await button(page, '개인 설정').click()
     await button(dialog, '알림').click()
     await push.click()
-    await expect(auto).toHaveCount(0)
+    // Starting with Windows does not depend on push.
+    await auto.click()
+    await expect(auto).not.toBeChecked()
     await button(dialog, '저장').click()
     await expect(dialog).toHaveCount(0)
     assert.deepEqual((await calls('keep_running')).at(-1), { on: false })
+    assert.deepEqual((await calls('set_auto_start')).at(-1), { on: false })
     await page.reload()
     await expect(button(page, '개인 설정')).toBeVisible()
     await button(page, '개인 설정').click()
@@ -195,6 +215,19 @@ export async function phoneApp(browser, origin, keys) {
       await expect(settings.getByText('Windows 시작 시 자동 실행')).toHaveCount(0)
       assert.equal(await back(page), true)
       await expect(settings).toHaveCount(0)
+
+      // Until the server is connected to Firebase, a newer app would not help either.
+      const devices = '**/notifications/devices/*'
+      await page.route(devices, async (route) => {
+        const response = await route.fetch()
+        await route.fulfill({ response, json: { ...(await response.json()), phone: false } })
+      })
+      const waiting = await openAlerts(page)
+      await expect(waiting.getByText('아직 모바일 기기 푸시를 지원하지 않아요')).toBeVisible()
+      await expect(waiting.getByRole('switch')).toHaveCount(0)
+      await button(waiting, '취소').click()
+      await expect(waiting).toHaveCount(0)
+      await page.unroute(devices)
 
       assert.equal(await back(page), false, 'Without a dialog the shell goes back itself')
       await button(page, '더보기').click()

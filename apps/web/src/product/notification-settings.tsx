@@ -1,7 +1,7 @@
 import { mark } from '@mingle/assets'
 import type { Schema } from '@mingle/contracts'
 import { Button, Modal, Notice, Select, Switch, TimeInput } from '@mingle/ui'
-import { Bell, ChevronDown, ChevronUp, LockKeyhole, TriangleAlert } from 'lucide-react'
+import { ChevronDown, ChevronUp, LockKeyhole, TriangleAlert } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Client } from './api'
 import { appPush, autoStart, setAutoStart } from './device'
@@ -98,7 +98,7 @@ export function useNotificationEditor(client: Client | undefined, active: boolea
       const path = devicePath()
       const settings = await client.request<Settings>(path, { signal })
       const permission = await pushPermission(settings)
-      const windows = appPush()?.windows && permission !== 'unsupported'
+      const windows = appPush()?.windows && !(permission in messages)
       return { ...settings, path, permission, autoStart: windows ? await autoStart() : undefined }
     },
     [client, started],
@@ -144,7 +144,7 @@ export function useNotificationEditor(client: Client | undefined, active: boolea
   /** Shows quiet-hour problems under their fields; reveal opens the alerts tab first so focus can land. */
   async function save(reveal?: () => void) {
     // An app window without the commands for push shows no settings and must not end this device's push.
-    if (permission === 'unsupported' && appPush()) return true
+    if (permission in messages && appPush()) return true
     if (!value || !client || !data || (!edit && data.enabled === enabled && data.configured)) return true
     const options = { ...value.options }
     // An incomplete schedule cannot be corrected while its controls are hidden.
@@ -206,7 +206,8 @@ export function useNotificationEditor(client: Client | undefined, active: boolea
   }
 }
 type Editor = ReturnType<typeof useNotificationEditor>
-const messages = {
+/** Why this device has no push switch: a title, and for browsers what to do about it. */
+const messages: Record<'ios' | 'unsupported' | 'waiting' | 'update', [string, string?, string?]> = {
   ios: [
     '홈 화면에서 푸시를 켤 수 있어요',
     'Safari 공유 메뉴에서 홈 화면에 추가한 뒤 밍글을 열어 주세요.',
@@ -217,6 +218,8 @@ const messages = {
     '다른 브라우저에서 밍글을 열어 주세요.',
     '웹 푸시를 지원하는 브라우저에서 열어 주세요.',
   ],
+  waiting: ['아직 모바일 기기 푸시를 지원하지 않아요'],
+  update: ['푸시를 받으려면 앱을 업데이트해 주세요'],
 }
 
 // A page cannot ask again once blocked, and each browser keeps the setting somewhere else.
@@ -237,11 +240,10 @@ function Device({ editor }: { editor: Editor }) {
   const { permission, enabled, toggle } = editor
   const [help, show] = useState(false)
   const label = '이 기기 푸시 알림'
-  if (permission !== 'ios' && permission !== 'unsupported')
+  if (permission === 'default' || permission === 'granted' || permission === 'denied')
     return (
       <>
         <div className="mn-device">
-          <Bell size={20} aria-hidden />
           <div>
             <strong>{label}</strong>
             {!enabled && permission === 'default' && <p>켜면 알림 권한을 요청해요.</p>}
@@ -261,17 +263,21 @@ function Device({ editor }: { editor: Editor }) {
       <TriangleAlert size={20} aria-hidden />
       <div>
         <strong>{title}</strong>
-        <p>{hint}</p>
+        {hint && <p>{hint}</p>}
       </div>
-      <Button size="sm" variant="ghost" onClick={() => show(true)}>
-        자세히
-      </Button>
-      <Modal open={help} onOpenChange={show} title="알림 권한 확인" width="narrow">
-        <div className="mx-form">
-          <p>{body}</p>
-          <Button onClick={() => show(false)}>확인</Button>
-        </div>
-      </Modal>
+      {body && (
+        <>
+          <Button size="sm" variant="ghost" onClick={() => show(true)}>
+            자세히
+          </Button>
+          <Modal open={help} onOpenChange={show} title="알림 권한 확인" width="narrow">
+            <div className="mx-form">
+              <p>{body}</p>
+              <Button onClick={() => show(false)}>확인</Button>
+            </div>
+          </Modal>
+        </>
+      )}
     </div>
   )
 }
@@ -410,18 +416,20 @@ function Delivery({
         <Switch label="방해 금지" checked={quiet} onCheckedChange={(quiet) => change({ quiet })} />
       </div>
       {quiet && <QuietHours options={options} change={change} fields={fields} timeZone={timeZone} />}
-      {autoStart !== undefined && (
-        <div className="mp-row">
-          <strong>Windows 시작 시 자동 실행</strong>
-          <Switch
-            label="Windows 시작 시 자동 실행"
-            checked={autoStart}
-            onCheckedChange={(on) => change({}, on)}
-          />
-        </div>
-      )}
+      <AutoStart on={autoStart} change={change} />
       <PushTypes pushTypes={options.pushTypes} change={change} />
     </>
+  )
+}
+
+/** Only the Windows app has this. It does not depend on push, so it stays when push is off. */
+function AutoStart({ on, change }: { on?: boolean; change: Editor['change'] }) {
+  if (on === undefined) return null
+  return (
+    <div className="mp-row">
+      <strong>Windows 시작 시 자동 실행</strong>
+      <Switch label="Windows 시작 시 자동 실행" checked={on} onCheckedChange={(next) => change({}, next)} />
+    </div>
   )
 }
 
@@ -471,7 +479,7 @@ export function NotificationSettings({ editor, timeZone }: { editor: Editor; tim
   return (
     <fieldset className="mn-options" aria-label="알림 수신 설정" disabled={action.busy}>
       <Device editor={editor} />
-      {enabled && (
+      {enabled ? (
         <Delivery
           options={value.options}
           autoStart={value.autoStart}
@@ -480,6 +488,8 @@ export function NotificationSettings({ editor, timeZone }: { editor: Editor; tim
           fields={editor.fields}
           timeZone={timeZone}
         />
+      ) : (
+        <AutoStart on={value.autoStart} change={change} />
       )}
     </fieldset>
   )
