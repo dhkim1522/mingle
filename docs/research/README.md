@@ -64,3 +64,4 @@
 - [남은 화면의 안 비교](topics/planned-screens.md)
 - [역할 이름과 메뉴 위계](topics/naming-hierarchy.md)
 - [검색의 범위와 자리](topics/search.md)
+- [그룹웨어 요금제](topics/pricing.md)
