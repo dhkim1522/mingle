@@ -481,6 +481,77 @@ async function hireDate(origin, operator, keys) {
 }
 
 // One leave reads the same wherever it is listed.
+// Another basis in the policy: what is left stays the same, and leave that was used does not come back.
+async function basis(origin, operator, keys) {
+  const start = add(today(), -soon(40))
+  const c = await company(origin, operator, keys, '기준 변경', yearly(fiscal(start)))
+  const joined = add(today(), -500)
+  await c.hire(joined)
+  await c.post(today(), { kind: 'adjustment', minutes: -day })
+  await c.take(add(today(), 20), 3)
+  const waiting = await c.submit(await c.request(add(today(), 25), 1))
+  const seen = async () => {
+    const { grantedMinutes, usedMinutes, adjustedMinutes, remainingMinutes } = await c.on(today())
+    return [grantedMinutes, usedMinutes, adjustedMinutes, remainingMinutes]
+  }
+  const held = [granted, 3 * day, -day, 6 * day]
+  assert.deepEqual(await seen(), held)
+
+  // Another start of the fiscal year. Everybody looks at once, and the hourly job runs meanwhile.
+  const second = add(today(), -soon(10))
+  await c.publish('leave', yearly(fiscal(second)))
+  await Promise.all([
+    c.list(),
+    grantLeave(),
+    c.list(),
+    c.preview(add(today(), 40), 1),
+    grantLeave(),
+    c.list(),
+  ])
+  assert.deepEqual(await seen(), held)
+  assert.equal((await c.on(today())).fromDate, second)
+  assert.ok((await c.list()).every((row) => row.fromDate.slice(5) === second.slice(5)))
+  const told = (await c.entriesOn(today())).filter((entry) => entry.reason === '휴가 기준 변경')
+  assert.deepEqual(
+    told.map((entry) => [entry.kind, entry.minutes, entry.sourceFromDate, entry.actorId]),
+    [['debit', -3 * day, start, 'system']],
+  )
+  // Five are free: the request that waits holds one. It is taken from the new period.
+  assert.equal((await c.preview(add(today(), 40), 5)).remainingAfter, 0)
+  assert.equal(await c.preview(add(today(), 40), 6, 409), 'INSUFFICIENT_BALANCE')
+  await c.approve(await c.member.get('/approvals/' + waiting.id))
+  assert.deepEqual(await seen(), [granted, 4 * day, -day, 5 * day])
+
+  // By hire date, with nobody looking, and with more leave than before: what was given stays what it was.
+  const before = await rows(origin, c.admin.tenantId, c.member.id)
+  await c.publish('leave', yearly({ periodBasis: 'hireDate', periodGrantMinutes: 12 * day }))
+  await grantLeave()
+  const moved = await rows(origin, c.admin.tenantId, c.member.id)
+  assert.ok(moved.length > before.length)
+  assert.deepEqual(moved.slice(0, before.length), before)
+  assert.deepEqual(await seen(), [granted, 4 * day, -day, 5 * day])
+  assert.equal((await c.on(today())).fromDate.slice(5), joined.slice(5))
+  await grantLeave()
+  assert.equal((await rows(origin, c.admin.tenantId, c.member.id)).length, moved.length)
+
+  // And back again, approved in the same moment as it starts.
+  const last = await c.submit(await c.request(add(today(), 28), 2))
+  await c.publish('leave', yearly(fiscal(second)))
+  await c.approve(last)
+  assert.deepEqual(await seen(), [granted, 6 * day, -day, 3 * day])
+  assert.equal((await c.on(today())).fromDate, second)
+
+  // A period that would come before the hire date stays, and so does what was used in it.
+  const early = await company(origin, operator, keys, '첫 기간', yearly(fiscal(start)))
+  await early.hire(add(today(), -100))
+  await early.post(add(start, -1), { kind: 'grant', minutes: 4 * day })
+  await early.publish('leave', yearly({ periodBasis: 'hireDate' }))
+  const list = await early.list()
+  const left = (date) => list.find((row) => row.fromDate === date)?.remainingMinutes
+  assert.deepEqual([left(add(today(), -100)), left(year(start, -1))], [granted, 4 * day])
+  assert.equal((await early.list()).length, list.length)
+}
+
 async function dates(origin, operator, keys, browser) {
   const c = await company(origin, operator, keys, '휴가 표시', yearly(fiscal(today())))
   await c.publish('work', {
@@ -539,9 +610,14 @@ async function dates(origin, operator, keys, browser) {
   }
 }
 
-export async function leaveLedgerTest(origin, keys, browser, parts = [releases, ahead, hireDate, dates]) {
+export async function leaveLedgerTest(
+  origin,
+  keys,
+  browser,
+  parts = [releases, ahead, hireDate, basis, dates],
+) {
   const operator = api(origin, 'platform')
   await operator.login('owner', keys.owner)
   for (const part of parts) await part(origin, operator, keys, browser)
 }
-export { ahead, dates, hireDate, releases }
+export { ahead, basis, dates, hireDate, releases }

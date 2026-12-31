@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Schema } from '@mingle/contracts'
 import { leaveRules, today, workRules } from './business-policy'
-import { type Access, audit, check, clean, due, emit, fail, ok, page, tag } from './core'
+import { type Access, audit, check, clean, due, emit, fail, ok, page, tag, takeTurns } from './core'
 import { hasHr } from './scope'
 
 export type Period = { leaveType: string; fromDate: string; untilDate: string }
@@ -157,8 +157,7 @@ export const granting = (type: LeaveType, date: string, joined?: string) =>
   !!type.periodGrantMinutes &&
   (type.periodBasis !== 'hireDate' || (!!joined && joined <= date))
 
-// The due grant is shown immediately. A preview does not create ledger rows.
-export async function ledger(ctx: Access, member: string, postDue: boolean): Promise<Ledger> {
+async function load(ctx: Access, member: string): Promise<Ledger> {
   const date = await today(ctx)
   const policy = await leaveRules(ctx, member, date)
   const record = (
@@ -167,15 +166,21 @@ export async function ledger(ctx: Access, member: string, postDue: boolean): Pro
       [ctx.tenant, member],
     )
   ).rows[0]
-  const { joined } = record ?? {}
-  const state: Ledger = {
+  return {
     member,
     date,
     policy,
-    joined,
+    joined: record?.joined,
     ended: record?.ended ?? undefined,
     entries: await entries(ctx, member),
   }
+}
+
+// The due grant is shown immediately. A preview does not create ledger rows, but leave always follows its policy.
+export async function ledger(ctx: Access, member: string, postDue: boolean): Promise<Ledger> {
+  const state = await load(ctx, member)
+  await followBasis(ctx, state)
+  const { date, policy, joined } = state
   const open = (policy?.rules.leaveTypes ?? []).flatMap((type) => {
     if (!granting(type, date, joined)) return []
     const period = periodFor(type, date, joined)
@@ -515,7 +520,7 @@ export async function addEntry(ctx: Access) {
  * current one, the one before it the one before, and none starts before the hire date.
  */
 export async function moveLeave(ctx: Access, member: string, before: string, actorId: string) {
-  const state = await ledger(ctx, member, false)
+  const state = await load(ctx, member)
   const { date, joined } = state
   if (!joined || joined === before) return
   for (const type of state.policy?.rules.leaveTypes ?? []) {
@@ -529,31 +534,76 @@ export async function moveLeave(ctx: Access, member: string, before: string, act
       const next = periodFrom(type, Math.max(year - old + now, yearOf(joined)), joined)
       return samePeriod(period, next) ? undefined : next
     }
-    await moveEntries(ctx, state, type, target, actorId)
-    await movePortions(ctx, member, type.code, target)
+    // The new date decides what the current period brings.
+    const amount = Number(type.periodGrantMinutes)
+    if (!(await moveEntries(ctx, state, type, target, actorId, '입사일 변경', amount))) continue
+    await audit(ctx, 'moved', 'leaveEntries', member, 'allowed', '입사일 변경')
+    await emit(ctx, 'leave.changed', member, 1, { memberId: member })
   }
 }
 
+/** The day of the year a period starts on. A leap-day anniversary counts as the day before. */
+const startDay = (period: Period) => period.fromDate.slice(5).replace('02-29', '02-28')
+
+/**
+ * Where leave belongs whose periods follow another basis than the policy: hire dates instead of the fiscal
+ * year, or another start of it. The current period becomes the current one, and those around it keep their
+ * order. One that would come before the hire date stays where it is.
+ */
+function byBasis({ date, joined, entries: rows }: Ledger, type: LeaveType) {
+  if (!type.usesBalance || (type.periodBasis === 'hireDate' && !joined)) return
+  const now = yearOf(periodFor(type, date, joined).fromDate)
+  const move = (period: Period) => {
+    const year = yearOf(period.fromDate)
+    if (period.leaveType !== type.code || samePeriod(period, periodFrom(type, year, joined))) return
+    const current = yearOf(date) - Number(date.slice(5) < startDay(period))
+    const next = periodFrom(type, year - current + now, joined)
+    return type.periodBasis === 'hireDate' && joined && next.fromDate < joined ? undefined : next
+  }
+  // Periods that are over never ask for it by themselves: some of them stayed behind for good.
+  const open = standing(rows).filter((row) => date < row.untilDate && move(row))
+  const days = new Set(open.map(startDay))
+  return days.size ? (period: Period) => (days.has(startDay(period)) ? move(period) : undefined) : undefined
+}
+
+/** Moves the leave of a member once a policy with another basis applies. What is left stays the same. */
+async function followBasis(ctx: Access, state: Ledger) {
+  const types = state.policy?.rules.leaveTypes ?? []
+  if (!types.some((type) => byBasis(state, type))) return
+  due(ctx)
+  // Somebody else may be looking at the same member. Whoever comes second finds it done.
+  await takeTurns(ctx.db, ctx.tenant, [`leave:${state.member}`])
+  state.entries = await entries(ctx, state.member)
+  for (const type of types) {
+    const target = byBasis(state, type)
+    if (target) await moveEntries(ctx, state, type, target, 'system', '휴가 기준 변경')
+  }
+  state.entries = await entries(ctx, state.member)
+}
+
+/** With `amount` the current period is granted that much anew. Otherwise every grant keeps what it was. */
 async function moveEntries(
   ctx: Access,
   state: Ledger,
   type: LeaveType,
   target: (period: Period) => Period | undefined,
   actorId: string,
+  reason: string,
+  amount?: number,
 ) {
+  await movePortions(ctx, state.member, type.code, target)
   const { member, date, joined } = state
   const stored = state.entries.filter((e) => e.id !== expected && e.id !== 'preview')
   const moving = standing(stored).flatMap((entry) => {
     const next = entry.leaveType === type.code && target(entry)
     return next ? [{ entry, next }] : []
   })
-  if (!moving.length) return
+  if (!moving.length) return false
   // A carry has two sides. One that stays goes with the other.
   for (const { entry } of [...moving]) {
     const other = entry.transferId && stored.find((e) => e.transferId === entry.transferId && e !== entry)
     if (other && !moving.some((m) => m.entry === other)) moving.push({ entry: other, next: other })
   }
-  const reason = '입사일 변경'
   await ctx.db.query(
     `INSERT INTO leave_entries (tenant_id,member_id,leave_type,from_date,until_date,kind,minutes,actor_id,
        reason,carry_spent,leave_type_name,reversal_of)
@@ -601,10 +651,9 @@ async function moveEntries(
     if (!entry.periodic || next.fromDate > date) continue
     state.entries = await entries(ctx, member)
     const current = granting(type, date, joined) && date < next.untilDate
-    await postGrant(ctx, state, next, current ? Number(type.periodGrantMinutes) : entry.minutes, type.name)
+    await postGrant(ctx, state, next, (current && amount) || entry.minutes, type.name)
   }
-  await audit(ctx, 'moved', 'leaveEntries', member, 'allowed', reason)
-  await emit(ctx, 'leave.changed', member, 1, { memberId: member })
+  return true
 }
 
 /** Requests remember which period each day is taken from. They follow, whether they are decided or not. */

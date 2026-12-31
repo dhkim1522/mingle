@@ -412,8 +412,10 @@ export async function endLeave(
 
 // Called in the final decision's own transaction. Never recompute minutes from a later policy.
 export async function finalizeLeave(ctx: Access, leave: Leave) {
+  const { member_id: member } = await stored(ctx, leave.approvalId)
+  // A policy with another basis may have started since. The request then follows it before it is read.
+  await ledger(ctx, member, true)
   const snapshot = await stored(ctx, leave.approvalId)
-  const member = snapshot.member_id
   // The approved leave makes room first. If the new dates then fail, the whole decision is undone.
   const original =
     snapshot.replaces_id && (await changeable(ctx, member, snapshot.replaces_id, leave.approvalId))
