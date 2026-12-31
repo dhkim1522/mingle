@@ -29,7 +29,7 @@ import {
   scheduledStart,
   settleToday,
 } from './missing-days'
-import { activeHours, mayArriveLate, plannedDay, withMarks } from './overtime'
+import { activeHours, isWorkday, mayArriveLate, plannedDay, withMarks } from './overtime'
 import { presenceChanged } from './presence'
 import {
   asLine,
@@ -177,8 +177,9 @@ const clearBlock = (ctx: Access) =>
 
 type Local = { date: string; time: string; timeZone: string; now: Date }
 async function localNow(ctx: Access): Promise<Local> {
-  const { timeZone } = await tenant(ctx)
-  const now = new Date()
+  return localAt((await tenant(ctx)).timeZone, new Date())
+}
+function localAt(timeZone: string, now: Date): Local {
   const [date, time] = new Intl.DateTimeFormat('sv-SE', {
     timeZone,
     year: 'numeric',
@@ -193,17 +194,44 @@ async function localNow(ctx: Access): Promise<Local> {
   return { date, time, timeZone, now }
 }
 
+/** How long before hours that begin at midnight, or soon after it, a clock-in already belongs to them. */
+const eveMinutes = 120
+const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
+
+/**
+ * The work day a clock-in at this moment begins, with that day's policy. It is the date itself, except shortly
+ * before midnight when the hours of the next work day are about to begin.
+ */
+async function clockDay(
+  ctx: Access,
+  { date, time }: Pick<Local, 'date' | 'time'>,
+  choose: (rules: Schema['WorkRules']) => Schema['Schedule'] | undefined,
+) {
+  const left = 1440 - minutesOf(time)
+  if (left < eveMinutes) {
+    const next = dayAfter(date)
+    const policy = await workRules(ctx, ctx.member, next)
+    const schedule = policy && choose(policy.rules)
+    if (
+      schedule &&
+      schedule.mode !== 'flexible' &&
+      left + minutesOf(schedule.window.start) <= eveMinutes &&
+      (await isWorkday(ctx, policy.rules, next))
+    )
+      return { date: next, policy }
+  }
+  return { date, policy: await workRules(ctx, ctx.member, date) }
+}
+
 const autoSchedule = (rules: Schema['WorkRules']) =>
   rules.schedules.find((s) => s.mode === rules.enabledModes[0] && s.autoClockOut)
 /**
  * What the company's recorded clock-out means at this moment. Days off keep both buttons, because they have no
  * planned end to record. On a work day nobody can clock in once the planned hours, or the leave, leave none.
  */
-async function autoToday(
-  ctx: Access,
-  { date, timeZone, now }: Local,
-): Promise<Schema['CurrentShift']['auto']> {
-  const policy = await workRules(ctx, ctx.member, date)
+async function autoToday(ctx: Access, local: Local): Promise<Schema['CurrentShift']['auto']> {
+  const { timeZone, now } = local
+  const { date, policy } = await clockDay(ctx, local, autoSchedule)
   const schedule = policy && autoSchedule(policy.rules)
   if (!schedule) return undefined
   const day = await plannedDay(ctx, policy.rules, schedule, date, timeZone, now)
@@ -289,9 +317,12 @@ export async function checkInterval(
 
 async function clockIn(ctx: Access) {
   const { mode, location, workPolicyVersion } = ctx.body as Schema['ClockIn']
-  const { date, time, timeZone, now } = await localNow(ctx)
-  const policy = await workRules(ctx, ctx.member, date)
-  if (!policy || policy.version !== workPolicyVersion) fail(409, 'POLICY_CHANGED')
+  const local = await localNow(ctx)
+  const { time, timeZone, now } = local
+  const { date, policy } = await clockDay(ctx, local, (rules) => rules.schedules.find((s) => s.mode === mode))
+  // The screen knows the policy of today, also when the clock-in is for the day about to begin.
+  const shown = date === local.date ? policy : await workRules(ctx, ctx.member, local.date)
+  if (!policy || shown?.version !== workPolicyVersion) fail(409, 'POLICY_CHANGED')
   const { rules } = policy
   const schedule = rules.schedules.find((s) => s.mode === mode)
   // Work happens at the office for now, whatever locations an earlier policy lists.
@@ -301,6 +332,7 @@ async function clockIn(ctx: Access) {
     (!schedule.flexStartFrom ||
       !schedule.flexStartTo ||
       ((time < schedule.flexStartFrom || time > schedule.flexStartTo) &&
+        (await isWorkday(ctx, rules, date)) &&
         !(await mayArriveLate(ctx, schedule, date, timeZone, now))))
   )
     fail(422, 'FLEX_WINDOW')
@@ -633,11 +665,14 @@ async function requestBlockedShift(ctx: Access) {
   )
   if (!same) fail(422, 'INVALID_SHIFT')
   await checkInterval(ctx, ctx.member, start.toISOString(), null)
+  const { date } = await clockDay(ctx, localAt(shift.timeZone, start), (rules) =>
+    rules.schedules.find((s) => s.mode === shift.mode),
+  )
   const { id } = await one<{ id: string }>(
     ctx.db,
     `INSERT INTO staff_requests(tenant_id,member_id,blocked_at,blocked_shift,requested_start,reason)
     VALUES($1,$2,$3,$4,$5,$6) RETURNING id`,
-    [ctx.tenant, ctx.member, blockedAt, { ...shift, workDate }, start, clean(input.reason, 1000)],
+    [ctx.tenant, ctx.member, blockedAt, { ...shift, workDate: date }, start, clean(input.reason, 1000)],
   )
   await notifyReviewers(ctx, id)
   return ok((await requests(ctx, ctx.member, id))[0], 201)

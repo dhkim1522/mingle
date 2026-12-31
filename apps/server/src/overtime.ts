@@ -1,7 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import { leaveTypeNameSql } from './business-ledger'
 import { overlap, scheduledWithin, scheduleMinutes } from './business-policy'
-import type { Access } from './core'
+import type { Access, Company } from './core'
 import { dayAfter, daysOff } from './holidays'
 import { scheduledEnd, scheduledStart } from './missing-days'
 
@@ -359,6 +359,10 @@ export async function activeHours(ctx: Access, id: string) {
   return plan ? { startsAt: iso(plan.startsAt), endsAt: iso(plan.endsAt) } : undefined
 }
 
+/** Whether the company's schedule and days off leave this date a work day. */
+export const isWorkday = async (ctx: Company, rules: Schema['WorkRules'], date: string) =>
+  rules.workdays.includes(new Date(date).getUTCDay() || 7) && !(await daysOff(ctx, date, date)).length
+
 /** The hours a clock-in at this moment, or a request about this date, belongs to. Leave is already taken off. */
 export async function plannedDay(
   ctx: Pick<Access, 'db' | 'tenant' | 'member'>,
@@ -374,9 +378,7 @@ export async function plannedDay(
   )
   const [days] = rows
   const hours = now && dayOf({ ...days, start: +now }) !== days.own.date ? days.before : days.own
-  const working =
-    rules.workdays.includes(new Date(hours.date).getUTCDay() || 7) &&
-    !(await daysOff(ctx, hours.date, hours.date)).length
+  const working = await isWorkday(ctx, rules, hours.date)
   const leaves = await approvedLeaves(ctx, dayAfter(hours.date, -1), hours.date)
   const { until, leave } = endAfterLeave(hours, hours, schedule, leaves)
   const startsAt = startAfterLeave(hours, hours, schedule, leaves)

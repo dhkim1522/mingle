@@ -21,6 +21,7 @@ import { businessTest } from './business.mjs'
 import { capacity } from './capacity.mjs'
 import { chatImages } from './chat-images.mjs'
 import { chatStart } from './chat-start.mjs'
+import { clockDays } from './clock-days.mjs'
 import { companyCalendar } from './company-calendar.mjs'
 import { companyShare } from './company-share.mjs'
 import { companyLogo } from './company-logo.mjs'
@@ -330,6 +331,8 @@ async function product() {
   )
   await passwordReissue(origin, keys)
   console.log('PASS · a reissued password keeps mail, approvals and missing days, and lets nobody in')
+  await clockDays(origin, keys)
+  console.log('PASS · clock-in on flexible days off and hours from midnight')
   await approvalNotices(browser, origin, keys)
   console.log('PASS · approval alerts name the outcome and the person')
   await approveTogether(browser, origin, keys)
