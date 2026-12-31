@@ -2853,6 +2853,8 @@ async function review(owner, large) {
         await expect(peopleList(dialog, '참조자')).toHaveCount(0)
       }
       await page.keyboard.press('Escape')
+      // The approvers chosen above are not saved, so closing asks first.
+      if (!visual) await click('나가기', page.getByRole('dialog', { name: '저장하지 않고 나갈까요?' }))
       await expect(dialog).toHaveCount(0)
       for (const [key, n] of [
         ['sent', '내 기안'],

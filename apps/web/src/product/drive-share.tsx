@@ -33,14 +33,14 @@ export function ShareDialog({
   const { client, me, teams, members } = directory
   const action = useAction()
   const command = useCommand()
-  const guard = useDiscardGuard()
   const fields = useFieldErrors<'name'>('share')
   const [name, setName] = useState('')
   const [grants, setGrants] = useState<Grant[]>(folder?.sharedWith ?? [])
   const manage = !folder || folder.access === 'manage'
   const maker = folder?.createdById ?? me
   const path = '/drive/shares' + (folder ? '/' + folder.id : '')
-  const leave = () => !action.busy && guard.request(close, !!name || !same(grants, folder?.sharedWith ?? []))
+  const guard = useDiscardGuard('draft', { unsaved: !!name || !same(grants, folder?.sharedWith ?? []) })
+  const leave = () => !action.busy && guard.request(close)
   const chosen = (kind: Grant['kind']) =>
     grants.flatMap((grant) => (grant.kind === kind ? [grant.id ?? all] : []))
   /** Keeps the role of those who stay. Someone new may only look until told otherwise. */

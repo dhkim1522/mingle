@@ -461,14 +461,30 @@ try {
   kept.close()
   await other.run('device.appPush().keepRunning(false)')
   await mainClosed()
-  other.close()
-  // 관리자 창이 남아 있으면 앱은 끝나지 않는다. 마지막 창까지 닫으면 끝난다.
+  // 관리자 창이 남아 있으면 앱은 끝나지 않는다.
   assert.equal(app.exitCode, null, '관리자 창이 남아 있으면 계속 실행된다')
+  // 저장하지 않은 내용이 있으면 닫지 않고 화면이 묻는다. 나가겠다고 답해 마지막 창까지 닫으면 끝난다.
+  await other.run(`addEventListener('beforeunload', (event) => event.preventDefault())
+    device.onAppLeave((leave) => { window.leave = leave })`)
+  await until(
+    '닫기 전 확인',
+    async () => {
+      closeFrontWindow(app)
+      await wait(1000)
+      return other.run('!!window.leave')
+    },
+    15,
+  )
+  await wait(3000)
+  assert.equal(app.exitCode, null, '저장하지 않은 창은 닫히지 않는다')
+  void other.run('leave()').catch(() => {})
+  // 앞에서 연 다른 관리자 창에는 쓰던 내용이 없어 묻지 않고 닫힌다.
   for (let count = 0; count < 5 && app.exitCode === null; count++) {
-    closeFrontWindow(app)
     await wait(3000)
+    if (app.exitCode === null) closeFrontWindow(app)
   }
   await until('로그아웃한 뒤 종료', () => app.exitCode !== null, 15)
+  other.close()
   assert.deepEqual(shownNotes(), [], '끝난 앱의 알림은 눌러도 열 수 없으므로 남기지 않는다')
 
   await wait(2000)

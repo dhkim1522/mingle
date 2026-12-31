@@ -21,12 +21,12 @@ export function NameDialog({
 }: DialogProps & { item?: DriveItem; folderId?: string }) {
   const action = useAction()
   const command = useCommand()
-  const guard = useDiscardGuard()
   const fields = useFieldErrors<'name'>('drive')
   const [name, setName] = useState(item?.name ?? '')
   const label = item?.kind === 'file' ? '파일 이름' : '폴더 이름'
   const path = item ? '/drive/items/' + item.id : '/drive/folders'
-  const leave = () => !action.busy && guard.request(close, name !== (item?.name ?? ''))
+  const guard = useDiscardGuard('draft', { unsaved: name !== (item?.name ?? '') })
+  const leave = () => !action.busy && guard.request(close)
   return (
     <Modal title={item ? '이름 변경' : '새 폴더'} width="narrow" open onOpenChange={leave}>
       {guard.dialog}

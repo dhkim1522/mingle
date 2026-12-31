@@ -48,6 +48,8 @@ export function useShiftClock({
   const write = useWrite(client)
   const [uncertain, hold] = useState<Command>()
   const [checked, verify] = useState(false)
+  // The shift this screen just clocked in to. A second press of the same button would land on 퇴근하기.
+  const [fresh, greet] = useState<string>()
   // The last press refused outside the allowed networks. `press` tells one refusal from the next.
   const [refused, refuse] = useState<{ leaving: boolean; press: string }>()
   // The hours panel stays mounted under the leave tab. Fetch a fresh snapshot on return.
@@ -79,6 +81,13 @@ export function useShiftClock({
     const timer = window.setTimeout(() => latest.current(), Date.parse(until) - Date.now() - sync + 1000)
     return () => clearTimeout(timer)
   }, [until, left, sync])
+  const guarded = !!fresh && data?.snapshot.active?.id === fresh
+  useEffect(() => {
+    if (!guarded) return
+    // Counted from the moment 퇴근하기 is there to press, however long the answer took.
+    const timer = window.setTimeout(() => greet(undefined), 3000)
+    return () => clearTimeout(timer)
+  }, [guarded])
   // Yesterday's record says nothing about today, nor about the hours that open this evening. While something is
   // open or being sent this waits its turn.
   const zone = session.timeZone
@@ -133,6 +142,7 @@ export function useShiftClock({
         body,
         etag: shift?.etag,
       })
+      if (!shift) greet(result.id)
       settled()
       toast.success(
         (shift ? '퇴근' : '출근') +
@@ -155,6 +165,7 @@ export function useShiftClock({
       ? !!end(await client.request<Shift>('/me/shifts/' + command.shift.id))
       : !!result.active || result.latestCompleted?.id !== command.previous
     if (resolved) {
+      if (!command.shift) greet(result.active?.id)
       settled()
       toast.info('서버에 저장된 근무 기록을 확인했어요.')
     } else verify(true)
@@ -187,6 +198,8 @@ export function useShiftClock({
     waiting,
     /** The next press clocks out. */
     leaving,
+    /** Just clocked in: 퇴근하기 stays off for a moment, so pressing 출근하기 twice does not clock out. */
+    guarded,
     /** Whether another clock-in may follow: none is left once the day is closed or runs by itself. */
     entering: !!work && !active && !snapshot.auto?.closed,
     /** Why nobody can clock in any more today, when there is no record to show instead. */

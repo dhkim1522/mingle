@@ -1,7 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import { Button, IconTile, Input, Modal, Notice, Textarea } from '@mingle/ui'
 import { FileText } from 'lucide-react'
-import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
+import { type RefObject, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { type Approval, type BusinessProps, problem, useBusinessData, useWrite } from './business-common'
 import {
@@ -205,21 +205,24 @@ function DraftEditor({
     const hidden = () => {
       if (document.hidden) flush()
     }
-    const unloading = (event: BeforeUnloadEvent) => {
-      if (!pending.current) return
-      event.preventDefault()
-      event.returnValue = true
-    }
     window.addEventListener('online', flush)
     document.addEventListener('visibilitychange', hidden)
-    window.addEventListener('beforeunload', unloading)
     return () => {
       window.removeEventListener('online', flush)
       document.removeEventListener('visibilitychange', hidden)
-      window.removeEventListener('beforeunload', unloading)
       window.clearTimeout(timer.current)
     }
   }, [flush])
+  // The saved copy holds what was typed. Files are uploaded with the document, so until then they would be lost.
+  const unloading = useEffectEvent((event: BeforeUnloadEvent) => {
+    if (!pending.current && !files.length) return
+    event.preventDefault()
+    event.returnValue = true
+  })
+  useEffect(() => {
+    window.addEventListener('beforeunload', unloading)
+    return () => window.removeEventListener('beforeunload', unloading)
+  }, [])
   useEffect(() => {
     if (recovery.draft) markEdited()
   }, [markEdited, recovery])

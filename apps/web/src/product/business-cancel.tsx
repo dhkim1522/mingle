@@ -82,7 +82,7 @@ export function LeaveCancellation({ client, session, leave, managed, changing, c
           {fields.message('reason')}
         </label>
         {alertFor(action.error)}
-        <div className="biz-actions">
+        <div className="mx-actions">
           <Button variant="secondary" onClick={back} disabled={action.busy}>
             돌아가기
           </Button>

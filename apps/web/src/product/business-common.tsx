@@ -114,6 +114,8 @@ const hints: Record<string, string> = {
   REQUIRED_MISSING: '초안에서 필수 항목을 입력해 주세요.',
   POLICY_REQUIRED: '적용 중인 정책이 없어요. 관리자에게 설정을 요청해 주세요.',
   POLICY_CHANGED: '적용 정책이 바뀌었어요. 입력을 확인하고 다시 검토해 주세요.',
+  DELEGATION_EXPIRED: '위임이 끝나 대신 결재할 수 없어요.',
+  LIMIT_REACHED: '결재 양식은 100개까지 만들 수 있어요.',
   ALREADY_DECIDED: '이미 처리된 결재예요. 최신 결재선을 확인해 주세요.',
   ...fieldHint,
 }

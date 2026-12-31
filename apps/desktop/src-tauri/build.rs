@@ -8,6 +8,7 @@ fn main() {
         "push_clear",
         "push_opened",
         "keep_running",
+        "leave",
         "auto_start",
         "set_auto_start",
     ]);

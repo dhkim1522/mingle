@@ -3,7 +3,7 @@ import { Button, Modal, Notice, toast } from '@mingle/ui'
 import { CompanyLogo } from '@mingle/ui/patterns/people'
 import { ImageIcon, RotateCcw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import type { Client } from './api'
+import { ApiError, type Client } from './api'
 import { EditButton, errorMessage } from './controls'
 import { drawIcon, LogoCrop, openImage, type Placement, whole } from './logo-crop'
 
@@ -76,12 +76,15 @@ export function LogoRow({
   settings,
   onAsking,
   onChange,
+  reload,
 }: {
   client: Client
   company: string
   settings: Schema['Settings']
   onAsking: (open: boolean) => void
   onChange: (settings: Schema['Settings']) => void
+  /** Reads the settings again, after someone else changed them first. */
+  reload: () => void
 }) {
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState<'upload' | 'remove'>()
@@ -119,6 +122,8 @@ export function LogoRow({
       if (kind === 'upload') toast.success('회사 로고를 변경했어요.')
       else toast.success('기본 로고로 변경했어요.')
     } catch (e) {
+      // The picture and its placement stay, so pressing again saves over the settings just read.
+      if (e instanceof ApiError && e.status === 412) reload()
       setError(errorMessage(e))
     } finally {
       setBusy(undefined)

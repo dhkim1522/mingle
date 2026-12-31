@@ -121,3 +121,23 @@ slide.oninput = () => {
   estimate(slide.valueAsNumber)
 }
 estimate(people.valueAsNumber)
+
+const ask = $('#ask')
+ask.onsubmit = async event => {
+  event.preventDefault()
+  const send = ask.querySelector('button')
+  if (send.disabled) return
+  const inquiry = JSON.stringify(Object.fromEntries(new FormData(ask)))
+  send.disabled = true
+  // A failure leaves the form as it is, ready to be sent again.
+  const response = await fetch('/inquiries', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: inquiry,
+  }).catch(() => null)
+  send.disabled = false
+  if (!response?.ok) return
+  ask.hidden = true
+  $('.sent').hidden = false
+  $('.sent').focus({ preventScroll: true })
+}

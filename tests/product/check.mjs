@@ -36,6 +36,7 @@ import { formerNames } from './former-names.mjs'
 import { holidaysTest, workEveryDay } from './holidays.mjs'
 import { homeTest } from './home.mjs'
 import { invitations } from './invitations.mjs'
+import { keepDrafts } from './keep-drafts.mjs'
 import { lastEditor } from './last-editor.mjs'
 import { leaveLedgerTest } from './leave-ledger.mjs'
 import { lessInput } from './less-input.mjs'
@@ -60,6 +61,7 @@ import { notificationPreferences, notifications } from './notifications.mjs'
 import { office } from './office.mjs'
 import { onboarding } from './onboarding.mjs'
 import { operations } from './operations.mjs'
+import { inquiryTest } from './inquiry.mjs'
 import { operatorOtp } from './operator-otp.mjs'
 import { overtimeTest } from './overtime.mjs'
 import { passwordLinksOff } from './password-links-off.mjs'
@@ -183,6 +185,8 @@ async function product() {
   console.log('PASS · password-only sign-in for previously enrolled platform, admin and member accounts')
   await operatorOtp(browser, origin, keys)
   console.log('PASS · operator second step: registration, single use, recovery codes, limits and screens')
+  await inquiryTest(browser, origin)
+  console.log('PASS · landing page inquiry: other origins, wrong values, form and mail')
   await access(origin, keys)
   console.log('PASS · sessions, company provisioning and recovery, tenant isolation and audit')
   await realtime(origin, keys)
@@ -221,6 +225,10 @@ async function product() {
   await homeTest(origin, keys, browser)
   await missedShiftsTest(origin, keys, browser)
   console.log("PASS · home: clock-in, forgotten clock-out, today's work, approvals, schedule and isolation")
+  await keepDrafts(browser, origin, keys)
+  console.log(
+    'PASS · nothing being written is lost to a reload, a reconnect, Escape, a colleague or an app update',
+  )
   await overtimeTest(origin, keys, browser)
   console.log('PASS · early leave and overtime: marks, requests, decisions, corrections, leave and isolation')
   await flexClockTest(origin, keys, browser)

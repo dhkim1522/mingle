@@ -20,11 +20,11 @@ import '@fontsource-variable/noto-sans-kr'
 import '@mingle/ui/styles.css'
 
 import { AccountSecurity } from './account-security'
-import { ApiError, createClient } from './api'
+import { ApiError, createClient, serverNow } from './api'
 import { alertFor, Gate, Starting, Toasts, useAction } from './controls'
 import { SetPassword, type Link } from './password-links'
 import { Credentials } from './credentials'
-import './device'
+import { leaveFor } from './device'
 import { managementFonts, memberFonts, signInFonts } from './font-ranges'
 
 import './product.css'
@@ -53,7 +53,7 @@ function wantsAdmin() {
   )
 }
 function backToMingle() {
-  location.replace('/app')
+  leaveFor('/app')
 }
 const channel = new BroadcastChannel('mingle.identity')
 function announce() {
@@ -215,10 +215,10 @@ function MemberApp({
     const deadline = Date.parse(session.expiresAt)
     const timer = window.setTimeout(
       () => {
-        if (Date.now() >= deadline) leave()
+        if (serverNow() >= deadline) leave()
         else void verify()
       },
-      Math.min(deadline - Date.now(), 2_000_000_000),
+      Math.min(deadline - serverNow(), 2_000_000_000),
     )
     const poll = window.setInterval(verify, 60_000)
     document.addEventListener('visibilitychange', verify)

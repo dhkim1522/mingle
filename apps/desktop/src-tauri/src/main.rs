@@ -33,6 +33,7 @@ fn main() {
             notify::push_clear,
             notify::push_opened,
             background::keep_running,
+            background::leave,
             startup::auto_start,
             startup::set_auto_start,
         ])

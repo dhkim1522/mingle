@@ -78,6 +78,8 @@ export function useRows<T>(
     onTransientError: (item: T) => T
   },
 ) {
+  // `scope` drops reads begun before access changed. Rows already shown stay through a failure of the server
+  // or the connection: taking them away would close whatever is being written over them.
   const { scope, onTransientError } = background ?? {}
   const [state, setState] = useState<{
     client: Client
@@ -85,12 +87,11 @@ export function useRows<T>(
     rows?: T[]
     error?: string
     revision: number
-    scope?: number
     loading?: boolean
   }>()
   const [retry, setRetry] = useState(0)
   const reload = useCallback(() => setRetry((n) => n + 1), [])
-  const keepOnTransientError = liveGeneration !== undefined
+  const keepOnTransientError = liveGeneration !== undefined || !!onTransientError
   const enqueue = useRefreshQueue(client, path, scope ?? liveGeneration ?? revision)
   useEffect(() => {
     if (!path) return
@@ -100,27 +101,26 @@ export function useRows<T>(
           ? { ...previous, loading: true }
           : previous,
       )
+    let current = true
+    let again: number | undefined
     void enqueue((signal) =>
       client
         .list<T>(path, { signal })
         .then((rows) => {
-          if (!signal.aborted) setState({ client, path, rows, revision, scope })
+          if (!signal.aborted) setState({ client, path, rows, revision })
         })
         .catch((e) => {
           if (signal.aborted) return
-          const transient = isTransient(e)
+          const keep = keepOnTransientError && isTransient(e)
+          // What stays on screen may be out of date, so it is read again without waiting for a press.
+          if (keep && current) again = window.setTimeout(reload, 15_000)
           setState((previous) => ({
             client,
             path,
             revision,
-            scope,
             error: errorMessage(e),
             rows:
-              (keepOnTransientError || onTransientError) &&
-              transient &&
-              previous?.client === client &&
-              previous.path === path &&
-              previous.scope === scope
+              keep && previous?.client === client && previous.path === path
                 ? onTransientError
                   ? previous.rows?.map(onTransientError)
                   : previous.rows
@@ -128,7 +128,22 @@ export function useRows<T>(
           }))
         }),
     )
-  }, [client, path, revision, retry, keepOnTransientError, liveGeneration, scope, onTransientError, enqueue])
+    return () => {
+      current = false
+      window.clearTimeout(again)
+    }
+  }, [
+    client,
+    path,
+    revision,
+    retry,
+    keepOnTransientError,
+    liveGeneration,
+    scope,
+    onTransientError,
+    enqueue,
+    reload,
+  ])
   const result = state?.client === client && state.path === path ? state : undefined
   return {
     revision: result?.revision ?? 0,

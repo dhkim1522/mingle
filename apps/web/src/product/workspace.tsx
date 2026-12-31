@@ -389,7 +389,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
   useEffect(() => {
     if (showPresence) refresh('presence.changed')
   }, [showPresence, refresh])
-  const teams = useRows<Team>(client, '/teams', version.directory)
+  const teams = useRows<Team>(client, '/teams', version.directory, version.directory)
   const memberGroups = useRows<Schema['PublicMemberGroup']>(
     client,
     area === 'directory' ? '/groups' : '',
@@ -1111,7 +1111,6 @@ function NewRoom({
 
   const fields = useFieldErrors<'name'>('msw-room')
   const [groupName, setGroupName] = useState(preset?.name ?? '')
-  const guard = useDiscardGuard()
   const title = editedName ? groupName : (source?.name ?? groupName)
   // Store explicit exclusions separately from a server snapshot. A membership
   // refresh must never silently restore a person the caller unchecked.
@@ -1123,6 +1122,7 @@ function NewRoom({
   const unsaved = preset
     ? (editedName && title !== source?.name) || excluded.length > 0
     : !!title.trim() || selection.length > (initial ? 1 : 0)
+  const guard = useDiscardGuard('draft', { unsaved })
   const blocked = waiting || !selected.length
   // An unnamed group shows the other participants, as the room list will.
   const autoName = autoRoomName(selected.map((m) => m.displayName))
@@ -1131,7 +1131,7 @@ function NewRoom({
       title="새 대화"
       open
       onOpenChange={() => {
-        if (!action.busy) guard.request(close, unsaved)
+        if (!action.busy) guard.request(close)
       }}
     >
       {guard.dialog}
@@ -1212,7 +1212,7 @@ function NewRoom({
         )}
         {alertFor(action.error)}
         <div className="mx-actions">
-          <Button variant="secondary" disabled={action.busy} onClick={() => guard.request(close, unsaved)}>
+          <Button variant="secondary" disabled={action.busy} onClick={() => guard.request(close)}>
             취소
           </Button>
           <Button type="submit" loading={action.busy} disabled={blocked}>

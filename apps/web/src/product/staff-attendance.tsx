@@ -714,7 +714,11 @@ function Hours(props: StaffProps & { visible: boolean }) {
               {closed && <div className="staff-after">{dayOvertime}</div>}
               {(leaving || (entering && (another || (!waiting && !finished)))) && (
                 <>
-                  <Button loading={action.busy} disabled={clock.reloading} onClick={clock.record}>
+                  <Button
+                    loading={action.busy}
+                    disabled={clock.reloading || clock.guarded}
+                    onClick={clock.record}
+                  >
                     {leaving ? <LogOut size={17} /> : <LogIn size={17} />}
                     {leaving ? '퇴근하기' : '출근하기'}
                   </Button>
