@@ -18,17 +18,21 @@ import {
 } from './core'
 import { groupsChanged } from './groups'
 import { secondStep } from './otp'
-import { correct, newHash, passwordProblem, secret } from './password'
+import { correct, newHash, passwordProblem, roomToCheck, secret } from './password'
 import { mask, queueNotice } from './password-mail'
-import { reserve, reserveLogin } from './throttle'
+import { loginEmail, reserve, reserveLogin } from './throttle'
 
 export const none: Schema['Roles'] = { admin: false, hrAll: false, leadTeamIds: [], hrTeamIds: [] }
+async function countAttempt(ctx: Access, key: string) {
+  roomToCheck()
+  return reserveLogin(ctx.source, key)
+}
 // Reauthentication is only for an already authenticated principal. Never use
 // this path to start a session or authenticate a caller-supplied account ID.
 export async function verify(ctx: Access, password: string) {
   if (!ctx.auth.account_id) fail(401, 'UNAUTHENTICATED')
   const key = seal('reauth', ctx.surface, ctx.auth.account_id)
-  const clear = await once(ctx, 'attempt', () => reserveLogin(ctx.source, key))
+  const clear = await once(ctx, 'attempt', () => countAttempt(ctx, key))
   const {
     rows: [row],
   } = await ctx.db.query(
@@ -48,10 +52,9 @@ type CredentialRow = Schema['Account'] & {
 }
 
 async function credentials(ctx: Access, input: Schema['Credentials']) {
-  const id = input.email.toLowerCase()
-  const email = id.includes('@') ? id : id + '@mingle.test'
+  const email = loginEmail(input.email)
   const key = seal('attempt', email)
-  const clear = await once(ctx, 'attempt', () => reserveLogin(ctx.source, key))
+  const clear = await once(ctx, 'attempt', () => countAttempt(ctx, key))
   // Only a unique, active identifier may choose a realm. Never try a
   // second password hash or let a client choose a more privileged role.
   // Company membership and credential updates share the same lock order, so the
@@ -70,7 +73,7 @@ async function credentials(ctx: Access, input: Schema['Credentials']) {
   if (
     !realm ||
     (ctx.op === 'loginOwner' && realm !== 'platform') ||
-    (!id.includes('@') && realm !== 'platform')
+    (!input.email.includes('@') && realm !== 'platform')
   ) {
     correct(ctx, input.password)
     fail(401, 'INVALID_CREDENTIALS')

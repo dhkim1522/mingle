@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Pool, PoolClient } from 'pg'
+import { connectFor } from './connections'
 import type { Notice } from './core'
 import { roomParticipant } from './groups'
 import { type FailureReason, sendOutside } from './mail-outbound'
@@ -135,7 +136,7 @@ export const mailChanged = (tenant: string, memberId: string): Notice => ({
 })
 
 async function transaction<T>(pool: Pool, tenant: string, run: (db: PoolClient) => Promise<T>) {
-  const db = await pool.connect()
+  const db = await connectFor(pool, tenant)
   try {
     await db.query('BEGIN')
     await db.query("SELECT set_config('mingle.tenant',$1,true),set_config('mingle.mailbox','*',true)", [

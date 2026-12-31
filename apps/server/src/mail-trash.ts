@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg'
+import { connectFor } from './connections'
 import { removeObject } from './objects'
 
 /** A mail stays in the trash this long, like a file in the drive. */
@@ -43,7 +44,7 @@ export async function deleteOrphans(db: PoolClient, tenant: string, messages: st
 }
 
 async function inCompany<T>(pool: Pool, tenant: string, job: (db: PoolClient) => Promise<T>) {
-  const db = await pool.connect()
+  const db = await connectFor(pool, tenant)
   try {
     await db.query('BEGIN')
     await db.query("SELECT set_config('mingle.tenant',$1,true)", [tenant])

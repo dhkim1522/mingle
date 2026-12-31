@@ -134,7 +134,6 @@ test('겹치는 로그인과 재시도에서 요청별 시간만 한 번씩 남�
         'event',
         'requestId',
         'status',
-        'loginWaitMs',
         'dbConnectMs',
         'dbQueries',
         'dbQueryMs',

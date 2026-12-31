@@ -2,6 +2,7 @@ import type { IncomingMessage, Server } from 'node:http'
 import type { Pool, PoolClient } from 'pg'
 import { type RawData, WebSocket, WebSocketServer } from 'ws'
 import { origin } from './config'
+import { connectFor } from './connections'
 import { type Notice, seal } from './core'
 
 type Identity = { tenant: string; member: string; version: number; account: string }
@@ -71,8 +72,8 @@ async function identity(db: PoolClient, digest: string, expected?: Identity) {
   if (member.rowCount) return current
 }
 
-async function transaction<T>(pool: Pool, action: (db: PoolClient) => Promise<T>) {
-  const db = await pool.connect()
+async function transaction<T>(pool: Pool, tenant: string, action: (db: PoolClient) => Promise<T>) {
+  const db = await connectFor(pool, tenant)
   let discard = false
   try {
     await db.query('BEGIN')
@@ -91,8 +92,8 @@ async function transaction<T>(pool: Pool, action: (db: PoolClient) => Promise<T>
   }
 }
 
-async function authenticate(pool: Pool, digest: string, ticket: string) {
-  return transaction(pool, async (db) => {
+async function authenticate(pool: Pool, company: string, digest: string, ticket: string) {
+  return transaction(pool, company, async (db) => {
     const who = await identity(db, digest)
     if (!who) return
     const used = await db.query(
@@ -203,7 +204,12 @@ async function deliver(db: PoolClient, tenant: string, peers: Peer[], heartbeat:
   return events.rowCount === 128
 }
 
-export function connectSockets(server: Server, pool: Pool): (events: Notice[]) => void {
+// companyOf is handed in: loading it opens its own connections, and other modules load this one for less.
+export function connectSockets(
+  server: Server,
+  pool: Pool,
+  companyOf: (session: string) => Promise<string>,
+): (events: Notice[]) => void {
   const ws = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false })
   const peers = new Set<Peer>()
   const running = new Set<string>()
@@ -221,12 +227,14 @@ export function connectSockets(server: Server, pool: Pool): (events: Notice[]) =
     const verifyNow = recheck.delete(tenant)
     if (!group.length) return
     running.add(tenant)
-    void transaction(pool, (db) => deliver(db, tenant, group, verifyNow))
+    void transaction(pool, tenant, (db) => deliver(db, tenant, group, verifyNow))
       .then((more) => {
         if (more) pending.add(tenant)
       })
-      .catch(() => {
-        for (const peer of group) peer.socket.close(1011)
+      .catch((error: { code?: string }) => {
+        // Somebody's work holds the company up. Nothing was sent, and the next round starts where this one did.
+        if (['55P03', 'UNAVAILABLE'].includes(error.code ?? '')) recheck.add(tenant)
+        else for (const peer of group) peer.socket.close(1011)
       })
       .finally(() => {
         running.delete(tenant)
@@ -251,7 +259,8 @@ export function connectSockets(server: Server, pool: Pool): (events: Notice[]) =
       attempted = true
       const ticket = firstFrame(data)
       if (!ticket) return socket.close(1008)
-      void authenticate(pool, digest, ticket)
+      void companyOf(digest)
+        .then((company) => authenticate(pool, company, digest, ticket))
         .then((authenticated) => {
           if (socket.readyState !== WebSocket.OPEN) return
           if (!authenticated) return socket.close(1008)

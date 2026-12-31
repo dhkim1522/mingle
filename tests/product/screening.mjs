@@ -29,6 +29,18 @@ async function cutOff() {
     await once(res, 'close')
   }
 }
+/** What was read of an upload is let go when its sender leaves, not when its time is up. */
+async function left() {
+  const req = Object.assign(new PassThrough(), {
+    headers: { 'content-type': 'multipart/form-data; boundary=cut', 'content-length': '20000000' },
+    is: () => true,
+  })
+  const res = new PassThrough()
+  const done = receiveUpload(req, res, () => assert.fail('nothing to go on with'))
+  req.write('--cut\r\nContent-Disposition: form-data; name="file"; filename="a.bin"\r\n\r\nx')
+  res.destroy()
+  await Promise.race([done, once(process, 'never', { signal: AbortSignal.timeout(2000) })])
+}
 async function transfers() {
   const budget = new TransferBudget(30)
   const first = budget.tryTake(20)
@@ -44,7 +56,25 @@ async function transfers() {
   small()
   second()
   assert.ok(budget.tryTake(30))
+  // One person, then one company, stops short of the whole budget. One file is always allowed.
+  const shared = new TransferBudget(30, { company: 20, person: 10 })
+  const [ga, na, da] = [
+    { company: 'sand', person: 'ga' },
+    { company: 'sand', person: 'na' },
+    { company: 'moon', person: 'da' },
+  ]
+  const own = shared.tryTake(10, ga)
+  assert.equal(shared.tryTake(1, ga), undefined)
+  const next = shared.take(10, 5000, ga)
+  const colleague = shared.tryTake(10, na)
+  assert.equal(shared.tryTake(10, { company: 'sand', person: 'ra' }), undefined)
+  assert.ok(shared.tryTake(10, da))
+  own()
+  ;(await next)()
+  colleague()
+  assert.ok(shared.tryTake(20, ga))
   await cutOff()
+  await left()
 }
 
 export async function screening() {

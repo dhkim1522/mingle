@@ -1,9 +1,9 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Response } from 'express'
 import type { Pool, PoolClient } from 'pg'
+import { connectFor } from './connections'
 
 class Timing {
-  loginWaitMs = 0
   dbConnectMs = 0
   dbQueries = 0
   dbQueryMs = 0
@@ -59,9 +59,10 @@ export function measure<T>(phase: Phase, run: () => Promise<T>): Promise<T> {
 
 // A request-local wrapper for the promise-based queries in the login path.
 // Never modify the underlying pooled client or keep it past release().
-export async function connectDb(pool: Pool): Promise<PoolClient> {
-  if (!active.getStore()) return pool.connect()
-  const client = await measure('dbConnectMs', () => pool.connect())
+export async function connectDb(pool: Pool, company?: string): Promise<PoolClient> {
+  const connect = () => (company === undefined ? pool.connect() : connectFor(pool, company))
+  if (!active.getStore()) return connect()
+  const client = await measure('dbConnectMs', connect)
   return new Proxy(client, {
     get(target, key) {
       if (key === 'query')

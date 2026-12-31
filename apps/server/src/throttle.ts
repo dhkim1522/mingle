@@ -1,8 +1,8 @@
 import { Pool } from 'pg'
 import { pilot, runtimeDb } from './config'
-import { hashConcurrency } from './password'
 import { connectDb } from './login-timing'
 import { fail, seal } from './core'
+import type { Owner } from './transfers'
 
 // Authentication failures roll back API transactions. Use an independent auto-commit
 // connection so a rollback (or a second web process) cannot reset the sliding window.
@@ -16,6 +16,56 @@ const limiter = new Pool({
 })
 limiter.on('error', () => console.error('Login limiter unavailable'))
 limiter.on('connect', (db) => db.on('error', () => {})) // As in main.ts: lost while in use.
+
+/** For short questions that never wait for a lock, so they are answered whatever the companies are doing. */
+export const quick: Pick<Pool, 'query'> = limiter
+
+const companies = new Map<string, string>()
+/**
+ * Whose connections a request counts towards, before it has one. This is not who may do what. Requests of
+ * nobody signed in to a company, such as signing in, count together.
+ */
+export async function companyOf(session: string) {
+  const known = companies.get(session)
+  if (known !== undefined) return known
+  const { rows } = await quick.query<{ tenant: string | null }>(
+    "SELECT tenant_id AS tenant FROM sessions WHERE digest=$1 AND surface='app'",
+    [session],
+  )
+  const tenant = rows[0]?.tenant
+  if (!tenant) return ''
+  if (companies.size >= 5000) companies.delete(companies.keys().next().value as string)
+  companies.set(session, tenant)
+  return tenant
+}
+
+/** The account name somebody signs in with. The part after the @ may be left out. */
+export function loginEmail(input: string) {
+  const id = input.toLowerCase()
+  return id.includes('@') ? id : id + '@mingle.test'
+}
+/** The same for signing in and password links, which have no session yet but wait for that company as well. */
+export async function companyOfAccount({ email, token }: { email?: unknown; token?: unknown }) {
+  const nonce = typeof token === 'string' ? token.split('.')[0] : ''
+  if (typeof email !== 'string' && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(nonce)) return ''
+  const { rows } = await quick.query<{ company: string | null }>(
+    `SELECT company_id AS company FROM accounts WHERE ${typeof email === 'string' ? 'email' : 'link_nonce'}=$1
+     AND NOT archived LIMIT 2`,
+    [typeof email === 'string' ? loginEmail(email) : nonce],
+  )
+  return (rows.length === 1 && rows[0].company) || ''
+}
+
+/** Who is sending a file, asked before any of it is read. Whether they may is judged with the request. */
+export async function uploaderOf(session: string): Promise<Owner | undefined> {
+  const { rows } = await quick.query<Owner>(
+    `SELECT tenant_id AS company,account_id AS person FROM sessions
+     WHERE digest=$1 AND surface='app' AND managed AND member_id IS NOT NULL
+       AND expires_at>clock_timestamp() AND idle_until>clock_timestamp()`,
+    [session],
+  )
+  return rows[0]
+}
 
 async function claimQuery<T extends Record<string, unknown>>(text: string, values: unknown[]) {
   const db = await connectDb(limiter)
@@ -64,21 +114,5 @@ export async function reserveLogin(source: string, key: string) {
       bucket,
       result.rows[0].stamp,
     ])
-  }
-}
-
-const waiting: Array<() => void> = []
-let active = 0
-// Wait for the memory-hard password check before reserving a business connection.
-// Other users can still read their workspace while a whole company signs in.
-export async function loginSlot() {
-  if (active >= hashConcurrency + 1) {
-    if (waiting.length >= 128) fail(503, 'LOGIN_BUSY')
-    await new Promise<void>((resolve) => waiting.push(resolve))
-  } else active++
-  return () => {
-    const next = waiting.shift()
-    if (next) next()
-    else active--
   }
 }

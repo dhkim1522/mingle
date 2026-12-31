@@ -11,15 +11,16 @@ import { Pool } from 'pg'
 import { authenticate, cookieName, none, sessionCookie } from './auth'
 import { run } from './commands'
 import {
+  clientAddress,
   host,
+  lockTimeout,
   origin,
   passwordLinksEnabled,
   pilot,
   port,
+  release as revision,
   root,
   runtimeDb,
-  release as revision,
-  clientAddress,
 } from './config'
 import { logoMultipart } from './logo'
 import { route } from './contract'
@@ -33,7 +34,9 @@ import {
   type Notice,
   Preparation,
   type Prepared,
+  seal,
 } from './core'
+import { connectFor } from './connections'
 import { clearStored, startDriveCleanup } from './drive-trash'
 import { removeObject } from './objects'
 import { startAttendanceDays } from './attendance-worker'
@@ -41,18 +44,19 @@ import { tidy } from './tidy'
 import { startMailDelivery, undoTime } from './mail-delivery'
 import { clearMailFiles, startMailCleanup } from './mail-trash'
 import { startNotificationWorker } from './notification-worker'
-import { connectDb, measure, traceLogin } from './login-timing'
+import { connectDb, traceLogin } from './login-timing'
 import { drainMail } from './password-mail'
 import { recordDenied } from './platform'
 import { connectSockets, persistEvents } from './realtime'
-import { loginSlot } from './throttle'
-import { DownloadWait, releaseAfter, TransferBudget } from './transfers'
+import { companyOf, companyOfAccount, quick, uploaderOf } from './throttle'
+import { DownloadWait, releaseAfter, TransferBudget, transferTime } from './transfers'
 import { driveUpload, fileUpload, multipart, receiveUpload } from './uploads'
 
 const pool = new Pool({
   ...runtimeDb(),
   onConnect: async (db) => {
-    if (pilot) await db.query('SET search_path=mingle_release,pg_temp')
+    // The pooler in front of the database need not pass on a limit sent while connecting.
+    if (pilot) await db.query(`SET search_path=mingle_release,pg_temp; SET lock_timeout=${lockTimeout}`)
   },
 })
 pool.on('error', () => console.error('Database connection interrupted'))
@@ -104,7 +108,7 @@ async function denied(ctx: Access) {
   }
 }
 async function followUp(request: Access, job: NonNullable<Access['after']>) {
-  const db = await pool.connect().catch(() => undefined)
+  const db = await connectFor(pool, request.tenant).catch(() => undefined)
   if (!db) return console.error('Follow-up unavailable', request.op)
   try {
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -138,7 +142,8 @@ async function removeStored(files: Array<{ tenant: string; id: string }>) {
   for (const { tenant, id } of files)
     await removeObject(tenant, id).catch(() => console.error('Stored file not removed'))
 }
-const downloads = new TransferBudget(60 * 1024 * 1024)
+const megabyte = 1024 * 1024
+const downloads = new TransferBudget(50 * megabyte, { company: 40 * megabyte, person: 20 * megabyte })
 @Controller('v1')
 class ApiController {
   @All('*route')
@@ -149,7 +154,6 @@ class ApiController {
     try {
       await this.attempts(req, res)
     } finally {
-      res.locals.releaseLogin?.()
       // Stored, but not recorded: refused after the transfer, or the answer to an earlier request.
       void removeStored(res.locals.stored)
     }
@@ -169,7 +173,7 @@ class ApiController {
         return await traced(() => this.execute(req, res, definition))
       } catch (error) {
         if (error instanceof DownloadWait) {
-          const free = await downloads.take(error.bytes, 30000)
+          const free = await downloads.take(error.bytes, 30000, error.owner)
           if (!free) return respondError(res, error)
           releaseAfter(res, free)
           if (res.closed || res.destroyed) return
@@ -199,11 +203,14 @@ class ApiController {
       res.status(empty.status).end()
       return
     }
-    // Kept until the reply, also while the password is checked outside the transaction.
-    if (['login', 'loginOwner', 'completePasswordLink'].includes(definition.op))
-      res.locals.releaseLogin ??= await measure('loginWaitMs', loginSlot)
     if ((req.destroyed && !req.complete) || res.destroyed) return
-    const db = await connectDb(pool)
+    const cookie = sessionCookie(req)
+    const company = ['login', 'loginOwner', 'checkPasswordLink', 'completePasswordLink'].includes(
+      definition.op,
+    )
+      ? await companyOfAccount(definition.body ?? {})
+      : cookie && (await companyOf(seal('session', cookie)))
+    const db = await connectDb(pool, company || '')
     const ctx: Access = {
       ...definition,
       db,
@@ -218,8 +225,9 @@ class ApiController {
       auth: undefined as unknown as Login,
       hold(bytes) {
         if (res.locals.held) return
-        const free = downloads.tryTake(bytes)
-        if (!free) throw new DownloadWait(bytes)
+        const owner = { company: ctx.tenant, person: ctx.auth.account_id ?? '' }
+        const free = downloads.tryTake(bytes, owner)
+        if (!free) throw new DownloadWait(bytes, owner)
         res.locals.held = true
         releaseAfter(res, free)
       },
@@ -258,7 +266,11 @@ class ApiController {
               (c) => '%' + c.charCodeAt(0).toString(16),
             ),
         })
-        res.status(200).send(response.download.bytes)
+        const { bytes } = response.download
+        if (res.closed || res.destroyed) return
+        const late = setTimeout(() => res.destroy(), transferTime(bytes.length))
+        res.once('close', () => clearTimeout(late))
+        res.status(200).send(bytes)
         return
       }
       if (ctx.events.length) notify(ctx.events)
@@ -314,7 +326,8 @@ async function start() {
   server.get('/health/ready', async (_req: Request, res: Response) => {
     res.set('Cache-Control', 'no-store')
     try {
-      await pool.query(`${passwordLinksEnabled ? 'SELECT link_nonce,personal_email,link_requested,link_expires,mail_due FROM accounts LIMIT 0;' : ''} SELECT domain FROM tenants LIMIT 1; SELECT work_mode FROM leave_requests LIMIT 0;
+      // Not from the shared pool: one company waiting must not make the whole server look down.
+      await quick.query(`${passwordLinksEnabled ? 'SELECT link_nonce,personal_email,link_requested,link_expires,mail_due FROM accounts LIMIT 0;' : ''} SELECT domain FROM tenants LIMIT 1; SELECT work_mode FROM leave_requests LIMIT 0;
         SELECT position FROM realtime_events LIMIT 0; SELECT last_at FROM login_attempts LIMIT 0;
         SELECT message_edits FROM rooms LIMIT 0; SELECT reply_seq, edited_at FROM messages LIMIT 0; SELECT cancelled_at, cancelled_by FROM leave_requests LIMIT 0;
         SELECT reversal_of,leave_type_name FROM leave_entries LIMIT 0; SELECT revision FROM approval_recoveries LIMIT 0; SELECT notice_id FROM push_deliveries LIMIT 0;
@@ -358,9 +371,17 @@ async function start() {
   })
   server.post(
     ['/v1/attachments', '/v1/drive/files', '/v1/mail/drafts/:id/files'],
-    (req: Request, res: Response, next: NextFunction) => {
+    async (req: Request, res: Response, next: NextFunction) => {
       if (!req.headers.cookie || !req.get('X-CSRF-Token') || req.headers.origin !== origin)
         return respondError(res, new ApiFailure(403, 'CSRF'))
+      try {
+        // Only somebody signed in gets one of the few places.
+        const cookie = sessionCookie(req)
+        res.locals.uploader = cookie && (await uploaderOf(seal('session', cookie)))
+        if (!res.locals.uploader) throw new ApiFailure(401, 'UNAUTHENTICATED')
+      } catch (error) {
+        return respondError(res, error)
+      }
       next()
     },
     receiveUpload,
@@ -412,7 +433,7 @@ async function start() {
     res.type('html').send(page),
   )
   server.get(['/signup', '/invite', '/reset'], (_req: Request, res: Response) => res.redirect(302, '/login'))
-  notify = connectSockets(app.getHttpServer(), pool)
+  notify = connectSockets(app.getHttpServer(), pool, companyOf)
   deliverMail = startMailDelivery(pool, notify)
   // In watch mode Vite owns the public loopback port and forwards the original Host and Origin.
   await app.listen(watch ? port + 3 : port, host)
