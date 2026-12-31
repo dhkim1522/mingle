@@ -32,6 +32,8 @@ export interface Context {
 }
 /** What background work has: a company and its connection, but nobody asking. */
 export type Company = Pick<Context, 'db' | 'tenant'>
+/** A job that failed is judged like any other refusal: by an attempt, which records it where that is due. */
+export type Prepared = { result: unknown } | { error: unknown }
 export interface Access extends Context {
   source: string
   sid: string
@@ -59,7 +61,7 @@ export interface Access extends Context {
   /** Files were deleted for good. What is stored for them goes once this commits. */
   purged?: boolean
   /** What the jobs given to prepare() found out before this attempt, in the order it asked for them. */
-  prepared?: unknown[]
+  prepared?: Prepared[]
   /** How many of them this attempt has used. */
   used?: number
   /** Files stored for this request. They are removed unless an attempt that keeps them commits. */
@@ -81,7 +83,9 @@ export function prepare<T>(ctx: Access, job: () => Promise<T>) {
   const at = ctx.used ?? 0
   if (!ctx.prepared || at >= ctx.prepared.length) throw new Preparation(job)
   ctx.used = at + 1
-  return ctx.prepared[at] as T
+  const done = ctx.prepared[at]
+  if ('error' in done) throw done.error
+  return done.result as T
 }
 export interface Login {
   surface: 'app' | 'platform'

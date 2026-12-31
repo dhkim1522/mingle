@@ -166,11 +166,3 @@ export async function files(ctx: Access) {
     await record(ctx, 'downloaded', { reason: ctx.auth.scope_reason, collection: 'attachments' })
   return { status: 200, download: { bytes, name: row.filename } }
 }
-/** Returns the stored files to remove once this commits. */
-export async function expireDrafts(ctx: Pick<Access, 'db' | 'tenant'>) {
-  const { rows } = await ctx.db.query<{ id: string; state: string }>(
-    `DELETE FROM attachments WHERE tenant_id=$1 AND draft_key IS NOT NULL AND created_at<now()-interval '1 day' RETURNING id,state`,
-    [ctx.tenant],
-  )
-  return rows.filter((row) => row.state === 'clean').map((row) => row.id)
-}

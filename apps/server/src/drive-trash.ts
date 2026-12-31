@@ -111,7 +111,7 @@ export async function emptyTrash(ctx: Access) {
   ctx.purged = true
 }
 
-async function inCompany<T>(pool: Pool, tenant: string, job: (db: PoolClient) => Promise<T>) {
+export async function inCompany<T>(pool: Pool, tenant: string, job: (db: PoolClient) => Promise<T>) {
   const db = await pool.connect()
   try {
     await db.query('BEGIN')

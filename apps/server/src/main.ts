@@ -23,11 +23,21 @@ import {
 } from './config'
 import { logoMultipart } from './logo'
 import { route } from './contract'
-import { type Access, ApiFailure, audit, bind, empty, type Login, type Notice, Preparation } from './core'
+import {
+  type Access,
+  ApiFailure,
+  audit,
+  bind,
+  empty,
+  type Login,
+  type Notice,
+  Preparation,
+  type Prepared,
+} from './core'
 import { clearStored, startDriveCleanup } from './drive-trash'
-import { expireDrafts } from './files'
 import { removeObject } from './objects'
 import { startAttendanceDays } from './attendance-worker'
+import { tidy } from './tidy'
 import { startMailDelivery, undoTime } from './mail-delivery'
 import { clearMailFiles, startMailCleanup } from './mail-trash'
 import { startNotificationWorker } from './notification-worker'
@@ -128,32 +138,6 @@ async function removeStored(files: Array<{ tenant: string; id: string }>) {
   for (const { tenant, id } of files)
     await removeObject(tenant, id).catch(() => console.error('Stored file not removed'))
 }
-/** One company at a time, so a failure keeps no other from being tidied. */
-async function tidy(tenant: string) {
-  const db = await pool.connect().catch(() => null)
-  if (!db) return console.error('Draft cleanup unavailable')
-  let drafts: string[] = []
-  try {
-    await db.query('BEGIN')
-    await db.query("SELECT set_config('mingle.tenant',$1,true)", [tenant])
-    await db.query("DELETE FROM realtime_events WHERE tenant_id=$1 AND created_at<now()-interval '1 day'", [
-      tenant,
-    ])
-    await db.query(
-      "DELETE FROM approval_recoveries WHERE tenant_id=$1 AND updated_at<=now()-interval '24 hours'",
-      [tenant],
-    )
-    drafts = await expireDrafts({ db, tenant })
-    await db.query('COMMIT')
-  } catch {
-    drafts = []
-    await db.query('ROLLBACK').catch(() => {})
-    console.error('Draft cleanup unavailable')
-  } finally {
-    db.release()
-  }
-  await removeStored(drafts.map((id) => ({ tenant, id })))
-}
 const downloads = new TransferBudget(60 * 1024 * 1024)
 @Controller('v1')
 class ApiController {
@@ -191,11 +175,11 @@ class ApiController {
           continue
         }
         if (error instanceof Preparation) {
-          try {
-            res.locals.prepared = [...(res.locals.prepared ?? []), await error.job()]
-          } catch (failure) {
-            return respondError(res, failure)
-          }
+          const done = await error.job().then(
+            (result): Prepared => ({ result }),
+            (failure): Prepared => ({ error: failure }),
+          )
+          res.locals.prepared = [...(res.locals.prepared ?? []), done]
           if (res.closed || res.destroyed) return
           attempt--
           continue
@@ -445,7 +429,7 @@ async function start() {
   setInterval(async () => {
     try {
       const { rows } = await pool.query<{ id: string }>('SELECT id FROM tenants')
-      for (const { id } of rows) await tidy(id)
+      for (const { id } of rows) await tidy(pool, id)
     } catch {
       console.error('Draft cleanup unavailable')
     }
