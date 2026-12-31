@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { canSeeBusinessNotice } from './business'
+import { visibleBusiness } from './business'
 import type { Access } from './core'
 import { openMailbox } from './mail-trash'
 import { visibleCorrections } from './review-line'
@@ -82,25 +82,18 @@ export async function list(ctx: Access, owner = false, id?: string) {
     [ctx.tenant, owner ? ctx.query.memberId : ctx.member, id, owner],
   )
   const visible: Alert[] = []
-  const decisions = new Map<string, boolean>()
-  const corrections = await visibleCorrections(
-    ctx,
-    owner ? [] : rows.filter((row) => row.kind === 'correction').map((row) => row.targetId),
-  )
+  const targets = (kind: Alert['kind']) =>
+    owner ? [] : rows.filter((row) => row.kind === kind).map((row) => row.targetId)
+  const corrections = await visibleCorrections(ctx, targets('correction'))
+  const business = await visibleBusiness(ctx, targets('approval'), targets('policy'))
   for (const { detail, category, ...row } of rows) {
     if (owner) {
       visible.push(row)
       continue
     }
     const { kind, targetId } = row
-    if (kind === 'approval' || kind === 'policy' || kind === 'correction') {
-      const key = kind + ':' + targetId
-      const allowed =
-        decisions.get(key) ??
-        (kind === 'correction' ? corrections.has(targetId) : await canSeeBusinessNotice(ctx, kind, targetId))
-      decisions.set(key, allowed)
-      if (!allowed) continue
-    }
+    if (kind === 'correction' && !corrections.has(targetId)) continue
+    if ((kind === 'approval' || kind === 'policy') && !business.has(targetId)) continue
     visible.push({ ...row, ...detail, category })
   }
   return visible

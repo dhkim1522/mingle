@@ -16,7 +16,7 @@ import { effectivePolicies, getPolicy, policyRows, publish, replayPolicy } from 
 import { recovery } from './business-recovery'
 import { type Access, empty, fail, ok, page, type Reply, tag } from './core'
 
-export { approvalFile, canSeeBusinessNotice } from './business-documents'
+export { approvalFile, visibleBusiness } from './business-documents'
 export { suspended } from './business-flow'
 export { absences } from './business-leave'
 export { policyVersions, validateMembership, workRules } from './business-policy'
