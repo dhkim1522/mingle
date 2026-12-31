@@ -109,6 +109,7 @@ export async function checkLanding(page, width) {
       await failed
       await expect(send).toBeEnabled()
       await expect(section.getByLabel('회사명')).toHaveValue('푸른물류')
+      await expect(section.getByRole('alert')).toHaveText('보내지 못했어요. 잠시 후 다시 시도해 주세요.')
       status = 204
       await send.click()
       await expect(section.getByRole('status')).toBeFocused()
