@@ -142,8 +142,7 @@ async function onlyTheSame(origin, min, yun, room) {
       // My own save waits, and news still reaches the windows of the company, mine included.
       const windows = await open(origin, [min, yun])
       try {
-        const own = mine.folder('기다리는 폴더 ' + mark, undefined, [201, 503])
-        await pause(300)
+        const own = await waits('my drive', () => mine.folder('기다리는 폴더 ' + mark))
         await quick('a message', () => send(yun, room))
         await pause(500)
         for (const { told } of windows) assert.ok(told >= 2, 'news waited for a save')
@@ -152,7 +151,7 @@ async function onlyTheSame(origin, min, yun, room) {
         for (const { socket } of windows) socket.terminate()
       }
     })
-    await late
+    await late.done
   })
 }
 // What the company's lock used to rule out must still be impossible.
