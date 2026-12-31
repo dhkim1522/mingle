@@ -58,7 +58,7 @@
 | 드라이브 | `GET /drive/items`(`folderId` 또는 내 드라이브), `POST /drive/folders`, `POST /drive/files`(multipart, 20MB), `PATCH·DELETE /drive/items/{id}`, `POST /drive/items/{id}/move`, `GET /drive/files/{id}/content`·`preview`, `POST /drive/search`(이름, 본문으로 전달), `GET /drive/usage`. 같은 이름의 파일은 `이름 (1)`로 저장한다. 실행 파일은 422 `PROGRAM_FILE`, 매크로 문서는 `MACRO_FILE`, 회사 용량을 넘으면 409 `DRIVE_FULL`, 폴더가 100단계를 넘으면 422 `DRIVE_DEPTH`다. 내려받기는 서명 주소 없이 요청마다 권한을 다시 확인하고, 볼 수 없는 항목은 없는 항목과 같은 404다. |
 | 드라이브 휴지통 | `GET·DELETE /drive/trash`, `POST /drive/items/{id}/restore`. 삭제는 휴지통으로 옮기고 30일 뒤 지운다. 목록에는 내가 삭제한 항목과 내가 관리하는 공유 폴더의 항목이 있다. 공유 폴더 항목은 `access`가 `manage`일 때만 비우기로 지워진다. |
 | 공유 폴더 | `GET·POST /drive/shares`, `PUT /drive/shares/{id}`(`If-Match`)에 `everyone`·`team`·`member` 대상과 `edit`·`view` 권한을 보낸다. 대상이 다른 곳으로 옮길 때는 화면에서 확인한 `shareEtag`를 함께 보내며, 그사이 대상이 바뀌면 409 `DRIVE_SHARE_CHANGED`로 옮기지 않는다. 만든 사람 대신 관리하는 사람이 자신의 편집 권한을 빼면 422 `DRIVE_SHARE_SELF`다. |
-| 알림 | `GET /notifications`, `PUT /notifications/{id}/read`. 권한이 회수된 항목은 목록과 건수에서 제거한다. |
+| 알림 | `GET /notifications`, `PUT /notifications/{id}/read`. 권한이 회수된 항목은 목록과 건수에서 제거한다. 화면은 30건씩 서명 커서로 이어 받고 `kind`와 `unread=true`로 거른다. 제목과 사람은 돌려줄 행만 읽는다. `unreadCount`는 조건과 관계없이 전체, `kindUnreadCount`는 고른 종류의 안 읽은 수다. |
 
 ### 대화에서 업무 만들기
 

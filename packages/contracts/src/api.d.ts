@@ -3914,6 +3914,11 @@ export interface components {
              * @constant
              */
             mention?: true;
+            /** @description 같은 방에서 같은 사람이 같은 분에 보낸 메시지 알림이 둘 이상이면 보낸 순서와 전체 수. 목록 조회에서만 담는다. */
+            burst?: {
+                index: number;
+                count: number;
+            };
             /**
              * @description 근태 알림이 연장근무 신청에서 왔으면 true.
              * @constant
@@ -3935,7 +3940,10 @@ export interface components {
             read: boolean;
         };
         NotificationPage: {
+            /** @description 조건과 관계없이 안 읽은 전체 알림 수. */
             unreadCount: number;
+            /** @description kind를 준 요청에서 그 종류의 안 읽은 알림 수. kind가 없으면 unreadCount와 같다. */
+            kindUnreadCount: number;
             items: components["schemas"]["Notification"][];
             nextCursor: string | null;
         };
@@ -9214,6 +9222,10 @@ export interface operations {
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 한 번에 반환할 최대 항목 수 */
                 limit?: components["parameters"]["Limit"];
+                /** @description 이 종류의 알림만 받는다. */
+                kind?: "message" | "task" | "approval" | "calendar" | "policy" | "correction";
+                /** @description 안 읽은 알림만 받는다. */
+                unread?: "true";
             };
             header: {
                 /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
