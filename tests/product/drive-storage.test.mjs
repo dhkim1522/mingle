@@ -19,6 +19,7 @@ process.env.MINGLE_WEB = Buffer.from(
 ).toString('base64url')
 const { decoding, pictureFormat } = await import('../../apps/server/dist/pictures.js')
 const { TransferBudget } = await import('../../apps/server/dist/transfers.js')
+const { tidy } = await import('../../apps/server/dist/tidy.js')
 const { clearStored } = await import('../../apps/server/dist/drive-trash.js')
 
 test('그림 변환은 제한 시간에 포기하고 끝날 때까지 자리를 차지한다', async () => {
@@ -97,6 +98,38 @@ test('저장 파일을 지우는 동안 DB 연결을 쥐지 않고, 응답이 �
   assert.equal(held, 0)
 })
 
+test('보내지 않은 첨부는 파일을 지운 뒤에 기록을 지우고, 못 지운 것은 남긴다', async () => {
+  let held = 0
+  const deleted = []
+  const pool = {
+    async connect() {
+      held++
+      return {
+        async query(sql, params) {
+          if (/^\s*DELETE FROM attachments/.test(sql)) deleted.push(params[1])
+          return { rows: /SELECT id,state FROM attachments/.test(sql) ? rows : [] }
+        },
+        release: () => held--,
+      }
+    },
+  }
+  let rows = ['a', 'b', 'c'].map((id) => ({ id, state: id === 'c' ? 'rejected' : 'clean' }))
+  const asked = []
+  await tidy(pool, 'sand', async (tenant, id) => {
+    assert.deepEqual([tenant, held], ['sand', 0])
+    asked.push(id)
+    if (id === 'b') throw Error('저장소')
+  })
+  assert.deepEqual([asked, deleted], [['a', 'b'], [['a', 'c']]])
+  rows = Array.from({ length: 100 }, (_, n) => ({ id: 'f' + n, state: 'clean' }))
+  asked.length = deleted.length = 0
+  await tidy(pool, 'sand', async (_, id) => {
+    asked.push(id)
+    throw Error('저장소')
+  })
+  assert.deepEqual([asked, deleted], [['f0', 'f1', 'f2'], []])
+})
+
 test('대화와 메일 첨부의 파일 검사는 트랜잭션 밖으로 넘기고 그 전에는 아무것도 저장하지 않는다', async () => {
   const { files } = await import('../../apps/server/dist/files.js')
   const { mailDrafts } = await import('../../apps/server/dist/mail-drafts.js')
@@ -129,6 +162,6 @@ test('대화와 메일 첨부의 파일 검사는 트랜잭션 밖으로 넘기�
     assert.equal(handed.constructor.name, 'Preparation')
     assert.deepEqual(written, [])
     if (refused) await assert.rejects(handed.job(), (error) => error.code === refused)
-    else assert.equal(await handed.job(), 'unsafe')
+    else assert.equal((await handed.job()).code, 'unsafe')
   }
 })

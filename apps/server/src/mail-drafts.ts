@@ -6,7 +6,7 @@ import { findProgram, hasMacro } from './executable'
 import { isUnsafe } from './files'
 import { colleagues, mailChanged, undoTime } from './mail-delivery'
 import { discard, openMailbox } from './mail-trash'
-import { putObject, removeObject } from './objects'
+import { storeObject } from './objects'
 import type { FileUpload } from './uploads'
 
 type Draft = { id: string; message_id: string; at: Date; version: number }
@@ -171,8 +171,10 @@ async function attach(ctx: Access) {
   )
   if (count >= maxFiles) fail(409, 'MAIL_FILE_COUNT')
   if (bytes + input.file.length > maxFilesBytes) fail(409, 'MAIL_FILE_SIZE')
-  prepare(ctx, () => refuse(input))
-  const id = randomUUID()
+  const id = prepare(ctx, async () => {
+    await refuse(input)
+    return storeObject(ctx, randomUUID(), input.file)
+  })
   await ctx.db.query(
     `INSERT INTO mail_files(tenant_id,id,message_id,object_id,filename,bytes,digest,state)
      VALUES($1,$2,$3,$2,$4,$5,$6,'clean')`,
@@ -180,9 +182,7 @@ async function attach(ctx: Access) {
   )
   await audit(ctx, 'uploaded', 'mail', id)
   changed(ctx)
-  const { tenant } = ctx
-  ctx.onRollback = () => removeObject(tenant, id)
-  await putObject(tenant, id, input.file)
+  ctx.keeps = true
   return ok({ id, name: input.name, sizeBytes: input.file.length }, 201)
 }
 async function detach(ctx: Access) {

@@ -58,6 +58,7 @@ import { overtimeTest } from './overtime.mjs'
 import { passwordLinksOff } from './password-links-off.mjs'
 import { measurePerformance } from './performance.mjs'
 import { phoneApp, windowsApp } from './phone-app.mjs'
+import { othersGoOn } from './others-go-on.mjs'
 import { localParticipants, parallelLogin } from './pilot-concurrency.mjs'
 import { measurePilot } from './pilot-performance.mjs'
 import { preferences } from './preferences.mjs'
@@ -119,7 +120,12 @@ async function stopServer() {
   }
 }
 async function start(enabled = true) {
-  const preload = process.argv[2] === '--performance' ? ['--import', './tests/product/db-latency.mjs'] : []
+  const preload =
+    process.argv[2] === '--performance'
+      ? ['--import', './tests/product/db-latency.mjs']
+      : process.argv[2]
+        ? []
+        : ['--import', './tests/product/slow-outside.mjs']
   const started = performance.now()
   const env = { ...opts.env }
   if (!enabled) delete env.MINGLE_PASSWORD_LINKS_ENABLED
@@ -272,6 +278,8 @@ async function product() {
   console.log('PASS · account security, sign out other sessions, shared login throttle and outbox delivery')
   await lostConnection(origin, keys)
   console.log('PASS · a database connection lost during a request fails only that request')
+  await othersGoOn(origin, keys)
+  console.log('PASS · nobody else waits for a file or a domain lookup, and unrecorded files are removed')
   await sessionLocks(origin, keys)
   console.log(
     'PASS · same-session requests in parallel, renewal without waiting, expiry, logout, rotation, password and membership races',

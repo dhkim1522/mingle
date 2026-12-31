@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from 'pg'
 import type { Schema } from '@mingle/contracts'
+import { inCompany } from './company-work'
 import { type Access, audit, check, fail, one } from './core'
 import {
   fits,
@@ -109,22 +110,6 @@ export async function emptyTrash(ctx: Access) {
   )
   await audit(ctx, 'emptied', 'drive')
   ctx.purged = true
-}
-
-async function inCompany<T>(pool: Pool, tenant: string, job: (db: PoolClient) => Promise<T>) {
-  const db = await pool.connect()
-  try {
-    await db.query('BEGIN')
-    await db.query("SELECT set_config('mingle.tenant',$1,true)", [tenant])
-    const result = await job(db)
-    await db.query('COMMIT')
-    return result
-  } catch (error) {
-    await db.query('ROLLBACK').catch(() => {})
-    throw error
-  } finally {
-    db.release()
-  }
 }
 
 /**

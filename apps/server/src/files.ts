@@ -3,7 +3,7 @@ import type { Schema } from '@mingle/contracts'
 import { approvalFile } from './business'
 import { type Access, audit, emit, fail, ok, one, prepare, tag } from './core'
 import { findProgram } from './executable'
-import { getObject, putObject, removeObject } from './objects'
+import { getObject, storeObject } from './objects'
 import { record } from './platform'
 import { safeContent } from './screening'
 import { contractFile } from './staff'
@@ -71,12 +71,16 @@ async function authorize(ctx: Access, row: Row) {
 async function upload(ctx: Access) {
   const input = ctx.body as Upload
   const { parentType: type, parentId: parent = '' } = input
-  const id = randomUUID()
   const msg = type === 'message' ? await message(ctx, parent, true) : null
   if (type === 'messageDraft') await room(ctx, input.roomId ?? '')
   if (type === 'approval') await approvalFile(ctx, parent)
   if (type === 'contractVersion') await contractFile(ctx, parent)
-  const code = prepare(ctx, () => inspect(input))
+  const { id, code } = prepare(ctx, async () => {
+    const id = randomUUID()
+    const code = await inspect(input)
+    if (!code) await storeObject(ctx, id, input.file)
+    return { id, code }
+  })
   const row = await one<Row>(
     ctx.db,
     `INSERT INTO attachments
@@ -114,8 +118,7 @@ async function upload(ctx: Access) {
     }
     if (type === 'approval') await approvalFile(ctx, parent, id)
     if (type === 'contractVersion') await contractFile(ctx, parent, id)
-    await putObject(ctx.tenant, id, input.file)
-    ctx.onRollback = () => removeObject(ctx.tenant, id)
+    ctx.keeps = true
   }
   await audit(ctx, 'uploaded', 'attachments', id, code ? 'denied' : 'allowed')
   return ok(item(row), 201)
@@ -132,10 +135,16 @@ export async function attachmentRows(ctx: Access, id?: string) {
 /** The stored bytes, unchanged since the upload and screened again. The caller has checked who may read them. */
 export async function storedFile(ctx: Access, row: Pick<Row, 'id' | 'bytes' | 'digest'>) {
   ctx.hold?.(row.bytes)
-  const bytes = await getObject(ctx.tenant, row.id)
-  if (bytes.length !== row.bytes || digest(bytes) !== row.digest) fail(503, 'CORRUPT_OBJECT')
-  if (!(await safeContent(bytes))) fail(409, 'FILE_BLOCKED')
-  return bytes
+  const { tenant } = ctx
+  const read = prepare(ctx, async () => {
+    const bytes = await getObject(tenant, row.id)
+    if (bytes.length !== row.bytes || digest(bytes) !== row.digest) fail(503, 'CORRUPT_OBJECT')
+    if (!(await safeContent(bytes))) fail(409, 'FILE_BLOCKED')
+    return { tenant, id: row.id, bytes }
+  })
+  // Who may read it was judged again since. It has to be the same file.
+  if (read.tenant !== tenant || read.id !== row.id) fail(503, 'CORRUPT_OBJECT')
+  return read.bytes
 }
 export async function files(ctx: Access) {
   if (ctx.op === 'upload') return upload(ctx)
@@ -156,11 +165,4 @@ export async function files(ctx: Access) {
   if (ctx.surface === 'platform')
     await record(ctx, 'downloaded', { reason: ctx.auth.scope_reason, collection: 'attachments' })
   return { status: 200, download: { bytes, name: row.filename } }
-}
-export async function expireDrafts(ctx: Pick<Access, 'db' | 'tenant'>) {
-  const { rows } = await ctx.db.query(
-    `DELETE FROM attachments WHERE tenant_id=$1 AND draft_key IS NOT NULL AND created_at<now()-interval '1 day' RETURNING id,state`,
-    [ctx.tenant],
-  )
-  for (const row of rows) if (row.state === 'clean') await removeObject(ctx.tenant, row.id)
 }
