@@ -4,7 +4,7 @@ import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { freshCompany } from './fresh-company.mjs'
 import { workRules } from './home.mjs'
-import { fixture, loginPage } from './managed-login.mjs'
+import { dayText, fixture, loginPage } from './managed-login.mjs'
 
 const match = (item) => ({ 'If-Match': item.etag })
 const seoul = (date, time) => new Date(`${date}T${time}:00+09:00`).toISOString()
@@ -701,7 +701,7 @@ async function nightWork({ origin, browser, operator, keys, week: w }) {
     await page.getByRole('button', { name: new RegExp(`${label(tue)} .*00:30 ~ 07:00`) }).click()
     // Ten minutes before the plan is still the same night.
     await dialog.getByLabel('출근 시각').fill('21:50')
-    await expect(dialog.getByText(`출근 시각 · ${label(mon)}`)).toBeVisible()
+    await expect(dialog.getByText(`출근 시각 · ${dayText(mon)}`)).toBeVisible()
     await expect(dialog.getByText('다음 날')).toHaveCount(0)
     await dialog.getByLabel('정정 사유').fill('출근 버튼을 늦게 누름')
     await dialog.getByRole('button', { name: '정정 요청', exact: true }).click()
@@ -713,8 +713,8 @@ async function nightWork({ origin, browser, operator, keys, week: w }) {
     await phone.reload()
     await phone.getByRole('button', { name: /근태 정정 요청/ }).click()
     const review = phone.getByRole('dialog', { name: '근태 정정 요청' })
-    await expect(review).toContainText(`${label(mon)} 21:50 ~ `)
-    await expect(review).toContainText(`${label(tue)} 07:00`)
+    await expect(review).toContainText(`${dayText(mon)} 21:50 ~ `)
+    await expect(review).toContainText(`${dayText(tue)} 07:00`)
     await review.getByRole('button', { name: '승인', exact: true }).click()
     await expect(review).toHaveCount(0)
   } finally {

@@ -11,10 +11,10 @@ import { approvalFormLayout } from './approval-forms.mjs'
 import { autoClockOutLayout } from './auto-clock-out.mjs'
 import { fieldsHold } from './field-alignment.mjs'
 import { formOwnerLayout } from './form-owner.mjs'
-import { homeLayout, press } from './home.mjs'
+import { homeLayout, press, seoulDay } from './home.mjs'
 import { checkLanding } from './landing.mjs'
 import { clearMails, seedMails } from './mail-box.mjs'
-import { address, appCode, forgetOperator, localDirectory, testSite } from './managed-login.mjs'
+import { address, appCode, fixture, forgetOperator, localDirectory, testSite } from './managed-login.mjs'
 import { menuOrderLayout } from './menu-order.mjs'
 import { missedShiftsLayout } from './missed-shifts.mjs'
 import { seedNotifications, simulatePush } from './notifications.mjs'
@@ -64,6 +64,7 @@ const stableTabs = new Map([
 const only = process.env.MINGLE_LAYOUT_PROFILE
 assert.ok(!only || ['default', 'dark-large'].includes(only), 'MINGLE_LAYOUT_PROFILE: default | dark-large')
 const profiles = ['default', 'dark-large'].filter((profile) => !only || profile === only)
+const routeDraft = '결재선 배치 확인'
 const browser = await chromium.launch()
 // The Windows app is stood in for by its two update commands: the first install fails, the retry succeeds.
 // Like version 0.1.1, it refuses the commands for notifications.
@@ -1691,6 +1692,8 @@ async function review(owner, large) {
       await page.keyboard.press('Escape')
       await expect(dialog).toHaveCount(0)
       await width(390)
+      // With nothing unread, the wide screen has already opened the last conversation.
+      if (await btn('대화 목록').isVisible()) await click('대화 목록')
       await roomRow.click({ button: 'right' })
       const sheet = page.locator('.msw-room-sheet')
       await expect(sheet.getByRole('heading', { name: '신규 서비스 출시 준비' })).toBeVisible()
@@ -2801,7 +2804,7 @@ async function review(owner, large) {
       await inspect('compose-write')
       if (!visual) {
         // The approval route. The sample has two people to choose, so one step gives way to a parallel one.
-        await dialog.getByLabel('문서 제목').fill('결재선 배치 확인')
+        await dialog.getByLabel('문서 제목').fill(routeDraft)
         await dialog.getByLabel('본문').fill('사람 고르기 배치를 확인합니다.')
         await click('다음', dialog)
         // The list floats: the field under it stays where it was.
@@ -3286,8 +3289,12 @@ async function review(owner, large) {
       await click('취소', look)
       await expect(btn('저장', look)).toHaveCount(0)
       if (!visual) {
-        // 2027 is filled, with a long name and a closure of several days that repeats.
-        const calendar = '**/v1/admin/holidays?year=2027'
+        // One year is filled, with a long name and a closure of several days that repeats.
+        // The screen asks for the current year without naming it.
+        const thisYear = seoulDay().slice(0, 4)
+        const filled = String(Math.max(2027, Number(thisYear)))
+        const calendar = (url) =>
+          url.pathname === '/v1/admin/holidays' && (url.searchParams.get('year') ?? thisYear) === filled
         await page.route(calendar, async (route) => {
           const response = await route.fetch()
           const json = await response.json()
@@ -3297,14 +3304,19 @@ async function review(owner, large) {
             closure: { id: from, version: 1, etag: '"v1"', name, startsOn: from, endsOn: through, yearly },
           })
           json.closures = [
-            entry('창립기념일', '2027-06-11', '2027-06-11', true),
-            entry('전사 여름 휴무와 사옥 정기 점검 '.repeat(2).trim(), '2027-07-26', '2027-07-30', false),
+            entry('창립기념일', `${filled}-06-11`, `${filled}-06-11`, true),
+            entry(
+              '전사 여름 휴무와 사옥 정기 점검 '.repeat(2).trim(),
+              `${filled}-07-26`,
+              `${filled}-07-30`,
+              false,
+            ),
           ]
           await route.fulfill({ response, json })
         })
         await click('휴일')
         await expect(btn('휴무일 추가')).toBeVisible()
-        while ((await page.locator('.ma-holidays h2').textContent()) !== '2027년') await click('다음 해')
+        while ((await page.locator('.ma-holidays h2').textContent()) !== `${filled}년`) await click('다음 해')
         await expect(btn('창립기념일 수정')).toBeVisible()
         await inspect('holidays')
         await click('휴무일 추가')
@@ -3689,7 +3701,13 @@ try {
   for (const profile of profiles) {
     const large = profile === 'dark-large'
     // The run before may have registered the operator's app, and each one shows the registration.
-    if (instance === 'test') await forgetOperator(origin)
+    if (instance === 'test') {
+      await forgetOperator(origin)
+      // It also left the approval it was writing, while the next one starts with an empty list.
+      await fixture(origin, (db) =>
+        db.query("DELETE FROM approvals WHERE tenant_id='sand' AND state='draft' AND title=$1", [routeDraft]),
+      )
+    }
     await Promise.all([review(true, large), review(false, large)])
   }
   for (const profile of profiles) {
