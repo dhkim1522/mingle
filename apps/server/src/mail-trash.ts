@@ -26,22 +26,34 @@ export async function discard(db: PoolClient, tenant: string, objects: string[])
   )
   return !!rowCount
 }
+/**
+ * Several mails can name one stored file. Those who delete such mails take turns, or each would see the other's
+ * and nobody would remove the file. Needs every mailbox open.
+ */
+export const lockFiles = (db: PoolClient, tenant: string, objects: string[]) =>
+  db.query(
+    'SELECT 1 FROM mail_files WHERE tenant_id=$1 AND object_id=ANY($2::text[]) ORDER BY id FOR UPDATE',
+    [tenant, objects],
+  )
 /** Deletes the mails nobody has any more and tells whether that left stored files to remove after the commit.
  * Needs every mailbox open, so call it only once the caller's own entries have decided which mails these are. */
 export async function deleteOrphans(db: PoolClient, tenant: string, messages: string[]) {
   const orphans = `m.tenant_id=$1 AND m.id=ANY($2::text[]) AND NOT EXISTS (SELECT 1 FROM mail_entries e
     WHERE e.tenant_id=m.tenant_id AND e.message_id=m.id)`
+  // Two who delete their copy of the same mail take turns: the later one sees that nobody has it any more.
+  await db.query(
+    'SELECT 1 FROM mail_messages WHERE tenant_id=$1 AND id=ANY($2::text[]) ORDER BY id FOR UPDATE',
+    [tenant, messages],
+  )
   const { rows } = await db.query<{ object_id: string }>(
     `SELECT f.object_id FROM mail_files f JOIN mail_messages m ON m.tenant_id=f.tenant_id AND m.id=f.message_id
      WHERE ${orphans} AND f.state='clean'`,
     [tenant, messages],
   )
+  const objects = rows.map((row) => row.object_id)
+  await lockFiles(db, tenant, objects)
   await db.query(`DELETE FROM mail_messages m WHERE ${orphans}`, [tenant, messages])
-  return discard(
-    db,
-    tenant,
-    rows.map((row) => row.object_id),
-  )
+  return discard(db, tenant, objects)
 }
 
 async function inCompany<T>(pool: Pool, tenant: string, job: (db: PoolClient) => Promise<T>) {
@@ -109,15 +121,17 @@ export async function clearMailFiles(pool: Pool, tenant: string, remove = remove
 
 /** Deletes what has been in the trash too long. Returns whether more is left. */
 async function expire(db: PoolClient, tenant: string) {
-  await db.query('SELECT 1 FROM tenants WHERE id=$1 FOR NO KEY UPDATE', [tenant])
+  await db.query('SELECT 1 FROM tenants WHERE id=$1 FOR KEY SHARE', [tenant])
   // Nobody can restore from the mailbox of someone suspended or gone, so theirs is kept as it is.
-  // A mail still waiting for delivery stays: deleting it would silently cancel the sending.
+  // A mail still waiting for delivery stays: deleting it would silently cancel the sending. One that its owner
+  // is just changing is left for the next hour.
   const { rows } = await db.query<{ message_id: string }>(
     `DELETE FROM mail_entries WHERE tenant_id=$1 AND id IN (
        SELECT e.id FROM mail_entries e
        JOIN mail_messages m ON m.tenant_id=e.tenant_id AND m.id=e.message_id AND m.state<>'queued'
        JOIN members p ON p.tenant_id=e.tenant_id AND p.id=e.member_id AND p.status='active'
-       WHERE e.tenant_id=$1 AND e.trashed_at<now()-make_interval(days=>$2) ORDER BY e.trashed_at LIMIT $3)
+       WHERE e.tenant_id=$1 AND e.trashed_at<now()-make_interval(days=>$2) ORDER BY e.trashed_at LIMIT $3
+       FOR UPDATE OF e SKIP LOCKED)
      RETURNING message_id`,
     [tenant, trashDays, batch],
   )

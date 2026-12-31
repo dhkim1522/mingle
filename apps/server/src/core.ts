@@ -212,7 +212,7 @@ export async function emit(
   events.push({ tenant: ctx.tenant, type, resourceId, version, audience, eventId: randomUUID() })
 }
 // What a save shares with others of its company is told by the lock on the company's row. FOR UPDATE keeps
-// everybody else out, FOR KEY SHARE only those. See companyLock() for the saves in between.
+// everybody else out, FOR KEY SHARE only those. See companyLock() for which save takes which.
 const locks = { share: 'FOR KEY SHARE', read: '' }
 /**
  * Saves that share the company never wait for each other, so in a busy company there is always one, and the row

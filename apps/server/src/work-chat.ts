@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 import type { Schema } from '@mingle/contracts'
-import type { PoolClient } from 'pg'
 import { type Access, type Context, clean, emit, fail, notify, seal, tag } from './core'
 import { RoomInvitation, roomParticipant } from './groups'
 import { type NoticeRow, noticeValue } from './work-notices'
@@ -65,16 +64,6 @@ export function messageValue(row: MessageRow): Schema['Message'] {
     ...(row.edited_at ? { editedAt: row.edited_at.toISOString() } : {}),
     deleted: false,
   }
-}
-
-export async function canReceive(db: PoolClient, tenant: string, member: string, roomId: string) {
-  const result = await db.query(
-    `SELECT 1 FROM room_members rm
-       JOIN members m ON m.tenant_id=rm.tenant_id AND m.id=rm.member_id
-      WHERE rm.tenant_id=$1 AND rm.member_id=$2 AND rm.room_id=$3 AND m.status='active' FOR SHARE OF rm,m`,
-    [tenant, member, roomId],
-  )
-  return result.rowCount === 1
 }
 
 // The name a reader sees for a room: its chosen name, else up to three other
@@ -175,7 +164,7 @@ export async function openRoom(ctx: Context) {
 }
 
 // A direct room is unique per pair, so an existing one is reused. Callers have
-// already checked and locked the participants (sorted IDs).
+// already checked the participants (sorted IDs).
 async function createRoom(ctx: Context, kind: 'direct' | 'group', name: string | null, ids: string[]) {
   const { db, tenant } = ctx
   const direct = kind === 'direct'
@@ -668,16 +657,15 @@ export async function inviteMembers(ctx: Context) {
       [tenant, ctx.params.id],
     )
   ).rows.map((r) => r.member_id)
-  // Lock invitees as openRoom does, with the same eligibility as
-  // RoomInvitation. Another company's IDs are invisible under the tenant
+  // Invitees need the same eligibility as in RoomInvitation. Another company's IDs are invisible under the tenant
   // policy, so they fail the same way as unknown or ineligible people. In a
-  // direct room the current pair is checked in the same ID-ordered lock: an
+  // direct room the current pair is checked as well: an
   // ineligible partner stays in the old room but does not join the new one.
   const direct = access.kind === 'direct'
   const eligible = await db.query<{ id: string; display_name: string }>(
     `SELECT m.id,m.display_name FROM members m JOIN accounts a ON a.id=m.account_id
       WHERE m.tenant_id=$1 AND m.id=ANY($2::text[]) AND ${roomParticipant}
-      ORDER BY m.id FOR SHARE OF m`,
+      ORDER BY m.id`,
     [tenant, direct ? [...new Set([...memberIds, ...current])] : memberIds],
   )
   const found = eligible.rows.filter((r) => memberIds.includes(r.id))
@@ -823,7 +811,7 @@ export async function forwardMessage(ctx: Context) {
       `SELECT m.id FROM members m JOIN accounts a ON a.id=m.account_id
         WHERE m.tenant_id=$1 AND m.id=ANY($2::text[]) AND m.status='active'
           AND a.temporary_until IS NULL AND NOT a.archived
-        ORDER BY m.id FOR SHARE OF m`,
+        ORDER BY m.id`,
       [tenant, [member, ...others].sort()],
     )
     if (valid.rowCount !== others.length + 1) fail(404, 'NOT_FOUND')

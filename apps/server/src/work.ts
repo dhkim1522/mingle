@@ -35,8 +35,6 @@ import {
   updateTask,
 } from './work-team'
 
-export { canReceive } from './work-chat'
-
 export async function work(ctx: Context): Promise<{ status: number; body?: unknown }> {
   switch (ctx.op) {
     case 'listRooms':

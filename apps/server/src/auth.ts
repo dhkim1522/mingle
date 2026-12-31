@@ -208,26 +208,42 @@ const lookups = [
   'searchMail',
   'searchDrive',
 ]
-// These touch only the caller's own rows, or lock what they are about: a room, a task, a place in the drive.
-// They wait for a change of roles, policies or working hours, and hold it up until they are done, but no other
-// save.
+// These lock what they are about: a room, a task, an event, a place in the drive. They wait for a change of
+// roles, policies or working hours, and hold it up until they are done, but no other save.
 const besides = [
   'clockIn',
   'clockOut',
   'issueSocketTicket',
   ...lookups,
+  'openRoom',
+  'renameRoom',
+  'leaveRoom',
+  'inviteMembers',
   'sendMessage',
   'editMessage',
   'removeMessage',
+  'forwardMessage',
   'advanceRead',
   'setRoomPreferences',
   'setRoomHidden',
+  'postRoomNotice',
+  'editRoomNotice',
+  'endRoomNotice',
   'readNotification',
   'readNotifications',
   'createProject',
   'updateProject',
   'createTask',
   'updateTask',
+  'createEvent',
+  'updateEvent',
+  'cancelEvent',
+  'createCompanyEvent',
+  'updateCompanyEvent',
+  'cancelCompanyEvent',
+  'createGroup',
+  'editGroup',
+  'deleteGroup',
   'renameDriveItem',
   'trashDriveItem',
   'moveDriveItem',
@@ -238,22 +254,14 @@ const besides = [
   'uploadDriveFile',
   'emptyDriveTrash',
 ]
-// These take turns with each other. None of them changes what the ones above rely on: who works here, what
-// they may do, and which hours apply. A save that is not listed waits for everybody.
-const ordinary = [
+// These change what belongs to the caller: the profile, the mailbox, the drafts. Each member's take turns, so
+// they need no locks among themselves, and nobody else waits. A save that is in neither list waits for everybody.
+const own = [
   'setMyPhoto',
   'removeMyPhoto',
   'setMyPhone',
   'setMyMenuOrder',
   'saveNotificationSettings',
-  'openRoom',
-  'renameRoom',
-  'leaveRoom',
-  'inviteMembers',
-  'forwardMessage',
-  'postRoomNotice',
-  'editRoomNotice',
-  'endRoomNotice',
   'upload',
   'createMailDraft',
   'saveMailDraft',
@@ -263,27 +271,18 @@ const ordinary = [
   'cancelMailSend',
   'changeMail',
   'emptyMailTrash',
-  'createEvent',
-  'updateEvent',
-  'cancelEvent',
-  'createCompanyEvent',
-  'updateCompanyEvent',
-  'cancelCompanyEvent',
-  'createGroup',
-  'editGroup',
-  'deleteGroup',
   'saveDraftRecovery',
   'discardDraftRecovery',
   'createDraft',
   'editDraft',
 ]
 // None of these changes the caller's own session, so telling open windows about news never waits for one.
-const keepsSession = [...besides, ...ordinary]
+const keepsSession = [...besides, ...own]
 function companyLock(ctx: Access, req: Request) {
   if (ctx.snapshot) return ''
-  if (req.method === 'GET' || ctx.op === 'selectMembership' || besides.includes(ctx.op))
-    return 'FOR KEY SHARE'
-  return ordinary.includes(ctx.op) ? 'FOR NO KEY UPDATE' : 'FOR UPDATE'
+  return req.method === 'GET' || ctx.op === 'selectMembership' || keepsSession.includes(ctx.op)
+    ? 'FOR KEY SHARE'
+    : 'FOR UPDATE'
 }
 /**
  * A read takes no company lock. It sees the company as it was at one moment instead, so it neither waits for
@@ -301,12 +300,15 @@ export async function authenticate(ctx: Access, req: Request, access: string) {
       // caller's own membership, so colleagues can clock in concurrently.
       const lock = companyLock(ctx, req)
       const company = "SELECT tenant_id AS id FROM sessions WHERE digest=$1 AND surface='app'"
-      if (lock === 'FOR UPDATE' || lock === 'FOR NO KEY UPDATE') {
-        const { rows } = await ctx.db.query<{ id: string | null }>(company, [ctx.sid])
-        const id = rows[0]?.id
+      if (lock === 'FOR UPDATE' || own.includes(ctx.op)) {
+        const { rows } = await ctx.db.query<{ id: string | null; member: string | null }>(
+          company.replace('AS id', 'AS id,member_id AS member'),
+          [ctx.sid],
+        )
+        const { id, member } = rows[0] ?? {}
         if (id && lock === 'FOR UPDATE') await companyAlone(ctx.db, id)
         // They line up here and not inside the gate, where whoever needs the company alone would wait for all.
-        else if (id) await takeTurns(ctx.db, id, ['ordinary'])
+        else if (id && member) await takeTurns(ctx.db, id, [`own:${member}`])
       }
       const locked = await ctx.db.query<{ tenant: string }>(
         `SELECT set_config('mingle.tenant',id,true) AS tenant FROM (${

@@ -5,7 +5,7 @@ import { type Access, audit, check, empty, fail, ok, one, prepare, tag } from '.
 import { findProgram, hasMacro } from './executable'
 import { isUnsafe } from './files'
 import { colleagues, mailChanged, undoTime } from './mail-delivery'
-import { discard, openMailbox } from './mail-trash'
+import { discard, lockFiles, openMailbox } from './mail-trash'
 import { storeObject } from './objects'
 import type { FileUpload } from './uploads'
 
@@ -117,10 +117,11 @@ async function create(ctx: Access) {
   )
   await address(ctx, message, input)
   if (filesFrom) {
-    // Only from a mail in this member's own mailbox. The stored file is shared, not copied.
+    // Only from a mail in this member's own mailbox. The stored file is shared, not copied, so the mail must not
+    // be cleared from the trash before this one names the file too.
     const source = await one<{ message_id: string }>(
       ctx.db,
-      'SELECT message_id FROM mail_entries WHERE tenant_id=$1 AND member_id=$2 AND id=$3',
+      'SELECT message_id FROM mail_entries WHERE tenant_id=$1 AND member_id=$2 AND id=$3 FOR SHARE',
       [ctx.tenant, ctx.member, filesFrom],
     )
     await ctx.db.query(
@@ -187,12 +188,15 @@ async function attach(ctx: Access) {
 }
 async function detach(ctx: Access) {
   const draft = await find(ctx)
+  const key = [ctx.tenant, draft.message_id, ctx.params.fileId]
   const file = await one<{ object_id: string }>(
     ctx.db,
-    'DELETE FROM mail_files WHERE tenant_id=$1 AND message_id=$2 AND id=$3 RETURNING object_id',
-    [ctx.tenant, draft.message_id, ctx.params.fileId],
+    'SELECT object_id FROM mail_files WHERE tenant_id=$1 AND message_id=$2 AND id=$3',
+    key,
   )
   await openMailbox(ctx.db, '*')
+  await lockFiles(ctx.db, ctx.tenant, [file.object_id])
+  await ctx.db.query('DELETE FROM mail_files WHERE tenant_id=$1 AND message_id=$2 AND id=$3', key)
   ctx.mailFilesGone = await discard(ctx.db, ctx.tenant, [file.object_id])
   await openMailbox(ctx.db, ctx.member)
   changed(ctx)
@@ -224,13 +228,13 @@ async function send(ctx: Access) {
   changed(ctx)
   return empty
 }
-/** Works until the delivery has begun, also when that was held up. The company lock decides who was first. */
+/** Works until the delivery has begun, also when that was held up. The lock on the mail decides who was first. */
 async function cancel(ctx: Access) {
   const entry = await one<{ id: string; message_id: string; state: string }>(
     ctx.db,
     `SELECT e.id,e.message_id,m.state FROM mail_entries e
      JOIN mail_messages m ON m.tenant_id=e.tenant_id AND m.id=e.message_id
-     WHERE e.tenant_id=$1 AND e.member_id=$2 AND e.id=$3 AND e.origin='sent'`,
+     WHERE e.tenant_id=$1 AND e.member_id=$2 AND e.id=$3 AND e.origin='sent' FOR NO KEY UPDATE OF m`,
     [ctx.tenant, ctx.member, ctx.params.id],
   )
   // Taken back already: only the answer to that was lost.

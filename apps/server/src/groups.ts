@@ -1,5 +1,18 @@
 import type { Schema } from '@mingle/contracts'
-import { type Access, type Context, change, check, clean, emit, empty, fail, ok, page, tag } from './core'
+import {
+  type Access,
+  type Context,
+  change,
+  check,
+  clean,
+  emit,
+  empty,
+  fail,
+  ok,
+  page,
+  tag,
+  takeTurns,
+} from './core'
 
 // Groups only label people. Unlike teams they never grant roles, calendars,
 // task boards or HR scope. Room creation reads the group only as an invitation source.
@@ -32,7 +45,7 @@ export async function groups(ctx: Access, visible = false, id?: string): Promise
 export const roomParticipant = "m.status='active' AND a.temporary_until IS NULL AND NOT a.archived"
 
 // A saved group is a suggestion, never an instruction to add everyone.
-// Check the user's exact selection while the room transaction holds the tenant lock.
+// Check the user's exact selection. Nobody's status changes meanwhile: that needs the company alone.
 export class RoomInvitation {
   constructor(
     private readonly ctx: Context,
@@ -61,7 +74,7 @@ export class RoomInvitation {
           AND ($3::text IS NULL OR m.id=$4 OR EXISTS (
             SELECT 1 FROM group_members gm
              WHERE gm.tenant_id=m.tenant_id AND gm.group_id=$3 AND gm.member_id=m.id))
-        ORDER BY m.id FOR SHARE OF m`,
+        ORDER BY m.id`,
       [tenant, ids, sourceGroup?.id, member],
     )
     if (result.rowCount !== ids.length) {
@@ -86,7 +99,14 @@ async function validMembers(ctx: Access, ids: string[]) {
   if (rows.length !== unique.length) fail(422, 'INVALID_MEMBER')
   return unique
 }
+/** Two changes of one group take turns, and so do two groups that want the same name. */
+const lockGroup = (ctx: Access) =>
+  ctx.db.query('SELECT 1 FROM member_groups WHERE tenant_id=$1 AND id=$2 FOR UPDATE', [
+    ctx.tenant,
+    ctx.params.id,
+  ])
 async function save(ctx: Access) {
+  if (ctx.params.id) await lockGroup(ctx)
   const old = ctx.params.id
     ? ((await groups(ctx, false, ctx.params.id))[0] ?? fail(404, 'NOT_FOUND'))
     : undefined
@@ -99,6 +119,7 @@ async function save(ctx: Access) {
       : input.description === null || !input.description.trim()
         ? null
         : clean(input.description, 200)
+  await takeTurns(ctx.db, ctx.tenant, [`group:${name.toLowerCase()}`])
   const taken = await ctx.db.query(
     'SELECT 1 FROM member_groups WHERE tenant_id=$1 AND lower(name)=lower($2) AND id<>coalesce($3,$4)',
     [ctx.tenant, name, old?.id, ''],
@@ -127,6 +148,7 @@ async function save(ctx: Access) {
   return ok((await groups(ctx, false, id))[0], old ? 200 : 201)
 }
 async function remove(ctx: Access) {
+  await lockGroup(ctx)
   const old = (await groups(ctx, false, ctx.params.id))[0] ?? fail(404, 'NOT_FOUND')
   check(ctx, old.version)
   await ctx.db.query('DELETE FROM member_groups WHERE tenant_id=$1 AND id=$2', [ctx.tenant, old.id])

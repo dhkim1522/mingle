@@ -67,7 +67,7 @@ async function identity(db: PoolClient, digest: string, expected?: Identity) {
   await db.query("SELECT set_config('mingle.tenant',$1,true)", [current.tenant])
   const member = await db.query(
     `SELECT 1 FROM members WHERE tenant_id=$1 AND id=$2 AND account_id=$3
-      AND version=$4 AND status='active' FOR SHARE`,
+      AND version=$4 AND status='active' FOR KEY SHARE`,
     [current.tenant, current.member, current.account, current.version],
   )
   if (member.rowCount) return current

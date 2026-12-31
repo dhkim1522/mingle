@@ -36,23 +36,24 @@ async function ownDomains(db: PoolClient, tenant: string) {
 
 /** Delivers the oldest due mail of one company. Returns who to tell, or nothing when no mail is due. */
 async function deliverNext(db: PoolClient, tenant: string, picked: (id: string) => void) {
-  // Look before locking, so an empty queue never holds up the company.
+  // Look before locking: the queue is nearly always empty.
   const due = await db.query(
     "SELECT 1 FROM mail_messages WHERE tenant_id=$1 AND state='queued' AND due_at<=clock_timestamp() LIMIT 1",
     [tenant],
   )
   if (!due.rowCount) return
-  // The same company lock as every write: a colleague suspended just before gets nothing, and realtime
-  // positions are committed in order. A suspended company keeps its mail waiting until it resumes.
-  const active = await db.query("SELECT 1 FROM tenants WHERE id=$1 AND state='active' FOR NO KEY UPDATE", [
+  // Nobody is suspended meanwhile, and a colleague suspended just before gets nothing. A suspended company keeps
+  // its mail waiting until it resumes.
+  const active = await db.query("SELECT 1 FROM tenants WHERE id=$1 AND state='active' FOR KEY SHARE", [
     tenant,
   ])
   if (!active.rowCount) return
+  // One that is being taken back, or delivered by another server, is left to them.
   const {
     rows: [mail],
   } = await db.query<{ id: string; sender_id: string }>(
     `SELECT id,sender_id FROM mail_messages WHERE tenant_id=$1 AND state='queued' AND due_at<=clock_timestamp()
-     ORDER BY due_at,id LIMIT 1`,
+     ORDER BY due_at,id LIMIT 1 FOR NO KEY UPDATE SKIP LOCKED`,
     [tenant],
   )
   if (!mail) return
@@ -74,7 +75,7 @@ async function deliverNext(db: PoolClient, tenant: string, picked: (id: string) 
     const result = sendOutside({ messageId: mail.id, address })
     return result.sent ? null : result.reason
   }
-  // One statement each, however many recipients: the whole company waits for this lock.
+  // One statement each, however many recipients.
   await db.query(
     // The notice only carries a push, so it is written for people with a device that wants mail.
     `WITH received AS (
