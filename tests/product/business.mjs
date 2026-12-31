@@ -610,9 +610,10 @@ async function leaveApproval(origin, admin, employee, peer, adminId, employeeId,
           [grown.leave.id, interval],
         ),
       )
-    await shift('400 days')
+    // The leave can be over a year ahead, so go back further than that whatever today is.
+    await shift('800 days')
     assert.equal(await yes(late, 409), 'LEAVE_NOT_CHANGEABLE')
-    await shift('-400 days')
+    await shift('-800 days')
     assert.equal((await yes(late)).state, 'approved')
     assert.equal((await next()).usedMinutes, 240)
     // Whoever approved the earlier dates hears that they moved, even outside the new route.
