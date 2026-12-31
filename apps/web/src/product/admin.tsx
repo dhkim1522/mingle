@@ -258,7 +258,7 @@ function CompanyAdmin({
   const [asking, count] = useState(0)
   const setAsking = useCallback((open: boolean) => count((n) => n + (open ? 1 : -1)), [])
   const policies = section === 'attendance' || section === 'approval'
-  const guard = useDiscardGuard(policies ? 'policy' : 'draft')
+  const guard = useDiscardGuard(policies ? 'policy' : 'draft', { unsaved: unsaved || asking > 0 })
   const editorGuard = useDiscardGuard()
   const [historyRevision, refreshHistory] = useState(0)
   const [policy, setPolicy] = useState<PolicyKind>()
@@ -454,7 +454,7 @@ function CompanyAdmin({
           if (id === section) return
           guard.request(() => go(id), (unsaved || asking > 0) && id !== preferencesTab.id)
         }}
-        onExit={() => guard.request(onExit, unsaved || asking > 0)}
+        onExit={() => guard.request(onExit)}
       >
         {guard.dialog}
         <Header title={selected?.label ?? '관리자 시스템'}>
