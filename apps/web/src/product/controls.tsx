@@ -119,7 +119,7 @@ export function useDiscardGuard(
       }
       onOpenChange={stay}
     >
-      <div className="mx-row">
+      <div className="mx-actions">
         <Button variant="secondary" onClick={stay}>
           {issued ? '돌아가기' : '계속 작성'}
         </Button>

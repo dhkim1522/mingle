@@ -518,7 +518,7 @@ function Editor({
         <Modal
           open
           width="narrow"
-          title="적용 대상을 바꿀까요?"
+          title="적용 대상을 변경할까요?"
           description="발행하지 않은 변경 사항이 사라져요."
           onOpenChange={() => changeScope(undefined)}
         >
@@ -526,7 +526,7 @@ function Editor({
             <Button variant="secondary" onClick={() => changeScope(undefined)}>
               계속 작성
             </Button>
-            <Button onClick={() => select(scope)}>바꾸기</Button>
+            <Button onClick={() => select(scope)}>변경</Button>
           </div>
         </Modal>
       )}
