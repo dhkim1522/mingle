@@ -386,8 +386,12 @@ export async function menuOrderLayout({ page, origin, inspect }) {
   // On a short screen the last row and the buttons can still be reached with the keyboard.
   await page.setViewportSize({ width: 320, height: 480 })
   const last = page.locator('.ma-order-grip').last()
-  await last.focus()
-  await expect(last).toBeInViewport({ ratio: 0.99 })
+  // Focus scrolls once, so one that came before the new size was laid out has to be given again.
+  await expect(async () => {
+    await last.blur()
+    await last.focus()
+    await expect(last).toBeInViewport({ ratio: 0.99, timeout: 500 })
+  }).toPass({ timeout: 5000 })
   await button(page.getByRole('dialog'), '저장').focus()
   await expect(button(page.getByRole('dialog'), '저장')).toBeInViewport({ ratio: 0.99 })
   await page.keyboard.press('Escape')
