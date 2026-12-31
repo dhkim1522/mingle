@@ -103,15 +103,8 @@ fieldset { background:white; border:1px solid #e8e6fa; box-shadow:0 16px 40px #2
 .fields { display:grid; gap:18px 14px; grid-template-columns:repeat(2,minmax(0,1fr)) }
 label { font-size:14px; font-weight:650; color:#353854 }
 label span { font-weight:400; color:var(--dim); font-size:13px }
-fieldset :disabled { cursor:not-allowed; opacity:1 }
 input:not([type="checkbox"]),select,textarea { display:block; width:100%; min-width:0; min-height:46px; border:1px solid #dcdde9; border-radius:9px; background:#f8f9fc; color:#62657c; margin-top:7px; padding:10px 12px; font-family:inherit; font-size:16px; font-weight:400; line-height:1.45; letter-spacing:-.02em; resize:none }
 ::placeholder { color:#62657c; opacity:1 }
-.consent { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:500 }
-.consent input { width:17px; height:17px; margin:0 }
-@media (forced-colors: none) {
-  .consent input:disabled { appearance:none; border:1px solid #68718c; border-radius:5px; background:#fff; opacity:.52 }
-  .consent input:disabled:checked { border-color:#6451ce; background:#6451ce url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 13px 13px no-repeat }
-}
 .btn:disabled { background:#666780 }
 footer { justify-content:space-between; padding:32px 0; gap:12px; color:var(--dim); font-size:13px }
 .brand,footer nav { display:flex; align-items:center; gap:clamp(14px,2.1vw,28px) }
@@ -248,4 +241,24 @@ dialog svg { width:20px; height:20px }
   .price-main { border-right:0; border-bottom:1px solid var(--edge) }
   .price-in ul,#pricing table { font-size:15px }
   #pricing th,#pricing td { padding:13px 2px }
+}
+
+/* 도입 문의 */
+.contact form { min-width:0 }
+.contact input,.contact select,.contact textarea { background:#fff; border-color:#d6dbee; color:var(--ink) }
+.contact .wide { grid-column:1/-1 }
+.steps { list-style:none; counter-reset:step; margin:24px 0 0; padding:0; display:grid; gap:14px; font-size:18px; font-weight:640; text-align:left }
+.steps li { counter-increment:step; display:flex; align-items:center; gap:12px }
+.steps li::before { content:counter(step); flex:none; width:28px; height:28px; display:grid; place-items:center; border-radius:50%; background:#fff; color:var(--brand); font-size:14px; font-weight:750; box-shadow:0 3px 10px #3c2c9117 }
+.sent { background:#fff; border:1px solid #e8e6fa; border-radius:22px; box-shadow:0 16px 40px #271b720d; min-height:420px; display:grid; align-content:center; justify-items:center; text-align:center; padding:32px 24px; outline:0 }
+#ask[hidden],.sent[hidden],#privacy[hidden] { display:none }
+.sent .check { width:56px }
+.sent h3 { margin:18px 0 0; font-size:24px; letter-spacing:-.04em }
+.contact .sent p { margin-top:6px; font-size:16px }
+#privacy { display:grid; gap:14px; margin:0; font-size:15px }
+#privacy dt { color:var(--dim); font-size:13px }
+#privacy dd { margin:2px 0 0; font-weight:600 }
+@media (max-width:760px) {
+  .steps { display:none }
+  .sent { margin-top:22px; min-height:320px }
 }

@@ -23,6 +23,7 @@ import {
   runtimeDb,
 } from './config'
 import { reason } from './failure'
+import { sendInquiry } from './inquiry'
 import { logoMultipart } from './logo'
 import { route } from './contract'
 import {
@@ -420,6 +421,20 @@ async function start() {
   app.use((error: { status?: number }, _req: Request, res: Response, _next: NextFunction) => {
     if (error instanceof ApiFailure) return respondError(res, error)
     respondError(res, new ApiFailure(error.status === 413 ? 413 : 400, 'BAD_REQUEST'))
+  })
+  // From the landing page, before anybody has an account. It needs no session, company or database.
+  server.post('/inquiries', async (req: Request, res: Response) => {
+    res.locals.op = 'sendInquiry'
+    try {
+      if (req.get('Origin') !== origin) throw new ApiFailure(403, 'FORBIDDEN')
+      await sendInquiry(req.body, clientAddress(pilot, req.get('x-forwarded-for'), req.socket.remoteAddress))
+      res.status(204).end()
+    } catch (error) {
+      // The visitor sees nothing, so an inquiry turned away by the limits is at least in the log.
+      if (error instanceof ApiFailure && error.status === 429)
+        console.error('Request failed', res.locals.requestId, res.locals.op, reason(error))
+      respondError(res, error)
+    }
   })
   // Only fingerprinted build files are public and immutable. The HTML,
   // authenticated responses and uploaded files retain no-store.

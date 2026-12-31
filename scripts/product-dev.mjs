@@ -78,6 +78,7 @@ const vite = await createServer({
         },
       '/v1/': { target, ws: true, changeOrigin: false },
       '/health/': { target, changeOrigin: false },
+      '/inquiries': { target, changeOrigin: false },
       '^/(signup|invite|reset)(\\?|$)': { target, changeOrigin: false },
     },
   },
