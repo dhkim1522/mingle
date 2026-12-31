@@ -1,17 +1,19 @@
 import type { Pool, PoolClient } from 'pg'
 import type { Schema } from '@mingle/contracts'
 import { inCompany } from './company-work'
-import { type Access, audit, check, fail, one } from './core'
+import { type Access, audit, check, fail, one, takeTurns } from './core'
 import {
   fits,
   freeName,
   isShare,
   item,
+  lockSpaces,
   type Place,
   type Row,
   select,
   shown,
   type Space,
+  spaceKey,
   spaces,
   topOf,
   tree,
@@ -45,6 +47,7 @@ export async function trashList(ctx: Access): Promise<Schema['DriveItem'][]> {
 }
 
 export async function trash(ctx: Access) {
+  await lockSpaces(ctx, ctx.params.id)
   const row = await item(ctx, ctx.params.id, true)
   check(ctx, row.version)
   // Something deleted earlier from inside keeps its own place in the trash.
@@ -67,6 +70,7 @@ async function origin(ctx: Access, row: Row): Promise<Place> {
   return { space: row.space, parent: back ? row.parent_id : top === row.id ? null : top }
 }
 export async function restore(ctx: Access) {
+  await lockSpaces(ctx, ctx.params.id)
   const [row] = (await trashed(ctx, ctx.params.id)).rows
   if (!row) fail(404, 'NOT_FOUND')
   const at = await origin(ctx, row)
@@ -102,12 +106,19 @@ async function purge(db: PoolClient, tenant: string, ids: string[]) {
 }
 /** Empties my drive's trash and that of the shared folders I manage. The rest of the list is not mine to delete. */
 export async function emptyTrash(ctx: Access) {
-  const { rows, open } = await trashed(ctx)
-  const managed = new Set(open.filter((space) => space.manage).map((space) => space.id))
+  const deletable = async () => {
+    const { rows, open } = await trashed(ctx)
+    const managed = new Set(open.filter((space) => space.manage).map((space) => space.id))
+    return rows.filter((row) => !isShare(row.space) || managed.has(row.space))
+  }
+  const spaces = new Set((await deletable()).map((row) => row.space))
+  await takeTurns(ctx.db, ctx.tenant, [...spaces].map(spaceKey))
+  // What was deleted since is in a space nobody locked, and stays.
+  const rows = (await deletable()).filter((row) => spaces.has(row.space))
   await purge(
     ctx.db,
     ctx.tenant,
-    rows.filter((row) => !isShare(row.space) || managed.has(row.space)).map((row) => row.id),
+    rows.map((row) => row.id),
   )
   await audit(ctx, 'emptied', 'drive')
   ctx.purged = true
@@ -160,13 +171,23 @@ export async function clearStored(pool: Pool, tenant: string, remove = removeObj
   }
 }
 
-async function expire(db: PoolClient, tenant: string) {
-  await one(db, 'SELECT id FROM tenants WHERE id=$1 FOR NO KEY UPDATE', [tenant])
+/** The spaces with something in the trash for too long. */
+async function overdue(db: PoolClient, tenant: string) {
+  const { rows } = await db.query<{ space: string }>(
+    `SELECT DISTINCT space FROM drive_items
+     WHERE tenant_id=$1 AND trash_id=id AND trashed_at<now()-make_interval(days=>$2)`,
+    [tenant, trashDays],
+  )
+  return rows.map((row) => row.space)
+}
+async function expire(db: PoolClient, tenant: string, space: string) {
+  await one(db, 'SELECT id FROM tenants WHERE id=$1 FOR KEY SHARE', [tenant])
+  await takeTurns(db, tenant, [spaceKey(space)])
   // What nobody could restore now is kept: the drive of someone suspended or gone, and a shared folder
   // whose maker is not here and that no active member may edit.
   const { rows } = await db.query<{ id: string }>(
     `SELECT i.id FROM drive_items i LEFT JOIN members m ON m.tenant_id=i.tenant_id AND m.id=i.owner_id
-     WHERE i.tenant_id=$1 AND i.trash_id=i.id AND i.trashed_at<now()-make_interval(days=>$2)
+     WHERE i.tenant_id=$1 AND i.space=$3 AND i.trash_id=i.id AND i.trashed_at<now()-make_interval(days=>$2)
        AND (m.status='active' OR EXISTS (
          SELECT 1 FROM drive_items top JOIN members c ON c.tenant_id=top.tenant_id AND c.id=top.created_by
          WHERE top.tenant_id=$1 AND i.owner_id IS NULL AND top.id=substr(i.space,7)
@@ -178,7 +199,7 @@ async function expire(db: PoolClient, tenant: string) {
                    UNION SELECT t.id FROM teams t JOIN below ON t.parent_id=below.id WHERE t.tenant_id=$1)
                  SELECT 1 FROM team_members b JOIN below ON below.id=b.team_id
                  WHERE b.tenant_id=$1 AND b.member_id=e.id)))))) LIMIT 500`,
-    [tenant, trashDays],
+    [tenant, trashDays, space],
   )
   await purge(
     db,
@@ -193,9 +214,10 @@ export async function cleanDrives(pool: Pool) {
   cleaning = true
   try {
     for (const { id } of (await pool.query<{ id: string }>('SELECT id FROM tenants')).rows) {
-      await inCompany(pool, id, (db) => expire(db, id)).catch((error) =>
-        console.error('Drive cleanup unavailable', reason(error)),
-      )
+      const late = (error: unknown) => console.error('Drive cleanup unavailable', reason(error))
+      // One at a time, so waiting for one space holds up none of the others.
+      for (const space of (await inCompany(pool, id, (db) => overdue(db, id)).catch(late)) ?? [])
+        await inCompany(pool, id, (db) => expire(db, id, space)).catch(late)
       await clearStored(pool, id)
     }
   } catch (error) {

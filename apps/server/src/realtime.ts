@@ -51,7 +51,7 @@ async function identity(db: PoolClient, digest: string, expected?: Identity) {
     `SELECT s.tenant_id AS tenant,s.member_id AS member,s.permission_version AS version,s.account_id AS account
        FROM sessions s JOIN tenants t ON s.tenant_id=t.id
       WHERE s.digest=$1 AND s.surface='app' AND t.state='active' AND s.member_id IS NOT NULL
-        AND s.expires_at>clock_timestamp() AND s.idle_until>clock_timestamp() FOR SHARE OF s`,
+        AND s.expires_at>clock_timestamp() AND s.idle_until>clock_timestamp() FOR KEY SHARE OF s`,
     [digest],
   )
   const current = rows[0]
@@ -174,7 +174,7 @@ async function deliver(db: PoolClient, tenant: string, peers: Peer[], heartbeat:
     WHERE s.digest=ANY($2::text[]) AND s.tenant_id=$1 AND s.managed AND s.surface='app' AND t.state='active'
       AND s.expires_at>clock_timestamp() AND s.idle_until>clock_timestamp()
       AND m.version=s.permission_version AND m.status='active'
-    ORDER BY s.digest FOR SHARE OF s`,
+    ORDER BY s.digest FOR KEY SHARE OF s`,
     [tenant, peers.map((p) => p.digest)],
   )
   const scopes = new Map(result.rows.map((r) => [r.digest, r]))

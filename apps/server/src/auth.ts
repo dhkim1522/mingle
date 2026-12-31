@@ -205,13 +205,14 @@ const lookups = [
   'searchMail',
   'searchDrive',
 ]
-// Writes that never change the caller's own session row.
-const sessionReaders = ['clockIn', 'clockOut', 'issueSocketTicket', ...lookups]
-// These touch only the caller's own rows, or lock the room they are about. They wait for a change of roles,
-// policies or working hours, and hold it up until they are done, but no other save.
+// These touch only the caller's own rows, or lock what they are about: a room, a task, a place in the drive.
+// They wait for a change of roles, policies or working hours, and hold it up until they are done, but no other
+// save.
 const besides = [
-  ...sessionReaders,
-  'selectMembership',
+  'clockIn',
+  'clockOut',
+  'issueSocketTicket',
+  ...lookups,
   'sendMessage',
   'editMessage',
   'removeMessage',
@@ -220,6 +221,19 @@ const besides = [
   'setRoomHidden',
   'readNotification',
   'readNotifications',
+  'createProject',
+  'updateProject',
+  'createTask',
+  'updateTask',
+  'renameDriveItem',
+  'trashDriveItem',
+  'moveDriveItem',
+  'restoreDriveItem',
+  'createDriveShare',
+  'updateDriveShare',
+  'createDriveFolder',
+  'uploadDriveFile',
+  'emptyDriveTrash',
 ]
 // These take turns with each other. None of them changes what the ones above rely on: who works here, what
 // they may do, and which hours apply. A save that is not listed waits for everybody.
@@ -246,10 +260,6 @@ const ordinary = [
   'cancelMailSend',
   'changeMail',
   'emptyMailTrash',
-  'createProject',
-  'updateProject',
-  'createTask',
-  'updateTask',
   'createEvent',
   'updateEvent',
   'cancelEvent',
@@ -263,19 +273,13 @@ const ordinary = [
   'discardDraftRecovery',
   'createDraft',
   'editDraft',
-  'renameDriveItem',
-  'trashDriveItem',
-  'moveDriveItem',
-  'restoreDriveItem',
-  'createDriveShare',
-  'updateDriveShare',
-  'createDriveFolder',
-  'uploadDriveFile',
-  'emptyDriveTrash',
 ]
+// None of these changes the caller's own session, so telling open windows about news never waits for one.
+const keepsSession = [...besides, ...ordinary]
 function companyLock(ctx: Access, req: Request) {
   if (ctx.snapshot) return ''
-  if (req.method === 'GET' || besides.includes(ctx.op)) return 'FOR KEY SHARE'
+  if (req.method === 'GET' || ctx.op === 'selectMembership' || besides.includes(ctx.op))
+    return 'FOR KEY SHARE'
   return ordinary.includes(ctx.op) ? 'FOR NO KEY UPDATE' : 'FOR UPDATE'
 }
 /**
@@ -329,10 +333,10 @@ export async function authenticate(ctx: Access, req: Request, access: string) {
       AND expires_at>clock_timestamp() AND idle_until>clock_timestamp()`
     const idle = `CASE WHEN surface='platform' THEN interval '10 minutes' ELSE interval '30 minutes' END`
     // Only state transitions (rotation, logout, password, scope and membership
-    // changes) lock the session exclusively, and every one is a write request.
+    // changes) lock the session exclusively, and so does every write that is not known to keep it.
     // Other requests take FOR KEY SHARE: they still wait for a transition in
     // progress and delay it until they commit, but never wait for each other.
-    const transition = req.method !== 'GET' && !sessionReaders.includes(ctx.op)
+    const transition = req.method !== 'GET' && !keepsSession.includes(ctx.op)
     const { rows } = await ctx.db.query<Login & { stale: boolean }>(
       `SELECT *,idle_until<now()+${idle}-interval '1 minute' AS stale FROM sessions WHERE ${valid}
        FOR ${transition ? 'UPDATE' : 'KEY SHARE'}`,
@@ -412,7 +416,7 @@ async function current(ctx: MemberContext, id: string) {
   FROM member_menus o WHERE o.tenant_id=m.tenant_id AND o.member_id=m.id) AS "menuOrder" FROM members m JOIN tenants t ON t.id=m.tenant_id
  JOIN accounts a ON a.id=m.account_id AND a.company_id=m.tenant_id AND a.surface='app' AND NOT a.archived
  WHERE m.tenant_id=$1 AND m.id=$2 AND m.account_id=$3 AND m.status='active' AND t.state='active'
- AND a.temporary_until IS NULL ${['clockIn', 'clockOut'].includes(ctx.op) ? 'FOR UPDATE OF m' : ''}`,
+ AND a.temporary_until IS NULL ${['clockIn', 'clockOut'].includes(ctx.op) ? 'FOR NO KEY UPDATE OF m' : ''}`,
     [ctx.tenant, id, ctx.auth.account_id],
   )
   ctx.member = id

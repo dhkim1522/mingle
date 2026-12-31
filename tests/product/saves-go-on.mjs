@@ -71,12 +71,144 @@ export async function savesGoOn(origin, keys) {
     await db.query('ROLLBACK')
     await queued
   })
+  await onlyTheSame(origin, min, yun, room)
+  await together(origin, min, yun)
   await connected(origin, min, yun, room)
 }
-// Telling open windows about a save locks sessions, and so do saves. Neither may wait for the other in turn.
-async function connected(origin, min, yun, room) {
+async function quick(name, work) {
+  const from = performance.now()
+  const result = await work()
+  const ms = performance.now() - from
+  assert.ok(ms < 1500, `${name} waited ${Math.round(ms)}ms for somebody else's save`)
+  return result
+}
+const drop = (client, task, patch, status = 200) =>
+  client.patch('/tasks/' + task.id, patch, task.etag, status)
+// A save that takes its time holds up only those who change the same thing.
+async function onlyTheSame(origin, min, yun, room) {
+  const mine = driveCalls(min)
+  const theirs = driveCalls(yun)
+  const mark = randomUUID().slice(0, 6)
+  const { items } = await min.get('/teams')
+  const team = items.find(({ id }) => id === 'product') ?? items[0]
+  const add = (title, more = {}) =>
+    min.post(`/teams/${team.id}/tasks`, { title: `${title} ${mark}`, ...more })
+  const [busy, free] = [await add('붙잡힌 업무'), await add('다른 업무')]
+  const shared = await mine.share('함께 쓰는 폴더 ' + mark, [{ kind: 'everyone', id: null, role: 'edit' }])
+  await fixture(origin, async (db) => {
+    const holding = async (lock, params, work) => {
+      await db.query('BEGIN')
+      await db.query(lock, params)
+      try {
+        return await work()
+      } finally {
+        await db.query('ROLLBACK')
+      }
+    }
+    const waits = async (name, start) => {
+      let done = false
+      const late = start().then((result) => {
+        done = true
+        return result
+      })
+      late.catch(() => {})
+      await pause(300)
+      assert.equal(done, false, name + ' did not wait for a change of the same thing')
+      // Not the promise itself, or whoever waits for this would wait for that.
+      return { done: late }
+    }
+    let late
+    await holding(
+      "SELECT 1 FROM tasks WHERE tenant_id='sand' AND id=$1 FOR NO KEY UPDATE",
+      [busy.id],
+      async () => {
+        await quick('another task', () => drop(min, free, { status: 'doing' }))
+        await quick('a new task', () => add('새 업무'))
+        await quick('a new project', () =>
+          min.post(`/teams/${team.id}/projects`, { name: '프로젝트 ' + mark }, [201, 403]),
+        )
+        await quick('a folder', () => mine.folder('폴더 ' + mark))
+        late = await waits('the same task', () => drop(min, busy, { title: '고친 업무 ' + mark }))
+      },
+    )
+    await late.done
+    const space = (id) => [`drive:${id}:sand`]
+    const turn = 'SELECT pg_advisory_xact_lock(hashtextextended($1,0))'
+    await holding(turn, space('my:' + shared.createdById), async () => {
+      await quick('a colleague’s drive', () => theirs.upload(`내 파일 ${mark}.txt`))
+      await quick('a shared folder', () => mine.upload(`함께 ${mark}.txt`, undefined, shared.id))
+      await quick('a task', () => add('드라이브와 무관'))
+
+      // My own save waits, and news still reaches the windows of the company, mine included.
+      const windows = await open(origin, [min, yun])
+      try {
+        const own = mine.folder('기다리는 폴더 ' + mark, undefined, [201, 503])
+        await pause(300)
+        await quick('a message', () => send(yun, room))
+        await pause(500)
+        for (const { told } of windows) assert.ok(told >= 2, 'news waited for a save')
+        late = own
+      } finally {
+        for (const { socket } of windows) socket.terminate()
+      }
+    })
+    await late
+  })
+}
+// What the company's lock used to rule out must still be impossible.
+async function together(origin, min, yun) {
+  const mine = driveCalls(min)
+  const theirs = driveCalls(yun)
+  const mark = randomUUID().slice(0, 6)
+  const all = (n, work) => Promise.all(Array.from({ length: n }, (_, i) => work(i)))
+
+  // Cards added and dropped at once each get a place of their own.
+  const cards = await all(8, (i) => min.post('/teams/product/tasks', { title: `카드 ${i} ${mark}` }))
+  assert.equal(new Set(cards.map(({ rank }) => rank)).size, 8)
+  const dropped = await Promise.all(cards.slice(1).map((c) => drop(min, c, { beforeTaskId: cards[0].id })))
+  assert.equal(new Set(dropped.map(({ rank }) => rank)).size, 7)
+  // One of two changes of the same task wins, and the other hears of it.
+  const same = await all(2, (i) => drop(min, cards[0], { title: `둘이 함께 ${i} ${mark}` }, [200, 412]))
+  assert.equal(same.filter(({ id }) => id).length, 1)
+
+  const shared = await mine.share('함께 저장 ' + mark, [{ kind: 'everyone', id: null, role: 'edit' }])
+  // The same name, by two people.
+  const files = await all(6, (i) => (i % 2 ? mine : theirs).upload('같은 이름.txt', undefined, shared.id))
+  assert.equal(new Set(files.map(({ name }) => name)).size, 6)
+  // Two folders moved into each other: one move wins, or they would both be lost.
+  for (let round = 0; round < 5; round++) {
+    const [a, b] = [await mine.folder(`가 ${round}`, shared.id), await mine.folder(`나 ${round}`, shared.id)]
+    const moved = await Promise.all([
+      mine.move(a, b.id, [200, 404, 422]),
+      theirs.move(b, a.id, [200, 404, 422]),
+    ])
+    assert.equal(moved.filter((reply) => reply?.id).length, 1, 'both folders moved into each other')
+  }
+  // Files on their way in while the folder leaves for somebody's own drive go along or are refused.
+  for (let round = 0; round < 5; round++) {
+    const folder = await mine.folder(`옮길 폴더 ${round}`, shared.id)
+    const [, sent] = await Promise.all([
+      mine.move(folder, null),
+      theirs.upload(`도착 ${round}.txt`, undefined, folder.id, [201, 404]),
+    ])
+    const names = await mine.names(folder.id)
+    assert.deepEqual(names, sent?.id ? [sent.name] : [])
+    if (sent?.id) await theirs.content(sent, 404)
+  }
+  // Nobody adds to a folder they were just taken off.
+  const shares = await mine.shares()
+  const top = shares.find(({ id }) => id === shared.id)
+  await Promise.all([
+    mine.people(top, []),
+    ...Array.from({ length: 4 }, (_, i) =>
+      theirs.upload(`늦은 ${i}.txt`, undefined, shared.id, [201, 403, 404]),
+    ),
+  ])
+  await theirs.upload('이제는 안 됨.txt', undefined, shared.id, 404)
+}
+async function open(origin, clients) {
   const windows = []
-  for (const client of [min, yun]) {
+  for (const client of clients) {
     const { ticket } = await client.post('/realtime/tickets')
     const socket = new WebSocket(origin.replace(/^http/, 'ws') + '/v1/realtime', {
       headers: { Origin: origin, Cookie: client.sessionCookie() },
@@ -88,6 +220,11 @@ async function connected(origin, min, yun, room) {
     windows.push(state)
   }
   await pause(500)
+  return windows
+}
+// Telling open windows about a save locks sessions, and so do saves. Neither may wait for the other in turn.
+async function connected(origin, min, yun, room) {
+  const windows = await open(origin, [min, yun])
   try {
     for (let i = 0; i < 12; i++) {
       const from = performance.now()

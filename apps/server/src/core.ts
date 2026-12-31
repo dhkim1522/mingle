@@ -221,6 +221,17 @@ export async function bind(ctx: Access, tenant: string, use: keyof typeof locks 
   if (!bound.rowCount) fail(404, 'NOT_FOUND')
   ctx.tenant = tenant
 }
+/**
+ * Waits until nobody else is changing what the keys name, and keeps them out until this commits. Everybody asks
+ * in the same order, so no two wait for each other. Read what they protect afterwards, not before. With `share`
+ * only those who ask without it are kept out.
+ */
+export async function takeTurns(db: PoolClient, tenant: string, keys: string[], share = false) {
+  for (const key of [...new Set(keys)].sort())
+    await db.query(`SELECT pg_advisory_xact_lock${share ? '_shared' : ''}(hashtextextended($1,0))`, [
+      `${key}:${tenant}`,
+    ])
+}
 export async function one<T>(db: PoolClient, query: string, params: unknown[] = []): Promise<T> {
   return (await db.query(query, params)).rows[0] ?? fail(404, 'NOT_FOUND')
 }

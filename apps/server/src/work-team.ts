@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { type Access, audit, type Context, check, emit, fail, tag } from './core'
+import { type Access, audit, type Context, check, emit, fail, tag, takeTurns } from './core'
 import { type EditorRow, LastEditor } from './last-editor'
 import { messageValue } from './work-chat'
 import { workCreated, workModified } from './work-history'
@@ -19,12 +19,12 @@ export function nonblank(value: string) {
   return result
 }
 
-// The team lock orders board writes so that two concurrent drops cannot claim the same rank.
-export async function teamAccess(ctx: Context, teamId: string, lockBoard = false) {
+// The team lock orders changes of its projects, so that two cannot take the same name.
+export async function teamAccess(ctx: Context, teamId: string, lockProjects = false) {
   const result = await ctx.db.query(
     `SELECT t.id FROM teams t JOIN team_members tm ON t.tenant_id=tm.tenant_id AND tm.team_id=t.id
       WHERE t.tenant_id=$1 AND t.id=$2 AND tm.member_id=$3
-      ${lockBoard ? 'FOR NO KEY UPDATE OF t' : ''} ${ctx.snapshot ? '' : 'FOR SHARE OF tm'}`,
+      ${lockProjects ? 'FOR NO KEY UPDATE OF t' : ''} ${ctx.snapshot ? '' : 'FOR SHARE OF tm'}`,
     [ctx.tenant, teamId, ctx.member],
   )
   if (!result.rowCount) fail(404, 'NOT_FOUND')
@@ -37,13 +37,19 @@ async function validateFilters(
   assigning = false,
 ) {
   if (projectId) {
+    // Archiving waits for this, and this for archiving.
+    if (assigning)
+      await ctx.db.query('SELECT 1 FROM projects WHERE tenant_id=$1 AND id=$2 FOR KEY SHARE', [
+        ctx.tenant,
+        projectId,
+      ])
     const [project] = await projectRows(ctx, teamId, projectId)
     if (!project || (assigning && project.archived)) fail(422, 'INVALID_INPUT')
   }
   if (assigneeId) {
     const result = await ctx.db.query(
       `SELECT 1 FROM team_members tm JOIN members m ON m.tenant_id=tm.tenant_id AND m.id=tm.member_id
-        WHERE tm.tenant_id=$1 AND tm.team_id=$2 AND tm.member_id=$3 AND m.status='active' ${ctx.snapshot ? '' : 'FOR SHARE OF tm,m'}`,
+        WHERE tm.tenant_id=$1 AND tm.team_id=$2 AND tm.member_id=$3 AND m.status='active'`,
       [ctx.tenant, teamId, assigneeId],
     )
     if (!result.rowCount) fail(422, 'INVALID_INPUT')
@@ -123,6 +129,8 @@ export async function updateProject(ctx: Context) {
     await ctx.db.query('UPDATE projects SET name=$3 WHERE tenant_id=$1 AND id=$2', [ctx.tenant, id, name])
     await audit(ctx as Access, 'renameProject', 'project', id)
   } else {
+    // Nobody is adding a task to it meanwhile.
+    await ctx.db.query('SELECT 1 FROM projects WHERE tenant_id=$1 AND id=$2 FOR UPDATE', [ctx.tenant, id])
     if (current.archived === input.archived) return current
     if (!input.archived) projectName(current.name, projects, id)
     await audit(ctx as Access, input.archived ? 'archiveProject' : 'restoreProject', 'project', id)
@@ -228,6 +236,7 @@ async function verifySource(ctx: Context, teamId: string, input: Schema['TaskCre
   if (!result.rowCount) fail(404, 'NOT_FOUND')
 }
 
+// Two cards dropped into one column at the same time take turns, so they never claim the same rank.
 // Numeric multiplication produces an exact midpoint even after repeated insertions in a gap.
 async function nextRank(
   ctx: Context,
@@ -236,6 +245,7 @@ async function nextRank(
   beforeId?: string | null,
   excludeId?: string,
 ) {
+  await takeTurns(ctx.db, ctx.tenant, [`board:${teamId}:${status}`])
   if (!beforeId) {
     const { rows } = await ctx.db.query<{ rank: string }>(
       `SELECT (coalesce(max(rank),0)+1)::text AS rank FROM tasks
@@ -260,7 +270,7 @@ export async function createTask(ctx: Context) {
   const input = ctx.body as Schema['TaskCreate']
   const title = nonblank(input.title)
   checkDates(input.startOn, input.dueOn)
-  await teamAccess(ctx, teamId, true)
+  await teamAccess(ctx, teamId)
   await validateFilters(ctx, teamId, input, true)
   await verifySource(ctx, teamId, input)
   const status = input.status ?? 'todo'
@@ -300,7 +310,9 @@ export async function updateTask(ctx: Context) {
   const { id } = ctx.params
   const input = ctx.body as Schema['TaskPatch']
   const { teamId } = await getTask(ctx)
-  if (ctx.op !== 'modifyTenantData') await teamAccess(ctx, teamId, true)
+  if (ctx.op !== 'modifyTenantData') await teamAccess(ctx, teamId)
+  // Only those who change the same task wait for each other.
+  await ctx.db.query('SELECT 1 FROM tasks WHERE tenant_id=$1 AND id=$2 FOR NO KEY UPDATE', [ctx.tenant, id])
   const current = await getTask(ctx)
   if (
     ctx.op !== 'modifyTenantData' &&
