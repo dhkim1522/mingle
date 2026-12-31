@@ -133,6 +133,23 @@ async function inOrder(origin, min, yun, room) {
       await db.query('ROLLBACK')
     }
     await change
+    // One save lets go of the gate late and another keeps the row: both waits count as one.
+    await fixture(origin, async (other) => {
+      await db.query("BEGIN; SELECT 1 FROM tenants WHERE id='sand' FOR KEY SHARE")
+      await other.query("BEGIN; SELECT pg_advisory_xact_lock_shared(hashtextextended('gate:sand',0))")
+      try {
+        change = status()
+        await pause(100)
+        const message = quick('a message', () => send(yun, room))
+        await pause(500)
+        await other.query('ROLLBACK')
+        await message
+      } finally {
+        await other.query('ROLLBACK')
+        await db.query('ROLLBACK')
+      }
+      await change
+    })
   })
 }
 export async function quick(name, work) {

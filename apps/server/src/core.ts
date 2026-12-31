@@ -234,8 +234,12 @@ export async function companyAlone(db: PoolClient, tenant: string) {
   const { rows } = await db.query<{ usual: string }>("SELECT current_setting('lock_timeout') AS usual")
   for (let attempt = 0; ; attempt++) {
     await db.query(`SAVEPOINT alone; SET LOCAL lock_timeout=${patience}`)
+    const until = performance.now() + patience
     try {
       await db.query(`SELECT pg_advisory_xact_lock(${gate('$1')})`, [tenant])
+      // What the gate took is no longer left for the row.
+      const left = Math.max(1, Math.round(until - performance.now()))
+      await db.query(`SET LOCAL lock_timeout=${left}`)
       const { rowCount } = await db.query('SELECT 1 FROM tenants WHERE id=$1 FOR UPDATE', [tenant])
       await db.query("SELECT set_config('lock_timeout',$1,true)", [rows[0].usual])
       return !!rowCount
