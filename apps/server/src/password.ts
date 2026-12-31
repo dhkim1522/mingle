@@ -1,6 +1,7 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { availableParallelism, totalmem } from 'node:os'
 import { pilot } from './config'
+import { type Access, prepare } from './core'
 import { measure } from './login-timing'
 import { listed } from './screening'
 
@@ -48,6 +49,26 @@ export async function matches(value: string, hash?: string) {
   const [, salt, digest] = hash?.split('.') ?? []
   const actual = await derive(value, salt ?? secret(16))
   return !!digest && timingSafeEqual(Buffer.from(digest, 'base64url'), actual)
+}
+// Deriving a key takes long on purpose. In a request it runs outside the transaction, so nobody else waits.
+/** Whether this is the password. A hash that changes meanwhile is checked anew. */
+export function correct(ctx: Access, value: string, hash?: string) {
+  return prepare(ctx, `check ${hash}`, () => matches(value, hash))
+}
+/** The hash to store for the password this request sets. */
+export function newHash(ctx: Access, value: string) {
+  return prepare(ctx, 'new password', () => hashPassword(value))
+}
+/** One after the other, so somebody signing in waits for one of them at most. */
+export function temporaryPasswords(ctx: Access, count: number) {
+  return prepare(ctx, `temporary passwords ${count}`, async () => {
+    const issued: Array<{ password: string; hash: string }> = []
+    while (issued.length < count) {
+      const password = secret(18)
+      issued.push({ password, hash: await hashPassword(password) })
+    }
+    return issued
+  })
 }
 // Length first so the user sees the one reason that applies; the API never echoes the value.
 export function passwordProblem(pw: string, email: string) {

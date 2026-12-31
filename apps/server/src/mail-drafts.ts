@@ -171,7 +171,7 @@ async function attach(ctx: Access) {
   )
   if (count >= maxFiles) fail(409, 'MAIL_FILE_COUNT')
   if (bytes + input.file.length > maxFilesBytes) fail(409, 'MAIL_FILE_SIZE')
-  const id = prepare(ctx, async () => {
+  const id = prepare(ctx, 'upload', async () => {
     await refuse(input)
     return storeObject(ctx, randomUUID(), input.file)
   })

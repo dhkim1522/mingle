@@ -144,26 +144,29 @@ class ApiController {
   @All('*route')
   async handle(@Req() req: Request, @Res() res: Response) {
     res.locals.stored = []
+    res.locals.prepared = new Map()
+    res.locals.done = new Map()
     try {
       await this.attempts(req, res)
     } finally {
+      res.locals.releaseLogin?.()
       // Stored, but not recorded: refused after the transfer, or the answer to an earlier request.
       void removeStored(res.locals.stored)
     }
   }
   private async attempts(req: Request, res: Response) {
+    let traced = <T>(run: () => Promise<T>) => run()
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         if (!passwordLinksEnabled && /^\/v1\/auth\/(password-links\/|recovery-email)/.test(req.path))
           throw new ApiFailure(404, 'NOT_FOUND')
         const definition = route(req)
-        const runRequest = () => this.execute(req, res, definition)
         if (
           ['login', 'loginOwner'].includes(definition.op) &&
           (pilot || process.env.MINGLE_LOGIN_TIMING === '1')
         )
-          return await traceLogin(res, runRequest)
-        return await runRequest()
+          traced = (run) => traceLogin(res, run)
+        return await traced(() => this.execute(req, res, definition))
       } catch (error) {
         if (error instanceof DownloadWait) {
           const free = await downloads.take(error.bytes, 30000)
@@ -175,11 +178,11 @@ class ApiController {
           continue
         }
         if (error instanceof Preparation) {
-          const done = await error.job().then(
+          const done = await traced(error.job).then(
             (result): Prepared => ({ result }),
             (failure): Prepared => ({ error: failure }),
           )
-          res.locals.prepared = [...(res.locals.prepared ?? []), done]
+          res.locals.prepared.set(error.key, done)
           if (res.closed || res.destroyed) return
           attempt--
           continue
@@ -196,17 +199,11 @@ class ApiController {
       res.status(empty.status).end()
       return
     }
-    const release = ['login', 'loginOwner', 'completePasswordLink'].includes(definition.op)
-      ? await measure('loginWaitMs', loginSlot)
-      : undefined
-    if ((req.destroyed && !req.complete) || res.destroyed) {
-      release?.()
-      return
-    }
-    const db = await connectDb(pool).catch((error) => {
-      release?.()
-      throw error
-    })
+    // Kept until the reply, also while the password is checked outside the transaction.
+    if (['login', 'loginOwner', 'completePasswordLink'].includes(definition.op))
+      res.locals.releaseLogin ??= await measure('loginWaitMs', loginSlot)
+    if ((req.destroyed && !req.complete) || res.destroyed) return
+    const db = await connectDb(pool)
     const ctx: Access = {
       ...definition,
       db,
@@ -227,6 +224,7 @@ class ApiController {
         releaseAfter(res, free)
       },
       prepared: res.locals.prepared,
+      done: res.locals.done,
       stored: res.locals.stored,
     }
     let committing = false
@@ -299,7 +297,6 @@ class ApiController {
       throw error
     } finally {
       db.release()
-      release?.()
     }
   }
 }

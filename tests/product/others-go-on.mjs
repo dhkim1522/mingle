@@ -5,14 +5,13 @@ import { join } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import { api } from './access.mjs'
 import { driveCalls } from './drive.mjs'
-import { fixture, localDirectory } from './managed-login.mjs'
+import { address, fixture, localDirectory } from './managed-login.mjs'
 
 async function until(done, what) {
   for (let i = 0; i < 250 && !done(); i++) await pause(20)
   assert.ok(done(), what)
 }
-// What takes long for one person may take that long for them alone. Colleagues and other companies go on.
-export async function othersGoOn(origin, keys) {
+async function company(origin, keys) {
   const hold = join(localDirectory('test'), 'hold-outside')
   const min = api(origin)
   const yun = api(origin)
@@ -26,6 +25,7 @@ export async function othersGoOn(origin, keys) {
     const folder = join(localDirectory('test'), 'assets', 'sand')
     return existsSync(folder) ? readdirSync(folder).length : 0
   }
+  const sql = (text, values) => fixture(origin, (db) => db.query(text, values))
   /** Starts `slow`, lets the others work while it stands still, then `meanwhile`, and gives its answer. */
   async function during(name, slow, meanwhile = async () => {}, waiting = 1) {
     writeFileSync(hold, '')
@@ -58,6 +58,56 @@ export async function othersGoOn(origin, keys) {
       rmSync(hold, { force: true })
     }
   }
+  return { min, yun, mine, theirs, objects, during, sql }
+}
+/** Accounts issued with a temporary password: one hash each. Only without password links. */
+export async function issuingGoesOn(origin, keys) {
+  const { min, during } = await company(origin, keys)
+  const roles = { admin: false, hrAll: false, hrTeamIds: [], leadTeamIds: [] }
+  const usernames = Array.from({ length: 3 }, () => 'many' + randomUUID().slice(0, 8))
+  const { accounts } = await during('issuing accounts', () =>
+    min.post('/admin/accounts', {
+      accounts: usernames.map((username) => ({
+        username,
+        displayName: '일괄 발급',
+        teamIds: ['product'],
+        roles,
+      })),
+    }),
+  )
+  assert.deepEqual(
+    accounts.map(({ email }) => email.split('@')[0]),
+    usernames,
+  )
+  for (const { email, temporaryPassword: password } of accounts)
+    assert.equal((await api(origin).post('/auth/login', { email, password }, 202)).step, 'change')
+}
+async function passwords(origin, keys, { min, during, sql }) {
+  const email = address('yun')
+  const signIn = (status) => () => api(origin).post('/auth/login', { email, password: keys.yun }, status)
+  await sql('DELETE FROM login_attempts')
+  await during('sign-in', signIn(200))
+  const change = { action: 'signOutOthers', password: keys.min }
+  await during('password asked again', () => min.post('/auth/security', change, 204))
+
+  // The password is replaced while the old one is being checked: the old one no longer signs in.
+  const { rows } = await sql('SELECT password_hash FROM accounts WHERE email=$1', [email])
+  const store = (hash) => sql('UPDATE accounts SET password_hash=$2 WHERE email=$1', [email, hash])
+  await sql('DELETE FROM login_attempts')
+  try {
+    await during('replaced password', signIn(401), () => store('!pending'))
+  } finally {
+    await store(rows[0].password_hash)
+  }
+  // Checked twice, but counted as the one attempt it was.
+  const counted = await sql('SELECT max(cardinality(attempts)) AS most FROM login_attempts')
+  assert.equal(counted.rows[0].most, 1)
+}
+// What takes long for one person may take that long for them alone. Colleagues and other companies go on.
+export async function othersGoOn(origin, keys) {
+  const all = await company(origin, keys)
+  const { min, mine, objects, during } = all
+  await passwords(origin, keys, all)
   const before = objects()
   const file = await during('upload', () => mine.upload('느린 전송.txt', '느린 전송 본문'))
   assert.equal(objects(), before + 1)

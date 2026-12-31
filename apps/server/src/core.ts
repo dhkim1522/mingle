@@ -60,10 +60,10 @@ export interface Access extends Context {
   hold?: (bytes: number) => void
   /** Files were deleted for good. What is stored for them goes once this commits. */
   purged?: boolean
-  /** What the jobs given to prepare() found out before this attempt, in the order it asked for them. */
-  prepared?: Prepared[]
-  /** How many of them this attempt has used. */
-  used?: number
+  /** What the jobs given to prepare() found out before this attempt, by the key each was asked for with. */
+  prepared?: Map<string, Prepared>
+  /** What once() did for this request, whichever attempt it was. */
+  done?: Map<string, unknown>
   /** Files stored for this request. They are removed unless an attempt that keeps them commits. */
   stored?: Array<{ tenant: string; id: string }>
   keeps?: boolean
@@ -74,18 +74,31 @@ export interface Access extends Context {
  * result. It is judged anew then.
  */
 export class Preparation extends Error {
-  constructor(readonly job: () => Promise<unknown>) {
+  constructor(
+    readonly key: string,
+    readonly job: () => Promise<unknown>,
+  ) {
     super('Preparation')
   }
 }
-/** The result of the job, which runs outside the transaction and once for each request. */
-export function prepare<T>(ctx: Access, job: () => Promise<T>) {
-  const at = ctx.used ?? 0
-  if (!ctx.prepared || at >= ctx.prepared.length) throw new Preparation(job)
-  ctx.used = at + 1
-  const done = ctx.prepared[at]
+/**
+ * The result of the job, which runs outside the transaction and once for each key in a request. The key names
+ * what the job depends on, so a result is never used once that has changed.
+ */
+export function prepare<T>(ctx: Access, key: string, job: () => Promise<T>) {
+  const done = ctx.prepared?.get(key)
+  if (!done) throw new Preparation(key, job)
   if ('error' in done) throw done.error
   return done.result as T
+}
+/** For what must count once although the request may run several times, such as an attempt to sign in. */
+export async function once<T>(ctx: Access, key: string, job: () => Promise<T>) {
+  if (!ctx.done?.has(key)) {
+    const result = await job()
+    if (!ctx.done) return result
+    ctx.done.set(key, result)
+  }
+  return ctx.done.get(key) as T
 }
 export interface Login {
   surface: 'app' | 'platform'

@@ -1,5 +1,5 @@
 // Preloaded only by the disposable functional server. While the file named below exists, everything the
-// server waits for outside the database stands still: stored files and domain lookups.
+// server waits for outside the database stands still: stored files, domain lookups and password hashes.
 import assert from 'node:assert/strict'
 import { appendFileSync, existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -22,6 +22,9 @@ for (const name of ['readFile', 'writeFile']) {
     return real(path, ...rest)
   }
 }
+const crypto = server('node:crypto')
+const { scrypt } = crypto
+crypto.scrypt = (...args) => void still('scrypt').then(() => scrypt(...args))
 server('node:dns/promises').Resolver.prototype.resolveTxt = async () => {
   await still('resolveTxt')
   return []

@@ -1,6 +1,6 @@
 import type { Schema } from '@mingle/contracts'
-import { type Access, audit, bind, empty, fail, notifyAdmins, ok, same, seal } from './core'
-import { hashPassword, matches, passwordProblem } from './password'
+import { type Access, audit, bind, empty, fail, notifyAdmins, ok, same, seal, once } from './core'
+import { correct, newHash, passwordProblem } from './password'
 import { sortMemberTeams, teamRanks } from './team-order'
 import { reserve } from './throttle'
 import { deliverySettings, type LinkRow, mask, queueNotice, signature } from './password-mail'
@@ -63,7 +63,7 @@ async function sendReset(ctx: Access, email: string) {
 export async function passwordLink(ctx: Access) {
   if (ctx.op === 'requestPasswordLink') return request(ctx)
   const complete = ctx.op === 'completePasswordLink'
-  await reserve('link-check:' + ctx.source, 150)
+  await once(ctx, 'attempt', () => reserve('link-check:' + ctx.source, 150))
   const { token } = ctx.body as Schema['PasswordLinkCheck']
   const [nonce, mac] = token.split('.')
   if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(nonce)) return unavailable()
@@ -89,11 +89,11 @@ export async function passwordLink(ctx: Access) {
   const { newPassword } = ctx.body as Schema['PasswordLinkComplete']
   const problem = passwordProblem(newPassword, row.email)
   if (problem) fail(422, problem)
-  if (!row.first && (await matches(newPassword, row.password_hash))) fail(422, 'PASSWORD_REUSED')
+  if (!row.first && correct(ctx, newPassword, row.password_hash)) fail(422, 'PASSWORD_REUSED')
   const result = await ctx.db.query(
     `UPDATE accounts SET password_hash=$3,temporary_until=NULL
  WHERE id=$1 AND company_id=$2 AND link_nonce=$4 AND link_expires>clock_timestamp()`,
-    [row.id, ctx.tenant, await hashPassword(newPassword), nonce],
+    [row.id, ctx.tenant, newHash(ctx, newPassword), nonce],
   )
   if (!result.rowCount) return unavailable()
   await ctx.db.query('DELETE FROM sessions WHERE account_id=$1', [row.id])

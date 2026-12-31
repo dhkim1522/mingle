@@ -87,7 +87,7 @@ async function bump(ctx: Access) {
 }
 export async function uploadLogo(ctx: Access) {
   const input = ctx.body as LogoInput
-  const image = prepare(ctx, async () => {
+  const image = prepare(ctx, 'upload', async () => {
     const found = await decoding(() => new LogoFile(input).inspect())
     if (!(await safeContent(input.file))) fail(422, 'LOGO_FORMAT')
     return found ?? fail(503, 'UPLOAD_BUSY')
