@@ -10,6 +10,8 @@
 
 아래는 주요 관계만 그린 논리 모델이다. 인증·회사 목록 등 전역 레코드의 범위는 [저장 구조](storage.md)에 한정한다. 모든 회사 업무 행에는 `tenant_id`가 필수다. 일반 엔터티 기본 키는 `(tenant_id, id)`이며, 자식도 [동일한 테넌트를 포함한 복합 외래 키](https://www.postgresql.org/docs/current/ddl-constraints.html)로 연결한다. 아래 표의 키에는 공통 접두사 `tenant_id`를 생략했다.
 
+**계정과 조직**
+
 ```mermaid
 erDiagram
     PLATFORM_OWNER ||--o{ OWNER_CONTEXT : selects
@@ -18,16 +20,28 @@ erDiagram
     ACCOUNT ||--|| MEMBERSHIP : identifies
     TENANT ||--|{ MEMBERSHIP : includes
     TENANT o|--|| MEMBERSHIP : designates_owner
-    TENANT ||--|| SETTINGS : configures
-    TENANT ||--o{ POLICY_RELEASE : publishes
-    POLICY_RELEASE ||--|{ POLICY_VERSION : groups
-    POLICY_VERSION ||--|{ POLICY_TARGET : applies
-    TEAM o|--o{ POLICY_TARGET : scopes
     TENANT ||--o{ TEAM : contains
     TEAM o|--o{ TEAM : parent
     MEMBERSHIP ||--o{ TEAM_MEMBER : belongs
     TEAM ||--o{ TEAM_MEMBER : includes
     MEMBERSHIP ||--o{ ROLE_GRANT : receives
+```
+
+**회사 설정과 정책**
+
+```mermaid
+erDiagram
+    TENANT ||--|| SETTINGS : configures
+    TENANT ||--o{ POLICY_RELEASE : publishes
+    POLICY_RELEASE ||--|{ POLICY_VERSION : groups
+    POLICY_VERSION ||--|{ POLICY_TARGET : applies
+    TEAM o|--o{ POLICY_TARGET : scopes
+```
+
+**프로필과 인사 기록**
+
+```mermaid
+erDiagram
     MEMBERSHIP ||--|| PROFILE : publishes
     MEMBERSHIP ||--o| HR_RECORD : holds
     HR_RECORD ||--o{ HR_CHANGE : records

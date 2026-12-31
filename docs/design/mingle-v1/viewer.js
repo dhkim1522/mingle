@@ -155,6 +155,15 @@ function enlarge() {
   $('zoomBody').scrollTo(0, 0)
   $('za').hidden = $('zoomBody').clientWidth - 32 >= width
 }
+function enlargeDiagram(img) {
+  $('zt').textContent = img.alt
+  $('zoomBody').innerHTML = ''
+  $('zoomBody').classList.remove('original')
+  $('zoomBody').style.setProperty('--w', '100%')
+  $('zoomBody').append(img.cloneNode())
+  $('za').hidden = true
+  $('zoom').showModal()
+}
 const personalPages = new Set(['settings', 'settings-menu', 'settings-work', 'alerts', 'alerts-on', 'alerts-types', 'alerts-quiet', 'alerts-blocked', 'account', 'recovery-email', 'recovery-code', 'password', 'ops-settings'])
 let profileOrigin = null
 function picture(s) {
@@ -312,15 +321,18 @@ function render(scroll = false) {
   $('guide').setAttribute('aria-pressed', String(help))
   const reading = page === 'hub' || page.startsWith('docs/')
   $('hub').setAttribute('aria-pressed', String(reading))
-  $('heading').textContent = single ? s.name : page === 'hub' ? '전체 문서' : docTitle(page)
-  document.title = $('heading').textContent + ' · 밍글 통합 설계서 v1'
+  const title = single ? s.name : page === 'hub' ? '전체 문서' : docTitle(page)
+  $('heading').textContent = groupFor.get(page)?.[1] || title
+  document.title = title + ' · 밍글 통합 설계서 v1'
+  $('tabs').innerHTML = documentTabs(page)
+  $('tabs').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' })
   $('refs').innerHTML = relatedLinks(single ? key : page)
   $('crumb').textContent = reading
-    ? groupFor.get(page)?.[1] || 'Mingle  /  통합 설계서'
+    ? 'Mingle  /  통합 설계서'
     : gallery
       ? `화면 ${list.length}개`
       : help
-        ? 'Mingle  /  UI·UX'
+        ? 'Mingle  /  통합 설계서'
         : 'No. ' + s.no + '　/　' + s.group
   $('position').textContent = idx + 1 + ' / ' + list.length
   $('prev').disabled = idx <= 0
@@ -336,6 +348,7 @@ function render(scroll = false) {
   view.className = single ? (width === 390 ? 'screen mobile' : 'screen') : ''
   if (reading) {
     view.innerHTML = handbook(page)
+    if (matchMedia('(max-width: 1240px)').matches) view.querySelector('.toc')?.removeAttribute('open')
   } else if (gallery) {
     view.innerHTML = list.length
       ? `<div class="gallery-grid ${width === 390 ? 'mobilegallery' : ''}">${list.map((x) => `<a href="#${x.id}"><div class="thumbs"><img loading="lazy" alt="" src="${screenPath(x)}"></div><div class="catalogbar"><span>${x.no}</span>${x.name}</div></a>`).join('')}</div>`
@@ -460,6 +473,10 @@ $('search').onkeydown = (e) => {
   }
 }
 $('expand').onclick = enlarge
+$('view').addEventListener('click', (e) => {
+  const diagram = e.target.closest('.diagram button')
+  if (diagram) enlargeDiagram(diagram.firstElementChild)
+})
 $('hints').onclick = () => {
   reveal = !reveal
   render()

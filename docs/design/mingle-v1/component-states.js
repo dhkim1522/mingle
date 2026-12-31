@@ -251,7 +251,7 @@ const sampleLayout = `
   .example { display:flex; align-items:center; justify-content:center; color:var(--ink); font-size:var(--font-body); min-height:54px; margin-bottom:3px; pointer-events:none }
   .example .mg-field,.example .mg-search { width:100%; max-width:148px }
   .example .mg-btn[aria-busy]::after { animation:none; transform:scaleX(.63) }
-  .sample small { display:block; color:var(--danger); font-size:12px }
+  .sample > small { display:block; color:var(--danger); font-size:12px }
   .demo { gap:20px; padding:16px 20px; background:var(--canvas); border-top:1px solid var(--divider) }
   .live { display:flex; align-items:center; min-width:0; width:clamp(138px,30%,230px); min-height:46px }
   .live .mg-search { width:100% }
