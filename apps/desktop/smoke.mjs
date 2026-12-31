@@ -478,6 +478,11 @@ try {
   await wait(3000)
   assert.equal(app.exitCode, null, '저장하지 않은 창은 닫히지 않는다')
   void other.run('leave()').catch(() => {})
+  // 앞에서 연 다른 관리자 창에는 쓰던 내용이 없어 묻지 않고 닫힌다.
+  for (let count = 0; count < 5 && app.exitCode === null; count++) {
+    await wait(3000)
+    if (app.exitCode === null) closeFrontWindow(app)
+  }
   await until('로그아웃한 뒤 종료', () => app.exitCode !== null, 15)
   other.close()
   assert.deepEqual(shownNotes(), [], '끝난 앱의 알림은 눌러도 열 수 없으므로 남기지 않는다')
