@@ -29,6 +29,18 @@ async function cutOff() {
     await once(res, 'close')
   }
 }
+/** What was read of an upload is let go when its sender leaves, not when its time is up. */
+async function left() {
+  const req = Object.assign(new PassThrough(), {
+    headers: { 'content-type': 'multipart/form-data; boundary=cut', 'content-length': '20000000' },
+    is: () => true,
+  })
+  const res = new PassThrough()
+  const done = receiveUpload(req, res, () => assert.fail('nothing to go on with'))
+  req.write('--cut\r\nContent-Disposition: form-data; name="file"; filename="a.bin"\r\n\r\nx')
+  res.destroy()
+  await Promise.race([done, once(process, 'never', { signal: AbortSignal.timeout(2000) })])
+}
 async function transfers() {
   const budget = new TransferBudget(30)
   const first = budget.tryTake(20)
@@ -62,6 +74,7 @@ async function transfers() {
   colleague()
   assert.ok(shared.tryTake(20, ga))
   await cutOff()
+  await left()
 }
 
 export async function screening() {

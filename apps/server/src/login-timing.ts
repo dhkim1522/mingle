@@ -4,7 +4,6 @@ import type { Pool, PoolClient } from 'pg'
 import { connectFor } from './connections'
 
 class Timing {
-  loginWaitMs = 0
   dbConnectMs = 0
   dbQueries = 0
   dbQueryMs = 0

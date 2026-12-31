@@ -11,15 +11,16 @@ import { Pool } from 'pg'
 import { authenticate, cookieName, none, sessionCookie } from './auth'
 import { run } from './commands'
 import {
+  clientAddress,
   host,
+  lockTimeout,
   origin,
   passwordLinksEnabled,
   pilot,
   port,
+  release as revision,
   root,
   runtimeDb,
-  release as revision,
-  clientAddress,
 } from './config'
 import { logoMultipart } from './logo'
 import { route } from './contract'
@@ -43,18 +44,19 @@ import { tidy } from './tidy'
 import { startMailDelivery, undoTime } from './mail-delivery'
 import { clearMailFiles, startMailCleanup } from './mail-trash'
 import { startNotificationWorker } from './notification-worker'
-import { connectDb, measure, traceLogin } from './login-timing'
+import { connectDb, traceLogin } from './login-timing'
 import { drainMail } from './password-mail'
 import { recordDenied } from './platform'
 import { connectSockets, persistEvents } from './realtime'
-import { companyOf, loginSlot, quick, uploaderOf } from './throttle'
+import { companyOf, companyOfAccount, quick, uploaderOf } from './throttle'
 import { DownloadWait, releaseAfter, TransferBudget, transferTime } from './transfers'
 import { driveUpload, fileUpload, multipart, receiveUpload } from './uploads'
 
 const pool = new Pool({
   ...runtimeDb(),
   onConnect: async (db) => {
-    if (pilot) await db.query('SET search_path=mingle_release,pg_temp')
+    // The pooler in front of the database need not pass on a limit sent while connecting.
+    if (pilot) await db.query(`SET search_path=mingle_release,pg_temp; SET lock_timeout=${lockTimeout}`)
   },
 })
 pool.on('error', () => console.error('Database connection interrupted'))
@@ -152,7 +154,6 @@ class ApiController {
     try {
       await this.attempts(req, res)
     } finally {
-      res.locals.releaseLogin?.()
       // Stored, but not recorded: refused after the transfer, or the answer to an earlier request.
       void removeStored(res.locals.stored)
     }
@@ -202,12 +203,12 @@ class ApiController {
       res.status(empty.status).end()
       return
     }
-    // Kept until the reply, also while the password is checked outside the transaction.
-    if (['login', 'loginOwner', 'completePasswordLink'].includes(definition.op))
-      res.locals.releaseLogin ??= await measure('loginWaitMs', loginSlot)
     if ((req.destroyed && !req.complete) || res.destroyed) return
     const cookie = sessionCookie(req)
-    const db = await connectDb(pool, cookie ? await companyOf(seal('session', cookie)) : '')
+    const company = ['login', 'checkPasswordLink', 'completePasswordLink'].includes(definition.op)
+      ? await companyOfAccount(definition.body ?? {})
+      : cookie && (await companyOf(seal('session', cookie)))
+    const db = await connectDb(pool, company || '')
     const ctx: Access = {
       ...definition,
       db,
@@ -264,6 +265,7 @@ class ApiController {
             ),
         })
         const { bytes } = response.download
+        if (res.closed || res.destroyed) return
         const late = setTimeout(() => res.destroy(), transferTime(bytes.length))
         res.once('close', () => clearTimeout(late))
         res.status(200).send(bytes)

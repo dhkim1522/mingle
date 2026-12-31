@@ -78,8 +78,9 @@ export class TransferBudget {
   }
 }
 
-/** The longest a file may take: half a minute, and as long as it needs at 50 KB a second. */
-export const transferTime = (bytes: number) => 30000 + (bytes / 51200) * 1000
+/** The longest a file may take: half a minute, and as long as it needs at 80 KB a second. The
+ * largest file stays below the five minutes after which the server ends any request. */
+export const transferTime = (bytes: number) => 30000 + (bytes / 81920) * 1000
 
 /** Frees the budget once the response is over, also when the client left while this request was waiting. */
 export function releaseAfter(res: Response, release: Release) {

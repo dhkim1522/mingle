@@ -229,7 +229,7 @@ export function connectSockets(server: Server, pool: Pool): (events: Notice[]) =
       })
       .catch((error: { code?: string }) => {
         // Somebody's work holds the company up. Nothing was sent, and the next round starts where this one did.
-        if (error.code === '55P03') recheck.add(tenant)
+        if (['55P03', 'UNAVAILABLE'].includes(error.code ?? '')) recheck.add(tenant)
         else for (const peer of group) peer.socket.close(1011)
       })
       .finally(() => {

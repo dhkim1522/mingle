@@ -3,7 +3,7 @@ import { request } from 'node:http'
 import { setTimeout as pause } from 'node:timers/promises'
 import { api } from './access.mjs'
 import { driveCalls } from './drive.mjs'
-import { fixture } from './managed-login.mjs'
+import { address, fixture } from './managed-login.mjs'
 
 const timed = async (work) => {
   const from = performance.now()
@@ -24,7 +24,16 @@ export async function companyShare(origin, keys) {
       const stuck = Array.from({ length: 30 }, (_, i) =>
         timed(() => [min, yun][i % 2].get('/rooms', [200, 503])),
       )
+      // Signing in waits for the company as well, and counts towards it.
+      const signIn = (alias) => () =>
+        api(origin).post('/auth/login', { email: address(alias), password: keys[alias] }, [200, 503])
+      const late = ['min', 'yun', 'sol'].flatMap((alias) =>
+        Array.from({ length: 4 }, () => timed(signIn(alias))),
+      )
       await pause(300)
+      const elsewhere = await timed(signIn('jin'))
+      assert.equal(typeof elsewhere.result, 'object')
+      assert.ok(elsewhere.ms < 2500, `signing in elsewhere took ${Math.round(elsewhere.ms)}ms`)
       for (let i = 0; i < 8; i++) {
         const others = await Promise.all([
           timed(() => jin.get('/rooms')),
@@ -34,9 +43,11 @@ export async function companyShare(origin, keys) {
         for (const { ms } of others) assert.ok(ms < 1000, `another company waited ${Math.round(ms)}ms`)
         await pause(200)
       }
+      await Promise.all(late)
       return await Promise.all(stuck)
     } finally {
       await db.query('ROLLBACK')
+      await db.query('DELETE FROM login_attempts')
     }
   })
   // They give up in time and say so, rather than keep a connection until the statement ends.
