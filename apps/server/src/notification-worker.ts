@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg'
 import { sendNotification } from 'web-push'
 import { connectFor } from './connections'
 import { test } from './config'
+import { reason } from './failure'
 import { reachable, vapidKeys } from './notification-options'
 import { type PhoneTransport, phoneMessage, sendToPhone } from './phone-push'
 import { delivery, pushText } from './push-preview'
@@ -71,6 +72,7 @@ export async function processNotifications(
     )
     return rows.map((row) => row.id)
   })
+  const failures: unknown[] = []
   for (let offset = 0; offset < ids.length; offset += 3) {
     await Promise.all(
       ids.slice(offset, offset + 3).map(async (id) => {
@@ -125,6 +127,8 @@ export async function processNotifications(
           }
         } catch (error) {
           const status = (error as { statusCode?: number }).statusCode
+          // A device that is gone is nothing to look into.
+          if (status !== 404 && status !== 410) failures.push(error)
           if (!status || status >= 500 || status === 429 || status === 408) return
           permanentFailure = true
           expired = status === 404 || status === 410
@@ -148,6 +152,7 @@ export async function processNotifications(
       }),
     )
   }
+  if (failures.length) console.error('Notices not sent', failures.length, reason(failures.at(-1)))
 }
 
 export function startNotificationWorker(pool: Pool) {
@@ -163,13 +168,13 @@ export function startNotificationWorker(pool: Pool) {
       for (const { id } of rows) {
         try {
           await processNotifications(pool, id, sendNotification, maintain)
-        } catch {
-          console.error('Notification processing postponed')
+        } catch (error) {
+          console.error('Notification processing postponed', reason(error))
         }
       }
       if (maintain) lastMaintenance = Date.now()
-    } catch {
-      console.error('Notification queue unavailable')
+    } catch (error) {
+      console.error('Notification queue unavailable', reason(error))
     } finally {
       busy = false
     }

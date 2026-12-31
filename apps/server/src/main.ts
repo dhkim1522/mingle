@@ -22,6 +22,7 @@ import {
   root,
   runtimeDb,
 } from './config'
+import { reason } from './failure'
 import { logoMultipart } from './logo'
 import { route } from './contract'
 import {
@@ -60,7 +61,7 @@ const pool = new Pool({
     if (pilot) await db.query(`SET search_path=mingle_release,pg_temp; SET lock_timeout=${lockTimeout}`)
   },
 })
-pool.on('error', () => console.error('Database connection interrupted'))
+pool.on('error', (error) => console.error('Database connection interrupted', reason(error)))
 // The pool only listens while a connection is idle. Without a listener of its own, one lost during a
 // request would end the server for every company. The query that was using it still fails.
 pool.on('connect', (db) => db.on('error', () => {}))
@@ -77,7 +78,8 @@ function respondError(res: Response, error: unknown) {
           ? new ApiFailure(422, 'INVALID_INPUT')
           : new ApiFailure(503, 'UNAVAILABLE')
   if ([429, 503].includes(issue.status)) res.setHeader('Retry-After', issue.status === 429 ? 900 : 2)
-  if (issue.status === 503) console.error('Request failed', res.locals.requestId, code ?? 'UNAVAILABLE')
+  if (issue.status === 503)
+    console.error('Request failed', res.locals.requestId, res.locals.op ?? '', reason(error))
   res.status(issue.status).json({ code: issue.code, requestId: res.locals.requestId })
 }
 async function denied(ctx: Access) {
@@ -109,8 +111,10 @@ async function denied(ctx: Access) {
   }
 }
 async function followUp(request: Access, job: NonNullable<Access['after']>) {
-  const db = await connectFor(pool, request.tenant).catch(() => undefined)
-  if (!db) return console.error('Follow-up unavailable', request.op)
+  const db = await connectFor(pool, request.tenant).catch((error) =>
+    console.error('Follow-up unavailable', request.op, reason(error)),
+  )
+  if (!db) return
   try {
     for (let attempt = 0; attempt < 3; attempt++) {
       const ctx: Access = {
@@ -132,7 +136,7 @@ async function followUp(request: Access, job: NonNullable<Access['after']>) {
         await db.query('ROLLBACK').catch(() => {})
         const code = (error as { code?: string }).code
         if (code === '40P01' && attempt < 2) continue
-        return console.error('Follow-up failed', request.op, code ?? 'UNAVAILABLE')
+        return console.error('Follow-up failed', request.op, reason(error))
       }
     }
   } finally {
@@ -141,7 +145,7 @@ async function followUp(request: Access, job: NonNullable<Access['after']>) {
 }
 async function removeStored(files: Array<{ tenant: string; id: string }>) {
   for (const { tenant, id } of files)
-    await removeObject(tenant, id).catch(() => console.error('Stored file not removed'))
+    await removeObject(tenant, id).catch((error) => console.error('Stored file not removed', reason(error)))
 }
 const megabyte = 1024 * 1024
 const downloads = new TransferBudget(50 * megabyte, { company: 40 * megabyte, person: 20 * megabyte })
@@ -166,6 +170,7 @@ class ApiController {
         if (!passwordLinksEnabled && /^\/v1\/auth\/(password-links\/|recovery-email)/.test(req.path))
           throw new ApiFailure(404, 'NOT_FOUND')
         const definition = route(req)
+        res.locals.op = definition.op
         if (
           ['login', 'loginOwner'].includes(definition.op) &&
           (pilot || process.env.MINGLE_LOGIN_TIMING === '1')
@@ -304,7 +309,11 @@ class ApiController {
         throw lost
       }
       if (ctx.onRollback)
-        await ctx.onRollback().catch(() => console.error('Follow-up after rollback', ctx.op, ctx.requestId))
+        await ctx
+          .onRollback()
+          .catch((failure) =>
+            console.error('Follow-up after rollback', ctx.op, ctx.requestId, reason(failure)),
+          )
       if (
         error instanceof ApiFailure &&
         !(error instanceof DownloadWait) &&
@@ -457,8 +466,8 @@ async function start() {
     try {
       const { rows } = await pool.query<{ id: string }>('SELECT id FROM tenants')
       for (const { id } of rows) await tidy(pool, id)
-    } catch {
-      console.error('Draft cleanup unavailable')
+    } catch (error) {
+      console.error('Draft cleanup unavailable', reason(error))
     }
   }, 3600000).unref()
   setInterval(async () => {
@@ -474,12 +483,12 @@ async function start() {
       await orm.execute(sql`DELETE FROM recovery_requests WHERE expires_at<now()`)
       await orm.execute(sql`DELETE FROM account_mails WHERE expires_at<now()`)
       await orm.execute(sql`DELETE FROM pilot_mail WHERE expires_at<now()`)
-    } catch {
-      console.error('Expiry cleanup unavailable')
+    } catch (error) {
+      console.error('Expiry cleanup unavailable', reason(error))
     }
   }, 60000).unref()
 }
 start().catch((err) => {
-  console.error('Failed to start', err.code ?? err.name)
+  console.error('Failed to start', reason(err))
   process.exit(1)
 })

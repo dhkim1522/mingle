@@ -1,7 +1,7 @@
 import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { local, pilot } from './config'
-import { type Access, fail } from './core'
+import { type Access, ApiFailure, fail } from './core'
 import { type StorageTarget, storageTarget } from './storage-target'
 
 const keyFor = (tenant: string, id: string) => {
@@ -25,7 +25,8 @@ async function storage(method: 'GET' | 'PUT' | 'DELETE', key: string, data?: Buf
     redirect: 'error',
     signal: AbortSignal.timeout(20000),
   })
-  if (!res.ok && !(method === 'DELETE' && res.status === 404)) fail(503, 'STORAGE')
+  if (!res.ok && !(method === 'DELETE' && res.status === 404))
+    throw Object.assign(new ApiFailure(503, 'STORAGE'), { statusCode: res.status })
   return Buffer.from(await res.arrayBuffer())
 }
 async function putObject(tenant: string, id: string, bytes: Buffer) {

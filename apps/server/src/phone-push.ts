@@ -4,6 +4,8 @@ import { resolve } from 'node:path'
 import type { Schema } from '@mingle/contracts'
 import { local, pilot } from './config'
 
+const answered = (statusCode: number) => Object.assign(Error('Answer'), { statusCode })
+
 type Account = { project_id: string; client_email: string; private_key: string }
 let account: Account | null | undefined
 
@@ -104,7 +106,8 @@ async function accessToken({ client_email, private_key }: Account) {
     }),
   })
   // A wrong or revoked key is our problem, not the phone's: keep its registration and try again.
-  if (!response.ok) throw Error('Firebase sign-in failed')
+  // Only named as the cause: a status of its own would tell the queue to give the notice up.
+  if (!response.ok) throw Error('Firebase sign-in failed', { cause: answered(response.status) })
   const { access_token, expires_in } = (await response.json()) as { access_token: string; expires_in: number }
   access = { token: access_token, until: Date.now() + (expires_in - 300) * 1000 }
   return access_token
@@ -129,5 +132,5 @@ export const sendToPhone: PhoneTransport = async (message) => {
   const text = await response.text()
   if (response.status === 401) access = undefined
   const statusCode = /"UNREGISTERED"/.test(text) ? 410 : response.status === 400 ? 400 : 503
-  throw Object.assign(Error('Phone push failed'), { statusCode })
+  throw Object.assign(Error('Phone push failed', { cause: answered(response.status) }), { statusCode })
 }

@@ -1,5 +1,6 @@
 import { Pool } from 'pg'
 import { pilot, runtimeDb } from './config'
+import { reason } from './failure'
 import { connectDb } from './login-timing'
 import { fail, seal } from './core'
 import type { Owner } from './transfers'
@@ -14,7 +15,7 @@ const limiter = new Pool({
     if (pilot) await db.query('SET search_path=mingle_release,pg_temp')
   },
 })
-limiter.on('error', () => console.error('Login limiter unavailable'))
+limiter.on('error', (error) => console.error('Login limiter unavailable', reason(error)))
 limiter.on('connect', (db) => db.on('error', () => {})) // As in main.ts: lost while in use.
 
 /** For short questions that never wait for a lock, so they are answered whatever the companies are doing. */
