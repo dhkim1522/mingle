@@ -430,6 +430,9 @@ async function start() {
       await sendInquiry(req.body, clientAddress(pilot, req.get('x-forwarded-for'), req.socket.remoteAddress))
       res.status(204).end()
     } catch (error) {
+      // The visitor sees nothing, so an inquiry turned away by the limits is at least in the log.
+      if (error instanceof ApiFailure && error.status === 429)
+        console.error('Request failed', res.locals.requestId, res.locals.op, reason(error))
       respondError(res, error)
     }
   })

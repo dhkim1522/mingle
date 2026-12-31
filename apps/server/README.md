@@ -86,8 +86,8 @@ pnpm run test:app
 
 서비스 소개의 문의는 저장하지 않고 메일로만 받는다. 비밀번호 메일 설정(`MINGLE_PASSWORD_LINKS_ENABLED`)과 관계없이 동작한다. 받은 메일에 답장하면 문의한 사람에게 간다.
 
-- 시범판은 위 발신 설정을 함께 쓰고 `MINGLE_INQUIRY_TO`의 주소로 보낸다. 비워 두면 `MINGLE_MAIL_TEST_TO`로 보내므로 도메인 인증 전에는 `RESEND_API_KEY`와 `MINGLE_MAIL_TEST_TO`만 있으면 된다. 도메인을 인증하고 `MINGLE_MAIL_TEST_TO`를 제거할 때는 `MINGLE_INQUIRY_TO`를 먼저 지정한다.
-- 설정이 없거나 발송에 실패하면 방문자 화면에는 표시하지 않는다. 서버 로그의 `Request failed … sendInquiry`로 확인한다. 설정을 바꾼 뒤에는 시험 문의를 보내 받은 편지함과 스팸함을 확인한다.
+- 시범판은 위 발신 설정을 함께 쓰고 `MINGLE_INQUIRY_TO`의 주소로 보낸다. 비워 두면 `MINGLE_MAIL_TEST_TO`로 보내므로 도메인 인증 전에는 `RESEND_API_KEY`와 `MINGLE_MAIL_TEST_TO`만 있으면 된다. `MINGLE_MAIL_TEST_TO`가 있는 동안에는 그 주소로만 보낼 수 있으므로, 도메인을 인증한 뒤 `MINGLE_MAIL_TEST_TO` 제거와 `MINGLE_INQUIRY_TO` 지정을 한 번에 저장한다.
+- 설정이 없거나 발송에 실패하거나 횟수 제한에 걸리면 방문자 화면에는 표시하지 않는다. 서버 로그의 `Request failed … sendInquiry`로 확인한다. 설정을 바꾼 뒤에는 시험 문의를 보내 받은 편지함과 스팸함을 확인한다.
 - 상담이 끝난 문의 메일은 [개인정보처리방침](../../sites/landing/index.html)에 적은 대로 3개월 안에 메일함에서 직접 지운다. 기간이나 발송 업체를 바꾸면 방침도 함께 고친다.
 - 로컬은 외부로 보내지 않고 개발 메일함에 `inquiry-….html`로 저장한다.
 

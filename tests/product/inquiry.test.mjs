@@ -44,7 +44,8 @@ test('도입 문의를 받는 사람에게 한 통으로 보내고 회신은 문
   // Wrong or missing values never reach the provider.
   for (const wrong of [
     { company: ' ' },
-    { name: '두\n줄' },
+    { name: '널\0문자' },
+    { name: '\n\t' },
     { email: 'doyun@pureun' },
     { email: 'a@b.example,c@d.example' },
     { people: '아주 많이' },
@@ -60,14 +61,20 @@ test('도입 문의를 받는 사람에게 한 통으로 보내고 회신은 문
   answer = () => Response.json({})
   await assert.rejects(sendInquiry(inquiry, 'a'))
   answer = () => Response.json({ id: randomUUID() })
-  await sendInquiry({ ...inquiry, phone: undefined, body: '' }, 'a')
+  await sendInquiry({ ...inquiry, name: ' 한\t도윤 ', phone: undefined, body: '' }, 'a')
+  assert.ok(sent[3].html.includes('한 도윤'))
   assert.ok(sent[1].key === mail.key && sent[2].key === mail.key && sent[3].key !== mail.key)
   assert.ok(!sent[3].html.includes('연락처'))
 })
 
 test('한곳에서 한 시간에 5건, 모두 합쳐 하루 30건까지만 보낸다', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 25 * 60 * 60 * 1000 })
-  const fetched = t.mock.method(globalThis, 'fetch', async () => Response.json({ id: randomUUID() }))
+  const fetched = t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 500 }))
+  // Failures do not count.
+  for (let n = 0; n < 6; n++)
+    await assert.rejects(sendInquiry(inquiry, 'b'), (error) => error.statusCode === 500)
+  fetched.mock.resetCalls()
+  fetched.mock.mockImplementation(async () => Response.json({ id: randomUUID() }))
   for (let n = 0; n < 5; n++) await sendInquiry(inquiry, 'b')
   await assert.rejects(sendInquiry(inquiry, 'b'), failure(429))
   for (let n = 0; n < 24; n++) await sendInquiry(inquiry, 'other' + n)

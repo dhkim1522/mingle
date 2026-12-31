@@ -16,7 +16,8 @@ const limits = { source: { count: 5, time: hour }, all: { count: 30, time: 24 * 
 let recent: Array<{ source: string; at: number }> = []
 
 function line(value: unknown, longest: number, optional = false) {
-  const text = typeof value === 'string' ? value.trim() : ''
+  // A tab or line break pasted into a field is only a space.
+  const text = typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : ''
   if (text.length > longest || /\p{Cc}/u.test(text) || (!text && !optional)) fail(422, 'INVALID_INPUT')
   return text
 }
@@ -48,8 +49,15 @@ export async function sendInquiry(input: unknown, source: string) {
   recent = recent.filter(({ at }) => now - at < limits.all.time)
   const mine = recent.filter((sent) => sent.source === source && now - sent.at < limits.source.time)
   if (recent.length >= limits.all.count || mine.length >= limits.source.count) fail(429, 'RATE_LIMITED')
-  recent.push({ source, at: now })
+  const attempt = { source, at: now }
+  recent.push(attempt)
   // The same inquiry sent again, for example after a lost answer, is the same mail for the provider.
   const id = seal('inquiry-v1', inquiry)
-  await deliver(id, recipient, 'inquiry-' + id, inquiryLetter(inquiry), inquiry.email)
+  try {
+    await deliver(id, recipient, 'inquiry-' + id, inquiryLetter(inquiry), inquiry.email)
+  } catch (error) {
+    // Nobody is told about a failure, so trying again must not use up the visitor's share.
+    recent = recent.filter((sent) => sent !== attempt)
+    throw error
+  }
 }

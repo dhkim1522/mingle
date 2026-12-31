@@ -92,6 +92,9 @@ export async function checkLanding(page, width) {
       // The browser points at the field to correct, and nothing is sent.
       await send.click()
       await expect(section.getByLabel('회사명')).toBeFocused()
+      await section.getByLabel('회사명').fill(' ')
+      await send.click()
+      await expect(section.getByLabel('회사명')).toBeFocused()
       await section.getByLabel('회사명').fill('푸른물류')
       await section.getByLabel('담당자 이름').fill('한도윤')
       await section.getByLabel('예상 사용 인원').selectOption('21~50명')
