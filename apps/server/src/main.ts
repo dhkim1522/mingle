@@ -33,7 +33,9 @@ import {
   type Notice,
   Preparation,
   type Prepared,
+  seal,
 } from './core'
+import { connectFor } from './connections'
 import { clearStored, startDriveCleanup } from './drive-trash'
 import { removeObject } from './objects'
 import { startAttendanceDays } from './attendance-worker'
@@ -45,7 +47,7 @@ import { connectDb, measure, traceLogin } from './login-timing'
 import { drainMail } from './password-mail'
 import { recordDenied } from './platform'
 import { connectSockets, persistEvents } from './realtime'
-import { loginSlot } from './throttle'
+import { companyOf, loginSlot, quick } from './throttle'
 import { DownloadWait, releaseAfter, TransferBudget } from './transfers'
 import { driveUpload, fileUpload, multipart, receiveUpload } from './uploads'
 
@@ -104,7 +106,7 @@ async function denied(ctx: Access) {
   }
 }
 async function followUp(request: Access, job: NonNullable<Access['after']>) {
-  const db = await pool.connect().catch(() => undefined)
+  const db = await connectFor(pool, request.tenant).catch(() => undefined)
   if (!db) return console.error('Follow-up unavailable', request.op)
   try {
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -203,7 +205,8 @@ class ApiController {
     if (['login', 'loginOwner', 'completePasswordLink'].includes(definition.op))
       res.locals.releaseLogin ??= await measure('loginWaitMs', loginSlot)
     if ((req.destroyed && !req.complete) || res.destroyed) return
-    const db = await connectDb(pool)
+    const cookie = sessionCookie(req)
+    const db = await connectDb(pool, cookie ? await companyOf(seal('session', cookie)) : '')
     const ctx: Access = {
       ...definition,
       db,
@@ -314,7 +317,8 @@ async function start() {
   server.get('/health/ready', async (_req: Request, res: Response) => {
     res.set('Cache-Control', 'no-store')
     try {
-      await pool.query(`${passwordLinksEnabled ? 'SELECT link_nonce,personal_email,link_requested,link_expires,mail_due FROM accounts LIMIT 0;' : ''} SELECT domain FROM tenants LIMIT 1; SELECT work_mode FROM leave_requests LIMIT 0;
+      // Not from the shared pool: one company waiting must not make the whole server look down.
+      await quick.query(`${passwordLinksEnabled ? 'SELECT link_nonce,personal_email,link_requested,link_expires,mail_due FROM accounts LIMIT 0;' : ''} SELECT domain FROM tenants LIMIT 1; SELECT work_mode FROM leave_requests LIMIT 0;
         SELECT position FROM realtime_events LIMIT 0; SELECT last_at FROM login_attempts LIMIT 0;
         SELECT message_edits FROM rooms LIMIT 0; SELECT reply_seq, edited_at FROM messages LIMIT 0; SELECT cancelled_at, cancelled_by FROM leave_requests LIMIT 0;
         SELECT reversal_of,leave_type_name FROM leave_entries LIMIT 0; SELECT revision FROM approval_recoveries LIMIT 0; SELECT notice_id FROM push_deliveries LIMIT 0;

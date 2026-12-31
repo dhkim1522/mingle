@@ -22,6 +22,7 @@ import { capacity } from './capacity.mjs'
 import { chatImages } from './chat-images.mjs'
 import { chatStart } from './chat-start.mjs'
 import { companyCalendar } from './company-calendar.mjs'
+import { companyShare } from './company-share.mjs'
 import { companyLogo } from './company-logo.mjs'
 import { driveScreens, driveShareScreens, driveShareTest, driveTest } from './drive.mjs'
 import { editConflicts } from './edit-conflicts.mjs'
@@ -276,6 +277,8 @@ async function product() {
   console.log('PASS · account security, sign out other sessions, shared login throttle and outbox delivery')
   await lostConnection(origin, keys)
   console.log('PASS · a database connection lost during a request fails only that request')
+  await companyShare(origin, keys)
+  console.log('PASS · a company that is held up leaves connections for the others and the health check')
   await othersGoOn(origin, keys)
   console.log(
     'PASS · nobody else waits for a file, a domain lookup or a password, and unrecorded files are removed',

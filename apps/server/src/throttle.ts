@@ -17,6 +17,28 @@ const limiter = new Pool({
 limiter.on('error', () => console.error('Login limiter unavailable'))
 limiter.on('connect', (db) => db.on('error', () => {})) // As in main.ts: lost while in use.
 
+/** For short questions that never wait for a lock, so they are answered whatever the companies are doing. */
+export const quick: Pick<Pool, 'query'> = limiter
+
+const companies = new Map<string, string>()
+/**
+ * Whose connections a request counts towards, before it has one. This is not who may do what. Requests of
+ * nobody signed in to a company, such as signing in, count together.
+ */
+export async function companyOf(session: string) {
+  const known = companies.get(session)
+  if (known !== undefined) return known
+  const { rows } = await quick.query<{ tenant: string | null }>(
+    "SELECT tenant_id AS tenant FROM sessions WHERE digest=$1 AND surface='app'",
+    [session],
+  )
+  const tenant = rows[0]?.tenant
+  if (!tenant) return ''
+  if (companies.size >= 5000) companies.delete(companies.keys().next().value as string)
+  companies.set(session, tenant)
+  return tenant
+}
+
 async function claimQuery<T extends Record<string, unknown>>(text: string, values: unknown[]) {
   const db = await connectDb(limiter)
   try {

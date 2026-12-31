@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Pool, PoolClient } from 'pg'
 import { sendNotification } from 'web-push'
+import { connectFor } from './connections'
 import { test } from './config'
 import { reachable, vapidKeys } from './notification-options'
 import { type PhoneTransport, phoneMessage, sendToPhone } from './phone-push'
@@ -26,7 +27,7 @@ export async function reminders(db: PoolClient, tenant: string, now = new Date()
 }
 
 async function transaction<T>(pool: Pool, tenant: string, run: (db: PoolClient) => Promise<T>) {
-  const db = await pool.connect()
+  const db = await connectFor(pool, tenant)
   try {
     await db.query('BEGIN')
     await db.query("SELECT set_config('mingle.tenant',$1,true)", [tenant])

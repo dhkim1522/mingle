@@ -2,7 +2,9 @@ import type { IncomingMessage, Server } from 'node:http'
 import type { Pool, PoolClient } from 'pg'
 import { type RawData, WebSocket, WebSocketServer } from 'ws'
 import { origin } from './config'
+import { connectFor } from './connections'
 import { type Notice, seal } from './core'
+import { companyOf } from './throttle'
 
 type Identity = { tenant: string; member: string; version: number; account: string }
 type Peer = {
@@ -71,8 +73,8 @@ async function identity(db: PoolClient, digest: string, expected?: Identity) {
   if (member.rowCount) return current
 }
 
-async function transaction<T>(pool: Pool, action: (db: PoolClient) => Promise<T>) {
-  const db = await pool.connect()
+async function transaction<T>(pool: Pool, tenant: string, action: (db: PoolClient) => Promise<T>) {
+  const db = await connectFor(pool, tenant)
   let discard = false
   try {
     await db.query('BEGIN')
@@ -92,7 +94,7 @@ async function transaction<T>(pool: Pool, action: (db: PoolClient) => Promise<T>
 }
 
 async function authenticate(pool: Pool, digest: string, ticket: string) {
-  return transaction(pool, async (db) => {
+  return transaction(pool, await companyOf(digest), async (db) => {
     const who = await identity(db, digest)
     if (!who) return
     const used = await db.query(
@@ -221,12 +223,14 @@ export function connectSockets(server: Server, pool: Pool): (events: Notice[]) =
     const verifyNow = recheck.delete(tenant)
     if (!group.length) return
     running.add(tenant)
-    void transaction(pool, (db) => deliver(db, tenant, group, verifyNow))
+    void transaction(pool, tenant, (db) => deliver(db, tenant, group, verifyNow))
       .then((more) => {
         if (more) pending.add(tenant)
       })
-      .catch(() => {
-        for (const peer of group) peer.socket.close(1011)
+      .catch((error: { code?: string }) => {
+        // Somebody's work holds the company up. Nothing was sent, and the next round starts where this one did.
+        if (error.code === '55P03') recheck.add(tenant)
+        else for (const peer of group) peer.socket.close(1011)
       })
       .finally(() => {
         running.delete(tenant)
