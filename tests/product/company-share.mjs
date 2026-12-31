@@ -19,11 +19,13 @@ export async function companyShare(origin, keys) {
   await min.login('min', keys.min, 'sand')
   await yun.login('yun', keys.yun, 'sand')
   await jin.login('jin', keys.jin, 'moon')
+  // Otherwise the first save would ask for it, and wait twice.
+  for (const client of [min, yun, jin]) await client.get('/auth/csrf?surface=app')
   const held = await fixture(origin, async (db) => {
     await db.query("BEGIN; SELECT 1 FROM tenants WHERE id='sand' FOR UPDATE")
     try {
       const stuck = Array.from({ length: 30 }, (_, i) =>
-        timed(() => [min, yun][i % 2].get('/rooms', [200, 503])),
+        timed(() => driveCalls([min, yun][i % 2]).folder('막힌 저장 ' + i, undefined, [201, 503])),
       )
       // Signing in waits for the company as well, and counts towards it.
       const signIn = (alias) => () =>
@@ -38,6 +40,7 @@ export async function companyShare(origin, keys) {
       for (let i = 0; i < 8; i++) {
         const others = await Promise.all([
           timed(() => jin.get('/rooms')),
+          timed(() => driveCalls(jin).folder('다른 회사 저장 ' + i)),
           timed(() => jin.get('/notifications')),
           timed(async () => assert.equal((await fetch(origin + '/health/ready')).status, 200)),
         ])

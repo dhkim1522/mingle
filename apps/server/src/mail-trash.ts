@@ -104,7 +104,7 @@ export async function clearMailFiles(pool: Pool, tenant: string, remove = remove
 
 /** Deletes what has been in the trash too long. Returns whether more is left. */
 async function expire(db: PoolClient, tenant: string) {
-  await db.query('SELECT 1 FROM tenants WHERE id=$1 FOR UPDATE', [tenant])
+  await db.query('SELECT 1 FROM tenants WHERE id=$1 FOR NO KEY UPDATE', [tenant])
   // Nobody can restore from the mailbox of someone suspended or gone, so theirs is kept as it is.
   // A mail still waiting for delivery stays: deleting it would silently cancel the sending.
   const { rows } = await db.query<{ message_id: string }>(

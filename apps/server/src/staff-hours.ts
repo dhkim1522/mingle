@@ -7,6 +7,7 @@ import {
   bind,
   check,
   clean,
+  due,
   fail,
   notify,
   ok,
@@ -20,6 +21,7 @@ import { dayAfter } from './holidays'
 import { missedRequest, missedShift } from './missed-shift'
 import {
   asMissingDay,
+  autoShiftDue,
   endAutoShifts,
   missingDays,
   myMissingDays,
@@ -144,7 +146,7 @@ async function openBlock(ctx: Access) {
 async function recordBlock(ctx: Access, block: Omit<Block, 'workDate'>) {
   try {
     await ctx.db.query('BEGIN')
-    await bind(ctx, ctx.tenant, false)
+    await bind(ctx, ctx.tenant, 'share')
     await ctx.db.query(
       `INSERT INTO staff_blocks AS b
       (tenant_id,member_id,blocked_at,mode,work_policy_version,policy,time_zone) VALUES($1,$2,$3,$4,$5,$6,$7)
@@ -209,8 +211,12 @@ async function autoToday(
   if (day.off) return { closed: 'leave' }
   const endsAt = new Date(day.endsAt).toISOString()
   if (day.endsAt > +now) return { endsAt }
-  await settleToday(ctx, ctx.member)
-  const [missing] = await missingDays(ctx, { memberId: ctx.member, from: date, to: dayAfter(date) })
+  const find = () => missingDays(ctx, { memberId: ctx.member, from: date, to: dayAfter(date) })
+  let [missing] = await find()
+  if (!missing) {
+    await settleToday(ctx, ctx.member)
+    ;[missing] = await find()
+  }
   return { endsAt, closed: 'ended', ...(missing ? { missing: asMissingDay(missing) } : {}) }
 }
 
@@ -800,6 +806,8 @@ async function decision(ctx: Access) {
 
 /** The clock alone ends shifts with a recorded end, so whoever looks at one first writes it down. */
 async function endDue(ctx: Access, memberId: string) {
+  if (!(await autoShiftDue(ctx, memberId))) return
+  due(ctx)
   if ((await endAutoShifts(ctx, memberId)).length) await presenceChanged(ctx, memberId)
 }
 

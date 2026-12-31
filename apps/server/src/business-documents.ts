@@ -1,7 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import { leaveDurationSql, movedSql, replacedLeaveSql } from './business-leave'
 import { leaveTypeNameSql } from './business-ledger'
-import { activeMembers, approvalRules, canSeePolicy } from './business-policy'
+import { activeMembers, approvalRules, visiblePolicies } from './business-policy'
 import { type Access, audit, check, emit, fail, notify, ok, one, page, tag } from './core'
 
 export type Approval = Schema['Approval']
@@ -32,10 +32,18 @@ const accessRows = `
         WHERE actor.tenant_id=a.tenant_id AND actor.approval_id=a.id AND actor.approver_id=$3))))
 `
 
-export async function canSeeBusinessNotice(ctx: Access, kind: 'approval' | 'policy', targetId: string) {
-  if (kind === 'policy') return canSeePolicy(ctx, targetId)
-  const result = await ctx.db.query(`SELECT 1 ${accessRows}`, [ctx.tenant, false, ctx.member, targetId])
-  return !!result.rowCount
+/** Which of these documents and policy releases this person may open, each asked for in one go. */
+export async function visibleBusiness(ctx: Access, approvals: string[], releases: string[]) {
+  const seen = new Set<string>()
+  if (approvals.length) {
+    const { rows } = await ctx.db.query<{ id: string }>(
+      `SELECT a.id ${accessRows} AND a.id=ANY($5::text[])`,
+      [ctx.tenant, false, ctx.member, null, [...new Set(approvals)]],
+    )
+    for (const { id } of rows) seen.add(id)
+  }
+  if (releases.length) for (const id of await visiblePolicies(ctx, [...new Set(releases)])) seen.add(id)
+  return seen
 }
 
 // Documents settled before the column existed have no time of submission.

@@ -81,8 +81,9 @@ export const pgConfig = {
   connectionTimeoutMillis: 4000,
   statement_timeout: 12000,
 }
-/** Somebody else's work may hold a request up this long at most. It fails then, and can be sent again. */
-export const lockTimeout = 5000
+/** Somebody else's work may hold a request up twice this long at most. It fails then, and can be
+ * sent again. PostgreSQL counts anew for each of two steps: the queue, and then the one who holds the lock. */
+export const lockTimeout = 3000
 export function runtimeDb() {
   const { dbHost, project, password } = appSecrets()
   if (!pilot) return { ...pgConfig, user: 'mingle_runtime', password, max: 16, lock_timeout: lockTimeout }

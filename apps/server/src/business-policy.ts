@@ -335,14 +335,14 @@ async function publishOne(
   return { version, etag: tag(version), effectiveFrom, rules, releaseId }
 }
 
-export async function canSeePolicy(ctx: Access, releaseId: string) {
-  const result = await ctx.db.query(
-    `SELECT 1 FROM business_policies p WHERE tenant_id=$1 AND release_id=$2 AND
+export async function visiblePolicies(ctx: Access, releaseIds: string[]) {
+  const { rows } = await ctx.db.query<{ id: string }>(
+    `SELECT DISTINCT release_id AS id FROM business_policies p WHERE tenant_id=$1 AND release_id=ANY($2::text[]) AND
       (cardinality(team_ids)=0 OR EXISTS(SELECT 1 FROM team_members tm WHERE tm.tenant_id=p.tenant_id
         AND tm.member_id=$3 AND tm.team_id=ANY(p.team_ids)))`,
-    [ctx.tenant, releaseId, ctx.member],
+    [ctx.tenant, releaseIds, ctx.member],
   )
-  return !!result.rowCount
+  return rows.map(({ id }) => id)
 }
 
 async function notifyRelease(ctx: Access, releaseId: string) {

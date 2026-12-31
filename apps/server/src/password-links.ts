@@ -49,7 +49,7 @@ async function sendReset(ctx: Access, email: string) {
     [email],
   )
   if (!a) return
-  await bind(ctx, a.company_id, false)
+  await bind(ctx, a.company_id, 'share')
   const {
     rows: [member],
   } = await ctx.db.query(
@@ -71,7 +71,7 @@ export async function passwordLink(ctx: Access) {
     rows: [company],
   } = await ctx.db.query('SELECT company_id FROM accounts WHERE link_nonce=$1', [nonce])
   if (!company) return unavailable()
-  await bind(ctx, company.company_id, complete)
+  await bind(ctx, company.company_id, complete ? 'write' : 'share')
   const {
     rows: [row],
   } = await ctx.db.query<LinkRow & { member: string; password_hash: string }>(

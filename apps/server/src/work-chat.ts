@@ -1,5 +1,5 @@
-import type { Schema } from '@mingle/contracts'
 import { randomUUID } from 'node:crypto'
+import type { Schema } from '@mingle/contracts'
 import type { PoolClient } from 'pg'
 import { type Access, type Context, clean, emit, fail, notify, seal, tag } from './core'
 import { RoomInvitation, roomParticipant } from './groups'
@@ -219,7 +219,7 @@ export async function roomAccess(ctx: Context, write: boolean) {
     `SELECT rm.first_seq, rm.read_seq, r.last_seq, r.version, r.kind
        FROM rooms r JOIN room_members rm ON rm.tenant_id=r.tenant_id AND rm.room_id=r.id
       WHERE r.tenant_id=$1 AND r.id=$2 AND rm.member_id=$3
-      ${write ? 'FOR NO KEY UPDATE OF r FOR UPDATE OF rm' : 'FOR SHARE OF rm'}`,
+      ${write ? 'FOR NO KEY UPDATE OF r FOR UPDATE OF rm' : ctx.snapshot ? '' : 'FOR SHARE OF rm'}`,
     [ctx.tenant, ctx.params.id, ctx.member],
   )
   return rows[0] ?? fail(404, 'NOT_FOUND')

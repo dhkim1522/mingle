@@ -13,6 +13,10 @@ export async function tidy(pool: Pool, tenant: string, remove = removeObject) {
         "DELETE FROM approval_recoveries WHERE tenant_id=$1 AND updated_at<=now()-interval '24 hours'",
         [tenant],
       )
+      // Read or not. What a notice was about stays where it is.
+      await db.query("DELETE FROM notices WHERE tenant_id=$1 AND created_at<now()-interval '30 days'", [
+        tenant,
+      ])
     })
     await clearDrafts(pool, tenant, remove)
   } catch {

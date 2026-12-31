@@ -37,6 +37,7 @@ import { invitations } from './invitations.mjs'
 import { lastEditor } from './last-editor.mjs'
 import { lessInput } from './less-input.mjs'
 import { lostConnection } from './lost-connection.mjs'
+import { readsGoOn } from './reads-go-on.mjs'
 import { mailTest } from './mail.mjs'
 import { mailBox } from './mail-box.mjs'
 import { mailCompose, mailFromPush } from './mail-compose.mjs'
@@ -277,6 +278,8 @@ async function product() {
   console.log('PASS · account security, sign out other sessions, shared login throttle and outbox delivery')
   await lostConnection(origin, keys)
   console.log('PASS · a database connection lost during a request fails only that request')
+  await readsGoOn(origin, keys)
+  console.log('PASS · looking at every screen while a save holds the company')
   await companyShare(origin, keys)
   console.log('PASS · a company that is held up leaves connections for the others and the health check')
   await othersGoOn(origin, keys)

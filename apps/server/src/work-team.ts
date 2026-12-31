@@ -24,7 +24,7 @@ export async function teamAccess(ctx: Context, teamId: string, lockBoard = false
   const result = await ctx.db.query(
     `SELECT t.id FROM teams t JOIN team_members tm ON t.tenant_id=tm.tenant_id AND tm.team_id=t.id
       WHERE t.tenant_id=$1 AND t.id=$2 AND tm.member_id=$3
-      ${lockBoard ? 'FOR NO KEY UPDATE OF t' : ''} FOR SHARE OF tm`,
+      ${lockBoard ? 'FOR NO KEY UPDATE OF t' : ''} ${ctx.snapshot ? '' : 'FOR SHARE OF tm'}`,
     [ctx.tenant, teamId, ctx.member],
   )
   if (!result.rowCount) fail(404, 'NOT_FOUND')
@@ -43,7 +43,7 @@ async function validateFilters(
   if (assigneeId) {
     const result = await ctx.db.query(
       `SELECT 1 FROM team_members tm JOIN members m ON m.tenant_id=tm.tenant_id AND m.id=tm.member_id
-        WHERE tm.tenant_id=$1 AND tm.team_id=$2 AND tm.member_id=$3 AND m.status='active' FOR SHARE OF tm,m`,
+        WHERE tm.tenant_id=$1 AND tm.team_id=$2 AND tm.member_id=$3 AND m.status='active' ${ctx.snapshot ? '' : 'FOR SHARE OF tm,m'}`,
       [ctx.tenant, teamId, assigneeId],
     )
     if (!result.rowCount) fail(422, 'INVALID_INPUT')

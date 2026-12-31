@@ -35,6 +35,21 @@ async function unsent(origin, { id }, stored) {
     await run((file) => unlinkSync(stored(file)))
     assert.equal((await row()).rowCount, 0)
     assert.equal(existsSync(stored(id)), false)
+    // Notices go after thirty days, read or not.
+    const notice = async (age, read) =>
+      (
+        await db.query(
+          `INSERT INTO notices(tenant_id,member_id,kind,target_id,created_at,read_at)
+          SELECT tenant_id,id,'approval','none',now()-$1::interval,CASE WHEN $2 THEN now() END
+          FROM members WHERE tenant_id='sand' ORDER BY id LIMIT 1 RETURNING id`,
+          [age, read],
+        )
+      ).rows[0].id
+    const kept = await notice('29 days', true)
+    const ids = [kept, await notice('31 days', false), await notice('31 days', true)]
+    await run(() => {})
+    const left = await db.query('SELECT id FROM notices WHERE id=ANY($1::text[])', [ids])
+    assert.deepEqual(left.rows, [{ id: kept }])
   })
 }
 export async function boundaries(origin, keys) {

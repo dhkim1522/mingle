@@ -111,7 +111,7 @@ async function replay(ctx: Access, id: string, status: number) {
       return fail(409, 'ALREADY_USED')
     case 'changeTenant':
     case 'editTenant':
-      await bind(ctx, ctx.params.id, false)
+      await bind(ctx, ctx.params.id, 'share')
       return ok(await tenant(ctx), status)
     default:
       return status === 204 ? empty : ok(await replayWork(ctx, id), status)

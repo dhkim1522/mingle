@@ -155,7 +155,7 @@ export async function clearStored(pool: Pool, tenant: string, remove = removeObj
 }
 
 async function expire(db: PoolClient, tenant: string) {
-  await one(db, 'SELECT id FROM tenants WHERE id=$1 FOR UPDATE', [tenant])
+  await one(db, 'SELECT id FROM tenants WHERE id=$1 FOR NO KEY UPDATE', [tenant])
   // What nobody could restore now is kept: the drive of someone suspended or gone, and a shared folder
   // whose maker is not here and that no active member may edit.
   const { rows } = await db.query<{ id: string }>(
