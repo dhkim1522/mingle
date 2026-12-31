@@ -43,7 +43,9 @@ async function deliverNext(db: PoolClient, tenant: string, picked: (id: string) 
   if (!due.rowCount) return
   // The same company lock as every write: a colleague suspended just before gets nothing, and realtime
   // positions are committed in order. A suspended company keeps its mail waiting until it resumes.
-  const active = await db.query("SELECT 1 FROM tenants WHERE id=$1 AND state='active' FOR UPDATE", [tenant])
+  const active = await db.query("SELECT 1 FROM tenants WHERE id=$1 AND state='active' FOR NO KEY UPDATE", [
+    tenant,
+  ])
   if (!active.rowCount) return
   const {
     rows: [mail],

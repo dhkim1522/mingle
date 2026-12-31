@@ -8,7 +8,7 @@ import { sql } from 'drizzle-orm'
 import { drizzle } from 'drizzle-orm/node-postgres'
 import express, { type NextFunction, type Request, type Response } from 'express'
 import { Pool } from 'pg'
-import { authenticate, cookieName, none, sessionCookie } from './auth'
+import { authenticate, cookieName, none, reads, sessionCookie } from './auth'
 import { run } from './commands'
 import {
   host,
@@ -82,7 +82,7 @@ async function denied(ctx: Access) {
   if (ctx.surface !== 'platform') {
     if (ctx.member && ctx.tenant && ctx.auth.member_id === ctx.member && ctx.auth.tenant_id === ctx.tenant) {
       await ctx.db.query('BEGIN')
-      await bind(ctx, ctx.tenant, false)
+      await bind(ctx, ctx.tenant, 'share')
       await audit(ctx, ctx.op, 'authorization', ctx.params.id, 'denied')
       await ctx.db.query('COMMIT')
     }
@@ -94,7 +94,7 @@ async function denied(ctx: Access) {
   } else if (auth.scope_id && auth.tenant_id) {
     ctx.scope = auth.scope_id
     await db.query('BEGIN')
-    await bind(ctx, auth.tenant_id, false)
+    await bind(ctx, auth.tenant_id, 'share')
     await audit(
       ctx,
       ctx.op === 'listTenantData' ? 'listed' : ctx.op === 'getTenantData' ? 'viewed' : 'modified',
@@ -191,7 +191,9 @@ class ApiController {
           continue
         }
         // A PostgreSQL deadlock rolls the transaction back. No response or event has been sent.
-        if ((error as { code?: string }).code !== '40P01' || attempt === 2) return respondError(res, error)
+        // The same goes for a read that met a row changed since the moment it looks at.
+        const again = ['40P01', '40001'].includes((error as { code?: string }).code ?? '')
+        if (!again || attempt === 2) return respondError(res, error)
       }
     }
   }
@@ -234,7 +236,7 @@ class ApiController {
     }
     let committing = false
     try {
-      await db.query('BEGIN')
+      await db.query(reads(req, definition.op) ? 'BEGIN ISOLATION LEVEL REPEATABLE READ' : 'BEGIN')
       const authReply = await authenticate(ctx, req, definition.access)
       if (!authReply && ctx.op === 'upload') ctx.body = await multipart(req)
       if (!authReply && ctx.op === 'attachMailFile') ctx.body = fileUpload(req)

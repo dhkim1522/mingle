@@ -22,12 +22,13 @@ export async function companyShare(origin, keys) {
     await db.query("BEGIN; SELECT 1 FROM tenants WHERE id='sand' FOR UPDATE")
     try {
       const stuck = Array.from({ length: 30 }, (_, i) =>
-        timed(() => [min, yun][i % 2].get('/rooms', [200, 503])),
+        timed(() => driveCalls([min, yun][i % 2]).folder('막힌 저장 ' + i, undefined, [201, 503])),
       )
       await pause(300)
       for (let i = 0; i < 8; i++) {
         const others = await Promise.all([
           timed(() => jin.get('/rooms')),
+          timed(() => driveCalls(jin).folder('다른 회사 저장 ' + i)),
           timed(() => jin.get('/notifications')),
           timed(async () => assert.equal((await fetch(origin + '/health/ready')).status, 200)),
         ])

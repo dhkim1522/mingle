@@ -144,7 +144,7 @@ async function openBlock(ctx: Access) {
 async function recordBlock(ctx: Access, block: Omit<Block, 'workDate'>) {
   try {
     await ctx.db.query('BEGIN')
-    await bind(ctx, ctx.tenant, false)
+    await bind(ctx, ctx.tenant, 'share')
     await ctx.db.query(
       `INSERT INTO staff_blocks AS b
       (tenant_id,member_id,blocked_at,mode,work_policy_version,policy,time_zone) VALUES($1,$2,$3,$4,$5,$6,$7)

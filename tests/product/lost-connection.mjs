@@ -16,7 +16,8 @@ export async function lostConnection(origin, keys) {
     // Hold the company, so the request is certain to be using its connection.
     await db.query("BEGIN; SELECT 1 FROM tenants WHERE id='sand' FOR UPDATE")
     try {
-      const request = min.get('/rooms', [500, 503])
+      // A write, because only those wait for each other.
+      const request = min.post('/drive/folders', { name: '끊긴 연결' }, [500, 503])
       let lost = 0
       for (let i = 0; i < 50 && !lost; i++) {
         await pause(50)
