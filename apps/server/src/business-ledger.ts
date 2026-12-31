@@ -548,37 +548,54 @@ const startDay = (period: Period) => period.fromDate.slice(5).replace('02-29', '
 /**
  * Where leave belongs whose periods follow another basis than the policy: hire dates instead of the fiscal
  * year, or another start of it. The current period becomes the current one, and those around it keep their
- * order. One that would come before the hire date stays where it is.
+ * order. One that would come before the hire date stays where it is. Nothing when all of it is in place.
  */
-function byBasis({ date, joined, entries: rows }: Ledger, type: LeaveType) {
-  if (!type.usesBalance || (type.periodBasis === 'hireDate' && !joined)) return
+export function byBasis(type: LeaveType, date: string, joined: string | undefined, periods: Period[]) {
+  if (!type.usesBalance || (type.periodBasis === 'hireDate' && (!joined || date < joined))) return
+  const own = periods.filter((period) => period.leaveType === type.code)
   const now = yearOf(periodFor(type, date, joined).fromDate)
   const move = (period: Period) => {
     const year = yearOf(period.fromDate)
     if (period.leaveType !== type.code || samePeriod(period, periodFrom(type, year, joined))) return
-    const current = yearOf(date) - Number(date.slice(5) < startDay(period))
+    const day = startDay(period)
+    const holds = own.find((p) => startDay(p) === day && p.fromDate <= date && date < p.untilDate)
+    const current = holds ? yearOf(holds.fromDate) : yearOf(date) - Number(date.slice(5) < day)
     const next = periodFrom(type, year - current + now, joined)
     return type.periodBasis === 'hireDate' && joined && next.fromDate < joined ? undefined : next
   }
-  // Periods that are over never ask for it by themselves: some of them stayed behind for good.
-  const open = standing(rows).filter((row) => date < row.untilDate && move(row))
-  const days = new Set(open.map(startDay))
+  // A new basis often starts on the day a period ends. Those that were over before stay unless others move.
+  const days = new Set(own.filter((period) => date <= period.untilDate && move(period)).map(startDay))
   return days.size ? (period: Period) => (days.has(startDay(period)) ? move(period) : undefined) : undefined
 }
 
+/** The periods a member has leave in, with those that a request waiting for approval will take from. */
+export const heldPeriodsSql = (tenant: string, member: string) => `
+  SELECT e.leave_type AS "leaveType",e.from_date::text AS "fromDate",e.until_date::text AS "untilDate"
+    FROM leave_entries e WHERE e.tenant_id=${tenant} AND e.member_id=${member} AND e.reversal_of IS NULL AND ${kept}
+  UNION SELECT part->>'leaveType',part->>'fromDate',part->>'untilDate'
+    FROM leave_requests l JOIN approvals a ON a.tenant_id=l.tenant_id AND a.id=l.approval_id,
+      jsonb_array_elements(l.portions) part
+    WHERE l.tenant_id=${tenant} AND l.member_id=${member} AND l.minutes>0 AND l.cancelled_at IS NULL AND a.state='pending'`
+
 /** Moves the leave of a member once a policy with another basis applies. What is left stays the same. */
 async function followBasis(ctx: Access, state: Ledger) {
+  const { member, date, joined } = state
   const types = state.policy?.rules.leaveTypes ?? []
-  if (!types.some((type) => byBasis(state, type))) return
+  const targets = async () => {
+    const { rows } = await ctx.db.query<Period>(heldPeriodsSql('$1', '$2'), [ctx.tenant, member])
+    return types.flatMap((type) => {
+      const target = byBasis(type, date, joined, rows)
+      return target ? [{ type, target }] : []
+    })
+  }
+  if (!(await targets()).length) return
   due(ctx)
   // Somebody else may be looking at the same member. Whoever comes second finds it done.
-  await takeTurns(ctx.db, ctx.tenant, [`leave:${state.member}`])
-  state.entries = await entries(ctx, state.member)
-  for (const type of types) {
-    const target = byBasis(state, type)
-    if (target) await moveEntries(ctx, state, type, target, 'system', '휴가 기준 변경')
-  }
-  state.entries = await entries(ctx, state.member)
+  await takeTurns(ctx.db, ctx.tenant, [`leave:${member}`])
+  state.entries = await entries(ctx, member)
+  for (const { type, target } of await targets())
+    await moveEntries(ctx, state, type, target, 'system', '휴가 기준 변경')
+  state.entries = await entries(ctx, member)
 }
 
 /** With `amount` the current period is granted that much anew. Otherwise every grant keeps what it was. */

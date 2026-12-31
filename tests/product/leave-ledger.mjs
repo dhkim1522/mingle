@@ -480,7 +480,6 @@ async function hireDate(origin, operator, keys) {
   assert.deepEqual(await rows(origin, other.admin.tenantId), neighbour)
 }
 
-// One leave reads the same wherever it is listed.
 // Another basis in the policy: what is left stays the same, and leave that was used does not come back.
 async function basis(origin, operator, keys) {
   const start = add(today(), -soon(40))
@@ -541,6 +540,59 @@ async function basis(origin, operator, keys) {
   assert.deepEqual(await seen(), [granted, 6 * day, -day, 3 * day])
   assert.equal((await c.on(today())).fromDate, second)
 
+  // On the first day of a new fiscal year, with a request from the evening before. The year that ended becomes
+  // the one before, so it can still be carried over.
+  const turn = await company(origin, operator, keys, '첫날', yearly(fiscal(today())))
+  await turn.hire(joined)
+  await fixture(origin, (db) =>
+    db.query('DELETE FROM leave_entries WHERE tenant_id=$1', [turn.admin.tenantId]),
+  )
+  await turn.post(add(today(), -1), { kind: 'grant', minutes: 4 * day })
+  const eve = await turn.submit(await turn.request(add(today(), 15), 2))
+  await fixture(origin, (db) =>
+    db.query('DELETE FROM leave_entries WHERE tenant_id=$1 AND periodic', [turn.admin.tenantId]),
+  )
+  await turn.publish('leave', yearly({ periodBasis: 'hireDate' }))
+  await grantLeave()
+  assert.equal((await turn.preview(add(today(), 40), 8)).remainingAfter, 0)
+  assert.equal(await turn.preview(add(today(), 40), 9, 409), 'INSUFFICIENT_BALANCE')
+  await turn.approve(eve)
+  const now = await turn.on(today())
+  assert.deepEqual([now.grantedMinutes, now.usedMinutes, now.remainingMinutes], [granted, 2 * day, 8 * day])
+  const ended = await turn.on(add(now.fromDate, -1))
+  assert.equal(ended.remainingMinutes, 4 * day)
+  await turn.post(today(), {
+    kind: 'carry',
+    sourceFromDate: ended.fromDate,
+    sourceUntilDate: ended.untilDate,
+    sourceETag: ended.etag,
+  })
+  assert.equal((await turn.on(today())).carriedMinutes, 2 * day)
+
+  // Leave that is only given by hand moves without anybody looking, too.
+  const byHand = { grantMode: 'manual', periodGrantMinutes: undefined }
+  const hand = await company(origin, operator, keys, '수동 부여', yearly({ ...fiscal(start), ...byHand }))
+  await hand.hire(joined)
+  await hand.post(today(), { kind: 'grant', minutes: 6 * day })
+  await hand.publish('leave', yearly({ ...fiscal(second), ...byHand }))
+  await grantLeave()
+  const kept = (await rows(origin, hand.admin.tenantId, hand.member.id)).filter(
+    (row, _, all) => !row.back && !all.some(({ back }) => back === row.id),
+  )
+  assert.deepEqual(
+    kept.map((row) => [row.from, row.minutes]),
+    [[second, 6 * day]],
+  )
+
+  // Hired on a leap day, and changed on February 28 of a leap year: that period has one more day to go.
+  const { byBasis } = server('./dist/business-ledger.js')
+  const period = (fromDate, untilDate) => ({ leaveType: 'annual', fromDate, untilDate })
+  const leap = period('2027-02-28', '2028-02-29')
+  const [type] = yearly({ periodBasis: 'fiscalYear', fiscalStartMonth: 1, fiscalStartDay: 1 }).leaveTypes
+  const at = (date) => byBasis(type, date, '2024-02-29', [leap, period('2028-02-29', '2029-02-28')])(leap)
+  assert.deepEqual(at('2028-02-28'), period('2028-01-01', '2029-01-01'))
+  assert.deepEqual(at('2028-02-29'), period('2027-01-01', '2028-01-01'))
+
   // A period that would come before the hire date stays, and so does what was used in it.
   const early = await company(origin, operator, keys, '첫 기간', yearly(fiscal(start)))
   await early.hire(add(today(), -100))
@@ -552,6 +604,7 @@ async function basis(origin, operator, keys) {
   assert.equal((await early.list()).length, list.length)
 }
 
+// One leave reads the same wherever it is listed.
 async function dates(origin, operator, keys, browser) {
   const c = await company(origin, operator, keys, '휴가 표시', yearly(fiscal(today())))
   await c.publish('work', {
