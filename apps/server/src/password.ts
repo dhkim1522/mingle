@@ -1,7 +1,7 @@
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { availableParallelism, totalmem } from 'node:os'
 import { pilot } from './config'
-import { type Access, prepare } from './core'
+import { type Access, fail, prepare } from './core'
 import { measure } from './login-timing'
 import { listed } from './screening'
 
@@ -24,7 +24,9 @@ export const hashConcurrency = hashSlots(
 let available = hashConcurrency
 const waiting: Array<() => void> = []
 async function derive(value: string, salt: string) {
+  // Checks wait here without a database connection, so a whole company signing in stops nobody's work.
   if (available > 0) available--
+  else if (waiting.length >= 128) fail(503, 'LOGIN_BUSY')
   else await measure('hashWaitMs', () => new Promise<void>((resolve) => waiting.push(resolve)))
   try {
     return await measure('hashMs', () => scryptOne(value, salt))

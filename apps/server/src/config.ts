@@ -82,10 +82,10 @@ export const pgConfig = {
   statement_timeout: 12000,
 }
 /** Somebody else's work may hold a request up this long at most. It fails then, and can be sent again. */
-const lock_timeout = 5000
+export const lockTimeout = 5000
 export function runtimeDb() {
   const { dbHost, project, password } = appSecrets()
-  if (!pilot) return { ...pgConfig, user: 'mingle_runtime', password, max: 16, lock_timeout }
+  if (!pilot) return { ...pgConfig, user: 'mingle_runtime', password, max: 16, lock_timeout: lockTimeout }
   if (
     !dbHost ||
     !project ||
@@ -107,7 +107,7 @@ export function runtimeDb() {
       rejectUnauthorized: true,
     },
     statement_timeout: 18000,
-    lock_timeout,
+    lock_timeout: lockTimeout,
     connectionTimeoutMillis: 8000,
   }
 }

@@ -1,6 +1,5 @@
 import { Pool } from 'pg'
 import { pilot, runtimeDb } from './config'
-import { hashConcurrency } from './password'
 import { connectDb } from './login-timing'
 import { fail, seal } from './core'
 import type { Owner } from './transfers'
@@ -38,6 +37,18 @@ export async function companyOf(session: string) {
   if (companies.size >= 5000) companies.delete(companies.keys().next().value as string)
   companies.set(session, tenant)
   return tenant
+}
+
+/** The same for signing in and password links, which have no session yet but wait for that company as well. */
+export async function companyOfAccount({ email, token }: { email?: unknown; token?: unknown }) {
+  const nonce = typeof token === 'string' ? token.split('.')[0] : ''
+  if (typeof email !== 'string' && !/^[0-9a-f-]{36}$/.test(nonce)) return ''
+  const { rows } = await quick.query<{ company: string | null }>(
+    `SELECT company_id AS company FROM accounts WHERE ${typeof email === 'string' ? 'email' : 'link_nonce'}=$1
+     AND NOT archived LIMIT 2`,
+    [typeof email === 'string' ? email.toLowerCase() : nonce],
+  )
+  return (rows.length === 1 && rows[0].company) || ''
 }
 
 /** Who is sending a file, asked before any of it is read. Whether they may is judged with the request. */
@@ -98,21 +109,5 @@ export async function reserveLogin(source: string, key: string) {
       bucket,
       result.rows[0].stamp,
     ])
-  }
-}
-
-const waiting: Array<() => void> = []
-let active = 0
-// Wait for the memory-hard password check before reserving a business connection.
-// Other users can still read their workspace while a whole company signs in.
-export async function loginSlot() {
-  if (active >= hashConcurrency + 1) {
-    if (waiting.length >= 128) fail(503, 'LOGIN_BUSY')
-    await new Promise<void>((resolve) => waiting.push(resolve))
-  } else active++
-  return () => {
-    const next = waiting.shift()
-    if (next) next()
-    else active--
   }
 }

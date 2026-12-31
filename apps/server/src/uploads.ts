@@ -87,11 +87,14 @@ export async function receiveUpload(req: Request, res: Response, next: NextFunct
     releaseAfter(res, release)
     if (res.closed || res.destroyed) return
     let late: NodeJS.Timeout | undefined
-    const slow = new Promise<'slow'>((resolve) => {
+    const over = new Promise<'slow' | 'gone'>((resolve) => {
       late = setTimeout(() => resolve('slow'), transferTime(size))
+      // Nothing may keep what was read of a file whose sender left: its place is already free.
+      res.once('close', () => resolve('gone'))
     })
-    const received = await Promise.race([read(req, size), slow])
+    const received = await Promise.race([read(req, size), over])
     clearTimeout(late)
+    if (received === 'gone') return
     if (received === 'slow') {
       // Sent too slowly to keep the place from others. The rest of it is not read any more.
       res.setHeader('Connection', 'close')
