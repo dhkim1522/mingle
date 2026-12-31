@@ -4,7 +4,6 @@ import { type RawData, WebSocket, WebSocketServer } from 'ws'
 import { origin } from './config'
 import { connectFor } from './connections'
 import { type Notice, seal } from './core'
-import { companyOf } from './throttle'
 
 type Identity = { tenant: string; member: string; version: number; account: string }
 type Peer = {
@@ -93,8 +92,8 @@ async function transaction<T>(pool: Pool, tenant: string, action: (db: PoolClien
   }
 }
 
-async function authenticate(pool: Pool, digest: string, ticket: string) {
-  return transaction(pool, await companyOf(digest), async (db) => {
+async function authenticate(pool: Pool, company: string, digest: string, ticket: string) {
+  return transaction(pool, company, async (db) => {
     const who = await identity(db, digest)
     if (!who) return
     const used = await db.query(
@@ -207,7 +206,12 @@ async function deliver(db: PoolClient, tenant: string, peers: Peer[], heartbeat:
   return events.rowCount === 128
 }
 
-export function connectSockets(server: Server, pool: Pool): (events: Notice[]) => void {
+// companyOf is handed in: loading it opens its own connections, and other modules load this one for less.
+export function connectSockets(
+  server: Server,
+  pool: Pool,
+  companyOf: (session: string) => Promise<string>,
+): (events: Notice[]) => void {
   const ws = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false })
   const peers = new Set<Peer>()
   const running = new Set<string>()
@@ -257,7 +261,8 @@ export function connectSockets(server: Server, pool: Pool): (events: Notice[]) =
       attempted = true
       const ticket = firstFrame(data)
       if (!ticket) return socket.close(1008)
-      void authenticate(pool, digest, ticket)
+      void companyOf(digest)
+        .then((company) => authenticate(pool, company, digest, ticket))
         .then((authenticated) => {
           if (socket.readyState !== WebSocket.OPEN) return
           if (!authenticated) return socket.close(1008)
