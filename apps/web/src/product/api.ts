@@ -113,6 +113,11 @@ async function settled() {
   await new Promise((done) => setTimeout(done))
 }
 
+// A device clock can be hours off, and what the server ends by its own clock must not end by that one.
+let ahead = 0
+/** The time by the server's clock, to the second. */
+export const serverNow = () => Date.now() + ahead
+
 type Sending = { method: string; headers: Headers; body?: BodyInit; signal: AbortSignal }
 // fetch does not tell how much of a body has left. XMLHttpRequest does, and fails the same way: a lost
 // connection is a TypeError and a cancelled one an AbortError.
@@ -197,6 +202,8 @@ export function createClient(
         redirect: 'error',
       })
     const res = await (options.onSent ? sendCounted(`/v1${path}`, sending, options.onSent) : direct())
+    const date = Date.parse(res.headers.get('date') ?? '')
+    if (date) ahead = date - Date.now()
     if (!res.ok) {
       const err: Partial<Schema['Error']> = await res.json().catch(() => ({}))
       if (err.code === 'CSRF') csrf = undefined

@@ -12,7 +12,7 @@ import {
   toast,
 } from '@mingle/ui'
 import { ChevronRight, ClipboardCheck, Plus, Search, UserRoundCheck, UserRoundPlus } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   type Approval,
   type BusinessProps,
@@ -153,6 +153,22 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
     showPicks(false)
     pick([])
   }, [cleared])
+  // An answered document leaves the list and takes the focus with it, so the next one gets it.
+  const card = useRef<HTMLElement>(null)
+  const answered = useRef<{ index: number; before?: Approval[] }>(undefined)
+  const leaveRow = (...ids: string[]) => {
+    const index = list?.findIndex((item) => ids.includes(item.id)) ?? 0
+    answered.current = { index: Math.max(0, index), before: documents.data }
+  }
+  useEffect(() => {
+    const { current } = answered
+    if (!current || id || asked || !documents.data || documents.data === current.before) return
+    answered.current = undefined
+    if (document.activeElement !== document.body) return
+    const rows = card.current?.querySelectorAll<HTMLElement>('.biz-list > button, .biz-tick > button') ?? []
+    const next = rows[Math.min(current.index, rows.length - 1)]
+    ;(next ?? card.current?.querySelector<HTMLElement>('.biz-heading'))?.focus()
+  }, [documents.data, id, asked])
   return (
     <section className="msw-page biz-body biz-approvals">
       <header className="msw-top">
@@ -207,7 +223,7 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
       {!readers.data || !known ? (
         <Loading {...(readers.data ? role : readers)} />
       ) : (
-        <section className="biz-card">
+        <section className="biz-card" ref={card}>
           <div className="biz-between biz-search" data-picking={choosing || undefined}>
             {choosing ? (
               <h2 className="biz-heading" aria-live="polite">
@@ -225,7 +241,7 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
                 />
               </h2>
             ) : (
-              <h2 className="biz-heading">
+              <h2 className="biz-heading" tabIndex={-1}>
                 {boxes[box]}
                 {!!list?.length && <Badge>{list.length}건</Badge>}
               </h2>
@@ -337,6 +353,7 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
           names={readers.data.names}
           close={() => ask(undefined)}
           settled={() => {
+            leaveRow(...asked.documents.map((entry) => entry.item.id))
             endPicking()
             update()
           }}
@@ -354,6 +371,7 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
           close={() => open('')}
           saved={(item, closeAfterSave) => {
             const own = item.authorId === session.membership.membershipId
+            if (item.state !== 'draft') leaveRow(item.id)
             if (own) select('sent')
             if (item.state === 'draft') {
               open(closeAfterSave ? '' : item.id)

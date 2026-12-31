@@ -43,7 +43,7 @@ import {
   UserRound,
 } from 'lucide-react'
 import { AccountSecurity } from './account-security'
-import { ApiError, type Client, createClient } from './api'
+import { ApiError, type Client, createClient, serverNow } from './api'
 import { suggestedCode } from './company-code'
 import {
   alertFor,
@@ -279,7 +279,7 @@ function Console({
   }, [reload, setError])
   useEffect(() => {
     if (!access) return
-    const time = Date.parse(access.expiresAt) - Date.now()
+    const time = Date.parse(access.expiresAt) - serverNow()
     const id = window.setTimeout(expired, Math.max(0, time))
     return () => clearTimeout(id)
   }, [access, expired])

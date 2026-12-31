@@ -821,6 +821,7 @@ function CompanyAdmin({
                           settings={settings}
                           onAsking={setAsking}
                           onChange={changeSettings}
+                          reload={reload}
                         />
                         <NameRow
                           client={client}
