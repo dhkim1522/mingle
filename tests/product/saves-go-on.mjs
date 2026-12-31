@@ -50,7 +50,7 @@ export async function savesGoOn(origin, keys) {
         const from = performance.now()
         await work()
         const ms = performance.now() - from
-        assert.ok(ms < 1500, `${name} waited ${Math.round(ms)}ms for a save`)
+        assert.ok(ms < 1000, `${name} waited ${Math.round(ms)}ms for a save`)
       }
     })
     let late
@@ -117,24 +117,46 @@ async function inOrder(origin, min, yun, room) {
       change = status()
       await pause(200)
       let sent = false
-      const from = performance.now()
       const message = send(yun, room).then(() => (sent = true))
       await pause(200)
       assert.equal(sent, false, 'a message overtook a change that was waiting')
       await message
-      const ms = performance.now() - from
-      assert.ok(ms < 1800, `a save that does not finish held up a message for ${Math.round(ms)}ms`)
+      // The change tries again and again. No attempt holds up the others for longer than the first.
+      const until = performance.now() + 3500
+      while (performance.now() < until) {
+        const from = performance.now()
+        await send(yun, room)
+        const ms = performance.now() - from
+        assert.ok(ms < 1000, `a save that does not finish held up a message for ${Math.round(ms)}ms`)
+      }
     } finally {
       await db.query('ROLLBACK')
     }
     await change
+    // One save lets go of the gate late and another keeps the row: both waits count as one.
+    await fixture(origin, async (other) => {
+      await db.query("BEGIN; SELECT 1 FROM tenants WHERE id='sand' FOR KEY SHARE")
+      await other.query("BEGIN; SELECT pg_advisory_xact_lock_shared(hashtextextended('gate:sand',0))")
+      try {
+        change = status()
+        await pause(100)
+        const message = quick('a message', () => send(yun, room))
+        await pause(500)
+        await other.query('ROLLBACK')
+        await message
+      } finally {
+        await other.query('ROLLBACK')
+        await db.query('ROLLBACK')
+      }
+      await change
+    })
   })
 }
 export async function quick(name, work) {
   const from = performance.now()
   const result = await work()
   const ms = performance.now() - from
-  assert.ok(ms < 1500, `${name} waited ${Math.round(ms)}ms for somebody else's save`)
+  assert.ok(ms < 1000, `${name} waited ${Math.round(ms)}ms for somebody else's save`)
   return result
 }
 const drop = (client, task, patch, status = 200) =>

@@ -221,24 +221,30 @@ const locks = { share: 'FOR KEY SHARE', read: '' }
  * alone would never be free. They come in through this gate, and whoever needs the company alone closes it.
  */
 export const gate = (tenant: string) => `hashtextextended('gate:'||${tenant},0)`
-const patience = [1000, 2000, 2500]
+/** Everybody else's saves wait this long at most, so that they still finish within a second. */
+const patience = 800
+const attempts = 6
 /**
  * Takes the company alone. Saves under way finish within moments, and later ones wait behind the closed gate. If
- * one of them does not finish, the gate opens again, so it holds up this save but not everybody. Each attempt
- * waits longer, for a database that is far away, and none as long as the others are ready to wait.
+ * one of them does not finish, the gate opens again and lets those who waited through, so it holds up this save
+ * but not everybody. All attempts together take about six seconds.
  */
 export async function companyAlone(db: PoolClient, tenant: string) {
   await takeTurns(db, tenant, ['alone'])
   const { rows } = await db.query<{ usual: string }>("SELECT current_setting('lock_timeout') AS usual")
   for (let attempt = 0; ; attempt++) {
-    await db.query(`SAVEPOINT alone; SET LOCAL lock_timeout=${patience[attempt]}`)
+    await db.query(`SAVEPOINT alone; SET LOCAL lock_timeout=${patience}`)
+    const until = performance.now() + patience
     try {
       await db.query(`SELECT pg_advisory_xact_lock(${gate('$1')})`, [tenant])
+      // What the gate took is no longer left for the row.
+      const left = Math.max(1, Math.round(until - performance.now()))
+      await db.query(`SET LOCAL lock_timeout=${left}`)
       const { rowCount } = await db.query('SELECT 1 FROM tenants WHERE id=$1 FOR UPDATE', [tenant])
       await db.query("SELECT set_config('lock_timeout',$1,true)", [rows[0].usual])
       return !!rowCount
     } catch (error) {
-      if ((error as { code?: string }).code !== '55P03' || attempt === patience.length - 1) throw error
+      if ((error as { code?: string }).code !== '55P03' || attempt === attempts - 1) throw error
       await db.query('ROLLBACK TO SAVEPOINT alone')
       // Those who waited go first.
       await pause(200)

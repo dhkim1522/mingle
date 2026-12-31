@@ -198,6 +198,26 @@ export async function savesApart(origin, keys, min, yun, room) {
     ),
   ])
 
+  // While the file waits for the room it holds nothing that an edit of the message needs next.
+  await fixture(origin, async (db) => {
+    await db.query('BEGIN')
+    await db.query("SELECT 1 FROM rooms WHERE tenant_id='sand' AND id=$1 FOR NO KEY UPDATE", [room.id])
+    let added = false
+    const adding = attach(min, { parentType: 'message', parentId: message.id }, '기다린 파일.txt').then(
+      () => (added = true),
+    )
+    try {
+      await pause(500)
+      assert.equal(added, false, 'a file passed another change of the room')
+      await db.query("SELECT 1 FROM messages WHERE tenant_id='sand' AND id=$1 FOR UPDATE NOWAIT", [
+        message.id,
+      ])
+    } finally {
+      await db.query('ROLLBACK')
+    }
+    await adding
+  })
+
   // My own saves at once: two tabs with one draft, and files up to the limit.
   const mine = await mail(min, '두 탭 ' + mark)
   const saves = await all(3, (i) =>

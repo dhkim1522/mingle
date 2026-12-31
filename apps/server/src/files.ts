@@ -81,6 +81,16 @@ async function upload(ctx: Access) {
     if (!code) await storeObject(ctx, id, input.file)
     return { id, code }
   })
+  // The room before the message, as every other change of a message. The new row already holds on to its message.
+  const r =
+    msg && !code
+      ? await one<{ version: number }>(
+          ctx.db,
+          'UPDATE rooms SET version=version+1 WHERE tenant_id=$1 AND id=$2 RETURNING version',
+          [ctx.tenant, msg.room_id],
+        )
+      : undefined
+  if (r) await message(ctx, parent, true)
   const row = await one<Row>(
     ctx.db,
     `INSERT INTO attachments
@@ -103,14 +113,7 @@ async function upload(ctx: Access) {
     ],
   )
   if (!code) {
-    if (msg) {
-      // The room before the message, as every other change of a message.
-      const r = await one<{ version: number }>(
-        ctx.db,
-        'UPDATE rooms SET version=version+1 WHERE tenant_id=$1 AND id=$2 RETURNING version',
-        [ctx.tenant, msg.room_id],
-      )
-      await message(ctx, parent, true)
+    if (msg && r) {
       const updated = await ctx.db.query(
         'UPDATE messages SET file_ids=array_append(file_ids,$3) WHERE tenant_id=$1 AND id=$2 AND cardinality(file_ids)<5',
         [ctx.tenant, parent, id],
