@@ -46,7 +46,7 @@ export async function chatStart(browser, origin, keys) {
       await expect(page.getByRole('dialog')).toHaveCount(0)
     }
 
-    // An open window would show a conversation as soon as it exists, and so read its first message.
+    // An open chat would show a room the moment it is made, and read the message that follows.
     await page.goto('about:blank')
     const rooms = []
     for (const friend of friends) {

@@ -4,7 +4,7 @@
 
 | 목적 | 배포 루트 | 시작 파일 | 내용 |
 | --- | --- | --- | --- |
-| 서비스 랜딩 | `sites/landing` | [index.html](landing/index.html) | 서비스 미리보기 5종, FAQ, 도입 문의 안내 |
+| 서비스 랜딩 | `sites/landing` | [index.html](landing/index.html) | 서비스 미리보기 5종, 요금 안내, FAQ, 도입 문의 안내 |
 | 프로젝트 포트폴리오 | `sites/portfolio` | [index.html](portfolio/index.html) | 기획 배경과 범위, 대표 화면 16개, 테마 4종, 구조·관계도·순서도, 평가 계획 |
 
 도입 문의 양식은 입력과 전송을 막아 둔다. [후속 접수 기능](https://github.com/dhkim1522/mingle/issues/168)과 약관, 개인정보 안내를 준비한 후 개방한다. 계정 발급 시 서비스 접속 주소를 별도로 안내한다.
@@ -23,6 +23,7 @@
 
 - `index.html`에 소개 문구와 구조, `style.css`에 반응형 스타일, `view.js`에 화면 목록·설명과 선택 동작을 둔다. 이미지 경로는 문서 기준 상대 경로다.
 - 랜딩의 미리보기 01·03·04·07·06은 v1의 대화·업무 보드·캘린더·결재 대기·근태 예시를 사용한다. 포트폴리오의 `screens/NN.png`는 [전체 검토본](../docs/design/review.html#gallery)의 화면 번호와 같다. 원본은 1440 × 900이다. 화면을 교체하면 커밋 전에 `pnpm run png:optimize <파일.png ...>`로 무손실 압축한다. 포트폴리오의 `relations.svg`, `work.svg`, `leave.svg`는 [관계도](../docs/architecture/domain-model.md)와 [처리 순서](../docs/architecture/sequences.md)에서 공개용으로 고른 그림이다.
+- 랜딩의 요금을 바꾸면 `index.html`의 요금표·타사 비교와 `view.js`의 계산 기준, [배치 검사](../tests/product/landing.mjs)를 함께 고친다. 타사 요금을 다시 확인하면 비교 날짜도 바꾼다.
 - 아이콘 라이선스를 함께 배포한다. 새 이미지나 설계도를 추가할 때는 가상 데이터만 포함됐는지 확인하고, 변경한 화면과 숫자를 각 페이지에 반영한다.
 
 저장소 루트에서 아래 명령을 실행하면 현재 폴더에 두 개의 ZIP이 만들어진다. 배포할 파일을 확인한 뒤 실행한다.

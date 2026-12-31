@@ -6,7 +6,7 @@ function guide() {
     `<div class="ds-refs">${items(
       ids,
       (id) =>
-        `<a href="#${id}"><span>${pages[id].no}</span>${pages[id].name}${sym('arrow-up-right', 14)}</a>`,
+        `<a href="#${id}"><span>${pages[id].no}</span>${pages[id].name}${sym('arrow-right', 14)}</a>`,
     )}</div>`
   const table = (
     headers,
@@ -141,7 +141,7 @@ function guide() {
   const states = `${table(
     ['상태', '원칙', '사용 문구'],
     d.states.map(([name, rule, example, id]) => [
-      `<a href="#${id}">${name} ${sym('arrow-up-right', 14)}</a>`,
+      `<a href="#${id}">${name} ${sym('arrow-right', 14)}</a>`,
       rule,
       example,
     ]),
@@ -153,13 +153,13 @@ function guide() {
     ${subtitle('용어와 문장', d.copy)}${subtitle('키보드와 화면 전환', d.behavior)}
     <p class="ds-caption">${d.scopeNote}</p><a class="ds-up" href="#guide">처음으로 ${sym('chevron-up', 16)}</a>`
   return `<div class="guidepage" data-preview="${matchMedia('(max-width:700px)').matches ? 'mobile' : 'pc'}">
+    <nav class="ds-toc" aria-label="디자인 시스템 목차"><div>${Object.entries(d.chapters)
+      .map(([id, [title]]) => `<a href="#guide/${id}">${title}</a>`)
+      .join('')}</div></nav>
     <div class="ds-intro"><div><h2>밍글 디자인 시스템</h2><p>${d.scope}<br>${d.principle}</p>
     <div class="ds-files"><a href="${document.getElementById('guideSpec').dataset.doc}" target="_blank" rel="noopener" aria-label="디자인 문서 MD 새 창에서 열기">디자인 문서 <span>MD</span>${sym('arrow-up-right', 15)}</a>
     <a href="tokens.json" target="_blank" rel="noopener" aria-label="디자인 토큰 JSON 새 창에서 열기">디자인 토큰 <span>JSON</span>${sym('arrow-up-right', 15)}</a></div></div>
     <img src="assets/mingle-kit.svg" alt=""></div>
-    <nav class="ds-toc" aria-label="디자인 시스템 목차">${Object.entries(d.chapters)
-      .map(([id, [title]]) => `<a href="#guide/${id}">${title}</a>`)
-      .join('')}</nav>
     ${section('type', typography)}${section('color', palette)}${section('space', space)}${section('components', '<mingle-controls></mingle-controls>' + components)}
     ${section('icons', iconsView)}${section('patterns', patterns)}${section('states', states)}
     <div class="ds-toast" role="status"></div></div>`
@@ -183,7 +183,7 @@ function guideChapter() {
   const selected =
     (last ? sections.at(-1) : sections.findLast((el) => el.getBoundingClientRect().top <= limit)) ||
     sections[0]
-  for (const a of toc.children) {
+  for (const a of toc.querySelectorAll('a')) {
     if (a.hash === '#' + selected.id) a.setAttribute('aria-current', 'location')
     else a.removeAttribute('aria-current')
   }

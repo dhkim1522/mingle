@@ -50,7 +50,7 @@
 
 ## 기술·실행 검토
 
-**시범판 인프라 v2 · 검토 중**　[로그인](design/mingle-v1/index.html#login) · [다시 로그인](design/mingle-v1/index.html#login-return) · [웹 응답 시간 기준](product/prd.md#웹-응답-시간) · [시스템 구성도](architecture/system-design.md#시범판-인프라-v2) · [실측과 후보 목표](architecture/infra-review.html#goals) · [전환과 복귀](architecture/delivery.md#전환과-복귀)
+**시범판 인프라 v2 · 검토 중**　[로그인](design/mingle-v1/index.html#login) · [다시 로그인](design/mingle-v1/index.html#login-return) · [웹 응답 시간 기준](product/prd.md#웹-응답-시간) · [시스템 구성도](architecture/system-design.md#배포-구성) · [실측과 후보 목표](architecture/infra-review.html#goals) · [전환과 복귀](architecture/delivery.md#전환과-복귀)
 
 [시스템 구성](architecture/system-design.md) · [데이터 관계도](architecture/domain-model.md) · [물리 설계](architecture/storage.md) · [API 계약](architecture/api.md) · [접근 권한](architecture/access.md) · [개발 표준안](architecture/engineering.md)
 
