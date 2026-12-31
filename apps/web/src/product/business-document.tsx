@@ -381,15 +381,13 @@ function LeaveFacts({
   const used = leaveDuration(leave)
   const debit = leaveDebit(leave)
   const facts: [string, ReactNode][] = [
-    ['기간', leaveDates(leave.period, zone, true)],
+    ['기간', leaveDates(leave.period, zone)],
     ...(leave.period.workMode ? [['근무 형태', workLabels[leave.period.workMode]] as [string, string]] : []),
     // Half a day is taken as hours, and leave without a balance takes nothing.
     ...(used !== debit && (leave.duration || leave.period.unit !== 'day')
       ? [['사용', used] as [string, string]]
       : []),
-    ...(leave.replaces
-      ? [['기존 휴가', leaveDates(leave.replaces.period, zone, true)] as [string, string]]
-      : []),
+    ...(leave.replaces ? [['기존 휴가', leaveDates(leave.replaces.period, zone)] as [string, string]] : []),
     [leave.cancelledAt ? '복원' : '차감', leave.minutesToDebit ? debit : '없음'],
     ...(leave.reason
       ? [

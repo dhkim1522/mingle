@@ -1730,7 +1730,7 @@ export interface paths {
         get: operations["getWorkPolicy"];
         /**
          * 근무 정책 검증 후 새 버전 발행
-         * @description 단일 종류만 변경할 때 사용한다. 최신 기준과 If-Match를 대조한다. 같은 날짜와 적용 대상이 중첩되는 예약 발행을 거부한다. 여러 종류의 동시 적용은 /admin/policies/publish를 사용한다.
+         * @description 단일 종류만 변경할 때 사용한다. 최신 기준과 If-Match를 대조한다. 나중에 발행한 정책이 적용일부터 같은 대상의 이전 정책과 예약을 대신한다. 적용일에 적용될 정책과 같고 그 뒤 예약도 없으면 거부한다. 여러 종류의 동시 적용은 /admin/policies/publish를 사용한다.
          */
         put: operations["replaceWorkPolicy"];
         post?: never;
@@ -1754,7 +1754,7 @@ export interface paths {
         get: operations["getLeavePolicy"];
         /**
          * 휴가 정책 검증 후 새 버전 발행
-         * @description 단일 종류만 변경할 때 사용한다. 최신 기준과 If-Match를 대조한다. 같은 날짜와 적용 대상이 중첩되는 예약 발행을 거부한다. 여러 종류의 동시 적용은 /admin/policies/publish를 사용한다.
+         * @description 단일 종류만 변경할 때 사용한다. 최신 기준과 If-Match를 대조한다. 나중에 발행한 정책이 적용일부터 같은 대상의 이전 정책과 예약을 대신한다. 적용일에 적용될 정책과 같고 그 뒤 예약도 없으면 거부한다. 여러 종류의 동시 적용은 /admin/policies/publish를 사용한다.
          */
         put: operations["replaceLeavePolicy"];
         post?: never;
@@ -1778,7 +1778,7 @@ export interface paths {
         get: operations["getApprovalPolicy"];
         /**
          * 결재 정책 검증 후 새 버전 발행
-         * @description 단일 종류만 변경할 때 사용한다. 최신 기준과 If-Match를 대조한다. 같은 날짜와 적용 대상이 중첩되는 예약 발행을 거부한다. 여러 종류의 동시 적용은 /admin/policies/publish를 사용한다.
+         * @description 단일 종류만 변경할 때 사용한다. 최신 기준과 If-Match를 대조한다. 나중에 발행한 정책이 적용일부터 같은 대상의 이전 정책과 예약을 대신한다. 적용일에 적용될 정책과 같고 그 뒤 예약도 없으면 거부한다. 여러 종류의 동시 적용은 /admin/policies/publish를 사용한다.
          */
         put: operations["replaceApprovalPolicy"];
         post?: never;
@@ -4595,6 +4595,7 @@ export interface components {
             title: string;
             authorName: string;
             amountKrw?: number;
+            leaveUnit?: components["schemas"]["LeaveUnit"];
             /** Format: date-time */
             leaveStartsAt?: string;
             /** Format: date-time */
@@ -5675,7 +5676,7 @@ export interface components {
             items: components["schemas"]["Tenant"][];
             nextCursor: string | null;
         };
-        /** @description 이월은 같은 transferId를 가진 이전 기간 차감과 새 기간 가산 한 쌍으로 남긴다. 다른 이력은 수정하지 않는다. */
+        /** @description 이월은 같은 transferId를 가진 이전 기간 차감과 새 기간 가산 한 쌍으로 남긴다. 다른 이력은 수정하지 않는다. 입사일이 바뀌어 옮긴 내역은 새 기간에 다시 남기고 이전 기간을 sourceFromDate와 sourceUntilDate에 담는다. */
         LeaveEntry: {
             leaveTypeName?: string;
             id: components["schemas"]["Id"];

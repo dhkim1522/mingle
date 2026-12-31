@@ -4,7 +4,7 @@ import { ArrowDown, CalendarDays, Minus, Plus } from 'lucide-react'
 import { type MouseEvent, useCallback, useState } from 'react'
 import { MemberAvatar } from './photos'
 import { LeaveCancellation } from './business-cancel'
-import { leaveAmount, leaveDuration, period, useWrite } from './business-common'
+import { leaveAmount, leaveDuration, leaveDates, useWrite } from './business-common'
 import {
   alertFor,
   Loading,
@@ -315,7 +315,7 @@ export function Ledger(props: MemberProps) {
                 <b>
                   {leave.leaveTypeName} · {leaveDuration(leave)}
                 </b>
-                <small>{period(leave.period.startsAt, leave.period.endsAt, session.timeZone)}</small>
+                <small>{leaveDates(leave.period, session.timeZone)}</small>
               </div>
               <Button variant="secondary" size="sm" onClick={() => selectCancellation(leave)}>
                 휴가 취소

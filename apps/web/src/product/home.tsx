@@ -30,6 +30,7 @@ import { CorrectionEditor } from './staff-attendance'
 import { closedState, end, start, useShiftClock } from './staff-clock'
 import { OutsideNote, type Shift, type StaffProps, shiftTimes } from './staff-common'
 import { ShiftGapsDialog, ShiftReviewDialog, weekLabel } from './staff-gaps'
+import { leaveDates } from './business-common'
 import { dayLabel, periodLabel, type Schedule, type Task, wallClock } from './workspace-data'
 import type { WorkDestination } from './workspace-tasks'
 import './staff.css'
@@ -177,13 +178,11 @@ function Punch({ clock, zone, now }: { clock: Clock; zone: string; now: string }
 
 function approvalNote(item: HomeData['approvals'][number], zone: string) {
   const parts = ['결재', item.authorName]
-  if (item.leaveStartsAt && item.leaveEndsAt) {
-    const from = wallClock(item.leaveStartsAt, zone).slice(0, 10)
-    // A whole day ends at the next midnight.
-    const last = wallClock(new Date(Date.parse(item.leaveEndsAt) - 1).toISOString(), zone).slice(0, 10)
-    const until = from.slice(0, 7) === last.slice(0, 7) ? `${Number(last.slice(8))}일` : dayLabel(last)
-    parts.push(dayLabel(from) + (from === last ? '' : ` ~ ${until}`))
-  } else if (item.amountKrw !== undefined) parts.push(`${item.amountKrw.toLocaleString('ko-KR')}원`)
+  if (item.leaveUnit && item.leaveStartsAt && item.leaveEndsAt)
+    parts.push(
+      leaveDates({ unit: item.leaveUnit, startsAt: item.leaveStartsAt, endsAt: item.leaveEndsAt }, zone),
+    )
+  else if (item.amountKrw !== undefined) parts.push(`${item.amountKrw.toLocaleString('ko-KR')}원`)
   return parts.join(' · ')
 }
 
