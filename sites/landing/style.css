@@ -29,8 +29,6 @@ header { position:sticky; top:0; z-index:5; background:#fff; border-bottom:1px s
 .bar nav { gap:clamp(18px,3vw,44px); font-size:clamp(14px,1.35vw,16px); font-weight:650; white-space:nowrap }
 nav a,footer button { display:inline-block; line-height:44px }
 nav a:hover,footer button:hover { color:var(--brand) }
-.outline { border:1px solid #dfe2ee; color:#58617d; border-radius:10px; line-height:42px; padding-inline:18px; font-weight:700 }
-.outline:hover { background:var(--soft) }
 .btn { display:inline-flex; justify-content:center; gap:14px; background:var(--brand); color:#fff; font-size:16px; font-weight:700; border-radius:12px; min-height:48px; padding:11px 26px }
 .btn svg { width:18px; height:18px }
 .btn:not(:disabled):hover { background:#4933b8 }
@@ -171,7 +169,6 @@ dialog svg { width:20px; height:20px }
 }
 @media (max-width:610px) {
   .bar nav { gap:clamp(11px,3.2vw,18px); font-size:clamp(13px,3.45vw,14px) }
-  .outline { padding-inline:11px }
   .choices { margin-top:21px; gap:0 }
   .choices button { flex:1; flex-direction:column; gap:6px; padding:10px 0; font-size:clamp(13px,3.5vw,14px) }
   .caption { max-width:25em; margin:16px auto 20px; font-size:14px; min-height:3.2em }
@@ -192,15 +189,63 @@ dialog svg { width:20px; height:20px }
 @media (max-width:435px) {
   .bar .logo { font-size:19px; gap:4px }
   .bar nav { font-size:13px; gap:10px }
-  .outline { padding-inline:8px }
 }
 @media (max-width:389px) {
   .bar .logo img{width:72px}
   .bar nav{gap:6px;font-size:12px}
-  .outline{padding-inline:5px}
   .bar .logo span { display:none }
 }
 @media (prefers-reduced-motion:reduce) {
   :root { scroll-behavior:auto }
   * { transition:none !important }
+}
+
+/* 도입 문의하기 메뉴 */
+.bar nav .shine { color:var(--brand) }
+@media (prefers-reduced-motion:no-preference) {
+  .bar nav .shine:not(:hover,:focus-visible) { animation:shine 2.8s ease-in-out infinite }
+  @keyframes shine { 0%,30%,100% { color:#222540 } 55%,75% { color:#6451ce } }
+}
+
+/* 요금 안내 */
+#pricing { max-width:940px; padding-top:clamp(52px,7.1vw,100px) }
+#pricing > h2 { text-align:center }
+#pricing h3 { margin:0; font-size:17px }
+#pricing dl,#pricing dd { margin:0 }
+#pricing dt { color:var(--dim) }
+#pricing dd { font-weight:650; font-variant-numeric:tabular-nums }
+#pricing dl div { display:flex; justify-content:space-between; align-items:baseline; gap:16px }
+.price-card { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); background:#fff; border:1px solid #e8e6fa; border-radius:22px; box-shadow:0 16px 40px #271b720d; margin-top:clamp(22px,3.3vw,44px) }
+.price-main,.price-in { padding:clamp(22px,3.2vw,38px) }
+.price-main { display:flex; flex-direction:column; border-right:1px solid var(--edge) }
+#pricing .price-main h3 { color:var(--dim) }
+.amount { font-size:clamp(46px,5vw,62px); font-weight:800; letter-spacing:-.05em; line-height:1.25; color:var(--brand); font-variant-numeric:tabular-nums }
+.amount span { font-size:.45em; margin-left:3px }
+.est { display:grid; grid-template-columns:1fr auto; align-items:center; gap:12px 10px; margin:auto 0 20px; padding-top:24px }
+.est label { font-size:16px }
+.est span { display:flex; align-items:center; gap:8px; font-weight:650 }
+.est input#people { width:104px; margin:0; text-align:right; font-size:18px; font-weight:650; background:#fff; color:var(--ink); border-color:#d6dbee }
+.est input#slide { grid-column:1/-1; min-height:30px; margin:0; padding:0; border:0; background:none; accent-color:var(--brand); cursor:pointer }
+.est p { grid-column:1/-1; color:#b7304c; font-size:13px }
+.sum { background:var(--soft); border-radius:16px; padding:16px 20px; font-size:15px }
+#pricing .sum dd { font-size:28px; font-weight:800; color:#5742bd; letter-spacing:-.04em }
+.price-in ul { list-style:none; margin:14px 0 0; padding:0; display:grid; grid-template-columns:1fr 1fr; gap:11px 16px; font-size:16px }
+.price-in li { display:flex; align-items:center; gap:8px }
+.price-in li svg { width:17px; height:17px; color:#067765 }
+#pricing .price-in dl { margin-top:20px; padding-top:18px; border-top:1px solid var(--edge); display:grid; gap:7px; font-size:15px }
+#pricing .price-in dl + h3 { margin-top:24px }
+#pricing .price-in .add { margin-top:10px; padding-top:0; border:0 }
+#pricing .cmp-title { margin-top:clamp(40px,5vw,64px); font-size:clamp(20px,2vw,24px); letter-spacing:-.04em }
+#pricing table { width:100%; border-collapse:collapse; margin-top:12px; font-size:16px; font-variant-numeric:tabular-nums }
+#pricing th,#pricing td { padding:14px 4px; border-bottom:1px solid var(--edge); text-align:right; font-weight:500 }
+#pricing th:first-child { text-align:left; width:44% }
+#pricing thead th { color:var(--dim); font-size:14px; font-weight:650 }
+#pricing td:nth-child(2),#pricing thead th:nth-child(2) { color:#5742bd; font-weight:700 }
+#pricing tfoot tr:first-child > * { font-weight:750; border-bottom-width:2px }
+.basis { font-size:13px; margin-top:12px }
+@media (max-width:700px) {
+  .price-card { grid-template-columns:minmax(0,1fr); border-radius:17px }
+  .price-main { border-right:0; border-bottom:1px solid var(--edge) }
+  .price-in ul,#pricing table { font-size:15px }
+  #pricing th,#pricing td { padding:13px 2px }
 }

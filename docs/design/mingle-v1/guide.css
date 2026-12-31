@@ -3,8 +3,6 @@
   --ds-wash: #efedff;
   --ds-border: #e3e6f1;
   width: 100%;
-  max-width: 1240px;
-  margin-inline: auto;
   color: #222540;
   font-variant-numeric: tabular-nums;
 }
@@ -84,23 +82,8 @@
   top: var(--top);
   z-index: 3;
   background: var(--bg);
-  padding: 14px 0;
-  display: flex;
-  align-items: center;
-  gap: 5px;
 }
-.ds-toc a {
-  color: #535c78;
-  min-height: 41px;
-  padding: 8px clamp(10px, 1.12vw, 22px);
-  border-radius: 12px;
-  justify-content: center;
-  white-space: nowrap;
-}
-.ds-toc a[aria-current] {
-  background: #6451ce;
-  color: white;
-}
+.ds-intro + .ds-chapter,
 .ds-chapter + .ds-chapter {
   margin-top: 22px;
 }
@@ -515,23 +498,8 @@
   .ds-grid td {
     padding-inline: 10px;
   }
-  .ds-toc a {
-    padding-inline: 10px;
-  }
 }
 @media (max-width: 790px) {
-  .ds-toc {
-    gap: 4px;
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    padding: 9px 0;
-  }
-  .ds-toc a {
-    font-size: 13px;
-    min-height: 34px;
-    padding: 6px 2px;
-    border-radius: 10px;
-  }
   .ds-icons {
     grid-template-columns: repeat(3, 1fr);
   }
@@ -736,9 +704,6 @@
   }
 }
 @media (max-width: 374px) {
-  .ds-toc a {
-    font-size: 12px;
-  }
   .ds-files a {
     padding-inline: 6px;
   }
