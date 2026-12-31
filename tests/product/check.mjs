@@ -341,6 +341,7 @@ async function product() {
   console.log(
     'PASS · shared folders: view and edit, teams below, revoked access, moving with its audience, departures and screens',
   )
+  await freeSignIns()
   await passwordReissue(origin, keys)
   console.log('PASS · a reissued password keeps mail, approvals and missing days, and lets nobody in')
   await clockDays(browser, origin, keys)
