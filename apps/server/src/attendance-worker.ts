@@ -15,7 +15,7 @@ export async function settleCompanies(pool: Pool) {
         [id],
       )
       if (due.rowCount) return
-      await db.query('SELECT 1 FROM tenants WHERE id=$1 FOR NO KEY UPDATE', [id])
+      await db.query('SELECT 1 FROM tenants WHERE id=$1 FOR UPDATE', [id])
       await settleDays({ db, tenant: id })
     }).catch(() => console.error('Attendance days postponed'))
   }
@@ -33,7 +33,7 @@ export async function endCompanies(pool: Pool, notify: (events: Notice[]) => voi
           [id],
         )
         if (!due.rowCount) return events
-        await db.query('SELECT 1 FROM tenants WHERE id=$1 FOR NO KEY UPDATE', [id])
+        await db.query('SELECT 1 FROM tenants WHERE id=$1 FOR UPDATE', [id])
         const ctx = { db, tenant: id, events } as unknown as Access
         for (const member of new Set(await endAutoShifts(ctx))) await presenceChanged(ctx, member)
         await settleToday(ctx)

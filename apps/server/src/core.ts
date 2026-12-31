@@ -210,9 +210,9 @@ export async function emit(
   const events = (ctx as Access).events
   events.push({ tenant: ctx.tenant, type, resourceId, version, audience, eventId: randomUUID() })
 }
-// Writes of one company take turns. The lock leaves room for rows that merely refer to the company, such as
-// the record of a download.
-const locks = { write: 'FOR NO KEY UPDATE', share: 'FOR SHARE', read: '' }
+// What a save shares with others of its company is told by the lock on the company's row. FOR UPDATE keeps
+// everybody else out, FOR KEY SHARE only those. See companyLock() for the saves in between.
+const locks = { write: 'FOR UPDATE', share: 'FOR KEY SHARE', read: '' }
 export async function bind(ctx: Access, tenant: string, use: keyof typeof locks = 'write') {
   const bound = await ctx.db.query(
     `SELECT set_config('mingle.tenant', id, true) FROM (SELECT id FROM tenants WHERE id=$1 ${locks[use]}) locked`,

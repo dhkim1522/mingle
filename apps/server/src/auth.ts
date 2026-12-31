@@ -63,7 +63,7 @@ async function credentials(ctx: Access, input: Schema['Credentials']) {
     `WITH candidates AS MATERIALIZED (
        SELECT surface,company_id FROM accounts WHERE email=$1 AND NOT archived LIMIT 2
      ), locked AS MATERIALIZED (
-       SELECT id FROM tenants WHERE id=(SELECT min(company_id) FROM candidates HAVING count(*)=1) FOR SHARE
+       SELECT id FROM tenants WHERE id=(SELECT min(company_id) FROM candidates HAVING count(*)=1) FOR KEY SHARE
      )
      SELECT c.surface,set_config('mingle.tenant',l.id,true) AS tenant
      FROM candidates c LEFT JOIN locked l ON l.id=c.company_id`,
@@ -207,6 +207,77 @@ const lookups = [
 ]
 // Writes that never change the caller's own session row.
 const sessionReaders = ['clockIn', 'clockOut', 'issueSocketTicket', ...lookups]
+// These touch only the caller's own rows, or lock the room they are about. They wait for a change of roles,
+// policies or working hours, and hold it up until they are done, but no other save.
+const besides = [
+  ...sessionReaders,
+  'selectMembership',
+  'sendMessage',
+  'editMessage',
+  'removeMessage',
+  'advanceRead',
+  'setRoomPreferences',
+  'setRoomHidden',
+  'readNotification',
+  'readNotifications',
+]
+// These take turns with each other. None of them changes what the ones above rely on: who works here, what
+// they may do, and which hours apply. A save that is not listed waits for everybody.
+const ordinary = [
+  'setMyPhoto',
+  'removeMyPhoto',
+  'setMyPhone',
+  'setMyMenuOrder',
+  'saveNotificationSettings',
+  'openRoom',
+  'renameRoom',
+  'leaveRoom',
+  'inviteMembers',
+  'forwardMessage',
+  'postRoomNotice',
+  'editRoomNotice',
+  'endRoomNotice',
+  'upload',
+  'createMailDraft',
+  'saveMailDraft',
+  'attachMailFile',
+  'detachMailFile',
+  'sendMailDraft',
+  'cancelMailSend',
+  'changeMail',
+  'emptyMailTrash',
+  'createProject',
+  'updateProject',
+  'createTask',
+  'updateTask',
+  'createEvent',
+  'updateEvent',
+  'cancelEvent',
+  'createCompanyEvent',
+  'updateCompanyEvent',
+  'cancelCompanyEvent',
+  'createGroup',
+  'editGroup',
+  'deleteGroup',
+  'saveDraftRecovery',
+  'discardDraftRecovery',
+  'createDraft',
+  'editDraft',
+  'renameDriveItem',
+  'trashDriveItem',
+  'moveDriveItem',
+  'restoreDriveItem',
+  'createDriveShare',
+  'updateDriveShare',
+  'createDriveFolder',
+  'uploadDriveFile',
+  'emptyDriveTrash',
+]
+function companyLock(ctx: Access, req: Request) {
+  if (ctx.snapshot) return ''
+  if (req.method === 'GET' || besides.includes(ctx.op)) return 'FOR KEY SHARE'
+  return ordinary.includes(ctx.op) ? 'FOR NO KEY UPDATE' : 'FOR UPDATE'
+}
 /**
  * A read takes no company lock. It sees the company as it was at one moment instead, so it neither waits for
  * somebody's write nor holds one up.
@@ -219,14 +290,12 @@ export async function authenticate(ctx: Access, req: Request, access: string) {
     // Lock the company before the session. Suspending a member uses the same order.
     // This lookup only chooses a company. The locked session and membership decide access below.
     if (access === 'member' || access === 'admin' || access === 'hr' || ctx.op === 'selectMembership') {
-      // Attendance writers share the company policy snapshot. current() locks
-      // just their own membership, so colleagues can clock in concurrently.
-      const exclusive = req.method !== 'GET' && ![...sessionReaders, 'selectMembership'].includes(ctx.op)
-      const lock = ctx.snapshot ? '' : exclusive ? 'FOR NO KEY UPDATE' : 'FOR SHARE'
+      // Clocking in relies on the policies that apply. current() locks just the
+      // caller's own membership, so colleagues can clock in concurrently.
       const locked = await ctx.db.query<{ tenant: string }>(
         `SELECT set_config('mingle.tenant',id,true) AS tenant FROM (
            SELECT id FROM tenants WHERE id=(SELECT tenant_id FROM sessions WHERE digest=$1 AND surface='app')
-           ${lock}
+           ${companyLock(ctx, req)}
          ) locked`,
         [ctx.sid],
       )
