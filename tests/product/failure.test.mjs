@@ -33,6 +33,28 @@ test('the log says what failed and where, and nothing people wrote', () => {
   } catch (error) {
     assert.doesNotMatch(reason(error), /주민번호/)
   }
+  // So do others: a key with a line break is no header.
+  try {
+    new Headers({ Authorization: 'Bearer 비밀\nsecret' })
+  } catch (error) {
+    assert.ok(error instanceof TypeError)
+    assert.doesNotMatch(reason(error), /비밀|secret/)
+  }
   assert.equal(reason('문장'), 'UNKNOWN')
   assert.equal(reason(undefined), 'UNKNOWN')
+})
+
+test('the log names the cause behind a wrapped failure', async () => {
+  const wrapped = new Error('Failed query: select 비밀', {
+    cause: Object.assign(new Error('deadlock 비밀'), { code: '40P01', table: 'sessions' }),
+  })
+  assert.match(reason(wrapped), /^Error · cause Error · 40P01 · sessions · at /)
+  assert.doesNotMatch(reason(wrapped), /비밀/)
+  const refused = await fetch('http://127.0.0.1:1/비밀').catch((error) => error)
+  assert.match(reason(refused), /^TypeError · cause \w+/)
+  assert.doesNotMatch(reason(refused), /비밀|%EB/)
+  assert.match(reason(Object.assign(new Error('x'), { statusCode: 403 })), /^Error · HTTP 403/)
+  const loop = new Error('x')
+  loop.cause = loop
+  assert.ok(reason(loop).length < 500)
 })

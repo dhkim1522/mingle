@@ -205,7 +205,7 @@ async function deliver(id: string, recipient: string, file: string, body: Return
   })
   if (!response.ok) {
     await response.body?.cancel()
-    throw Error('Delivery failed')
+    throw Object.assign(Error('Delivery failed'), { statusCode: response.status })
   }
   const receipt = (await response.json()) as { id?: unknown }
   if (typeof receipt.id !== 'string' || !receipt.id) throw Error('Missing delivery receipt')

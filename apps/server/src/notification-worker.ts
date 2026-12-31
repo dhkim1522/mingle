@@ -72,6 +72,7 @@ export async function processNotifications(
     )
     return rows.map((row) => row.id)
   })
+  const failures: unknown[] = []
   for (let offset = 0; offset < ids.length; offset += 3) {
     await Promise.all(
       ids.slice(offset, offset + 3).map(async (id) => {
@@ -126,6 +127,8 @@ export async function processNotifications(
           }
         } catch (error) {
           const status = (error as { statusCode?: number }).statusCode
+          // A device that is gone is nothing to look into.
+          if (status !== 404 && status !== 410) failures.push(error)
           if (!status || status >= 500 || status === 429 || status === 408) return
           permanentFailure = true
           expired = status === 404 || status === 410
@@ -149,6 +152,7 @@ export async function processNotifications(
       }),
     )
   }
+  if (failures.length) console.error('Notices not sent', failures.length, reason(failures.at(-1)))
 }
 
 export function startNotificationWorker(pool: Pool) {

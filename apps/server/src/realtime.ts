@@ -4,6 +4,7 @@ import { type RawData, WebSocket, WebSocketServer } from 'ws'
 import { origin } from './config'
 import { connectFor } from './connections'
 import { type Notice, seal } from './core'
+import { reason } from './failure'
 
 type Identity = { tenant: string; member: string; version: number; account: string }
 type Peer = {
@@ -238,7 +239,10 @@ export function connectSockets(
       .catch((error: { code?: string }) => {
         // Somebody's work holds the company up. Nothing was sent, and the next round starts where this one did.
         if (['55P03', 'UNAVAILABLE'].includes(error.code ?? '')) recheck.add(tenant)
-        else for (const peer of group) peer.socket.close(1011)
+        else {
+          console.error('Realtime delivery failed', reason(error))
+          for (const peer of group) peer.socket.close(1011)
+        }
       })
       .finally(() => {
         running.delete(tenant)
@@ -274,7 +278,10 @@ export function connectSockets(
           peers.add(peer)
           socket.send(JSON.stringify({ type: 'ready' }))
         })
-        .catch(() => socket.close(1011))
+        .catch((error) => {
+          console.error('Realtime connection failed', reason(error))
+          socket.close(1011)
+        })
     })
   }
   server.on('upgrade', (req, socket, head) => {
