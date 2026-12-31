@@ -1,30 +1,24 @@
 import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { AwsClient } from 'aws4fetch'
-import { local, pilot, required } from './config'
+import { local, pilot } from './config'
 import { fail } from './core'
+import { type StorageTarget, storageTarget } from './storage-target'
 
 const keyFor = (tenant: string, id: string) => {
   if (![tenant, id].every((key) => /^[\w-]+$/.test(key))) fail(404, 'NOT_FOUND')
   return 'assets/' + tenant + '/' + id
 }
+function target(): StorageTarget {
+  try {
+    return storageTarget(process.env)
+  } catch (error) {
+    console.error('File storage settings:', error instanceof Error ? error.message : 'invalid')
+    return fail(503, 'STORAGE')
+  }
+}
 async function storage(method: 'GET' | 'PUT' | 'DELETE', key: string, data?: Buffer) {
-  const endpoint = new URL(required('S3_ENDPOINT'))
-  if (
-    endpoint.protocol !== 'https:' ||
-    !endpoint.hostname.endsWith('.supabase.co') ||
-    endpoint.pathname.replace(/\/$/, '') !== '/storage/v1/s3'
-  )
-    fail(503, 'STORAGE')
-  const signer = new AwsClient({
-    accessKeyId: required('S3_ACCESS_KEY_ID'),
-    secretAccessKey: required('S3_SECRET_ACCESS_KEY'),
-    region: required('S3_REGION'),
-    service: 's3',
-    retries: 0,
-  })
-  const url = endpoint.origin + '/storage/v1/s3/mingle-files/' + key
-  const res = await signer.fetch(url, {
+  const { url, signer } = target()
+  const res = await signer.fetch(`${url}/${key}`, {
     method,
     body: data as Uint8Array<ArrayBuffer> | undefined,
     headers: data ? { 'Content-Type': 'application/octet-stream' } : undefined,
