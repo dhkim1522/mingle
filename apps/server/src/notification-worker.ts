@@ -82,6 +82,7 @@ export async function processNotifications(
           // The Windows app gets the identifier over its own connection and asks for the text itself.
           if ('endpoint' in registration || registration.platform === 'windows') {
             if ('platform' in registration) {
+              await db.query('SELECT 1 FROM tenants WHERE id=$1 FOR KEY SHARE', [tenant])
               await persistEvents(db, tenant, [
                 {
                   tenant,

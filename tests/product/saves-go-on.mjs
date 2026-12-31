@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { createRequire } from 'node:module'
 import { setTimeout as pause } from 'node:timers/promises'
 import { api } from './access.mjs'
+import { driveCalls } from './drive.mjs'
 import { address, fixture } from './managed-login.mjs'
 
+const { WebSocket } = createRequire(new URL('../../apps/server/package.json', import.meta.url))('ws')
 const send = (client, room) =>
   client.post(`/rooms/${room.id}/messages`, { clientMessageId: randomUUID(), body: '안녕하세요' })
 // Somebody's ordinary save takes its time. Colleagues write, read, clock in and sign in meanwhile. A change of
@@ -68,4 +71,41 @@ export async function savesGoOn(origin, keys) {
     await db.query('ROLLBACK')
     await queued
   })
+  await connected(origin, min, yun, room)
+}
+// Telling open windows about a save locks sessions, and so do saves. Neither may wait for the other in turn.
+async function connected(origin, min, yun, room) {
+  const windows = []
+  for (const client of [min, yun]) {
+    const { ticket } = await client.post('/realtime/tickets')
+    const socket = new WebSocket(origin.replace(/^http/, 'ws') + '/v1/realtime', {
+      headers: { Origin: origin, Cookie: client.sessionCookie() },
+    })
+    const state = { socket, told: 0 }
+    socket.on('close', (code) => (state.closed = code))
+    socket.on('message', () => state.told++)
+    socket.on('open', () => socket.send(JSON.stringify({ type: 'authenticate', ticket })))
+    windows.push(state)
+  }
+  await pause(500)
+  try {
+    for (let i = 0; i < 12; i++) {
+      const from = performance.now()
+      await Promise.all(
+        [min, yun].flatMap((client) => [
+          driveCalls(client).folder(`함께 저장 ${i} ${randomUUID()}`),
+          send(client, room),
+        ]),
+      )
+      const ms = performance.now() - from
+      assert.ok(ms < 1000, `saves held each other up for ${Math.round(ms)}ms`)
+    }
+    await pause(500)
+    for (const { closed, told } of windows) {
+      assert.equal(closed, undefined, 'a window lost its connection')
+      assert.ok(told >= 24, `a window heard of ${told} messages`)
+    }
+  } finally {
+    for (const { socket } of windows) socket.terminate()
+  }
 }

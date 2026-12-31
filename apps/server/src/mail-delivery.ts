@@ -110,6 +110,7 @@ async function deliverNext(db: PoolClient, tenant: string, picked: (id: string) 
 }
 /** Puts a mail that could not be delivered off, or gives it up. Returns who to tell. */
 async function postpone(db: PoolClient, tenant: string, id: string) {
+  await db.query('SELECT 1 FROM tenants WHERE id=$1 FOR KEY SHARE', [tenant])
   const { rows } = await db.query<{ sender_id: string; given_up: boolean }>(
     `UPDATE mail_messages SET attempts=attempts+1,
        state=CASE WHEN attempts+1<$3 THEN 'queued' ELSE 'sent' END,
