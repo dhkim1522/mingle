@@ -38,7 +38,7 @@ export async function settleDays(ctx: Company) {
   await settled(through)
 }
 
-// The same choice of policy as the clock-in: the member's own team first, then the latest one in effect.
+// The same choice of policy as the clock-in: the member's own team first, then the latest release in effect.
 const writeDay = (
   ctx: Company,
   date: string,
@@ -61,7 +61,7 @@ const writeDay = (
       FROM business_policies p WHERE p.tenant_id=member.tenant_id AND p.kind='work' AND p.effective_from<=$2::date
         AND (cardinality(p.team_ids)=0 OR EXISTS (SELECT 1 FROM team_members tm
           WHERE tm.tenant_id=p.tenant_id AND tm.member_id=member.id AND tm.team_id=ANY(p.team_ids)))
-      ORDER BY (cardinality(p.team_ids)>0) DESC,p.effective_from DESC,p.version DESC LIMIT 1) chosen
+      ORDER BY (cardinality(p.team_ids)>0) DESC,p.version DESC LIMIT 1) chosen
     CROSS JOIN LATERAL (
       SELECT chosen.version,chosen.policy,s->>'mode' AS mode,coalesce((s->>'autoClockOut')::boolean,false) AS auto,
         ${scheduledStart('s', '$2::date', '$3')} AS starts_at,${scheduledEnd('s', '$2::date', '$3')} AS ends_at

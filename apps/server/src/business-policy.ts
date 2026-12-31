@@ -34,6 +34,7 @@ export async function activeMembers(ctx: Access, ids: string[]) {
   return result.rowCount === new Set(ids).size
 }
 
+// A later release replaces the ones before it from its own start, also those that were still to begin.
 async function applicable<K extends Kind>(
   ctx: Access,
   kind: K,
@@ -45,7 +46,7 @@ async function applicable<K extends Kind>(
        FROM business_policies p WHERE tenant_id=$1 AND kind=$2 AND effective_from<=$3::date
         AND (cardinality(team_ids)=0 OR EXISTS (
           SELECT 1 FROM team_members tm WHERE tm.tenant_id=p.tenant_id AND tm.member_id=$4 AND tm.team_id=ANY(p.team_ids)))
-      ORDER BY (cardinality(team_ids)>0) DESC,effective_from DESC,version DESC LIMIT 1`,
+      ORDER BY (cardinality(team_ids)>0) DESC,version DESC LIMIT 1`,
     [ctx.tenant, kind, date, memberId],
   )
   return rows[0] ? { ...rows[0], etag: tag(rows[0].version) } : null
@@ -134,7 +135,8 @@ export async function policyVersions(ctx: Access): Promise<Schema['AdminOverview
   return result
 }
 
-async function latest(ctx: Access, kind: Kind, teamId?: string) {
+/** The newest policy of a target, or the one that applies on a day. */
+async function latest(ctx: Access, kind: Kind, teamId?: string, date?: string) {
   if (
     teamId &&
     !(await ctx.db.query('SELECT 1 FROM teams WHERE tenant_id=$1 AND id=$2', [ctx.tenant, teamId])).rowCount
@@ -143,8 +145,9 @@ async function latest(ctx: Access, kind: Kind, teamId?: string) {
   const { rows } = await ctx.db.query<Version[Kind]>(
     `SELECT version,release_id AS "releaseId",effective_from::text AS "effectiveFrom",rules
        FROM business_policies WHERE tenant_id=$1 AND kind=$2 AND (cardinality(team_ids)=0 OR $3=ANY(team_ids))
+        AND ($4::date IS NULL OR effective_from<=$4)
       ORDER BY (cardinality(team_ids)>0) DESC,version DESC LIMIT 1`,
-    [ctx.tenant, kind, teamId],
+    [ctx.tenant, kind, teamId, date],
   )
   return rows[0]
     ? { ...rows[0], etag: tag(rows[0].version) }
@@ -288,19 +291,11 @@ async function publishOne(
   for (const target of targets.length ? targets : [undefined]) {
     const current = await latest(ctx, kind, target)
     if (expectedTag !== current.etag) fail(412, 'VERSION_CONFLICT')
-    if (current.rules && isDeepStrictEqual(current.rules, rules)) fail(409, 'NO_CHANGES')
+    // The same rules again are a change where they call off a release that is still to begin.
+    const then = await latest(ctx, kind, target, effectiveFrom)
+    if (then.rules && then.version === current.version && isDeepStrictEqual(then.rules, rules))
+      fail(409, 'NO_CHANGES')
   }
-  if (
-    effectiveFrom > localDate &&
-    (
-      await ctx.db.query(
-        `SELECT 1 FROM business_policies WHERE tenant_id=$1 AND kind=$2 AND effective_from=$3
-       AND ((cardinality(team_ids)=0 AND cardinality($4::text[])=0) OR team_ids && $4::text[])`,
-        [ctx.tenant, kind, effectiveFrom, targets],
-      )
-    ).rowCount
-  )
-    fail(409, 'POLICY_CONFLICT')
   if ('schedules' in rules) validateWork(rules)
   else if ('leaveTypes' in rules) validateLeave(rules)
   else await validateApproval(ctx, rules)
