@@ -34,6 +34,7 @@
 - [메신저](topics/messenger.md)
 - [대화에서 업무 만들기와 업무 보드](topics/work-board.md)
 - [근태와 휴가](topics/attendance.md)
+- [휴가 기간 기준을 바꿀 때](topics/leave-basis.md)
 - [퇴근 자동 기록의 상황별 처리](topics/clock-records.md)
 - [상태 라벨의 색](topics/status-colors.md)
 - [개인화와 메뉴 배치](topics/personalization.md)

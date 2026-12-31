@@ -1,6 +1,6 @@
 import type { Schema } from '@mingle/contracts'
 import type { Pool, PoolClient } from 'pg'
-import { granting, ledger, periodFor } from './business-ledger'
+import { byBasis, granting, heldPeriodsSql, ledger, type Period, periodFor } from './business-ledger'
 import { inCompany } from './company-work'
 import { type Access, gate } from './core'
 import { reason } from './failure'
@@ -11,15 +11,20 @@ type Due = {
   joined: string | null
   types: Schema['LeaveType'][]
   granted: string[]
+  held: Period[]
 }
 
-/** Members whose current period has no automatic grant yet. Nobody is given one before joining or after leaving. */
+/**
+ * Members whose current period has no automatic grant yet, or whose leave follows another basis than the policy.
+ * Nobody is given one before joining or after leaving.
+ */
 async function ungranted(db: PoolClient, tenant: string) {
   const { rows } = await db.query<Due>(
     `SELECT m.id,t.date::text AS date,r.joined_on::text AS joined,chosen.rules->'leaveTypes' AS types,
       ARRAY(SELECT e.leave_type||':'||e.from_date FROM leave_entries e WHERE e.tenant_id=m.tenant_id AND e.member_id=m.id
         AND e.periodic AND NOT EXISTS (SELECT 1 FROM leave_entries back
-          WHERE back.tenant_id=e.tenant_id AND back.reversal_of=e.id)) AS granted
+          WHERE back.tenant_id=e.tenant_id AND back.reversal_of=e.id)) AS granted,
+      coalesce((SELECT jsonb_agg(held) FROM (${heldPeriodsSql('m.tenant_id', 'm.id')}) held),'[]') AS held
     FROM members m JOIN accounts a ON a.id=m.account_id
     JOIN (SELECT id,(now() AT TIME ZONE time_zone)::date AS date FROM tenants WHERE state='active') t ON t.id=m.tenant_id
     LEFT JOIN hr_records r ON r.tenant_id=m.tenant_id AND r.member_id=m.id
@@ -32,8 +37,9 @@ async function ungranted(db: PoolClient, tenant: string) {
     ORDER BY m.id`,
     [tenant],
   )
-  return rows.flatMap(({ id, date, joined, types, granted }) => {
+  return rows.flatMap(({ id, date, joined, types, granted, held }) => {
     const open = types.some((type) => {
+      if (byBasis(type, date, joined ?? undefined, held)) return true
       if (!granting(type, date, joined ?? undefined)) return false
       return !granted.includes(`${type.code}:${periodFor(type, date, joined ?? undefined).fromDate}`)
     })
