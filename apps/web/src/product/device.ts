@@ -45,6 +45,9 @@ export async function saveFile(bytes: Blob, name: string): Promise<boolean> {
   return true
 }
 
+/** 저장하거나 보내지 않은 내용이 화면에 있는지. 그런 내용을 가진 화면은 새로고침을 막으려고 이미 이 이벤트를 멈춘다. */
+export const hasUnsaved = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
+
 /**
  * 지금 화면을 남겨 두고 새 창으로 연다. 창이 하나뿐인 휴대폰 앱에서는 같은 화면에서 옮겨 가므로,
  * `ask`에 옮겨 가는 함수와 보내지 않은 내용이 있는지를 넘겨 화면이 먼저 확인하게 한다.
@@ -55,15 +58,19 @@ export function openWindow(path: string, ask: (leave: () => void, unsaved: boole
     window.open(path, '_blank', 'noopener,noreferrer')
     return
   }
-  // Whatever holds unsent work already stops this event.
-  const unsaved = !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
   ask(() => {
     leaving = true
     location.assign(path)
-  }, unsaved)
+  }, hasUnsaved())
 }
 
-// The person has already answered, so Android must not ask again in its own words.
+/** Replaces the page after the screen has asked about unsaved work, so that the browser does not ask again. */
+export function leaveFor(path: string) {
+  leaving = true
+  location.replace(path)
+}
+
+// The person has already answered, so nothing may ask again in its own words.
 // Listeners run in the order they were added: this one is added before any screen adds its own.
 let leaving = false
 window.addEventListener('beforeunload', (event) => {
@@ -139,6 +146,21 @@ export function appPush(): AppPush | undefined {
 export const autoStart = async () => (await desktop()?.invoke('auto_start')) === true
 export const setAutoStart = async (on: boolean) => {
   await desktop()?.invoke('set_auto_start', { on })
+}
+
+/**
+ * Windows 앱은 창을 닫거나 끝내기 전에 `mingle:leave` 이벤트로 묻는다. 저장하지 않은 내용이 있으면 앱을 멈추고
+ * `ask`에 이어서 끝내는 함수를 넘긴다. 아무도 멈추지 않으면 앱은 그대로 닫힌다.
+ */
+export function onAppLeave(ask: (leave: () => void) => void) {
+  const asked = (event: Event) => {
+    if (!hasUnsaved()) return
+    event.preventDefault()
+    const { detail: quit } = event as CustomEvent<boolean>
+    ask(() => void desktop()?.invoke('leave', { quit }))
+  }
+  window.addEventListener('mingle:leave', asked)
+  return () => window.removeEventListener('mingle:leave', asked)
 }
 
 /**

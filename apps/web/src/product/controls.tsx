@@ -26,7 +26,7 @@ import {
   useState,
 } from 'react'
 import { ApiError } from './api'
-import { findUpdate } from './device'
+import { findUpdate, hasUnsaved, onAppLeave } from './device'
 import { FieldRejected } from './field-errors'
 import { type StatusName, statusTone } from './status-tones'
 
@@ -415,22 +415,38 @@ const fixedControls = [
   '.mg-modal :is(.mx-actions, .biz-actions, .mp-actions)',
 ].join()
 export function Toasts() {
+  const guard = useDiscardGuard()
+  const ask = useEffectEvent(guard.request)
+  useEffect(() => onAppLeave((leave) => ask(leave, true)), [])
   useEffect(() => {
     let offered = false
     const look = async () => {
       const install = offered ? undefined : await findUpdate()
       if (!install || offered) return
       offered = true
+      // The app closes to install, so whatever is being written is asked about first.
       const start = () =>
-        void install().catch(() =>
-          toast.error('업데이트하지 못했어요.', { action: { label: '다시 시도', onClick: start } }),
+        ask(
+          () =>
+            void install().catch(() =>
+              toast.error('업데이트하지 못했어요.', { action: { label: '다시 시도', onClick: start } }),
+            ),
+          hasUnsaved(),
+          offer,
         )
-      toast.info('새 버전이 있어요', { keep: true, action: { label: '업데이트', onClick: start } })
+      const offer = () =>
+        toast.info('새 버전이 있어요', { keep: true, action: { label: '업데이트', onClick: start } })
+      offer()
     }
     void look()
     // The Windows app keeps running after its window closes, so one look at the start is not enough.
     const timer = window.setInterval(look, 86_400_000)
     return () => window.clearInterval(timer)
   }, [])
-  return <Toaster above={fixedControls} />
+  return (
+    <>
+      <Toaster above={fixedControls} />
+      {guard.dialog}
+    </>
+  )
 }

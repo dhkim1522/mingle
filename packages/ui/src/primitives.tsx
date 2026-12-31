@@ -362,8 +362,8 @@ function Overlay({
             onAfterClose?.()
           }}
           onInteractOutside={(e) => {
-            // Reading or closing a toast must not close the dialog below it.
-            if (e.target instanceof Element && e.target.closest('.mg-toaster')) e.preventDefault()
+            // Reading or closing a toast must not close the dialog below it. Its button may already have removed it.
+            if (e.target instanceof Element && e.target.closest('.mg-toast')) e.preventDefault()
             // The first press outside an open list closes only the list.
             if (document.querySelector('.mg-pick-menu[data-state="open"]')) e.preventDefault()
           }}

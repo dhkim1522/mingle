@@ -36,6 +36,7 @@ pub fn allow_commands(app: &AppHandle) -> tauri::Result<()> {
             .permission("allow-push-show")
             .permission("allow-push-clear")
             .permission("allow-keep-running")
+            .permission("allow-leave")
             .permission("allow-auto-start")
             .permission("allow-set-auto-start"),
     )
@@ -46,15 +47,19 @@ pub fn show_main(app: &AppHandle) {
     // Windows에서 창을 만드는 동안 메시지 처리가 막히지 않게 따로 실행한다.
     std::thread::spawn(move || {
         if let Some(window) = app.get_webview_window(MAIN) {
-            let _ = window.as_ref().show();
-            let _ = window.show();
-            let _ = window.unminimize();
-            let _ = window.set_focus();
+            show(&window);
         } else {
             // 관리 창만 남기고 첫 창을 닫은 뒤 앱을 다시 실행한 경우다.
             let _ = open_main(&app);
         }
     });
+}
+
+pub fn show(window: &WebviewWindow) {
+    let _ = window.as_ref().show();
+    let _ = window.show();
+    let _ = window.unminimize();
+    let _ = window.set_focus();
 }
 
 /// 알림은 첫 창의 화면이 받는다. 첫 창 없이 관리 창에서 알림을 켰으면 숨긴 채로 만든다.

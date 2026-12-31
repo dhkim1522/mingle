@@ -1,7 +1,7 @@
-use std::fs;
+use std::{fs, sync::mpsc, thread, time::Duration};
 
 use tauri::{
-    AppHandle, Manager, Window, WindowEvent,
+    AppHandle, Manager, WebviewWindow, Window, WindowEvent,
     menu::MenuBuilder,
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
@@ -41,7 +41,7 @@ fn add_icon(app: &AppHandle) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "open" => window::show_main(app),
-            "quit" => app.exit(0),
+            "quit" => quit(app),
             _ => {}
         })
         .on_tray_icon_event(|icon, event| {
@@ -57,14 +57,55 @@ fn add_icon(app: &AppHandle) -> tauri::Result<()> {
 
 pub fn closing(closed: &Window, event: &WindowEvent) {
     let app = closed.app_handle();
-    if let WindowEvent::CloseRequested { api, .. } = event
-        && closed.label() == MAIN
-        && app.tray_by_id(TRAY).is_some()
-    {
+    let WindowEvent::CloseRequested { api, .. } = event else { return };
+    if closed.label() == MAIN && app.tray_by_id(TRAY).is_some() {
         api.prevent_close();
         window::hide_main(app);
         explain_once(app);
+    } else if let Some(page) = app.get_webview_window(closed.label()) {
+        api.prevent_close();
+        // 화면의 답은 창 메시지를 처리하는 이 스레드로 오므로 따로 기다린다.
+        thread::spawn(move || {
+            if !holds(&page, false) {
+                let _ = page.destroy();
+            }
+        });
     }
+}
+
+/// 저장하지 않은 내용이 있는 창이 하나라도 있으면 그 창이 사용자에게 묻고, 없으면 앱을 끝낸다.
+fn quit(app: &AppHandle) {
+    let app = app.clone();
+    thread::spawn(move || {
+        if !app.webview_windows().values().any(|page| holds(page, true)) {
+            app.exit(0);
+        }
+    });
+}
+
+/// 사용자가 저장하지 않고 나가겠다고 답했다. 끝내는 중이었으면 남은 창에도 이어서 묻는다.
+#[tauri::command]
+pub fn leave(app: AppHandle, window: WebviewWindow, quit: bool) -> tauri::Result<()> {
+    window.destroy()?;
+    if quit {
+        self::quit(&app);
+    }
+    Ok(())
+}
+
+/// 화면이 저장하지 않은 내용이 있다며 `mingle:leave` 이벤트를 멈췄는지. 그러면 창을 앞에 내놓아 화면의 확인 창이 보이게 한다.
+/// 답이 없는 화면 때문에 앱을 끝내지 못하는 일이 없도록 2초만 기다린다. 창 메시지를 처리하는 스레드에서 부르면 안 된다.
+pub fn holds(page: &WebviewWindow, quit: bool) -> bool {
+    let (answer, answered) = mpsc::channel();
+    let ask = format!("dispatchEvent(new CustomEvent('mingle:leave', {{ cancelable: true, detail: {quit} }}))");
+    let sent = page.eval_with_callback(ask, move |result| {
+        let _ = answer.send(result == "false");
+    });
+    let held = sent.is_ok() && answered.recv_timeout(Duration::from_secs(2)).unwrap_or(false);
+    if held {
+        window::show(page);
+    }
+    held
 }
 
 /// 창이 사라져도 앱이 실행 중이라는 안내는 기기마다 한 번만 보여 준다.

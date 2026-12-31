@@ -99,7 +99,7 @@ export function ImageViewer({
             if (opener.current?.isConnected) opener.current.focus({ preventScroll: true })
           }}
           onInteractOutside={(e) => {
-            if (e.target instanceof Element && e.target.closest('.mg-toaster')) e.preventDefault()
+            if (e.target instanceof Element && e.target.closest('.mg-toast')) e.preventDefault()
           }}
           onClick={(e) => {
             // 그림 바깥을 누르면 닫는다. 키보드는 Esc와 닫기 버튼을 쓴다.
