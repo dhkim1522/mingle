@@ -104,16 +104,18 @@ async function upload(ctx: Access) {
   )
   if (!code) {
     if (msg) {
-      const updated = await ctx.db.query(
-        'UPDATE messages SET file_ids=array_append(file_ids,$3) WHERE tenant_id=$1 AND id=$2 AND cardinality(file_ids)<5',
-        [ctx.tenant, parent, id],
-      )
-      if (!updated.rowCount) fail(409, 'FILE_LIMIT')
+      // The room before the message, as every other change of a message.
       const r = await one<{ version: number }>(
         ctx.db,
         'UPDATE rooms SET version=version+1 WHERE tenant_id=$1 AND id=$2 RETURNING version',
         [ctx.tenant, msg.room_id],
       )
+      await message(ctx, parent, true)
+      const updated = await ctx.db.query(
+        'UPDATE messages SET file_ids=array_append(file_ids,$3) WHERE tenant_id=$1 AND id=$2 AND cardinality(file_ids)<5',
+        [ctx.tenant, parent, id],
+      )
+      if (!updated.rowCount) fail(409, 'FILE_LIMIT')
       await emit(ctx, 'room.changed', msg.room_id, r.version, { roomId: msg.room_id })
     }
     if (type === 'approval') await approvalFile(ctx, parent, id)

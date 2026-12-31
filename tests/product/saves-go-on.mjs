@@ -5,9 +5,10 @@ import { setTimeout as pause } from 'node:timers/promises'
 import { api } from './access.mjs'
 import { driveCalls } from './drive.mjs'
 import { address, fixture } from './managed-login.mjs'
+import { savesApart } from './saves-apart.mjs'
 
 const { WebSocket } = createRequire(new URL('../../apps/server/package.json', import.meta.url))('ws')
-const send = (client, room) =>
+export const send = (client, room) =>
   client.post(`/rooms/${room.id}/messages`, { clientMessageId: randomUUID(), body: '안녕하세요' })
 // Somebody's ordinary save takes its time. Colleagues write, read, clock in and sign in meanwhile. A change of
 // what they may do is different: they wait for it, so it holds from the moment it is made.
@@ -75,6 +76,7 @@ export async function savesGoOn(origin, keys) {
   await onlyTheSame(origin, min, yun, room)
   await together(origin, min, yun)
   await connected(origin, min, yun, room)
+  await savesApart(origin, keys, min, yun, room)
 }
 // A change that needs the company alone gets its turn however busy the others are, and one save that does not
 // finish keeps that change waiting but nobody else for long.
@@ -91,15 +93,18 @@ async function inOrder(origin, min, yun, room) {
     await Promise.all(busy)
   }
   await fixture(origin, async (db) => {
-    // Ordinary saves that wait for their turn are not in the way of such a change.
-    await db.query("BEGIN; SELECT pg_advisory_xact_lock(hashtextextended('ordinary:sand',0))")
+    const { rows } = await db.query("SELECT id FROM members WHERE tenant_id='sand' AND account_id='min'")
+    const me = rows[0].id
+    // A member's own saves that wait for their turn are not in the way of such a change.
+    await db.query('BEGIN')
+    await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`own:${me}:sand`])
     let drafted = false
     const draft = min
       .post('/mail/drafts', { to: [], cc: [], bcc: [], subject: '차례', body: '' })
       .then(() => (drafted = true))
     try {
       await pause(300)
-      assert.equal(drafted, false, 'an ordinary save did not wait for its turn')
+      assert.equal(drafted, false, 'a save did not wait for my other one')
       await quick('a change of the company', status)
     } finally {
       await db.query('ROLLBACK')
@@ -125,7 +130,7 @@ async function inOrder(origin, min, yun, room) {
     await change
   })
 }
-async function quick(name, work) {
+export async function quick(name, work) {
   const from = performance.now()
   const result = await work()
   const ms = performance.now() - from

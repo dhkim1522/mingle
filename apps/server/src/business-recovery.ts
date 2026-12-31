@@ -73,7 +73,7 @@ export async function recovery(ctx: Access, replay?: string) {
 }
 
 export async function clearRecovery(ctx: Access, slot: string, expected?: string) {
-  // All member writes hold the tenant lock, so checking and consuming the slot are atomic.
+  // A member's own saves take turns, and submitting needs the company alone, so checking and consuming the slot are atomic.
   if (expected && expected !== etag(await current(ctx, slot))) fail(409, 'DRAFT_RECOVERY_CHANGED')
   await ctx.db.query(
     'DELETE FROM approval_recoveries WHERE tenant_id=$1 AND member_id=$2 AND slot=$3',
