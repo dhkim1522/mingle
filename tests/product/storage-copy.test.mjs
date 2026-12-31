@@ -73,7 +73,7 @@ test('나눠 온 목록을 끝까지 읽어 빠진 파일만 복사하고, 다�
   assert.equal(to.size, 2)
 
   const first = await copy(a, b)
-  assert.deepEqual([first.files, first.copied, first.same], [5, 4, 1])
+  assert.deepEqual([first.files, first.copied.length, first.same], [5, 4, 1])
   assert.deepEqual([first.failed, first.missing], [[], []])
   assert.deepEqual(first.extra, ['assets/sand/newer'])
   for (const [key, bytes] of from) assert.deepEqual(to.get(key), bytes)

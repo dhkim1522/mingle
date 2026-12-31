@@ -57,7 +57,7 @@ export async function list(store) {
 export async function copy(from, to, write = true) {
   if (from.url === to.url) throw Error('원본과 대상이 같습니다.')
   const [source, target] = await Promise.all([list(from), list(to)])
-  const result = { files: source.size, bytes: 0, copied: 0, same: 0, missing: [], failed: [] }
+  const result = { files: source.size, bytes: 0, copied: [], same: 0, missing: [], failed: [] }
   const queue = [...source.keys()]
   const work = async () => {
     for (let key = queue.shift(); key; key = queue.shift()) {
@@ -75,7 +75,8 @@ export async function copy(from, to, write = true) {
           })
         if (hash(await request(to, '/' + key)) !== hash(bytes)) throw Error('내용이 다릅니다.')
         result.bytes += bytes.length
-        result[target.has(key) ? 'same' : 'copied']++
+        if (target.has(key)) result.same++
+        else result.copied.push(key)
       } catch (error) {
         result.failed.push([key, error.message])
       }
@@ -94,8 +95,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const store = (name) => storageTarget(parseEnv(readFileSync(fileURLToPath(new URL(name, folder)), 'utf8')))
   const result = await copy(store('storage-from.env'), store('storage-to.env'), mode !== 'check')
   console.log(
-    `원본 ${result.files}개 · 새로 복사 ${result.copied}개 · 이미 같음 ${result.same}개 · 대조한 크기 ${(result.bytes / 1e6).toFixed(1)}MB`,
+    `원본 ${result.files}개 · 새로 복사 ${result.copied.length}개 · 이미 같음 ${result.same}개 · 대조한 크기 ${(result.bytes / 1e6).toFixed(1)}MB`,
   )
+  // On the last copy, a file deleted after the switch comes back from the source and is named here.
+  for (const key of result.copied) console.log('새로 복사 ' + key)
   // Before the switch these are files deleted since the last copy, afterwards also new uploads.
   for (const key of result.extra) console.log('대상에만 있음 ' + key)
   for (const key of result.missing) console.log('대상에 없음 ' + key)
