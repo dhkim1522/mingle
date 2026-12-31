@@ -507,6 +507,43 @@ async function openDetails(page, admin, origin, keys) {
   await button('오늘').click()
   await expect(toast).toHaveCount(0)
 
+  // An event past midnight ends at an earlier time of day than it starts. Everything else about it can change,
+  // also its date, on either width.
+  const night = (day) => new Date(Date.parse(day + 'T23:50:00+09:00'))
+  const seoul = (time) => new Date(time + 9 * 36e5).toISOString().slice(0, 10)
+  const tonight = night(seoul(now))
+  const past = await mine.post('/company/events', {
+    kind: 'meeting',
+    title: '심야 배포 ' + tag,
+    audienceTeamIds: ['product'],
+    startsAt: tonight.toISOString(),
+    endsAt: new Date(+tonight + 30 * 60_000).toISOString(),
+    timeZone,
+  })
+  const pastPath = '/company/events/' + past.id
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    const item = page.locator('.msw-calendar button:visible').filter({ hasText: past.title }).first()
+    await item.click()
+    await place.fill('기계실 ' + width)
+    await button('저장', dialog).click()
+    await expect(dialog).toHaveCount(0)
+    const { location, startsAt, endsAt } = await mine.get(pastPath)
+    assert.deepEqual([location, startsAt, endsAt], ['기계실 ' + width, past.startsAt, past.endsAt])
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await entry(past.title).click()
+  const next = seoul(+tonight + 864e5)
+  await dialog.locator('[name=date]').fill(next)
+  await button('저장', dialog).click()
+  await expect(dialog).toHaveCount(0)
+  const put = await mine.get(pastPath)
+  assert.deepEqual(
+    [put.startsAt, put.endsAt].map((time) => Date.parse(time)),
+    [+night(next), +night(next) + 30 * 60_000],
+  )
+  await mine.post(pastPath + '/cancel', undefined, 200, { 'If-Match': put.etag })
+
   // Somebody else's event is read only, and shows the newest version wherever it moved.
   const notice = await meeting(admin, '사내 점검 ' + tag)
   const noticePath = '/company/events/' + notice.id
