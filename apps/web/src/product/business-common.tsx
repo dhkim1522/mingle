@@ -60,7 +60,10 @@ export function period(start: string, end: string, zone: string) {
   const from = wallClock(start, zone)
   const to = wallClock(end, zone)
   const times = periodLabel(from, to)
-  return from.slice(0, 10) === to.slice(0, 10) ? `${dayLabel(from)} ${times}` : times
+  // On a phone the line breaks before the hours, not between them.
+  return from.slice(0, 10) === to.slice(0, 10)
+    ? `${dayLabel(from)} ${times.replaceAll(' ', '\u00a0')}`
+    : times
 }
 /** The days of a whole-day leave without its hours. Shorter leave keeps them. A shared year or month is named once. */
 export function leaveDates(
