@@ -17,7 +17,7 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 960 })
     await page.goto(handbook)
     const title = page.locator('h1')
-    await expect(title).toHaveText('전체 문서')
+    await expect(title).toHaveText('밍글 통합 설계서')
     await expect(page.locator('.hb-card')).toHaveCount(6)
     await page.locator('main a[href="#docs/rules"]').first().click()
     await expect(title).toHaveText('작업 지침')
@@ -62,7 +62,7 @@ for (const width of [1440, 390]) {
     await page.goto(handbook + '#rules')
     await expect(page.locator('#view .canvas')).toBeVisible()
     await page.locator('#hub').click()
-    await expect(title).toHaveText('전체 문서')
+    await expect(title).toHaveText('밍글 통합 설계서')
 
     // Traverse from real links so a source without a route cannot quietly disappear.
     const problems = await page.evaluate(async () => {

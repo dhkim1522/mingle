@@ -113,7 +113,7 @@ function documentNav(route, query) {
           (name + docTitle(id) + id).replaceAll(' ', '').toLowerCase().includes(query),
         )
         .map(([id, [icon]]) => [icon, docTitle(id), id])
-    : [['home', '전체 문서', 'hub'], ...handbookGroups.map(([icon, title, items]) => [icon, title, items[0]])]
+    : [['home', '홈', 'hub'], ...handbookGroups.map(([icon, title, items]) => [icon, title, items[0]])]
   if (!links.length) return ''
   const active = !query && groupFor.has(route) ? groupFor.get(route)[2][0] : route
   return (
@@ -154,12 +154,8 @@ function overview() {
           .join('')}</section>`,
     )
     .join('')
-  return `<div class="ds-intro"><div>
-    <h2>새 기능과 디자인 변경</h2>
-    <p>업무 정책과 권한을 확인하고, 확정한 화면을 기준으로 구현과 검증을 진행해요.</p>
-    <div class="ds-files"><a href="#docs/rules">작업 지침 보기${sym('arrow-right', 15)}</a><a href="#login">로그인 예시${sym('arrow-up-right', 15)}</a></div>
-    </div><img src="assets/mingle-kit.svg" alt=""></div>
-    <h2 class="hb-group">분야별 문서</h2><div class="hb-cards">${cards}</div>`
+  return `<p class="hb-lead">대화, 업무, 결재, 인사를 연결하는 그룹웨어 밍글의 제품 정책, 화면, 시스템 설계를 모았어요.</p>
+    <div class="hb-cards">${cards}</div>`
 }
 function handbook(route) {
   const doc = handbookDocs[route.slice(5)]

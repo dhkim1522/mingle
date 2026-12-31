@@ -304,7 +304,7 @@ function notes(s) {
   return (
     `<div class="why"><strong>${sym('sparkles')}설계 의도</strong><div>${s.why}</div></div>` +
     (targets.length
-      ? `<div class="related"><b>연결 화면</b>${targets.map((k) => `<a href="#${k}">${pages[k].name}${sym('arrow-up-right', 14)}</a>`).join('')}</div>`
+      ? `<div class="related"><b>연결 화면</b>${targets.map((k) => `<a href="#${k}">${pages[k].name}${sym('arrow-right', 14)}</a>`).join('')}</div>`
       : '')
   )
 }
@@ -321,9 +321,10 @@ function render(scroll = false) {
   $('guide').setAttribute('aria-pressed', String(help))
   const reading = page === 'hub' || page.startsWith('docs/')
   $('hub').setAttribute('aria-pressed', String(reading))
-  const title = single ? s.name : page === 'hub' ? '전체 문서' : docTitle(page)
+  const title = single ? s.name : page === 'hub' ? '밍글 통합 설계서' : docTitle(page)
   $('heading').textContent = groupFor.get(page)?.[1] || title
-  document.title = title + ' · 밍글 통합 설계서 v1'
+  document.title = page === 'hub' ? title + ' v1' : title + ' · 밍글 통합 설계서 v1'
+  $('crumb').hidden = page === 'hub'
   $('tabs').innerHTML = documentTabs(page)
   $('tabs').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' })
   $('refs').innerHTML = relatedLinks(single ? key : page)

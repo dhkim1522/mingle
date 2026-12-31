@@ -6,7 +6,7 @@ function guide() {
     `<div class="ds-refs">${items(
       ids,
       (id) =>
-        `<a href="#${id}"><span>${pages[id].no}</span>${pages[id].name}${sym('arrow-up-right', 14)}</a>`,
+        `<a href="#${id}"><span>${pages[id].no}</span>${pages[id].name}${sym('arrow-right', 14)}</a>`,
     )}</div>`
   const table = (
     headers,
@@ -141,7 +141,7 @@ function guide() {
   const states = `${table(
     ['상태', '원칙', '사용 문구'],
     d.states.map(([name, rule, example, id]) => [
-      `<a href="#${id}">${name} ${sym('arrow-up-right', 14)}</a>`,
+      `<a href="#${id}">${name} ${sym('arrow-right', 14)}</a>`,
       rule,
       example,
     ]),

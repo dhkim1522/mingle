@@ -33,28 +33,6 @@
   background: var(--handbook-selected);
   color: var(--handbook-link);
 }
-.hub .ds-intro {
-  padding: 22px 28px;
-}
-.hub .ds-intro > img {
-  max-width: 186px;
-}
-.hub .ds-intro h2 {
-  font-size: var(--heading-pc);
-}
-.hub .ds-intro p {
-  font-size: 14px;
-  line-height: 1.55;
-  margin-top: 7px;
-}
-.hub .ds-files {
-  margin-top: 14px;
-  gap: 8px;
-}
-.hub .ds-files a {
-  gap: 7px;
-  min-height: var(--control-pc);
-}
 .hub h2,
 .hub h3,
 .head h1 {
@@ -64,9 +42,12 @@
 .head h1 {
   font-size: var(--page-pc);
 }
-.hub .hb-group {
-  margin: 22px 0 13px;
-  font-size: var(--section-pc);
+.hb-lead {
+  margin: 0 0 20px;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.6;
+  word-break: keep-all;
 }
 .hb-cards {
   display: grid;
@@ -197,29 +178,8 @@
   .head h1 {
     font-size: var(--page-mobile);
   }
-  .hub .hb-group {
-    margin: 17px 0 12px;
-    font-size: var(--section-mobile);
-  }
-  .hub .ds-intro,
   .hub .article {
     padding: 16px;
-  }
-  .hub .ds-intro h2 {
-    font-size: var(--heading-mobile);
-    margin-bottom: 12px;
-  }
-  .hub .ds-intro p {
-    font-size: 13px;
-  }
-  .hub .ds-files {
-    display: flex;
-    gap: 8px;
-  }
-  .hub .ds-files a {
-    padding: 8px 10px;
-    font-size: 13px;
-    min-height: var(--control-mobile);
   }
   .hub .hb-card {
     padding: 14px 15px 7px;
