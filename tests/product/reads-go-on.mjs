@@ -41,7 +41,7 @@ export async function readsGoOn(origin, keys) {
         const from = performance.now()
         await min.get(path)
         const ms = performance.now() - from
-        assert.ok(ms < 1500, `${path} waited ${Math.round(ms)}ms for a save`)
+        assert.ok(ms < 1000, `${path} waited ${Math.round(ms)}ms for a save`)
       }
     } finally {
       await db.query('ROLLBACK')
