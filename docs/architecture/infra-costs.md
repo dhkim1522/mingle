@@ -22,7 +22,7 @@
 | **합계** | **$0** | | | **$66 (88,000원)** | **$104 (139,000원)** |
 | 저장소에서 직접 내려받는 기능을 만들면 | $0 | 전송 요금이 거의 없어짐 | 전송 요금이 거의 없어짐 | **$37 (49,000원)** | **$75 (100,000원)** |
 
-- 현재 무료 구성은 가상 자료를 쓰는 시범판용이다. 서버가 꺼지면 예약 작업이 멈추고, DB 자동 백업이 없고, 파일은 1GB까지다.
+- 현재 무료 구성은 가상 자료를 쓰는 시범판용이다. 서버가 꺼지면 예약 작업이 멈추고, DB 자동 백업이 없고, 파일은 1GB까지다. DB를 7일 동안 거의 안 쓰면 정지된다.
 - 최소 구성은 40명 동시 사용 시험을 통과해야 쓸 수 있다. SES는 연동을 새로 만들어야 한다.
 - [파일 백업](#9-파일-백업)은 합계에 넣지 않았다.
 - 추천 조합의 서버와 DB는 싱가포르에 있다. 인사 자료를 국내에 보관해야 하면 아래 서울 조합을 고른다.
@@ -45,7 +45,7 @@
 | AWS EC2 t4g.small | 2 vCPU·2GB | $22 (29,000원) | 100GB | 서울 | 직접 관리 |
 | AWS EC2 t4g.medium | 2 vCPU·4GB | $37 (49,000원) | 100GB | 서울 | 직접 관리 |
 | Oracle Cloud Always Free | 2 OCPU·12GB | $0 | 10TB | 가입한 리전 | 직접 관리. 자리가 없거나 저사용 때 회수될 수 있음 |
-| Northflank Sandbox | 확인 못 함 | $0 | 확인 못 함 | 확인 못 함 | 꺼지지 않음. 결제 수단 등록 필요 |
+| Northflank Sandbox | 서비스 2개, 작업 2개, DB 1개에 월 $20 상당 | $0 | 확인 못 함 | 확인 못 함 | 꺼지지 않음. 결제 수단 등록 필요 |
 
 EC2는 디스크 30GB와 공인 IP를 더한 값이다. 로드 밸런서를 쓰면 $16 (22,000원)와 사용량 요금이 더 든다. 지금 배포 방식을 그대로 쓸 수 있어 Render를 추천한다.
 
@@ -53,11 +53,11 @@ EC2는 디스크 30GB와 공인 IP를 더한 값이다. 로드 밸런서를 쓰�
 
 | 업체 | 메모리 | 월 요금 | 백업 | 위치와 조건 |
 | --- | --- | ---: | --- | --- |
-| Supabase Free (현재) | 0.5GB, DB 500MB | $0 | 없음 | 싱가포르 |
+| Supabase Free (현재) | 0.5GB, DB 500MB | $0 | 없음 | 싱가포르. 7일 동안 거의 안 쓰면 정지. 1년 안에는 화면에서 되살릴 수 있음 |
 | Supabase Pro Micro | 1GB | $25 (33,000원) | 7일 | 싱가포르, 서울 |
 | **Supabase Pro Small (추천)** | 2GB | $30 (40,000원) | 7일 | 싱가포르, 서울 |
 | Supabase Pro Medium | 4GB | $75 (100,000원) | 7일 | 싱가포르, 서울 |
-| Render Postgres Free | 256MB | $0 | 확인 못 함 | 30일 뒤 만료 |
+| Render Postgres Free | 256MB | $0 | 없음 | 30일 뒤 만료 |
 | Render Postgres | 1GB | $19 (25,000원) | 특정 시점 복구 3일 | 싱가포르 |
 | Render Postgres | 2GB | $40 (53,000원) | 특정 시점 복구 3일 | 싱가포르 |
 | AWS Lightsail DB | 2GB | $30 (40,000원) | 특정 시점 복구 | 서울 |
@@ -113,7 +113,7 @@ Supabase Pro에는 DB 디스크 8GB, 파일 100GB, 전송 250GB가 들어 있다
 
 | 업체 | 도메인 | 1년 요금 | 조건 |
 | --- | --- | ---: | --- |
-| Render 기본 주소 (현재) | onrender.com | $0 | 회사 도메인을 쓸 수 없음 |
+| Render 기본 주소 (현재) | onrender.com | $0 | 주소에 onrender.com이 들어감 |
 | **가비아 (추천)** | .co.kr, .kr | 16,500원 | 행사 가격. 갱신 가격은 확인 못 함 |
 | 가비아 | .com | 19,800원 | 행사 가격. 갱신 가격은 확인 못 함 |
 | Cloudflare | .com 등 | 확인 못 함 | 원가로 판매. .kr 판매 여부는 확인 못 함 |
@@ -164,6 +164,6 @@ Supabase Pro에는 DB 디스크 8GB, 파일 100GB, 전송 250GB가 들어 있다
 
 ## 출처
 
-[Render](https://render.com/pricing) · [Supabase 요금](https://supabase.com/pricing) · [Supabase 사양](https://supabase.com/docs/guides/platform/compute-and-disk) · [Supabase 지출 상한](https://supabase.com/docs/guides/platform/cost-control) · [Supabase 백업](https://supabase.com/docs/guides/platform/backups) · [Neon](https://neon.com/pricing) · [Oracle](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) · [Northflank](https://northflank.com/pricing) · [Render 무료 조건](https://render.com/docs/free) · [Wasabi 전송 정책](https://wasabi.com/pricing/faq) · [R2](https://developers.cloudflare.com/r2/pricing/) · [R2 위치](https://developers.cloudflare.com/r2/reference/data-location/) · [Wasabi](https://wasabi.com/pricing) · [Backblaze B2](https://www.backblaze.com/cloud-storage/pricing) · [Lightsail](https://aws.amazon.com/lightsail/pricing/) · [S3](https://aws.amazon.com/s3/pricing/) · [SES](https://aws.amazon.com/ses/pricing/) · [Resend](https://resend.com/pricing) · [Cloudflare 요금제](https://www.cloudflare.com/plans/) · [Sentry](https://sentry.io/pricing/) · [Better Stack](https://betterstack.com/pricing) · [가비아](https://domain.gabia.com/) · [네이버웍스](https://naver.worksmobile.com/pricing/) · [Google Workspace](https://workspace.google.com/intl/ko/pricing) · [환율](https://open.er-api.com/v6/latest/USD)
+[Render](https://render.com/pricing) · [Supabase 요금](https://supabase.com/pricing) · [Supabase 사양](https://supabase.com/docs/guides/platform/compute-and-disk) · [Supabase 무료 정지](https://supabase.com/docs/guides/platform/free-project-pausing) · [Supabase 지출 상한](https://supabase.com/docs/guides/platform/cost-control) · [Supabase 백업](https://supabase.com/docs/guides/platform/backups) · [Neon](https://neon.com/pricing) · [Oracle](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) · [Northflank](https://northflank.com/pricing) · [Render 무료 조건](https://render.com/docs/free) · [Wasabi 전송 정책](https://wasabi.com/pricing/faq) · [R2](https://developers.cloudflare.com/r2/pricing/) · [R2 위치](https://developers.cloudflare.com/r2/reference/data-location/) · [Wasabi](https://wasabi.com/pricing) · [Backblaze B2](https://www.backblaze.com/cloud-storage/pricing) · [Lightsail](https://aws.amazon.com/lightsail/pricing/) · [S3](https://aws.amazon.com/s3/pricing/) · [SES](https://aws.amazon.com/ses/pricing/) · [Resend](https://resend.com/pricing) · [Cloudflare 요금제](https://www.cloudflare.com/plans/) · [Sentry](https://sentry.io/pricing/) · [Better Stack](https://betterstack.com/pricing) · [가비아](https://domain.gabia.com/) · [네이버웍스](https://naver.worksmobile.com/pricing/) · [Google Workspace](https://workspace.google.com/intl/ko/pricing) · [환율](https://open.er-api.com/v6/latest/USD)
 
 AWS 서울 단가는 [AWS 공개 가격표](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/index.json)의 서울 리전 파일에서 확인했다.
