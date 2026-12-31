@@ -18,6 +18,7 @@ import {
   view,
 } from './drive'
 import { shares } from './drive-share'
+import { reason } from './failure'
 import { removeObject } from './objects'
 
 export const trashDays = 30
@@ -130,12 +131,16 @@ export async function clearStored(pool: Pool, tenant: string, remove = removeObj
       )
       const done: string[] = []
       const failed: string[] = []
+      let cause: unknown
       for (const { id } of rows) {
         // Storage that does not answer is left alone until the next hour.
         if (failed.length === 3 || Date.now() > until) break
         await remove(tenant, id).then(
           () => done.push(id),
-          () => failed.push(id),
+          (error) => {
+            failed.push(id)
+            cause = error
+          },
         )
       }
       if (done.length || failed.length)
@@ -147,10 +152,11 @@ export async function clearStored(pool: Pool, tenant: string, remove = removeObj
             [tenant, failed],
           )
         })
+      if (failed.length) console.error('Drive files not removed', failed.length, reason(cause))
       if (done.length < 100) return
     }
-  } catch {
-    console.error('Drive cleanup unavailable')
+  } catch (error) {
+    console.error('Drive cleanup unavailable', reason(error))
   }
 }
 
@@ -187,13 +193,13 @@ export async function cleanDrives(pool: Pool) {
   cleaning = true
   try {
     for (const { id } of (await pool.query<{ id: string }>('SELECT id FROM tenants')).rows) {
-      await inCompany(pool, id, (db) => expire(db, id)).catch(() =>
-        console.error('Drive cleanup unavailable'),
+      await inCompany(pool, id, (db) => expire(db, id)).catch((error) =>
+        console.error('Drive cleanup unavailable', reason(error)),
       )
       await clearStored(pool, id)
     }
-  } catch {
-    console.error('Drive cleanup unavailable')
+  } catch (error) {
+    console.error('Drive cleanup unavailable', reason(error))
   } finally {
     cleaning = false
   }

@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg'
 import { sendNotification } from 'web-push'
 import { connectFor } from './connections'
 import { test } from './config'
+import { reason } from './failure'
 import { reachable, vapidKeys } from './notification-options'
 import { type PhoneTransport, phoneMessage, sendToPhone } from './phone-push'
 import { delivery, pushText } from './push-preview'
@@ -163,13 +164,13 @@ export function startNotificationWorker(pool: Pool) {
       for (const { id } of rows) {
         try {
           await processNotifications(pool, id, sendNotification, maintain)
-        } catch {
-          console.error('Notification processing postponed')
+        } catch (error) {
+          console.error('Notification processing postponed', reason(error))
         }
       }
       if (maintain) lastMaintenance = Date.now()
-    } catch {
-      console.error('Notification queue unavailable')
+    } catch (error) {
+      console.error('Notification queue unavailable', reason(error))
     } finally {
       busy = false
     }

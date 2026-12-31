@@ -1,5 +1,6 @@
 import type { Pool } from 'pg'
 import { inCompany } from './company-work'
+import { reason } from './failure'
 import { removeObject } from './objects'
 
 /** What one company no longer needs. A failure is left for the next hour and holds up no other company. */
@@ -19,8 +20,8 @@ export async function tidy(pool: Pool, tenant: string, remove = removeObject) {
       ])
     })
     await clearDrafts(pool, tenant, remove)
-  } catch {
-    console.error('Draft cleanup unavailable')
+  } catch (error) {
+    console.error('Draft cleanup unavailable', reason(error))
   }
 }
 /**
@@ -40,6 +41,7 @@ async function clearDrafts(pool: Pool, tenant: string, remove: typeof removeObje
     )
     const done: string[] = []
     let failed = 0
+    let cause: unknown
     for (const { id, state } of rows) {
       // Storage that does not answer is left alone until the next hour.
       if (failed === 3 || Date.now() > until) break
@@ -48,7 +50,10 @@ async function clearDrafts(pool: Pool, tenant: string, remove: typeof removeObje
       else
         await remove(tenant, id).then(
           () => done.push(id),
-          () => failed++,
+          (error) => {
+            failed++
+            cause = error
+          },
         )
     }
     if (done.length)
@@ -58,7 +63,7 @@ async function clearDrafts(pool: Pool, tenant: string, remove: typeof removeObje
           [tenant, done],
         ),
       )
-    if (failed) console.error('Draft files not removed', failed)
+    if (failed) console.error('Draft files not removed', failed, reason(cause))
     if (done.length < 100) return
   }
 }

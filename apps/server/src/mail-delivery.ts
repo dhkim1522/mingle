@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { Pool, PoolClient } from 'pg'
 import { connectFor } from './connections'
 import type { Notice } from './core'
+import { reason } from './failure'
 import { roomParticipant } from './groups'
 import { type FailureReason, sendOutside } from './mail-outbound'
 import { persistEvents } from './realtime'
@@ -167,7 +168,7 @@ async function deliverCompany(pool: Pool, tenant: string, delivered: (events: No
       if (!events) return
       delivered(events)
     } catch (error) {
-      console.error('Mail delivery postponed', (error as { code?: string }).code ?? 'UNAVAILABLE')
+      console.error('Mail delivery postponed', reason(error))
       if (!id) return
       // One mail that cannot be delivered must not hold back the ones behind it.
       const failed = id
@@ -192,8 +193,8 @@ export function startMailDelivery(pool: Pool, delivered: (events: Notice[]) => v
         again.delete(tenant)
         await deliverCompany(pool, tenant, delivered)
       } while (again.has(tenant))
-    } catch {
-      console.error('Mail queue unavailable')
+    } catch (error) {
+      console.error('Mail queue unavailable', reason(error))
     } finally {
       running.delete(tenant)
     }

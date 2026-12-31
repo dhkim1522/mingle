@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 import type { Pool } from 'pg'
 import { local, origin, pilot, passwordLinksEnabled } from './config'
 import { type Access, ApiFailure, fail, seal } from './core'
+import { reason } from './failure'
 
 export interface LinkRow {
   id: string
@@ -228,8 +229,8 @@ async function sendLinks(pool: Pool) {
         row.id,
         row.link_nonce,
       ])
-    } catch {
-      console.error('Password mail delivery deferred')
+    } catch (error) {
+      console.error('Password mail delivery deferred', reason(error))
     }
   }
 }
@@ -246,8 +247,8 @@ async function sendAccountMails(pool: Pool) {
     try {
       await deliver(row.id, row.recipient, row.account_id + '-' + row.kind, accountMessage(row))
       await pool.query('DELETE FROM account_mails WHERE id=$1', [row.id])
-    } catch {
-      console.error('Account mail delivery deferred')
+    } catch (error) {
+      console.error('Account mail delivery deferred', reason(error))
     }
   }
 }
@@ -265,8 +266,8 @@ export async function drainMail(pool: Pool) {
       await sendLinks(pool)
       await sendAccountMails(pool)
     }
-  } catch {
-    console.error('Password mail queue unavailable')
+  } catch (error) {
+    console.error('Password mail queue unavailable', reason(error))
   } finally {
     running = false
   }

@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from 'pg'
 import { connectFor } from './connections'
+import { reason } from './failure'
 import { removeObject } from './objects'
 
 /** A mail stays in the trash this long, like a file in the drive. */
@@ -77,12 +78,16 @@ export async function clearMailFiles(pool: Pool, tenant: string, remove = remove
       )
       const done: string[] = []
       const failed: string[] = []
+      let cause: unknown
       for (const { id } of rows) {
         // Storage that does not answer is left alone until the next hour.
         if (failed.length === 3 || Date.now() > until) break
         await remove(tenant, id).then(
           () => done.push(id),
-          () => failed.push(id),
+          (error) => {
+            failed.push(id)
+            cause = error
+          },
         )
       }
       if (done.length || failed.length)
@@ -94,11 +99,11 @@ export async function clearMailFiles(pool: Pool, tenant: string, remove = remove
             [tenant, failed],
           )
         })
-      if (failed.length) console.error('Mail files not removed', failed.length)
+      if (failed.length) console.error('Mail files not removed', failed.length, reason(cause))
       if (done.length < 100) return
     }
-  } catch {
-    console.error('Mail cleanup unavailable')
+  } catch (error) {
+    console.error('Mail cleanup unavailable', reason(error))
   }
 }
 
@@ -134,13 +139,13 @@ export async function cleanMailTrash(pool: Pool) {
       try {
         for (let round = 0; round < rounds; round++)
           if (!(await inCompany(pool, id, (db) => expire(db, id)))) break
-      } catch {
-        console.error('Mail cleanup unavailable')
+      } catch (error) {
+        console.error('Mail cleanup unavailable', reason(error))
       }
       await clearMailFiles(pool, id)
     }
-  } catch {
-    console.error('Mail cleanup unavailable')
+  } catch (error) {
+    console.error('Mail cleanup unavailable', reason(error))
   } finally {
     cleaning = false
   }

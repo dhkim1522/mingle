@@ -1,6 +1,7 @@
 import type { Pool } from 'pg'
 import { inCompany } from './company-work'
 import type { Access, Notice } from './core'
+import { reason } from './failure'
 import { endAutoShifts, settleDays, settleToday } from './missing-days'
 import { presenceChanged } from './presence'
 import { persistEvents } from './realtime'
@@ -17,7 +18,7 @@ export async function settleCompanies(pool: Pool) {
       if (due.rowCount) return
       await db.query('SELECT 1 FROM tenants WHERE id=$1 FOR UPDATE', [id])
       await settleDays({ db, tenant: id })
-    }).catch(() => console.error('Attendance days postponed'))
+    }).catch((error) => console.error('Attendance days postponed', reason(error)))
   }
 }
 
@@ -41,8 +42,8 @@ export async function endCompanies(pool: Pool, notify: (events: Notice[]) => voi
         return events
       })
       if (events.length) notify(events)
-    } catch {
-      console.error('Recorded clock-outs postponed')
+    } catch (error) {
+      console.error('Recorded clock-outs postponed', reason(error))
     }
   }
 }
@@ -58,8 +59,8 @@ function repeat(work: () => Promise<void>, every: number) {
     busy = true
     try {
       await work()
-    } catch {
-      console.error('Attendance days unavailable')
+    } catch (error) {
+      console.error('Attendance days unavailable', reason(error))
     } finally {
       busy = false
     }

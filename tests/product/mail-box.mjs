@@ -87,9 +87,10 @@ export async function put(db, alias, mail) {
   }
   return { id: rows[0].id, message, files: ids }
 }
+// Not TRUNCATE: that locks whole tables, and the server's own mail work may hold them the other way round.
 export const clearMails = (origin) =>
   fixture(origin, (db) =>
-    db.query('TRUNCATE mail_messages,mail_recipients,mail_entries,mail_files,mail_purges'),
+    db.query('DELETE FROM mail_entries; DELETE FROM mail_messages; DELETE FROM mail_purges'),
   )
 /** The confirmed design's own mails, for the layout check. */
 export async function seedMails(origin, at) {
