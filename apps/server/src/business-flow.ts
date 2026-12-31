@@ -132,6 +132,7 @@ export async function transition(
   id: string,
   state: Schema['ApprovalState'],
   closedReason?: Approval['closedReason'],
+  asked?: string[],
 ) {
   if (state !== 'pending') {
     await ctx.db.query(
@@ -144,7 +145,7 @@ export async function transition(
       WHERE tenant_id=$1 AND id=$2`,
     [ctx.tenant, id, state, closedReason],
   )
-  return notifyApproval(ctx, id)
+  return notifyApproval(ctx, id, { asked })
 }
 
 export async function withdraw(ctx: Access) {
@@ -189,13 +190,14 @@ export async function decide(ctx: Access) {
       if (moved) {
         // Whoever approved the earlier dates may not be in this route.
         const told = [doc.authorId, ...doc.referenceIds, ...doc.steps.map((s) => s.approverId)]
-        await notifyApproval(ctx, moved, told)
+        await notifyApproval(ctx, moved, { told })
       }
       state = 'approved'
     }
   }
   await audit(ctx, reject ? 'rejected' : 'approved', 'approvalSteps', step.id, 'allowed', reason)
-  const decided = await transition(ctx, doc.id, state)
+  const asked = doc.steps.filter((s) => s.state === 'active').map((s) => s.id)
+  const decided = await transition(ctx, doc.id, state, undefined, asked)
   if (state === 'approved' && doc.leave) await moveAutoEnds(ctx, doc.authorId)
   return ok(decided)
 }

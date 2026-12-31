@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { Schema } from '@mingle/contracts'
 import { leaveDurationSql, movedSql, replacedLeaveSql } from './business-leave'
 import { leaveTypeNameSql } from './business-ledger'
@@ -159,33 +160,53 @@ export async function authorizeStep(ctx: Access, doc: Approval, step: Schema['St
   if (!result.rowCount) fail(403, 'DELEGATION_EXPIRED')
 }
 
-/** `told` are the members another notice of the same decision already reaches. */
-export async function notifyApproval(ctx: Access, docId: string, told: string[] = []) {
+/**
+ * Tells everybody whose turn it is now, and once it is over how it ended. The author and those in reference hear
+ * nothing of the steps between, and nobody hears of what they just did themselves. `asked` are the steps that
+ * were already waiting before, `told` the members another notice of the same decision already reaches.
+ */
+export async function notifyApproval(
+  ctx: Access,
+  docId: string,
+  { asked, told = [] }: { asked?: string[]; told?: string[] } = {},
+) {
   const doc = (await documentRows(ctx, docId, true))[0].item
-  const { rows } = await ctx.db.query<{ delegate: string }>(
-    `SELECT DISTINCT d.delegate_id AS delegate FROM approvals a
+  const { rows } = await ctx.db.query<{ step: string; delegate: string }>(
+    `SELECT s.id AS step,d.delegate_id AS delegate FROM approvals a
        JOIN approval_steps s ON s.tenant_id=a.tenant_id AND s.approval_id=a.id
        JOIN delegations d ON d.tenant_id=s.tenant_id AND d.grantor_id=s.approver_id
       WHERE a.tenant_id=$1 AND a.id=$2 AND ${eligibleDelegate}`,
     [ctx.tenant, docId],
   )
-  const recipients = new Set([doc.authorId, ...doc.referenceIds, ...rows.map((r) => r.delegate)])
-  for (const step of doc.steps) {
-    if (step.state === 'active' || doc.state !== 'pending') recipients.add(step.approverId)
-  }
-  const reviewers = [
-    ...doc.steps.filter((s) => s.state === 'active').map((s) => s.approverId),
-    ...rows.map((r) => r.delegate),
+  const pending = doc.state === 'pending'
+  const active = doc.steps.filter((step) => step.state === 'active')
+  const deciding = (steps: Schema['Step'][]) => [
+    ...steps.map((step) => step.approverId),
+    ...rows.filter((row) => steps.some((step) => step.id === row.step)).map((row) => row.delegate),
   ]
+  const turn = pending ? deciding(active.filter((step) => !asked?.includes(step.id))) : []
+  const others = pending
+    ? asked
+      ? []
+      : doc.referenceIds
+    : [doc.authorId, ...doc.referenceIds, ...doc.steps.map((step) => step.approverId)]
+  // What the system closed is news to everybody, also to whoever caused it with something else.
+  const own = doc.closedReason ? [] : [ctx.member]
+  const recipients = new Set([...turn, ...others].filter((member) => ![...told, ...own].includes(member)))
   await notify(
     ctx,
     'approval',
     docId,
-    Array.from(recipients).filter((member) => !told.includes(member)),
-    doc.kind === 'leave' && doc.state !== 'pending' ? 'attendance' : 'approvalResult',
-    doc.state === 'pending' ? reviewers : [],
+    [...recipients],
+    doc.kind === 'leave' && !pending ? 'attendance' : 'approvalResult',
+    turn,
     'approvalRequest',
   )
+  // The open screens of the others follow without a notice.
+  const watching = new Set([ctx.member, doc.authorId, ...doc.referenceIds, ...deciding(active)])
+  for (const memberId of watching)
+    if (memberId && !recipients.has(memberId) && !told.includes(memberId))
+      await emit(ctx, 'approval.changed', randomUUID(), 1, { memberId })
   return doc
 }
 
