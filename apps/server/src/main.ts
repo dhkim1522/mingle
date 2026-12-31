@@ -45,6 +45,9 @@ const pool = new Pool({
   },
 })
 pool.on('error', () => console.error('Database connection interrupted'))
+// The pool only listens while a connection is idle. Without a listener of its own, one lost during a
+// request would end the server for every company. The query that was using it still fails.
+pool.on('connect', (db) => db.on('error', () => {}))
 let notify: (events: Notice[]) => void
 let deliverMail: (tenant: string) => Promise<void>
 function respondError(res: Response, error: unknown) {
