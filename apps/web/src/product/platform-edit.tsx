@@ -2,7 +2,7 @@ import type { Schema } from '@mingle/contracts'
 import { Button, Input, Modal, Notice, Select, Textarea } from '@mingle/ui'
 import { useRef } from 'react'
 import { ApiError, type Client } from './api'
-import { alertFor, read, submitted, useAction } from './controls'
+import { alertFor, read, submitted, useAction, useDiscardGuard } from './controls'
 import { useFieldErrors } from './field-errors'
 import { endAfter, type FieldRule } from './field-rules'
 import { WhenPair, whenRule } from './when-field'
@@ -118,6 +118,7 @@ export function OwnerEditor({ client, scope, zone, row, target, title, expired, 
   const inputs = fields(row, zone)
   const { collection, id, etag } = row
   const action = useAction()
+  const guard = useDiscardGuard()
   const form = useFieldErrors<string>('op')
   const [starts, ends] = ['startsAt', 'endsAt'].map((key) => inputs.find((f) => f.key === key))
   const singles = inputs.filter((f) => f !== starts && f !== ends)
@@ -183,10 +184,11 @@ export function OwnerEditor({ client, scope, zone, row, target, title, expired, 
       open
       title={title + ' 수정'}
       onOpenChange={(open) => {
-        if (!open && !action.busy) close()
+        if (!open && !action.busy) guard.request(close)
       }}
     >
-      <form className="mx-form" onSubmit={submitted(save)} noValidate>
+      {guard.dialog}
+      <form className="mx-form" onChangeCapture={guard.markEdited} onSubmit={submitted(save)} noValidate>
         <strong>{target}</strong>
         {collection === 'members' && (
           <Notice tone="warning">
@@ -242,7 +244,7 @@ export function OwnerEditor({ client, scope, zone, row, target, title, expired, 
         </label>
         {alertFor(action.error)}
         <div className="mx-actions">
-          <Button variant="secondary" disabled={action.busy} onClick={close}>
+          <Button variant="secondary" disabled={action.busy} onClick={() => guard.request(close)}>
             취소
           </Button>
           <Button type="submit" loading={action.busy}>

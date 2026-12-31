@@ -200,7 +200,7 @@ function Console({
   const { openPreferences } = usePreferences()
   const [section, navigate] = useState('list')
   const [activityRevision, refreshActivity] = useState(0)
-  const registrationGuard = useDiscardGuard()
+  const panelGuard = useDiscardGuard()
   const [panel, show] = useState<Dialog>()
   // The company whose details are open. Its values always come from the latest list.
   const [selected, choose] = useState<string>()
@@ -249,6 +249,7 @@ function Console({
   })
   const open = (dialog: Dialog) => {
     if (busy) return
+    panelGuard.reset()
     confirm(false)
     fields.clear()
     nameCompany('')
@@ -264,7 +265,7 @@ function Console({
     pick('lilac')
   }
   const close = () => {
-    registrationGuard.reset()
+    panelGuard.reset()
     setReasonDraft('')
     show(undefined)
     setError('')
@@ -671,24 +672,21 @@ function Console({
         illustration={panel === 'new' ? <img src={kit} alt="" className="ma-kit" /> : undefined}
         title={panel === 'state' && nextState === 'active' ? '운영 재개' : panel ? titles[panel] : ''}
         onOpenChange={(v) => {
-          if (!v && !busy) registrationGuard.request(close)
+          if (!v && !busy) panelGuard.request(close)
         }}
       >
-        {registrationGuard.dialog}
+        {panelGuard.dialog}
         {panel && (
           <form
             key={panel}
             onSubmit={submit}
             className="mx-form"
             noValidate
-            onChangeCapture={
-              panel === 'new'
-                ? (event) => {
-                    if (event.target instanceof HTMLInputElement && event.target.type !== 'password')
-                      registrationGuard.markEdited()
-                  }
-                : undefined
-            }
+            onChangeCapture={(event) => {
+              // A password is typed again anyway.
+              if (!(event.target instanceof HTMLInputElement && event.target.type === 'password'))
+                panelGuard.markEdited()
+            }}
           >
             {panel === 'logout' && <p>{access ? '고객사에서 나가고 로그아웃할까요?' : '로그아웃할까요?'}</p>}
 
@@ -859,7 +857,7 @@ function Console({
                         <SettingsFields
                           theme={theme}
                           onTheme={(value) => {
-                            if (theme !== value) registrationGuard.markEdited()
+                            if (theme !== value) panelGuard.markEdited()
                             pick(value)
                           }}
                           zone={zone}
@@ -921,7 +919,7 @@ function Console({
                     confirm(false)
                     fields.clear()
                     setError('')
-                  } else registrationGuard.request(close)
+                  } else panelGuard.request(close)
                 }}
               >
                 {panel === 'new' && review ? '이전' : '취소'}
