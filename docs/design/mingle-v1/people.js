@@ -4,8 +4,8 @@ function entry(id) {
       'landingnav',
       logo +
         flex(
-          div('pc', b('서비스 미리보기　　 자주 묻는 질문')),
-          btn('도입 문의하기', null, 'arrow-up-right'),
+          div('pc', b('서비스 미리보기　　 요금 안내　　 자주 묻는 질문')),
+          '<b style="color:#6451ce">도입 문의하기</b>',
         ),
     )
     const lead = div(
@@ -61,6 +61,17 @@ function entry(id) {
         preview +
         '<h2 class="example-title">대화 속 할 일을 업무로 연결해요</h2>' +
         example +
+        div(
+          'faq',
+          '<h2>요금 안내</h2>' +
+            card(
+              between(muted('1인당 월'), '<h2 style="color:#6451ce">4,900원</h2>'),
+              between(b('사용 인원'), '40명'),
+              between(b('예상 월 요금'), b('196,000원')),
+              between(muted('최소 요금'), '월 79,000원'),
+              between(muted('용량'), '1인당 10GB'),
+            ),
+        ) +
         div(
           'faq',
           '<h2>자주 묻는 질문</h2>' +

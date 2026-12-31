@@ -94,3 +94,28 @@ for (const dialog of document.querySelectorAll('dialog')) {
       dialog.close()
   }
 }
+
+// Keep these numbers in step with the pricing table in index.html.
+const price = { perPerson: 4900, minimum: 79000, people: 300 }
+const people = $('#people')
+const slide = $('#slide')
+
+function estimate(count) {
+  const valid = Number.isInteger(count) && count >= 1 && count <= price.people
+  $('#people-error').hidden = valid
+  people.setAttribute('aria-invalid', String(!valid))
+  if (!valid) {
+    $('#fee').textContent = '-'
+    return
+  }
+  const fee = count * price.perPerson
+  slide.value = count
+  $('#fee-name').textContent = fee < price.minimum ? '월 최소 요금' : '예상 월 요금'
+  $('#fee').textContent = Math.max(price.minimum, fee).toLocaleString('ko-KR') + '원'
+}
+people.oninput = () => estimate(people.valueAsNumber)
+slide.oninput = () => {
+  people.value = slide.value
+  estimate(slide.valueAsNumber)
+}
+estimate(people.valueAsNumber)
