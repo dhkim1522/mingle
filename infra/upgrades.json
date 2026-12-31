@@ -49,5 +49,6 @@
   "055": ["055-mail-push.sql"],
   "056": ["056-menu-order.sql"],
   "057": ["057-push-queue.sql"],
-  "058": ["058-first-sign-in.sql"]
+  "058": ["058-first-sign-in.sql"],
+  "059": ["059-leave-move.sql"]
 }

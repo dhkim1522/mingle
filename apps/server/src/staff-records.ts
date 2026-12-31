@@ -1,4 +1,5 @@
 import type { Schema } from '@mingle/contracts'
+import { moveLeave } from './business-ledger'
 import { today } from './business-policy'
 import { CompanyCatalog } from './company-catalog'
 import { type Access, audit, check, checkTag, clean, fail, ok, one, page, type Reply, tag } from './core'
@@ -135,6 +136,8 @@ async function saveRecord(
      VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb)`,
     [ctx.tenant, id, version, who.type, who.id, effectiveFrom, reason, JSON.stringify(changes)],
   )
+  if (existing && existing.joinedOn !== joinedOn)
+    await moveLeave(ctx, memberId, existing.joinedOn, ctx.surface === 'platform' ? 'platform' : who.id)
   if (ctx.surface === 'app') await audit(ctx, ctx.op, 'records', id)
   return (await records(ctx, memberId, id))[0]
 }

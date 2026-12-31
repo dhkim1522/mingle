@@ -9,7 +9,7 @@ import {
   type Delegation,
   decisionProblem,
   nameOf,
-  period,
+  leaveDates,
   type Readers,
   useWrite,
 } from './business-common'
@@ -115,7 +115,7 @@ export function AnswerTogether({
     [
       nameOf(names, item.authorId),
       item.amountKrw !== undefined && `${item.amountKrw.toLocaleString('ko-KR')}원`,
-      item.leave && period(item.leave.period.startsAt, item.leave.period.endsAt, session.timeZone),
+      item.leave && leaveDates(item.leave.period, session.timeZone),
       grant && `${nameOf(names, grant.grantorId)}님 대신 ${word}`,
     ]
       .filter(Boolean)

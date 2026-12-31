@@ -1,7 +1,14 @@
 import type { Schema } from '@mingle/contracts'
 import { Button, Modal, Notice, Textarea } from '@mingle/ui'
 import { ApiError } from './api'
-import { type BusinessProps, leaveDebit, leaveDuration, period, problem, useWrite } from './business-common'
+import {
+  type BusinessProps,
+  leaveDebit,
+  leaveDuration,
+  leaveDates,
+  problem,
+  useWrite,
+} from './business-common'
 import { alertFor, read, submitted, useAction, useDiscardGuard } from './controls'
 import { useFieldErrors } from './field-errors'
 
@@ -55,7 +62,7 @@ export function LeaveCancellation({ client, session, leave, managed, changing, c
             {managed && managed.name + ' · '}
             {leave.leaveTypeName} · {leaveDuration(leave)}
           </b>
-          <span>{period(leave.period.startsAt, leave.period.endsAt, session.timeZone)}</span>
+          <span>{leaveDates(leave.period, session.timeZone)}</span>
         </div>
         <Notice tone="warning">
           {leave.minutesToDebit

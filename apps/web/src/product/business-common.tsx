@@ -62,8 +62,11 @@ export function period(start: string, end: string, zone: string) {
   const times = periodLabel(from, to)
   return from.slice(0, 10) === to.slice(0, 10) ? `${dayLabel(from)} ${times}` : times
 }
-/** The days of a whole-day leave without its hours. Shorter leave keeps them. `brief` names a shared year or month once. */
-export function leaveDates({ unit, startsAt, endsAt }: Schema['LeavePeriod'], zone: string, brief = false) {
+/** The days of a whole-day leave without its hours. Shorter leave keeps them. A shared year or month is named once. */
+export function leaveDates(
+  { unit, startsAt, endsAt }: Pick<Schema['LeavePeriod'], 'unit' | 'startsAt' | 'endsAt'>,
+  zone: string,
+) {
   if (unit !== 'day') return period(startsAt, endsAt, zone)
   const from = wallClock(startsAt, zone)
   const to = wallClock(endsAt, zone)
@@ -71,7 +74,7 @@ export function leaveDates({ unit, startsAt, endsAt }: Schema['LeavePeriod'], zo
   const last = to.slice(11) <= from.slice(11) ? dayAt(to.slice(0, 10), -1) : to.slice(0, 10)
   if (from.slice(0, 10) === last) return dayLabel(from)
   let until = dayLabel(last)
-  if (brief && from.slice(0, 4) === last.slice(0, 4))
+  if (from.slice(0, 4) === last.slice(0, 4))
     until =
       from.slice(0, 7) === last.slice(0, 7) ? `${Number(last.slice(8))}일` : until.replace(/^\d+년 /, '')
   return `${dayLabel(from)} ~ ${until}`

@@ -186,6 +186,15 @@ export async function migrateLegacy(origin) {
             ALTER TABLE accounts OWNER TO rehearsal_owner; ALTER TABLE members OWNER TO rehearsal_owner;
             ALTER TABLE messages OWNER TO rehearsal_owner; ALTER TABLE audit OWNER TO rehearsal_owner`)
         }
+        if (version === '059') {
+          // A leave that was approved, one that was cancelled and an automatic grant, in each company.
+          await db.query(`INSERT INTO leave_entries(tenant_id,id,member_id,leave_type,from_date,until_date,kind,minutes,actor_id,request_id,periodic)
+              SELECT tenant_id,'debit',member_id,'annual','2027-01-01'::date,'2028-01-01'::date,'debit',-480,member_id,id,false FROM leave_requests
+              UNION ALL SELECT tenant_id,'grant',member_id,'annual','2027-01-01','2028-01-01','grant',4800,'system',NULL,true FROM leave_requests;
+            INSERT INTO leave_entries(tenant_id,id,member_id,leave_type,from_date,until_date,kind,minutes,actor_id,reversal_of)
+              SELECT tenant_id,'refund',member_id,'annual','2027-01-01','2028-01-01','adjustment',480,member_id,'debit'
+                FROM leave_requests WHERE tenant_id='sand'`)
+        }
         const snapshot = async () =>
           (await db.query('SELECT md5(jsonb_agg(a ORDER BY id)::text) AS digest FROM accounts a')).rows[0]
             .digest
@@ -875,6 +884,34 @@ export async function migrateLegacy(origin) {
           assert.deepEqual(await used(), expected)
           await db.query("UPDATE accounts SET temporary_until=NULL WHERE id='unused'")
           assert.deepEqual(await used(), { ...expected, unused: true })
+        }
+        if (version === '059') {
+          const { rows } = await db.query(
+            'SELECT count(*)::int AS entries,sum(minutes)::int AS minutes,count(moved_from)::int AS moved FROM leave_entries',
+          )
+          assert.deepEqual(rows, [{ entries: 5, minutes: 9120, moved: 0 }])
+          const post = (values) =>
+            `INSERT INTO leave_entries(tenant_id,member_id,leave_type,until_date,actor_id,from_date,kind,minutes,periodic,
+              request_id,reversal_of,moved_from) SELECT 'moon',member_id,'annual','2028-01-01','system',${values}
+              FROM leave_requests WHERE tenant_id='moon'`
+          const grant = (from, moved = 'NULL') => post(`'${from}','grant',4800,true,NULL,NULL,${moved}`)
+          for (const [text, code] of [
+            // Nothing is granted or taken twice, as before.
+            [grant('2027-01-01'), '23505'],
+            [post("'2027-01-01','debit',-480,false,id,NULL,NULL"), '23505'],
+            [grant('2027-01-04', "'refund'"), '23503'],
+            [post("'2027-01-01','grant',480,false,NULL,'grant',NULL"), '23514'],
+          ]) {
+            await db.query('SAVEPOINT refused')
+            await assert.rejects(db.query(text), { code }, text)
+            await db.query('ROLLBACK TO SAVEPOINT refused')
+          }
+          // A grant is taken back and given again in the same period only by naming the first one.
+          await db.query('SAVEPOINT moved')
+          await db.query(post("'2027-01-01','adjustment',-4800,false,NULL,'grant',NULL"))
+          await db.query(grant('2027-01-01', "'grant'"))
+          await assert.rejects(db.query(grant('2027-01-01', "'grant'")), { code: '23505' })
+          await db.query('ROLLBACK TO SAVEPOINT moved')
         }
         const counts = await db.query(
           'SELECT (SELECT count(*)::int FROM tenants) companies, (SELECT count(*)::int FROM tasks) tasks',
