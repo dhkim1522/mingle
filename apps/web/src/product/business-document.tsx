@@ -995,10 +995,13 @@ function DecisionPanel({
       : item.steps.some(
           (s) => s.id === choice.stepId && currentActor(s) && currentActor(s)?.grant?.id === choice.grant?.id,
         ))
-  // Someone else settled it first, so there is nothing left to answer.
+  // Someone else settled it first, or the delegation ended, so there is nothing left to answer.
   const settled = !!choice && !confirmation && !action.busy
   const drop = useEffectEvent(() => {
-    if (guard.edited()) action.setError(problem(new ApiError(409, 'ALREADY_DECIDED')))
+    const step = choice && choice.type !== 'withdraw' && item.steps.find((s) => s.id === choice.stepId)
+    const ended = step && choice.grant && item.state === 'pending' && step.state === 'active'
+    if (guard.edited())
+      action.setError(problem(new ApiError(409, ended ? 'DELEGATION_EXPIRED' : 'ALREADY_DECIDED')))
     choose(undefined)
   })
   useEffect(() => {

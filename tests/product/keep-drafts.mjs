@@ -220,6 +220,43 @@ async function route(world) {
   return page
 }
 
+// What is typed in a draft saves itself. A picked file does not, so reloading asks about it alone.
+async function file(world) {
+  const { admin, member, first } = world
+  await admin.post('/admin/approval-forms', {
+    name: '파일 받는 양식',
+    fields: [{ id: 'receipt', label: '영수증', kind: 'file', required: false }],
+    active: true,
+    approverIds: [first.id],
+    referenceIds: [],
+  })
+  const page = await open(world, member)
+  await button(page, '결재').click()
+  await button(page, '새 기안').click()
+  const dialog = page.getByRole('dialog', { name: '새 기안' })
+  await dialog.getByText('파일 받는 양식', { exact: true }).click()
+  await button(dialog, '다음').click()
+  const picked = dialog.getByText('영수증.txt')
+  const pick = async () => {
+    await dialog.getByLabel('파일 첨부').setInputFiles({
+      name: '영수증.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('가상 영수증'),
+    })
+    await expect(picked).toBeVisible()
+  }
+  await pick()
+  await dialog.getByLabel('문서 제목').fill('첨부 기안')
+  await expect.poll(async () => (await member.get('/approvals/recovery/new')).draft?.title).toBe('첨부 기안')
+  await page.waitForTimeout(300)
+  assert.equal(await reloadAsks(page), true)
+  await expect(picked).toBeVisible()
+  await button(dialog, '영수증.txt 제거').click()
+  await expect(picked).toHaveCount(0)
+  assert.equal(await reloadAsks(page), false, 'the title is saved')
+  return page
+}
+
 // The keyboard goes on from the next document, or the list's title once it is empty.
 async function focus(world) {
   const { last } = world
@@ -511,6 +548,7 @@ export const parts = {
   reload,
   reason,
   route,
+  file,
   focus,
   company,
   bulk,

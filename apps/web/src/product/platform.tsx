@@ -175,7 +175,7 @@ function CompanyName({ tenant }: { tenant: Tenant }) {
   )
 }
 function RemainingTime({ until }: { until: string }) {
-  const remaining = () => Math.max(0, Math.ceil((Date.parse(until) - Date.now()) / 1000))
+  const remaining = () => Math.max(0, Math.ceil((Date.parse(until) - serverNow()) / 1000))
   const [seconds, setSeconds] = useState(remaining)
   useEffect(() => {
     const timer = window.setInterval(() => setSeconds(remaining()), 1000)
