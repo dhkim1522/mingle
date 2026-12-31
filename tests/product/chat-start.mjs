@@ -46,6 +46,8 @@ export async function chatStart(browser, origin, keys) {
       await expect(page.getByRole('dialog')).toHaveCount(0)
     }
 
+    // An open window would show a conversation as soon as it exists, and so read its first message.
+    await page.goto('about:blank')
     const rooms = []
     for (const friend of friends) {
       const room = await friend.post('/rooms', { kind: 'direct', otherMemberIds: [me.id] })
