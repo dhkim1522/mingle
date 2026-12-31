@@ -12,7 +12,7 @@ export async function checkLanding(page, width) {
   await page.setViewportSize({ width, height: 844 })
   const header = page.locator('header')
   const links = header.getByRole('navigation').getByRole('link')
-  await expect(links).toHaveCount(3)
+  await expect(links).toHaveCount(4)
   await expect(page.locator('a[href="/login"],a[download]')).toHaveCount(0)
   const kit = page.locator('.hero .kit')
   await kit.evaluate((image) => image.decode())
@@ -31,14 +31,16 @@ export async function checkLanding(page, width) {
 
   const menu = [
     ['서비스 미리보기', '#preview'],
+    ['요금 안내', '#pricing'],
     ['자주 묻는 질문', '#faq'],
-    ['도입 문의하기', '#inquiry'],
+    // The short menu hides the ending. Its name must stay the visible text.
+    [width <= 540 ? '도입 문의' : '도입 문의하기', '#inquiry'],
   ]
   for (const [i, [name, target]] of menu.entries()) {
     await expect(links.nth(i)).toHaveAccessibleName(name)
     await expect(links.nth(i)).toHaveAttribute('href', target)
   }
-  for (const i of [1, 2, 0]) {
+  for (const i of [1, 2, 3, 0]) {
     const section = page.locator(menu[i][1])
     await links.nth(i).click()
     await expect(section).toBeFocused()
@@ -50,10 +52,33 @@ export async function checkLanding(page, width) {
       })
       .toBe(true)
     if (i === 1) {
+      const people = section.getByRole('spinbutton', { name: '사용 인원' })
+      const slide = section.getByRole('slider', { name: '사용 인원 조절' })
+      for (const [count, name, fee] of [
+        ['16', '월 최소 요금', '79,000원'],
+        ['17', '예상 월 요금', '83,300원'],
+        ['300', '예상 월 요금', '1,470,000원'],
+      ]) {
+        await people.fill(count)
+        await expect(section.locator('.sum')).toHaveText(name + fee)
+        await expect(slide).toHaveValue(count)
+      }
+      await people.fill('301')
+      await expect(section.getByRole('alert')).toBeVisible()
+      await expect(section.locator('#fee')).toHaveText('-')
+      await people.fill('')
+      await expect(section.getByRole('alert')).toBeHidden()
+      await expect(section.locator('#fee')).toHaveText('-')
+      await slide.fill('40')
+      await expect(people).toHaveValue('40')
+      await expect(section.locator('.sum')).toHaveText('예상 월 요금196,000원')
+      await expect(section.getByRole('alert')).toBeHidden()
+    }
+    if (i === 2) {
       await section.locator('summary').first().click()
       await expect(section.locator('details[open] p')).toBeVisible()
     }
-    if (i === 2) {
+    if (i === 3) {
       await expect(section.getByRole('button', { name: '문의 접수 준비 중' })).toBeDisabled()
       await expect(section.locator('input:enabled,textarea:enabled,select:enabled,form')).toHaveCount(0)
     }
