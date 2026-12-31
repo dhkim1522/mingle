@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { join } from 'node:path'
 import { api } from './access.mjs'
 import { program, zip } from './program-files.mjs'
-import { fixture } from './managed-login.mjs'
+import { fixture, localDirectory } from './managed-login.mjs'
 export function draft(roomId, clientMessageId, body, name = '점검.txt') {
   const form = new FormData()
   form.append('parentType', 'messageDraft')
@@ -10,6 +13,29 @@ export function draft(roomId, clientMessageId, body, name = '점검.txt') {
   form.append('clientMessageId', clientMessageId)
   form.append('file', new Blob([body], { type: 'text/plain' }), name)
   return form
+}
+/** A file of a message that was never sent goes after a day. When it can not go, its row waits with it. */
+async function unsent(origin, { id }, stored) {
+  const { tidy } = createRequire(new URL('../../apps/server/package.json', import.meta.url))('./dist/tidy.js')
+  await fixture(origin, async (db) => {
+    const pool = { connect: async () => ({ query: db.query.bind(db), release() {} }) }
+    const row = () => db.query('SELECT 1 FROM attachments WHERE id=$1', [id])
+    const run = (remove) => tidy(pool, 'sand', async (_, file) => remove(file))
+    const old = (age) =>
+      db.query('UPDATE attachments SET created_at=now()-$2::interval WHERE id=$1', [id, age])
+    await old('24 hours')
+    const early = []
+    await run((file) => early.push(file))
+    assert.ok(!early.includes(id))
+    await old('26 hours')
+    await run(() => {
+      throw Error('storage')
+    })
+    assert.equal((await row()).rowCount, 1)
+    await run((file) => unlinkSync(stored(file)))
+    assert.equal((await row()).rowCount, 0)
+    assert.equal(existsSync(stored(id)), false)
+  })
 }
 export async function boundaries(origin, keys) {
   const admin = api(origin),
@@ -118,6 +144,8 @@ export async function boundaries(origin, keys) {
   const item = await sender.post('/attachments', send(), 201, same)
   assert.equal(item.state, 'clean')
   assert.equal((await sender.post('/attachments', send(), 201, same)).id, item.id)
+  const stored = (id) => join(localDirectory('test'), 'assets', 'sand', id)
+  await unsent(origin, await sender.post('/attachments', draft(direct.id, randomUUID(), bytes)), stored)
   const file = '/attachments/' + item.id + '/content'
   await admin.get(file, 404)
   const messages = '/rooms/' + direct.id + '/messages'
@@ -162,6 +190,21 @@ export async function boundaries(origin, keys) {
   })
   const h = { 'X-Tenant-Session': scope.scopeId }
   assert.equal((await owner.get('/platform' + file, 200, h)).toString(), bytes)
+  // A file that turns out damaged is refused outside the transaction, and still leaves its record.
+  const refusals = () =>
+    fixture(origin, async (db) => {
+      const { rows } = await db.query(
+        "SELECT count(*)::int AS n FROM audit WHERE tenant_id='sand' AND scope_id=$1 AND result='denied'",
+        [scope.scopeId],
+      )
+      return rows[0].n
+    })
+  const refused = await refusals()
+  const original = readFileSync(stored(item.id))
+  writeFileSync(stored(item.id), '손상된 파일')
+  assert.equal(await owner.get('/platform' + file, 503, h), 'CORRUPT_OBJECT')
+  writeFileSync(stored(item.id), original)
+  assert.equal(await refusals(), refused + 1)
   const datasets =
     'members profiles teams invitations rooms messages projects tasks events approvals delegations shifts corrections leaves leaveEntries records history contracts attachments settings workPolicies leavePolicies approvalPolicies notifications audit correctionRequests'.split(
       ' ',

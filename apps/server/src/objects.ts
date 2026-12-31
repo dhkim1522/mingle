@@ -2,7 +2,7 @@ import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { AwsClient } from 'aws4fetch'
 import { local, pilot, required } from './config'
-import { fail } from './core'
+import { type Access, fail } from './core'
 
 const keyFor = (tenant: string, id: string) => {
   if (![tenant, id].every((key) => /^[\w-]+$/.test(key))) fail(404, 'NOT_FOUND')
@@ -34,7 +34,7 @@ async function storage(method: 'GET' | 'PUT' | 'DELETE', key: string, data?: Buf
   if (!res.ok && !(method === 'DELETE' && res.status === 404)) fail(503, 'STORAGE')
   return Buffer.from(await res.arrayBuffer())
 }
-export async function putObject(tenant: string, id: string, bytes: Buffer) {
+async function putObject(tenant: string, id: string, bytes: Buffer) {
   const key = keyFor(tenant, id)
   if (pilot) {
     await storage('PUT', key, bytes)
@@ -42,6 +42,14 @@ export async function putObject(tenant: string, id: string, bytes: Buffer) {
   }
   await mkdir(resolve(local, 'assets', tenant), { recursive: true, mode: 0o700 })
   await writeFile(resolve(local, key), bytes, { flag: 'wx', mode: 0o600 })
+}
+/** Stores a file from within a prepare() job. The attempt that records it sets `keeps`. */
+export async function storeObject(ctx: Access, id: string, bytes: Buffer) {
+  const { tenant } = ctx
+  // Noted first: a request that ran out of time may have stored it all the same.
+  ctx.stored?.push({ tenant, id })
+  await putObject(tenant, id, bytes)
+  return id
 }
 export function getObject(tenant: string, id: string) {
   const key = keyFor(tenant, id)
