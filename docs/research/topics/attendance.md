@@ -24,3 +24,11 @@
 - 시프티: 근무일정 없이 출근할 때 소속·장소·직무를 고르고, 배정된 것이 하나뿐이면 바로 기록한다. — [도움말](https://shiftee.io/ko/help/article/clockInOutOnCall)
 - BambooHR: 관리자가 근무를 만들어 배정하고 게시한다. 직원은 게시된 근무만 본다. — [도움말](https://help.bamboohr.com/s/article/2066401)
 - 밍글(현재): 회사나 팀 정책에서 여러 개를 허용하면 구성원이 출근할 때 고른다. 관리자가 정하고 구성원은 따르는 것으로 확정했다(2026-12-25). 직원별 지정은 추후 과제다. 첫 도입은 사무실 출근만 지원해 근무 장소도 고르지 않기로 했다(2026-12-26). 외근·출장은 [#213](https://github.com/dhkim1522/mingle/issues/213)에서 넓힌다.
+
+## 구성원 근무 조회와 내려받기
+
+조사일 2026-12-31.
+
+- flex: 권한이 있는 사람이 회사, 조직, 구성원을 골라 엑셀로 받는다. 한 번에 최대 2개월이고, 날짜별 한 줄이나 한 사람당 한 줄로 묶을 수 있다. — [근무 기록 엑셀](https://guide.flex.team/en/articles/10285227-checking-employee-work-records-excel)
+- 시프티: 조직, 직원, 기간을 골라 출퇴근 기록과 급여 정산을 엑셀로 받는다. — [출퇴근기록 엑셀](https://shiftee.io/ko/help/article/downloadAttendanceExcel)
+- 확정(2026-12-31): 관리자 시스템의 ‘근무 조회’ 한 화면에서 필터와 합계를 보고 사람별로 묶어 본다. 그래프는 넣지 않는다. 내려받기는 첫 회사의 급여 마감 방식을 확인한 뒤 정한다. [#292](https://github.com/dhkim1522/mingle/issues/292)
