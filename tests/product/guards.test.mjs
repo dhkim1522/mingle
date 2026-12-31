@@ -682,7 +682,7 @@ const generalText = new Set([
   'INVALID_RESULT',
   'STORAGE',
   'UNAVAILABLE',
-  // Only the landing page's inquiry form gets this, and it has its own sentence for a failure.
+  // Only the landing page's inquiry form gets this, never the web app.
   'RATE_LIMITED',
 ])
 

@@ -2,6 +2,7 @@ import type { Pool } from 'pg'
 import { inCompany } from './company-work'
 import { type Access, companyAlone, type Notice } from './core'
 import { reason } from './failure'
+import { grantLeave } from './leave-worker'
 import { endAutoShifts, settleDays, settleToday } from './missing-days'
 import { presenceChanged } from './presence'
 import { persistEvents } from './realtime'
@@ -51,6 +52,7 @@ export async function endCompanies(pool: Pool, notify: (events: Notice[]) => voi
 export function startAttendanceDays(pool: Pool, notify: (events: Notice[]) => void) {
   repeat(() => settleCompanies(pool), 5 * 60_000)
   repeat(() => endCompanies(pool, notify), 60_000)
+  repeat(() => grantLeave(pool), 60 * 60_000)
 }
 function repeat(work: () => Promise<void>, every: number) {
   let busy = false

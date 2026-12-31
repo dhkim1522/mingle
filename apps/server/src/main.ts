@@ -349,7 +349,7 @@ async function start() {
       await quick.query(`${passwordLinksEnabled ? 'SELECT link_nonce,personal_email,link_requested,link_expires,mail_due FROM accounts LIMIT 0;' : ''} SELECT domain FROM tenants LIMIT 1; SELECT work_mode FROM leave_requests LIMIT 0;
         SELECT position FROM realtime_events LIMIT 0; SELECT last_at FROM login_attempts LIMIT 0;
         SELECT message_edits FROM rooms LIMIT 0; SELECT reply_seq, edited_at FROM messages LIMIT 0; SELECT cancelled_at, cancelled_by FROM leave_requests LIMIT 0;
-        SELECT reversal_of,leave_type_name FROM leave_entries LIMIT 0; SELECT revision FROM approval_recoveries LIMIT 0; SELECT notice_id FROM push_deliveries LIMIT 0;
+        SELECT reversal_of,leave_type_name,moved_from FROM leave_entries LIMIT 0; SELECT revision FROM approval_recoveries LIMIT 0; SELECT notice_id FROM push_deliveries LIMIT 0;
         SELECT until FROM member_presence LIMIT 0; SELECT phone FROM member_menus LIMIT 0; SELECT digest FROM member_photos LIMIT 0; SELECT contact_version FROM members LIMIT 0; SELECT team_id FROM company_event_audiences LIMIT 0;
         SELECT organization_type,position FROM teams LIMIT 0;
         SELECT form_values FROM approvals LIMIT 0; SELECT active,lead_route FROM approval_forms LIMIT 0; SELECT member_id FROM approval_form_owners LIMIT 0;
@@ -366,7 +366,7 @@ async function start() {
         SELECT updated_by,updated_version,updated_at FROM events LIMIT 0;
         SELECT updated_by,updated_version,updated_at FROM company_events LIMIT 0;
         SELECT pending_codes FROM operator_otp LIMIT 0;
-        SELECT mail_id FROM recovery_requests LIMIT 0; SELECT due FROM account_mails LIMIT 0; SELECT personal_email_self FROM accounts LIMIT 0;
+        SELECT mail_id FROM recovery_requests LIMIT 0; SELECT due FROM account_mails LIMIT 0; SELECT personal_email_self,signed_in FROM accounts LIMIT 0;
         SELECT folder FROM mail_entries LIMIT 0; SELECT reason FROM mail_recipients LIMIT 0; SELECT object_id FROM mail_files LIMIT 0;
         SELECT drive_limit FROM tenants LIMIT 0; SELECT trash_id FROM drive_items LIMIT 0; SELECT id FROM drive_purges LIMIT 0; SELECT role FROM drive_shares LIMIT 0`)
       res.json({ ready: true, release: revision })

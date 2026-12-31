@@ -430,8 +430,9 @@ async function leaveApproval(origin, admin, employee, peer, adminId, employeeId,
   assert.notEqual(cancelled.etag, booked.etag)
   await employee.post(mine, cancelBody, 409, match(cancelled))
   const retained = await employee.get('/approvals/' + booked.approvalId)
-  // The cancellation notice does not read as another approval.
-  assert.deepEqual(await decisions(), [{ result: undefined, person: undefined }, ...decided])
+  // The cancellation notice does not read as another approval. Whoever cancels their own leave gets none.
+  const told = outcomes[0] ? [{ result: undefined, person: undefined }] : []
+  assert.deepEqual(await decisions(), [...told, ...decided])
   assert.equal(retained.state, 'approved')
   assert.equal(retained.leave.cancelledAt, cancelled.cancelledAt)
   const restored = await next()

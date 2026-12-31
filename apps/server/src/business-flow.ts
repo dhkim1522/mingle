@@ -64,12 +64,24 @@ async function route(ctx: Access, doc: Approval): Promise<Schema['RoutePreview']
   const amount = doc.amountKrw
   const automatic = doc.kind === 'general' && amount !== undefined && enabledModes.includes('amountRoute')
   let stages = input.stages
+  let fixed = false
   if (automatic) {
     const rule = amountRoutes.find(
       (r) => amount >= r.minKrw && (r.maxExclusiveKrw === null || amount < r.maxExclusiveKrw),
     )
-    if (!rule || (stages && !isDeepStrictEqual(stages, rule.stages))) fail(422, 'INVALID_ROUTE')
-    stages = rule.stages
+    if (!rule) fail(422, 'INVALID_ROUTE')
+    // Nobody approves their own document, so the others on the route do. One person left agrees with nobody.
+    const others = rule.stages.flatMap((s): Schema['StageInput'][] => {
+      const approverIds = s.approverIds.filter((id) => id !== doc.authorId)
+      if (!approverIds.length) return []
+      return [approverIds.length === 1 ? { mode: 'sequential', approverIds } : { ...s, approverIds }]
+    })
+    fixed = others.length > 0
+    if (fixed) {
+      if (stages && !isDeepStrictEqual(stages, others)) fail(422, 'INVALID_ROUTE')
+      stages = others
+    } else if (!stages && ctx.op === 'previewApprovalRoute')
+      return { stages: [], referenceIds: [], policyVersion: policy.version, source: 'author' }
   }
   const leads = !automatic && enabledModes.includes('sequential') && (await leadStages(ctx, doc.form))
   if (leads) {
@@ -80,7 +92,7 @@ async function route(ctx: Access, doc: Approval): Promise<Schema['RoutePreview']
   const referenceIds = input.referenceIds ?? []
   if (
     !stages?.length ||
-    stages.some((s) => !enabledModes.includes(s.mode)) ||
+    (!fixed && stages.some((s) => !enabledModes.includes(s.mode))) ||
     (referenceIds.length && !enabledModes.includes('reference'))
   )
     fail(422, 'INVALID_ROUTE')
@@ -97,7 +109,7 @@ async function route(ctx: Access, doc: Approval): Promise<Schema['RoutePreview']
     stages,
     referenceIds,
     policyVersion: policy.version,
-    source: automatic ? 'policy' : leads ? 'lead' : 'author',
+    source: fixed ? 'policy' : leads ? 'lead' : 'author',
   }
 }
 
@@ -132,6 +144,7 @@ export async function transition(
   id: string,
   state: Schema['ApprovalState'],
   closedReason?: Approval['closedReason'],
+  asked?: string[],
 ) {
   if (state !== 'pending') {
     await ctx.db.query(
@@ -144,7 +157,7 @@ export async function transition(
       WHERE tenant_id=$1 AND id=$2`,
     [ctx.tenant, id, state, closedReason],
   )
-  return notifyApproval(ctx, id)
+  return notifyApproval(ctx, id, { asked })
 }
 
 export async function withdraw(ctx: Access) {
@@ -189,13 +202,14 @@ export async function decide(ctx: Access) {
       if (moved) {
         // Whoever approved the earlier dates may not be in this route.
         const told = [doc.authorId, ...doc.referenceIds, ...doc.steps.map((s) => s.approverId)]
-        await notifyApproval(ctx, moved, told)
+        await notifyApproval(ctx, moved, { told })
       }
       state = 'approved'
     }
   }
   await audit(ctx, reject ? 'rejected' : 'approved', 'approvalSteps', step.id, 'allowed', reason)
-  const decided = await transition(ctx, doc.id, state)
+  const asked = doc.steps.filter((s) => s.state === 'active').map((s) => s.id)
+  const decided = await transition(ctx, doc.id, state, undefined, asked)
   if (state === 'approved' && doc.leave) await moveAutoEnds(ctx, doc.authorId)
   return ok(decided)
 }

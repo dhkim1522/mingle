@@ -8,11 +8,19 @@ export type Period = { leaveType: string; fromDate: string; untilDate: string }
 export type Portion = Period & { minutes: number; days: { date: string; minutes: number }[] }
 type LeaveType = Schema['LeaveType']
 type Entry = Schema['LeaveEntry']
-type Internal = Entry & { carryUntil?: string; carrySpent: number; periodic: boolean }
+type Internal = Entry & {
+  carryUntil?: string
+  carrySpent: number
+  periodic: boolean
+  requestId?: string
+  /** The entry this one takes back. */
+  reversalOf?: string
+}
 export type Ledger = {
   member: string
   date: string
   joined?: string
+  ended?: string
   policy: Schema['LeavePolicy'] | null
   entries: Internal[]
 }
@@ -27,8 +35,8 @@ export function addDays(date: string, days: number) {
   return isoDay(value)
 }
 
-// A leap-day hire anniversary falls on the last day of February in shorter years.
-export function periodFor(type: LeaveType, date: string, joined?: string): Period {
+/** The period of a type that starts in the given year. */
+function periodFrom(type: LeaveType, year: number, joined?: string): Period {
   if (type.periodBasis === 'hireDate' && !joined) fail(409, 'HIRE_DATE_REQUIRED')
   const month =
     type.periodBasis === 'fiscalYear' ? Number(type.fiscalStartMonth) : Number(joined?.slice(5, 7))
@@ -37,9 +45,14 @@ export function periodFor(type: LeaveType, date: string, joined?: string): Perio
     isoDay(
       new Date(Date.UTC(year, month - 1, Math.min(day, new Date(Date.UTC(year, month, 0)).getUTCDate()))),
     )
-  const y = Number(date.slice(0, 4))
-  const start = date < anniversary(y) ? y - 1 : y
-  return { leaveType: type.code, fromDate: anniversary(start), untilDate: anniversary(start + 1) }
+  return { leaveType: type.code, fromDate: anniversary(year), untilDate: anniversary(year + 1) }
+}
+const yearOf = (date: string) => Number(date.slice(0, 4))
+
+// A leap-day hire anniversary falls on the last day of February in shorter years.
+export function periodFor(type: LeaveType, date: string, joined?: string): Period {
+  const period = periodFrom(type, yearOf(date), joined)
+  return date < period.fromDate ? periodFrom(type, yearOf(date) - 1, joined) : period
 }
 
 export function samePeriod(a: Period, b: Period) {
@@ -53,7 +66,8 @@ export async function entries(ctx: Access, member?: string, id?: string) {
        'leaveTypeName',coalesce(leave_type_name, (SELECT ${leaveTypeNameSql}
           FROM leave_requests l JOIN approvals a ON a.tenant_id=l.tenant_id AND a.id=l.approval_id
           WHERE l.tenant_id=e.tenant_id AND l.id=e.request_id)),
-       'kind',CASE WHEN reversal_of IS NULL THEN kind ELSE 'refund' END,'minutes',minutes,'actorId',actor_id,'at',at,'reason',reason,'transferId',transfer_id,
+       'kind',CASE WHEN EXISTS (SELECT 1 FROM leave_entries o WHERE o.tenant_id=e.tenant_id AND o.id=e.reversal_of
+          AND o.kind='debit') THEN 'refund' ELSE kind END,'minutes',minutes,'requestId',request_id,'reversalOf',reversal_of,'actorId',actor_id,'at',at,'reason',reason,'transferId',transfer_id,
        'sourceFromDate',source_from,'sourceUntilDate',source_until,'carryUntil',carry_until,
        'carrySpent',carry_spent,'periodic',periodic)) AS value
        FROM leave_entries e WHERE tenant_id=$1 AND ($2::text IS NULL OR member_id=$2) AND ($3::text IS NULL OR id=$3)
@@ -67,67 +81,127 @@ export function entryValue({
   carryUntil: _until,
   carrySpent: _spent,
   periodic: _automatic,
+  requestId: _request,
+  reversalOf: _reversed,
   ...value
 }: Internal): Entry {
   return value
 }
 
+/** What still counts. An entry that was taken back and the one that did so leave nothing. */
+function standing(rows: Internal[]) {
+  const gone = new Set(rows.map((row) => row.reversalOf))
+  return rows.filter((row) => !row.reversalOf && !gone.has(row.id))
+}
+
+/**
+ * Records the grant of a period unless it has one. A unique index makes this safe for readers at the same time.
+ * A period that gets its grant back after a corrected hire date names the one that was taken back.
+ */
+async function postGrant(ctx: Access, state: Ledger, period: Period, minutes: number, typeName?: string) {
+  const granted = state.entries.filter((row) => row.periodic && samePeriod(row, period))
+  if (standing(state.entries).some((row) => granted.includes(row))) return
+  await ctx.db.query(
+    `INSERT INTO leave_entries (tenant_id,member_id,leave_type,from_date,until_date,kind,minutes,actor_id,reason,periodic,leave_type_name,moved_from)
+      VALUES ($1,$2,$3,$4,$5,'grant',$6,'system','정기 부여',true,$7,$8) ON CONFLICT DO NOTHING`,
+    [
+      ctx.tenant,
+      state.member,
+      period.leaveType,
+      period.fromDate,
+      period.untilDate,
+      minutes,
+      typeName,
+      // The newest comes first.
+      granted[0]?.id,
+    ],
+  )
+}
+
+/** Not recorded: what the next period brings when it starts. Leave in that period can already be asked for. */
+const expected = 'expected'
+async function expectedGrants(ctx: Access, state: Ledger) {
+  for (const type of state.policy?.rules.leaveTypes ?? []) {
+    if (!type.usesBalance || (type.periodBasis === 'hireDate' && !state.joined)) continue
+    const next = periodFor(type, periodFor(type, state.date, state.joined).untilDate, state.joined)
+    if (state.ended && state.ended < next.fromDate) continue
+    // The policy of that day decides, so an announced change counts.
+    const grant = (await leaveRules(ctx, state.member, next.fromDate))?.rules.leaveTypes.find(
+      ({ code }) => code === type.code,
+    )
+    if (
+      !grant ||
+      !granting(grant, next.fromDate, state.joined) ||
+      !samePeriod(periodFor(grant, next.fromDate, state.joined), next) ||
+      standing(state.entries).some((row) => row.periodic && samePeriod(row, next))
+    )
+      continue
+    state.entries.push({
+      ...next,
+      id: expected,
+      leaveTypeName: grant.name,
+      kind: 'grant',
+      minutes: Number(grant.periodGrantMinutes),
+      actorId: 'system',
+      memberId: state.member,
+      carrySpent: 0,
+      periodic: true,
+      at: state.date,
+    })
+  }
+}
+
+/** Whether a type gives this member leave by itself on a day. */
+export const granting = (type: LeaveType, date: string, joined?: string) =>
+  type.grantMode === 'periodic' &&
+  !!type.periodGrantMinutes &&
+  (type.periodBasis !== 'hireDate' || (!!joined && joined <= date))
+
 // The due grant is shown immediately. A preview does not create ledger rows.
-// A unique partial index makes the periodic posting safe on concurrent balance reads.
 export async function ledger(ctx: Access, member: string, postDue: boolean): Promise<Ledger> {
   const date = await today(ctx)
   const policy = await leaveRules(ctx, member, date)
-  const joined = (
-    await ctx.db.query<{ joined: string }>(
-      'SELECT joined_on::text AS joined FROM hr_records WHERE tenant_id=$1 AND member_id=$2',
+  const record = (
+    await ctx.db.query<{ joined: string; ended: string | null }>(
+      'SELECT joined_on::text AS joined,ended_on::text AS ended FROM hr_records WHERE tenant_id=$1 AND member_id=$2',
       [ctx.tenant, member],
     )
-  ).rows[0]?.joined
-  const open: Internal[] = []
-  for (const type of policy?.rules.leaveTypes ?? []) {
-    if (
-      type.grantMode !== 'periodic' ||
-      !type.periodGrantMinutes ||
-      (type.periodBasis === 'hireDate' && (!joined || date < joined))
-    )
-      continue
+  ).rows[0]
+  const { joined } = record ?? {}
+  const state: Ledger = {
+    member,
+    date,
+    policy,
+    joined,
+    ended: record?.ended ?? undefined,
+    entries: await entries(ctx, member),
+  }
+  const open = (policy?.rules.leaveTypes ?? []).flatMap((type) => {
+    if (!granting(type, date, joined)) return []
     const period = periodFor(type, date, joined)
-    if (postDue && !ctx.snapshot) {
-      await ctx.db.query(
-        `INSERT INTO leave_entries (tenant_id,member_id,leave_type,from_date,until_date,kind,minutes,actor_id,reason,periodic,leave_type_name)
-          VALUES ($1,$2,$3,$4,$5,'grant',$6,'system','정기 부여',true,$7) ON CONFLICT DO NOTHING`,
-        [
-          ctx.tenant,
-          member,
-          type.code,
-          period.fromDate,
-          period.untilDate,
-          type.periodGrantMinutes,
-          type.name,
-        ],
-      )
-    } else {
-      open.push({
-        ...period,
+    return standing(state.entries).some((row) => row.periodic && samePeriod(row, period))
+      ? []
+      : [{ ...period, minutes: Number(type.periodGrantMinutes), leaveTypeName: type.name }]
+  })
+  if (open.length && postDue) {
+    due(ctx)
+    for (const { minutes, leaveTypeName, ...period } of open)
+      await postGrant(ctx, state, period, minutes, leaveTypeName)
+    state.entries = await entries(ctx, member)
+  } else
+    for (const item of open)
+      state.entries.push({
+        ...item,
         id: 'preview',
-        leaveTypeName: type.name,
         kind: 'grant',
-        minutes: type.periodGrantMinutes,
         actorId: 'system',
         memberId: member,
         carrySpent: 0,
         periodic: true,
         at: date,
       })
-    }
-  }
-  const rows = await entries(ctx, member)
-  for (const item of open) {
-    if (rows.some((r) => r.periodic && samePeriod(r, item))) continue
-    if (postDue) due(ctx)
-    rows.push(item)
-  }
-  return { member, date, policy, joined, entries: rows }
+  await expectedGrants(ctx, state)
+  return state
 }
 
 function account(state: Ledger, period: Period, asOf = state.date) {
@@ -136,12 +210,12 @@ function account(state: Ledger, period: Period, asOf = state.date) {
     usedMinutes = 0,
     adjustedMinutes = 0,
     transferredOutMinutes = 0,
-    version = 0,
     spent = 0
   let expiry: string | undefined
-  for (const e of state.entries) {
+  // What was taken back still counts as a change of the period.
+  const version = state.entries.filter((e) => samePeriod(e, period)).length
+  for (const e of standing(state.entries)) {
     if (!samePeriod(e, period)) continue
-    version++
     spent += e.kind === 'refund' ? -e.carrySpent : e.carrySpent
     if (e.kind === 'grant') grantedMinutes += e.minutes
     if (e.kind === 'debit' || e.kind === 'refund') usedMinutes -= e.minutes
@@ -207,12 +281,15 @@ export function reserve(state: Ledger, portion: Portion) {
   })
 }
 
+/** Not taken back. A corrected hire date moves what a leave took, and only the last entry of it counts. */
+const kept = `NOT EXISTS (SELECT 1 FROM leave_entries back WHERE back.tenant_id=e.tenant_id AND back.reversal_of=e.id)`
+
 /** Gives back what an approved leave took, for this calculation only. Nothing is stored. */
 export async function release(ctx: Access, state: Ledger, requestId: string) {
   const { rows } = await ctx.db.query<Period & { minutes: number; carrySpent: number }>(
     `SELECT leave_type AS "leaveType",from_date::text AS "fromDate",until_date::text AS "untilDate",
             -minutes AS minutes,carry_spent AS "carrySpent"
-       FROM leave_entries WHERE tenant_id=$1 AND member_id=$2 AND request_id=$3 AND kind='debit'`,
+       FROM leave_entries e WHERE tenant_id=$1 AND member_id=$2 AND request_id=$3 AND kind='debit' AND ${kept}`,
     [ctx.tenant, state.member, requestId],
   )
   for (const row of rows)
@@ -282,8 +359,8 @@ export async function reverseDebits(
        reason,carry_spent,leave_type_name,reversal_of)
      SELECT tenant_id,member_id,leave_type,from_date,until_date,'adjustment',-minutes,$4,
        $6,carry_spent,coalesce(leave_type_name,$5),id
-       FROM leave_entries
-       WHERE tenant_id=$1 AND member_id=$2 AND request_id=$3 AND kind='debit'
+       FROM leave_entries e
+       WHERE tenant_id=$1 AND member_id=$2 AND request_id=$3 AND kind='debit' AND ${kept}
      RETURNING minutes`,
     [ctx.tenant, member, requestId, ctx.member, typeName, reason],
   )
@@ -303,7 +380,7 @@ export async function balances(ctx: Access) {
   const state = await ledger(ctx, member, true)
   const periods = new Map<string, Period>()
   const add = (p: Period) => periods.set([p.leaveType, p.fromDate, p.untilDate].join(':'), p)
-  for (const e of state.entries) add(e)
+  for (const e of standing(state.entries)) add(e)
   for (const type of state.policy?.rules.leaveTypes ?? []) {
     if (!type.usesBalance || (type.periodBasis === 'hireDate' && !state.joined)) continue
     const current = periodFor(type, state.date, state.joined)
@@ -334,7 +411,7 @@ export async function listEntries(ctx: Access) {
   if (from >= to) fail(422, 'INVALID_INPUT')
   const state = await ledger(ctx, member, true)
   await audit(ctx, 'listed', 'leaveEntries', member)
-  const rows = state.entries.filter((e) => e.fromDate < to && e.untilDate > from)
+  const rows = state.entries.filter((e) => e.id !== expected && e.fromDate < to && e.untilDate > from)
   return ok(page(ctx, rows.map(entryValue)))
 }
 
@@ -370,7 +447,12 @@ export async function addEntry(ctx: Access) {
       fail(422, 'INVALID_LEAVE_PERIOD')
     const previous = account(state, source)
     if (input.sourceETag !== previous.value.etag) fail(412, 'VERSION_CONFLICT')
-    const amount = Math.min(type.carryLimitMinutes, previous.value.remainingMinutes)
+    // Leave that is still to be granted cannot move on.
+    const { value: real } = account(
+      { ...state, entries: state.entries.filter((e) => e.id !== expected) },
+      source,
+    )
+    const amount = Math.min(type.carryLimitMinutes, real.remainingMinutes)
     // A carry cannot outlive the target period, even with an unusually long configured window.
     const expiry = [addDays(input.fromDate, Math.min(type.carryValidDays, 366)), input.untilDate].sort()[0]
     if (!amount || target.value.carriedMinutes || expiry <= state.date) fail(409, 'CARRY_CONFLICT')
@@ -425,4 +507,133 @@ export async function addEntry(ctx: Access) {
   await audit(ctx, input.kind, 'leaveEntries', id, 'allowed', reason)
   await emit(ctx, 'leave.changed', id, 1, { memberId: member })
   return replayEntry(ctx, id)
+}
+
+/**
+ * Moves leave counted from the hire date to the periods of a corrected date: what was used, given and corrected
+ * by hand, and carried over. Automatic grants are taken back and given anew. The current period becomes the
+ * current one, the one before it the one before, and none starts before the hire date.
+ */
+export async function moveLeave(ctx: Access, member: string, before: string, actorId: string) {
+  const state = await ledger(ctx, member, false)
+  const { date, joined } = state
+  if (!joined || joined === before) return
+  for (const type of state.policy?.rules.leaveTypes ?? []) {
+    if (!type.usesBalance || type.periodBasis !== 'hireDate') continue
+    const old = yearOf(periodFor(type, date, before).fromDate)
+    const now = yearOf(periodFor(type, date, joined).fromDate)
+    /** Where the content of a period belongs, or nothing when it stays or never followed the old date. */
+    const target = (period: Period) => {
+      const year = yearOf(period.fromDate)
+      if (!samePeriod(period, periodFrom(type, year, before))) return
+      const next = periodFrom(type, Math.max(year - old + now, yearOf(joined)), joined)
+      return samePeriod(period, next) ? undefined : next
+    }
+    await moveEntries(ctx, state, type, target, actorId)
+    await movePortions(ctx, member, type.code, target)
+  }
+}
+
+async function moveEntries(
+  ctx: Access,
+  state: Ledger,
+  type: LeaveType,
+  target: (period: Period) => Period | undefined,
+  actorId: string,
+) {
+  const { member, date, joined } = state
+  const stored = state.entries.filter((e) => e.id !== expected && e.id !== 'preview')
+  const moving = standing(stored).flatMap((entry) => {
+    const next = entry.leaveType === type.code && target(entry)
+    return next ? [{ entry, next }] : []
+  })
+  if (!moving.length) return
+  // A carry has two sides. One that stays goes with the other.
+  for (const { entry } of [...moving]) {
+    const other = entry.transferId && stored.find((e) => e.transferId === entry.transferId && e !== entry)
+    if (other && !moving.some((m) => m.entry === other)) moving.push({ entry: other, next: other })
+  }
+  const reason = '입사일 변경'
+  await ctx.db.query(
+    `INSERT INTO leave_entries (tenant_id,member_id,leave_type,from_date,until_date,kind,minutes,actor_id,
+       reason,carry_spent,leave_type_name,reversal_of)
+     SELECT tenant_id,member_id,leave_type,from_date,until_date,'adjustment',-minutes,$3,$4,carry_spent,leave_type_name,id
+       FROM leave_entries WHERE tenant_id=$1 AND member_id=$2 AND id=ANY($5::text[])`,
+    [ctx.tenant, member, actorId, reason, moving.map(({ entry }) => entry.id)],
+  )
+  const transfers = new Map<string, string>()
+  for (const { entry, next } of moving) {
+    if (entry.periodic) continue
+    // For what moves by itself, the period it came from.
+    let source: Pick<Period, 'fromDate' | 'untilDate'> = entry
+    let carryUntil: string | undefined
+    if (entry.kind === 'carry') {
+      const other = moving.find((m) => m.entry.transferId === entry.transferId && m.entry !== entry)
+      // Both sides in the first period: nothing is carried any more.
+      if (!other || samePeriod(other.next, next)) continue
+      source = entry.minutes > 0 ? other.next : next
+      carryUntil = entry.carryUntil && [entry.carryUntil, next.untilDate].sort()[0]
+      if (!transfers.has(String(entry.transferId))) transfers.set(String(entry.transferId), randomUUID())
+    }
+    await ctx.db.query(
+      `INSERT INTO leave_entries (tenant_id,member_id,leave_type,from_date,until_date,kind,minutes,actor_id,reason,
+         request_id,transfer_id,source_from,source_until,carry_until,carry_spent,leave_type_name,moved_from)
+       SELECT tenant_id,member_id,leave_type,$4,$5,kind,minutes,$6,coalesce(reason,$7),
+         request_id,$8,$9,$10,$11,carry_spent,leave_type_name,id
+         FROM leave_entries WHERE tenant_id=$1 AND member_id=$2 AND id=$3`,
+      [
+        ctx.tenant,
+        member,
+        entry.id,
+        next.fromDate,
+        next.untilDate,
+        actorId,
+        reason,
+        transfers.get(String(entry.transferId)),
+        source.fromDate,
+        source.untilDate,
+        carryUntil,
+      ],
+    )
+  }
+  // Periods still to come get their grant when they start.
+  for (const { entry, next } of moving) {
+    if (!entry.periodic || next.fromDate > date) continue
+    state.entries = await entries(ctx, member)
+    const current = granting(type, date, joined) && date < next.untilDate
+    await postGrant(ctx, state, next, current ? Number(type.periodGrantMinutes) : entry.minutes, type.name)
+  }
+  await audit(ctx, 'moved', 'leaveEntries', member, 'allowed', reason)
+  await emit(ctx, 'leave.changed', member, 1, { memberId: member })
+}
+
+/** Requests remember which period each day is taken from. They follow, whether they are decided or not. */
+async function movePortions(
+  ctx: Access,
+  member: string,
+  leaveType: string,
+  target: (period: Period) => Period | undefined,
+) {
+  const { rows } = await ctx.db.query<{ id: string; portions: Portion[] }>(
+    `SELECT id,portions FROM leave_requests WHERE tenant_id=$1 AND member_id=$2 AND leave_type=$3 AND minutes>0
+      ORDER BY id`,
+    [ctx.tenant, member, leaveType],
+  )
+  for (const { id, portions } of rows) {
+    if (!portions.some(target)) continue
+    const moved: Portion[] = []
+    for (const portion of portions) {
+      const next = { ...portion, ...target(portion) }
+      const same = moved.find((other) => samePeriod(other, next))
+      if (same) {
+        same.minutes += next.minutes
+        same.days = [...same.days, ...next.days]
+      } else moved.push(next)
+    }
+    await ctx.db.query('UPDATE leave_requests SET portions=$3 WHERE tenant_id=$1 AND id=$2', [
+      ctx.tenant,
+      id,
+      JSON.stringify(moved),
+    ])
+  }
 }

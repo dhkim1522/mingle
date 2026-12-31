@@ -47,14 +47,15 @@ export async function home(ctx: Access): Promise<Home> {
   )
   // The same documents as the approval inbox, longest wait first.
   const approvals = await ctx.db.query<
-    Omit<Home['approvals'][number], 'submittedAt' | 'leaveStartsAt' | 'leaveEndsAt'> & {
+    Omit<Home['approvals'][number], 'submittedAt' | 'leaveUnit' | 'leaveStartsAt' | 'leaveEndsAt'> & {
       submittedAt: Date
+      leaveUnit: Schema['LeaveUnit'] | null
       leaveStartsAt: Date | null
       leaveEndsAt: Date | null
     }
   >(
     `SELECT a.id,a.kind,a.title,m.display_name AS "authorName",a.amount_krw AS "amountKrw",
-            l.starts_at AS "leaveStartsAt",l.ends_at AS "leaveEndsAt",
+            l.unit AS "leaveUnit",l.starts_at AS "leaveStartsAt",l.ends_at AS "leaveEndsAt",
             COALESCE(a.submitted_at,a.updated_at) AS "submittedAt"
        FROM approvals a
        JOIN members m ON m.tenant_id=a.tenant_id AND m.id=a.author_id
@@ -88,14 +89,16 @@ export async function home(ctx: Access): Promise<Home> {
       ...task,
       ...(projectName ? { projectName } : {}),
     })),
-    approvals: approvals.rows.map(({ amountKrw, leaveStartsAt, leaveEndsAt, submittedAt, ...row }) => ({
-      ...row,
-      ...(amountKrw === null || amountKrw === undefined ? {} : { amountKrw: Number(amountKrw) }),
-      ...(leaveStartsAt && leaveEndsAt
-        ? { leaveStartsAt: leaveStartsAt.toISOString(), leaveEndsAt: leaveEndsAt.toISOString() }
-        : {}),
-      submittedAt: submittedAt.toISOString(),
-    })),
+    approvals: approvals.rows.map(
+      ({ amountKrw, leaveUnit, leaveStartsAt, leaveEndsAt, submittedAt, ...row }) => ({
+        ...row,
+        ...(amountKrw === null || amountKrw === undefined ? {} : { amountKrw: Number(amountKrw) }),
+        ...(leaveUnit && leaveStartsAt && leaveEndsAt
+          ? { leaveUnit, leaveStartsAt: leaveStartsAt.toISOString(), leaveEndsAt: leaveEndsAt.toISOString() }
+          : {}),
+        submittedAt: submittedAt.toISOString(),
+      }),
+    ),
     events: await dayEvents(ctx, today, tomorrow),
     ...(mail.rows.length
       ? {

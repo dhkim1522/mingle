@@ -44,6 +44,10 @@ export async function groups(ctx: Access, visible = false, id?: string): Promise
 // least once and not archived. Use with members m JOIN accounts a.
 export const roomParticipant = "m.status='active' AND a.temporary_until IS NULL AND NOT a.archived"
 
+// Who works here, for what goes on without them: mail, approvals and missing days. Someone waiting for a new
+// password is still among them. Whether a person may sign in never depends on this.
+export const colleague = "m.status='active' AND a.surface='app' AND a.signed_in AND NOT a.archived"
+
 // A saved group is a suggestion, never an instruction to add everyone.
 // Check the user's exact selection. Nobody's status changes meanwhile: that needs the company alone.
 export class RoomInvitation {

@@ -52,3 +52,14 @@ export function workTimes(day: string, start: string, end: string, known: Known 
   const last = end < start ? later(first, 1) : first
   return { start: start && `${first}T${start}`, end: end && `${last}T${end}` }
 }
+
+/**
+ * Whether a clock left open since `shown` is out of date at `now`, both company wall times: the date has changed,
+ * or the hours of the next day have opened. The server opens hours that start by 02:00 two hours ahead.
+ */
+export function clockMoved(shown: string, now: string, start = '') {
+  if (now.slice(0, 10) !== shown.slice(0, 10)) return now > shown
+  if (!start || start > '02:00') return false
+  const opens = `${22 + Number(start.slice(0, 2))}${start.slice(2)}`
+  return shown.slice(11) < opens && now.slice(11) >= opens
+}

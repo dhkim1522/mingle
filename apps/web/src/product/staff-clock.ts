@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from './api'
 import { useWrite } from './business-common'
 import { stamp, useAction, useLoad } from './controls'
+import { clockMoved } from './shift-times'
 import { problem, type Shift, type StaffProps } from './staff-common'
 import { wallClock } from './workspace-data'
 
@@ -87,7 +88,20 @@ export function useShiftClock({
     const timer = window.setTimeout(() => greet(undefined), 3000)
     return () => clearTimeout(timer)
   }, [guarded])
+  // Yesterday's record says nothing about today, nor about the hours that open this evening. While something is
+  // open or being sent this waits its turn.
   const zone = session.timeZone
+  const shown = data && wallClock(data.snapshot.serverTime, zone)
+  const next = data?.work?.schedules.find((s) => s.mode === data.work?.enabledModes[0])
+  const opens = next?.mode === 'flexible' ? undefined : next?.window.start
+  useEffect(() => {
+    if (!shown) return
+    const timer = window.setInterval(() => {
+      if (clockMoved(shown, wallClock(new Date(Date.now() + sync).toISOString(), zone), opens))
+        latest.current()
+    }, 15_000)
+    return () => clearInterval(timer)
+  }, [shown, opens, sync, zone])
   const refresh = () => {
     action.setError('')
     reload()

@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util'
 import type { Schema } from '@mingle/contracts'
 import { activeMembers } from './business-policy'
 import { type Access, audit, change, check, clean, fail, ok, tag } from './core'
+import { colleague } from './groups'
 import { requireOwner } from './managed'
 
 type Form = Schema['ApprovalForm']
@@ -372,9 +373,8 @@ export async function leadApprovers(ctx: Access): Promise<string[]> {
        SELECT t.id,t.parent_id,line.step+1,line.seen||t.id
          FROM line JOIN teams t ON t.tenant_id=$1 AND t.id=line.parent_id WHERE t.id<>ALL(line.seen))
      SELECT array_agg(m.id) AS leads FROM line
-       JOIN members m ON m.tenant_id=$1 AND m.status='active' AND (m.roles->'leadTeamIds') ? line.id
-       JOIN accounts a ON a.id=m.account_id AND a.company_id=m.tenant_id
-        AND a.surface='app' AND NOT a.archived AND a.temporary_until IS NULL
+       JOIN members m ON m.tenant_id=$1 AND (m.roles->'leadTeamIds') ? line.id
+       JOIN accounts a ON a.id=m.account_id AND a.company_id=m.tenant_id AND ${colleague}
       GROUP BY line.step ORDER BY line.step`,
     [ctx.tenant, ctx.member],
   )

@@ -9,6 +9,7 @@ import { access, isolation } from './access.mjs'
 import { account } from './account.mjs'
 import { accountRecovery } from './account-recovery.mjs'
 import { addressBook } from './address-book.mjs'
+import { amountRoute } from './amount-route.mjs'
 import { approvalFormsTest } from './approval-forms.mjs'
 import { approvalList } from './approval-list.mjs'
 import { approvalNotices } from './approval-notices.mjs'
@@ -21,6 +22,7 @@ import { businessTest } from './business.mjs'
 import { capacity } from './capacity.mjs'
 import { chatImages } from './chat-images.mjs'
 import { chatStart } from './chat-start.mjs'
+import { clockDays } from './clock-days.mjs'
 import { companyCalendar } from './company-calendar.mjs'
 import { companyShare } from './company-share.mjs'
 import { companyLogo } from './company-logo.mjs'
@@ -36,6 +38,7 @@ import { homeTest } from './home.mjs'
 import { invitations } from './invitations.mjs'
 import { keepDrafts } from './keep-drafts.mjs'
 import { lastEditor } from './last-editor.mjs'
+import { leaveLedgerTest } from './leave-ledger.mjs'
 import { lessInput } from './less-input.mjs'
 import { lostConnection } from './lost-connection.mjs'
 import { inboxPages } from './inbox-pages.mjs'
@@ -62,6 +65,7 @@ import { inquiryTest } from './inquiry.mjs'
 import { operatorOtp } from './operator-otp.mjs'
 import { overtimeTest } from './overtime.mjs'
 import { passwordLinksOff } from './password-links-off.mjs'
+import { passwordReissue } from './password-reissue.mjs'
 import { measurePerformance } from './performance.mjs'
 import { phoneApp, windowsApp } from './phone-app.mjs'
 import { issuingGoesOn, othersGoOn } from './others-go-on.mjs'
@@ -244,6 +248,8 @@ async function product() {
   console.log('PASS · company logo upload, validation, same-company display, isolation and removal')
   await businessTest(origin, keys)
   console.log('PASS · leave accounting, policy versions and concurrent decisions')
+  await leaveLedgerTest(origin, keys, browser)
+  console.log('PASS · releases in order, leave of the next period, automatic grants and corrected hire dates')
   await lessInput(browser, origin, keys)
   console.log('PASS · suggested codes, tidied input, error timing and leave adjustments')
   await timeInput(browser, origin, keys)
@@ -335,6 +341,13 @@ async function product() {
   console.log(
     'PASS · shared folders: view and edit, teams below, revoked access, moving with its audience, departures and screens',
   )
+  await freeSignIns()
+  await passwordReissue(origin, keys)
+  console.log('PASS · a reissued password keeps mail, approvals and missing days, and lets nobody in')
+  await clockDays(browser, origin, keys)
+  console.log('PASS · clock-in on flexible days off, hours from midnight and a screen left open overnight')
+  await amountRoute(browser, origin, keys)
+  console.log('PASS · amount route without its author: fixed for the others, chosen when nobody is left')
   await approvalNotices(browser, origin, keys)
   console.log('PASS · approval alerts name the outcome and the person')
   await approveTogether(browser, origin, keys)

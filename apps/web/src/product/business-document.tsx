@@ -405,15 +405,13 @@ function LeaveFacts({
   const used = leaveDuration(leave)
   const debit = leaveDebit(leave)
   const facts: [string, ReactNode][] = [
-    ['기간', leaveDates(leave.period, zone, true)],
+    ['기간', leaveDates(leave.period, zone)],
     ...(leave.period.workMode ? [['근무 형태', workLabels[leave.period.workMode]] as [string, string]] : []),
     // Half a day is taken as hours, and leave without a balance takes nothing.
     ...(used !== debit && (leave.duration || leave.period.unit !== 'day')
       ? [['사용', used] as [string, string]]
       : []),
-    ...(leave.replaces
-      ? [['기존 휴가', leaveDates(leave.replaces.period, zone, true)] as [string, string]]
-      : []),
+    ...(leave.replaces ? [['기존 휴가', leaveDates(leave.replaces.period, zone)] as [string, string]] : []),
     [leave.cancelledAt ? '복원' : '차감', leave.minutesToDebit ? debit : '없음'],
     ...(leave.reason
       ? [
@@ -586,13 +584,13 @@ function SubmitRoute({
   const policy = policies.approval
   const modes = policy?.enabledModes ?? []
   const amount = item.amountKrw
-  const auto = item.kind === 'general' && amount !== undefined && modes.includes('amountRoute')
+  const byAmount = item.kind === 'general' && amount !== undefined && modes.includes('amountRoute')
   const path = `/approvals/${item.id}`
   const policyVersion = policy?.version
   const policyRoute = useBusinessData(
     useCallback(
       async (signal: AbortSignal) => {
-        if (!auto || policyVersion === undefined) return undefined
+        if (!byAmount || policyVersion === undefined) return undefined
         return client.request<Schema['RoutePreview']>(`${path}/route-preview`, {
           method: 'POST',
           body: { policyVersion },
@@ -600,14 +598,17 @@ function SubmitRoute({
           signal,
         })
       },
-      [auto, client, item.etag, path, policyVersion],
+      [byAmount, client, item.etag, path, policyVersion],
     ),
     { live: false },
   )
+  // The author was the only one on the amount route, so they choose. The leads do not step in either.
+  const alone = policyRoute.data?.source === 'author'
+  const auto = byAmount && !alone
   const usedForm = activeForms?.find((f) => f.id === item.form?.id)
   const byLeads = !auto && !!usedForm?.leadRoute
   // Without a settled lead the author chooses, as on a form without default approvers.
-  const approverIds = (byLeads ? leads : usedForm?.approverIds) ?? []
+  const approverIds = (byLeads ? !alone && leads : usedForm?.approverIds) || []
   const formRoute =
     approverIds.length && modes.includes('sequential')
       ? {

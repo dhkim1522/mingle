@@ -194,9 +194,12 @@ export async function defaultRouteTest(origin, keys) {
     })
     assert.equal((await reviewer.get('/me/policies')).approval.leaveDefault, undefined)
     await fixture(origin, async (db) => {
-      // Simulate a password reset without changing a real account or using a temporary password.
+      // Simulate accounts without changing a real one or using a temporary password.
       await db.query("UPDATE accounts SET temporary_until=now()+interval '24 hours' WHERE id='sol'")
       try {
+        // A new password is no reason to go around someone who already works here.
+        assert.deepEqual((await employee.get('/me/policies')).approval.leaveDefault?.stages, stages)
+        await db.query("UPDATE accounts SET signed_in=false WHERE id='sol'")
         assert.equal((await employee.get('/me/policies')).approval.leaveDefault, undefined)
         const item = await employee.post('/approvals', { title: '미활성 결재자 검증', body: '테스트' })
         await employee.post(

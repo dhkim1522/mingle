@@ -185,6 +185,7 @@ export function page<T>(ctx: Context, items: T[]) {
   const end = start + Number(limit)
   return { items: items.slice(start, end), nextCursor: end < items.length ? `${end}.${sign(end)}` : null }
 }
+/** `informed` hears of the same change another way and gets no second notice. */
 export async function emit(
   ctx: Context,
   type: Notice['type'],
@@ -192,11 +193,12 @@ export async function emit(
   version: number,
   audience: Notice['audience'],
   assignedTo?: string | null,
+  informed?: string,
 ) {
   if ((type === 'task.changed' || type === 'calendar.changed') && 'teamId' in audience) {
     const { rows } = await ctx.db.query(
-      'SELECT member_id FROM team_members WHERE tenant_id=$1 AND team_id=$2 AND member_id<>$3',
-      [ctx.tenant, audience.teamId, ctx.member],
+      'SELECT member_id FROM team_members WHERE tenant_id=$1 AND team_id=$2 AND member_id<>ALL($3::text[])',
+      [ctx.tenant, audience.teamId, [ctx.member, informed ?? '']],
     )
     await notify(
       ctx as Access,

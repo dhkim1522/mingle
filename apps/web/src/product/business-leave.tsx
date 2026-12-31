@@ -272,7 +272,7 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
                       <IconTile icon={CalendarDays} tone={statusTile(leaveStatus(item))} />
                       <span className="biz-grow">
                         <b>{item.leaveTypeName ?? label(item.period.leaveType)}</b>
-                        <small>{leaveDates(item.period, session.timeZone, true)}</small>
+                        <small>{leaveDates(item.period, session.timeZone)}</small>
                       </span>
                       <StatusBadge name={leaveStatus(item)} />
                       <ChevronRight size={16} />
