@@ -44,7 +44,7 @@ function firstFrame(data: RawData) {
 // The tenant comes from the cookie-bound session. Heartbeats never renew idle_until.
 async function identity(db: PoolClient, digest: string, expected?: Identity) {
   await db.query(
-    `SELECT id FROM tenants WHERE id=(SELECT tenant_id FROM sessions WHERE digest=$1) FOR SHARE`,
+    `SELECT id FROM tenants WHERE id=(SELECT tenant_id FROM sessions WHERE digest=$1) FOR KEY SHARE`,
     [digest],
   )
   const { rows } = await db.query<Identity>(
@@ -112,13 +112,16 @@ async function authenticate(pool: Pool, digest: string, ticket: string) {
 
 // A write and all its change notices are atomic. Never put the message body,
 // document title or login details into the outbox or a socket frame.
+// Sockets go by position and never look back, so whoever takes a position keeps the next one waiting until it is
+// committed. Do this last: nothing but the commit may follow.
 export async function persistEvents(db: PoolClient, tenant: string, events: Notice[]) {
   if (!events.length) return
   if (events.some((e) => e.tenant !== tenant)) throw Error('Unexpected event scope')
   await db.query(
-    `INSERT INTO realtime_events(tenant_id,event_id,topic,resource_id,revision,audience)
+    `WITH turn AS MATERIALIZED (SELECT pg_advisory_xact_lock(hashtextextended('events:' || $1::text,0)))
+    INSERT INTO realtime_events(tenant_id,event_id,topic,resource_id,revision,audience)
     SELECT $1,e."eventId",e.type,e."resourceId",e.version,e.audience
-    FROM jsonb_to_recordset($2::jsonb) AS e("eventId" uuid,type text,"resourceId" text,version bigint,audience jsonb)`,
+    FROM turn CROSS JOIN jsonb_to_recordset($2::jsonb) AS e("eventId" uuid,type text,"resourceId" text,version bigint,audience jsonb)`,
     [tenant, JSON.stringify(events)],
   )
 }
@@ -145,11 +148,10 @@ function allowed(who: Scope, event: Notice) {
   return 'memberId' in target || ('teamId' in target && who.teams.includes(target.teamId))
 }
 
-// Refresh authorization in one batch while holding the same tenant lock as
-// writers. Different workers have independent cursors, never a destructive pop.
+// Refresh authorization in one batch while nobody can change it. Different workers have independent cursors, never a destructive pop.
 async function deliver(db: PoolClient, tenant: string, peers: Peer[], heartbeat: boolean) {
   await db.query(
-    `SELECT set_config('mingle.tenant',id,true) FROM (SELECT id FROM tenants WHERE id=$1 FOR SHARE) locked`,
+    `SELECT set_config('mingle.tenant',id,true) FROM (SELECT id FROM tenants WHERE id=$1 FOR KEY SHARE) locked`,
     [tenant],
   )
   const after = peers.reduce((n, p) => (p.cursor < n ? p.cursor : n), peers[0].cursor)

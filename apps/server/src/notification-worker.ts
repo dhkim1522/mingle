@@ -82,8 +82,6 @@ export async function processNotifications(
           // The Windows app gets the identifier over its own connection and asks for the text itself.
           if ('endpoint' in registration || registration.platform === 'windows') {
             if ('platform' in registration) {
-              // Sockets read events in order, so an event may only be written under the company lock.
-              await db.query('SELECT 1 FROM tenants WHERE id=$1 FOR NO KEY UPDATE', [tenant])
               await persistEvents(db, tenant, [
                 {
                   tenant,
