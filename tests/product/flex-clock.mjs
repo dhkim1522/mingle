@@ -32,6 +32,14 @@ export async function flexClockTest(origin, keys, browser) {
     enabledModes: ['flexible'],
     schedules: [flexible],
   })
+  // Nobody has to keep to the hours on a public holiday, and this may run on one.
+  await fixture(origin, (db) =>
+    db.query(
+      `INSERT INTO holiday_workdays(tenant_id,day) SELECT $1,d::date
+        FROM generate_series(current_date-3,current_date+3,interval '1 day') d`,
+      [admin.tenantId],
+    ),
+  )
   const team = await admin.post('/admin/teams', { name: '제품팀' })
   const member = await admin.colleague('yun', '이윤서', [team.id])
   const peer = await admin.colleague('peer', '한가람', [team.id])

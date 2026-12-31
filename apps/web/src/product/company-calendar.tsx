@@ -603,6 +603,14 @@ function CompanyEventEditor({
   const start = values ? local(values.startsAt) : `${day}T09:00`
   const end = values ? local(values.endsAt) : `${day}T10:00`
   const lastDay = values?.allDay ? lastDate(values) : start.slice(0, 10)
+  // Past midnight the end is an earlier time of day than the start. It counts as later while both are as saved.
+  const nights =
+    values && !values.allDay
+      ? Math.round((Date.parse(end.slice(0, 10)) - Date.parse(start.slice(0, 10))) / 864e5)
+      : 0
+  const overnight = (from?: string, to?: string) =>
+    nights > 0 && from === start.slice(11) && to === end.slice(11)
+  const endOrder = endAfter('start', '종료 시간은 시작 시간보다 늦게 선택해 주세요.')
   function wholeDay(next: boolean) {
     pick(dateInput.current?.value ?? '')
     setAllDay(next)
@@ -653,7 +661,7 @@ function CompanyEventEditor({
       : allDay
         ? instant(`${dayAt(last || date, 1)}T00:00`, companyZone)
         : to
-          ? instant(`${date}T${to}`, zone)
+          ? instant(`${overnight(from, to) ? dayAt(date, nights) : date}T${to}`, zone)
           : undefined
     const startsAt = kept?.startsAt ?? pickedStart
     const endsAt = kept?.endsAt ?? pickedEnd
@@ -931,10 +939,11 @@ function CompanyEventEditor({
                     id="msw-company-end"
                     name="end"
                     defaultValue={end.slice(11)}
-                    {...fields.field(
-                      'end',
-                      endAfter('start', '종료 시간은 시작 시간보다 늦게 선택해 주세요.'),
-                    )}
+                    {...fields.field('end', {
+                      ...endOrder,
+                      late: (value, other) =>
+                        !overnight(other('start'), value) && (endOrder.late?.(value, other) ?? false),
+                    })}
                   />
                   {fields.message('end')}
                 </label>
