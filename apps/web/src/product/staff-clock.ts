@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from './api'
 import { useWrite } from './business-common'
 import { stamp, useAction, useLoad } from './controls'
+import { clockMoved } from './shift-times'
 import { problem, type Shift, type StaffProps } from './staff-common'
 import { wallClock } from './workspace-data'
 
@@ -78,16 +79,20 @@ export function useShiftClock({
     const timer = window.setTimeout(() => latest.current(), Date.parse(until) - Date.now() - sync + 1000)
     return () => clearTimeout(timer)
   }, [until, left, sync])
-  // Yesterday's record says nothing about today. While something is open or being sent this waits its turn.
+  // Yesterday's record says nothing about today, nor about the hours that open this evening. While something is
+  // open or being sent this waits its turn.
   const zone = session.timeZone
-  const shownDay = data && wallClock(data.snapshot.serverTime, zone).slice(0, 10)
+  const shown = data && wallClock(data.snapshot.serverTime, zone)
+  const next = data?.work?.schedules.find((s) => s.mode === data.work?.enabledModes[0])
+  const opens = next?.mode === 'flexible' ? undefined : next?.window.start
   useEffect(() => {
-    if (!shownDay) return
+    if (!shown) return
     const timer = window.setInterval(() => {
-      if (wallClock(new Date(Date.now() + sync).toISOString(), zone).slice(0, 10) > shownDay) latest.current()
+      if (clockMoved(shown, wallClock(new Date(Date.now() + sync).toISOString(), zone), opens))
+        latest.current()
     }, 15_000)
     return () => clearInterval(timer)
-  }, [shownDay, sync, zone])
+  }, [shown, opens, sync, zone])
   const refresh = () => {
     action.setError('')
     reload()

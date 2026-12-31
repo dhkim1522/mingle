@@ -6,7 +6,7 @@ import {
   teamName,
   visibleCorrections,
 } from '../../apps/server/dist/review-line.js'
-import { workTimes } from '../../apps/web/src/product/shift-times.ts'
+import { clockMoved, workTimes } from '../../apps/web/src/product/shift-times.ts'
 
 const person = (id, teams, roles = {}, rest = {}) => ({
   id,
@@ -162,4 +162,14 @@ test('근태 알림이 많아도 승인 순서는 한 번만 읽고 없으면 �
   queries.length = 0
   assert.deepEqual(await visibleCorrections(ctx, []), new Set())
   assert.equal(queries.length, 0)
+})
+
+test('켜 둔 화면은 날짜가 바뀌거나 다음 날 근무의 출근이 열릴 때 다시 읽는다', () => {
+  const moved = (from, to, start) => clockMoved(`2026-12-31T${from}`, to, start)
+  assert.equal(moved('23:59', '2027-01-01T00:00'), true)
+  assert.equal(moved('14:00', '2026-12-31T21:59', '00:00'), false)
+  assert.equal(moved('14:00', '2026-12-31T22:00', '00:00'), true)
+  assert.equal(moved('22:00', '2026-12-31T23:00', '00:00'), false)
+  assert.equal(moved('14:00', '2026-12-31T22:30', '00:30'), true)
+  assert.equal(moved('14:00', '2026-12-31T23:59', '09:00'), false)
 })

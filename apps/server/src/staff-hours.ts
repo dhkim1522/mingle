@@ -29,7 +29,7 @@ import {
   scheduledStart,
   settleToday,
 } from './missing-days'
-import { activeHours, isWorkday, mayArriveLate, plannedDay, withMarks } from './overtime'
+import { activeHours, isWorkday, mayArriveLate, opensTonight, plannedDay, withMarks } from './overtime'
 import { presenceChanged } from './presence'
 import {
   asLine,
@@ -194,10 +194,6 @@ function localAt(timeZone: string, now: Date): Local {
   return { date, time, timeZone, now }
 }
 
-/** How long before hours that begin at midnight, or soon after it, a clock-in already belongs to them. */
-const eveMinutes = 120
-const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
-
 /**
  * The work day a clock-in at this moment begins, with that day's policy. It is the date itself, except shortly
  * before midnight when the hours of the next work day are about to begin.
@@ -207,15 +203,14 @@ async function clockDay(
   { date, time }: Pick<Local, 'date' | 'time'>,
   choose: (rules: Schema['WorkRules']) => Schema['Schedule'] | undefined,
 ) {
-  const left = 1440 - minutesOf(time)
-  if (left < eveMinutes) {
+  if (opensTonight(time, '00:00')) {
     const next = dayAfter(date)
     const policy = await workRules(ctx, ctx.member, next)
     const schedule = policy && choose(policy.rules)
     if (
       schedule &&
       schedule.mode !== 'flexible' &&
-      left + minutesOf(schedule.window.start) <= eveMinutes &&
+      opensTonight(time, schedule.window.start) &&
       (await isWorkday(ctx, policy.rules, next))
     )
       return { date: next, policy }

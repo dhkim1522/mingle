@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { activePlan, backFromLeave, shiftMarks } from '../../apps/server/dist/overtime.js'
+import { activePlan, backFromLeave, opensTonight, shiftMarks } from '../../apps/server/dist/overtime.js'
 
 const at = (date, time) => Date.parse(`${date}T${time}+09:00`)
 const next = (date, days = 1) => new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10)
@@ -352,4 +352,19 @@ test('출근 가능 시간의 끝에 걸친 휴가가 끝나면 출근할 수 �
     ['근무가 끝난 뒤에는 새 근무일', flexNight, tue, '07:00', [evening], false],
   ])
     assert.equal(may(schedule, date, time, leaves), expected, name)
+})
+
+test('0시 무렵 시작하는 근무는 시작 2시간 전 출근부터 그날 근무다', () => {
+  assert.deepEqual(
+    [
+      ['21:59', '00:00'],
+      ['22:00', '00:00'],
+      ['23:59', '00:00'],
+      ['22:29', '00:30'],
+      ['22:30', '00:30'],
+      ['23:59', '02:00'],
+      ['23:59', '09:00'],
+    ].map(([time, start]) => opensTonight(time, start)),
+    [false, true, true, false, true, false, false],
+  )
 })

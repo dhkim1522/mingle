@@ -459,3 +459,10 @@ export async function withMarks(ctx: Access, shifts: Schema['Shift'][]): Promise
     return record ? { ...shift, ...shiftMarks(record, records, closed, leaves, asked) } : shift
   })
 }
+
+/** How long before hours that begin at midnight, or soon after it, a clock-in already belongs to them. */
+const eveMinutes = 120
+const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
+/** Whether a clock-in at this time of the evening already belongs to hours that start at `start` the next day. */
+export const opensTonight = (time: string, start: string) =>
+  1440 - minutesOf(time) + minutesOf(start) <= eveMinutes
