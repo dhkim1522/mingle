@@ -26,6 +26,7 @@ import { logoMultipart } from './logo'
 import { route } from './contract'
 import {
   type Access,
+  Due,
   ApiFailure,
   audit,
   bind,
@@ -84,7 +85,7 @@ async function denied(ctx: Access) {
   if (ctx.surface !== 'platform') {
     if (ctx.member && ctx.tenant && ctx.auth.member_id === ctx.member && ctx.auth.tenant_id === ctx.tenant) {
       await ctx.db.query('BEGIN')
-      await bind(ctx, ctx.tenant, 'share')
+      await bind(ctx, ctx.tenant, 'read')
       await audit(ctx, ctx.op, 'authorization', ctx.params.id, 'denied')
       await ctx.db.query('COMMIT')
     }
@@ -96,7 +97,7 @@ async function denied(ctx: Access) {
   } else if (auth.scope_id && auth.tenant_id) {
     ctx.scope = auth.scope_id
     await db.query('BEGIN')
-    await bind(ctx, auth.tenant_id, 'share')
+    await bind(ctx, auth.tenant_id, 'read')
     await audit(
       ctx,
       ctx.op === 'listTenantData' ? 'listed' : ctx.op === 'getTenantData' ? 'viewed' : 'modified',
@@ -181,6 +182,11 @@ class ApiController {
           attempt--
           continue
         }
+        if (error instanceof Due) {
+          res.locals.due = true
+          attempt--
+          continue
+        }
         if (error instanceof Preparation) {
           const done = await traced(error.job).then(
             (result): Prepared => ({ result }),
@@ -218,6 +224,7 @@ class ApiController {
       member: '',
       roles: none,
       requestId: res.locals.requestId,
+      snapshot: definition.access !== 'public' && reads(req, definition.op) && !res.locals.due,
       nativeApp: /\bMingleApp\/\d/.test(req.get('user-agent') ?? ''),
       events: [],
       source: clientAddress(pilot, req.get('x-forwarded-for'), req.socket.remoteAddress),
@@ -237,7 +244,7 @@ class ApiController {
     }
     let committing = false
     try {
-      await db.query(reads(req, definition.op) ? 'BEGIN ISOLATION LEVEL REPEATABLE READ' : 'BEGIN')
+      await db.query(ctx.snapshot ? 'BEGIN ISOLATION LEVEL REPEATABLE READ' : 'BEGIN')
       const authReply = await authenticate(ctx, req, definition.access)
       if (!authReply && ctx.op === 'upload') ctx.body = await multipart(req)
       if (!authReply && ctx.op === 'attachMailFile') ctx.body = fileUpload(req)

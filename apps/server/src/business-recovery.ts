@@ -83,5 +83,6 @@ export async function clearRecovery(ctx: Access, slot: string, expected?: string
 
 export async function requireNoRecovery(ctx: Access, slot: string) {
   if (await current(ctx, slot)) fail(409, 'DRAFT_RECOVERY_PENDING')
-  await clearRecovery(ctx, slot)
+  // Nothing is left but an expired one, which a preview need not remove.
+  if (!ctx.snapshot) await clearRecovery(ctx, slot)
 }

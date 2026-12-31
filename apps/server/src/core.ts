@@ -29,6 +29,8 @@ export interface Context {
   body: unknown
   match?: string
   requestId: string
+  /** Only looks, at the company as it was at one moment, and holds no lock on it. */
+  snapshot?: boolean
 }
 /** What background work has: a company and its connection, but nobody asking. */
 export type Company = Pick<Context, 'db' | 'tenant'>
@@ -67,6 +69,15 @@ export interface Access extends Context {
   /** Files stored for this request. They are removed unless an attempt that keeps them commits. */
   stored?: Array<{ tenant: string; id: string }>
   keeps?: boolean
+}
+/** Looking something up came across a record that is due. See due(). */
+export class Due extends Error {}
+/**
+ * Some records are written down by whoever looks first. That needs the company as it is now, so the request
+ * starts again and takes its turn. Only call this when there is something to write.
+ */
+export function due(ctx: Pick<Context, 'snapshot'>) {
+  if (ctx.snapshot) throw new Due('Due')
 }
 /**
  * Work that waits for something else than the database, and so must not hold up the company. The request is

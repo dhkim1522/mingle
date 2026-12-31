@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { type Access, type Company, tag } from './core'
+import { type Access, type Company, due, tag } from './core'
 import { dayAfter, daysOff } from './holidays'
 import { plannedDay } from './overtime'
 
@@ -39,10 +39,19 @@ export async function settleDays(ctx: Company) {
 }
 
 // The same choice of policy as the clock-in: the member's own team first, then the latest one in effect.
-const writeDay = (ctx: Company, date: string, zone: string, today?: { memberId?: string }) =>
+const writeDay = (
+  ctx: Company,
+  date: string,
+  zone: string,
+  today?: { memberId?: string; onlyLook?: boolean },
+) =>
   ctx.db.query(
-    `INSERT INTO staff_missing_days
-      (tenant_id,member_id,work_date,mode,work_policy_version,policy,time_zone,starts_at,ends_at)
+    `${
+      today?.onlyLook
+        ? ''
+        : `INSERT INTO staff_missing_days
+      (tenant_id,member_id,work_date,mode,work_policy_version,policy,time_zone,starts_at,ends_at)`
+    }
     SELECT member.tenant_id,member.id,$2::date,plan.mode,plan.version,plan.policy,$3,plan.starts_at,plan.ends_at
     FROM members member JOIN accounts a ON a.id=member.account_id
     LEFT JOIN hr_records r ON r.tenant_id=member.tenant_id AND r.member_id=member.id
@@ -65,7 +74,7 @@ const writeDay = (ctx: Company, date: string, zone: string, today?: { memberId?:
       AND NOT EXISTS (SELECT 1 FROM staff_shifts x WHERE x.tenant_id=member.tenant_id AND x.member_id=member.id
         AND ${clockedInFor('x', '$2::date', 'plan')})
       AND (NOT $4 OR (plan.auto AND ($5::text IS NOT NULL OR plan.ends_at<=now()))) AND ($5::text IS NULL OR member.id=$5)
-    ON CONFLICT DO NOTHING`,
+    ${today?.onlyLook ? '' : 'ON CONFLICT DO NOTHING'}`,
     [ctx.tenant, date, zone, !!today, today?.memberId ?? null],
   )
 
@@ -74,7 +83,7 @@ const writeDay = (ctx: Company, date: string, zone: string, today?: { memberId?:
  * day is written down at once, so its correction does not have to wait for midnight. A caller that names the
  * member has seen that the hours are over, which afternoon leave brings forward.
  */
-export async function settleToday(ctx: Company, memberId?: string) {
+export async function settleToday(ctx: Company & { snapshot?: boolean }, memberId?: string) {
   const { rows } = await ctx.db.query<{ zone: string; date: string }>(
     `SELECT time_zone AS zone,(now() AT TIME ZONE time_zone)::date::text AS date FROM tenants t
     WHERE id=$1 AND state='active' AND EXISTS (SELECT 1 FROM business_policies p WHERE p.tenant_id=t.id
@@ -82,7 +91,22 @@ export async function settleToday(ctx: Company, memberId?: string) {
     [ctx.tenant],
   )
   if (!rows.length || (await daysOff(ctx, rows[0].date, rows[0].date)).length) return
-  await writeDay(ctx, rows[0].date, rows[0].zone, { memberId })
+  const { date, zone } = rows[0]
+  if (ctx.snapshot) {
+    if ((await writeDay(ctx, date, zone, { memberId, onlyLook: true })).rowCount) due(ctx)
+    return
+  }
+  await writeDay(ctx, date, zone, { memberId })
+}
+
+/** Whether a shift of this member has reached its recorded end and nobody wrote it down yet. */
+export async function autoShiftDue({ db, tenant }: Company, memberId: string) {
+  const { rowCount } = await db.query(
+    `SELECT 1 FROM staff_shifts
+    WHERE tenant_id=$1 AND member_id=$2 AND effective_end IS NULL AND auto_end<=now()`,
+    [tenant, memberId],
+  )
+  return !!rowCount
 }
 
 /** Ends the shifts whose recorded end has come, and says whose. Nobody presses a button for these. */

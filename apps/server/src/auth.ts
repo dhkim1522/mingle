@@ -218,8 +218,8 @@ export async function authenticate(ctx: Access, req: Request, access: string) {
     if (access === 'member' || access === 'admin' || access === 'hr' || ctx.op === 'selectMembership') {
       // Attendance writers share the company policy snapshot. current() locks
       // just their own membership, so colleagues can clock in concurrently.
-      const exclusive = ![...sessionReaders, 'selectMembership'].includes(ctx.op)
-      const lock = reads(req, ctx.op) ? '' : exclusive ? 'FOR NO KEY UPDATE' : 'FOR SHARE'
+      const exclusive = req.method !== 'GET' && ![...sessionReaders, 'selectMembership'].includes(ctx.op)
+      const lock = ctx.snapshot ? '' : exclusive ? 'FOR NO KEY UPDATE' : 'FOR SHARE'
       const locked = await ctx.db.query<{ tenant: string }>(
         `SELECT set_config('mingle.tenant',id,true) AS tenant FROM (
            SELECT id FROM tenants WHERE id=(SELECT tenant_id FROM sessions WHERE digest=$1 AND surface='app')
@@ -318,7 +318,7 @@ export async function authenticate(ctx: Access, req: Request, access: string) {
     )
       fail(403, 'SCOPE_EXPIRED')
     ctx.scope = auth.scope_id
-    await bind(ctx, auth.tenant_id, req.method === 'GET' ? 'read' : 'write')
+    await bind(ctx, auth.tenant_id, ctx.snapshot ? 'read' : req.method === 'GET' ? 'share' : 'write')
   } else if (!['public', 'owner', 'account'].includes(access)) fail(403, 'FORBIDDEN')
   else ctx.claimed = req.get('X-Tenant-Session')
 }

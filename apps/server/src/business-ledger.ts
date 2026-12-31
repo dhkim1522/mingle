@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Schema } from '@mingle/contracts'
 import { leaveRules, today, workRules } from './business-policy'
-import { type Access, audit, check, clean, emit, fail, ok, page, tag } from './core'
+import { type Access, audit, check, clean, due, emit, fail, ok, page, tag } from './core'
 import { hasHr } from './scope'
 
 export type Period = { leaveType: string; fromDate: string; untilDate: string }
@@ -83,7 +83,7 @@ export async function ledger(ctx: Access, member: string, postDue: boolean): Pro
       [ctx.tenant, member],
     )
   ).rows[0]?.joined
-  const due: Internal[] = []
+  const open: Internal[] = []
   for (const type of policy?.rules.leaveTypes ?? []) {
     if (
       type.grantMode !== 'periodic' ||
@@ -92,7 +92,7 @@ export async function ledger(ctx: Access, member: string, postDue: boolean): Pro
     )
       continue
     const period = periodFor(type, date, joined)
-    if (postDue) {
+    if (postDue && !ctx.snapshot) {
       await ctx.db.query(
         `INSERT INTO leave_entries (tenant_id,member_id,leave_type,from_date,until_date,kind,minutes,actor_id,reason,periodic,leave_type_name)
           VALUES ($1,$2,$3,$4,$5,'grant',$6,'system','정기 부여',true,$7) ON CONFLICT DO NOTHING`,
@@ -107,7 +107,7 @@ export async function ledger(ctx: Access, member: string, postDue: boolean): Pro
         ],
       )
     } else {
-      due.push({
+      open.push({
         ...period,
         id: 'preview',
         leaveTypeName: type.name,
@@ -122,7 +122,11 @@ export async function ledger(ctx: Access, member: string, postDue: boolean): Pro
     }
   }
   const rows = await entries(ctx, member)
-  for (const item of due) if (!rows.some((r) => r.periodic && samePeriod(r, item))) rows.push(item)
+  for (const item of open) {
+    if (rows.some((r) => r.periodic && samePeriod(r, item))) continue
+    if (postDue) due(ctx)
+    rows.push(item)
+  }
   return { member, date, policy, joined, entries: rows }
 }
 
