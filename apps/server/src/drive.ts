@@ -221,7 +221,7 @@ async function upload(ctx: Access) {
   // Writes of one company wait for each other, so two uploads can not both take the last space.
   const { usedBytes, limitBytes } = await usage(ctx)
   if (usedBytes + input.file.length > limitBytes) fail(409, 'DRIVE_FULL')
-  const { id, preview } = prepare(ctx, async () => {
+  const { id, preview } = prepare(ctx, 'upload', async () => {
     await refuse(input.name, input.file)
     if (await isUnsafe(input.file)) fail(422, 'UNSAFE_FILE')
     const preview = await thumbnail(input)

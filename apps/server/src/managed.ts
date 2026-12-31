@@ -23,7 +23,7 @@ import {
 import { primaryFirst } from './directory'
 import { groupsChanged } from './groups'
 import { LastEditor } from './last-editor'
-import { hashPassword, secret } from './password'
+import { secret, temporaryPasswords } from './password'
 import { openRecord } from './staff-records'
 
 type Member = Schema['AdminMember']
@@ -109,14 +109,12 @@ export async function updateDomain(ctx: Access) {
   } else {
     const { customDomain, txtValue } = info
     if (!customDomain || !txtValue) fail(409, 'CONFLICT')
-    const found = prepare(ctx, async () => {
+    const values = prepare(ctx, `domain ${customDomain}`, async () => {
       const dns = new Resolver({ timeout: 2500, tries: 2 })
       const rows = await dns.resolveTxt('_mingle.' + customDomain + '.').catch(() => [])
-      return { customDomain, values: rows.map((r) => r.join('')) }
+      return rows.map((r) => r.join(''))
     })
-    // Another administrator may have asked for a different domain meanwhile.
-    if (found.customDomain !== customDomain) fail(409, 'CONFLICT')
-    if (!found.values.includes(txtValue)) fail(422, 'DOMAIN_UNVERIFIED')
+    if (!values.includes(txtValue)) fail(422, 'DOMAIN_UNVERIFIED')
     await ctx.db.query(
       'UPDATE tenants SET domain_verified=true,txt_value=NULL,version=version+1 WHERE id=$1',
       [ctx.tenant],
@@ -175,7 +173,8 @@ export async function issueAccounts(
       .rowCount
   )
     fail(409, 'ACCOUNT_EXISTS')
-  for (const input of inputs) {
+  const passwords = mail ? [] : temporaryPasswords(ctx, inputs.length)
+  for (const [index, input] of inputs.entries()) {
     const { teamIds, roles } = input
     const email = input.username.toLowerCase() + '@' + suffix
     const display = clean(input.displayName)
@@ -188,19 +187,13 @@ export async function issueAccounts(
       (personalEmail.toLowerCase() === email || !/^([^@\s]+)@([^@\s]+)\.([^@\s]+)$/.test(personalEmail))
     )
       fail(422, 'INVALID_INPUT')
-    const password = mail ? undefined : secret(18)
+    const temporary = passwords.at(index)
     const {
       rows: [row],
     } = await ctx.db.query(
       `INSERT INTO accounts(company_id,email,display_name,password_hash,surface,temporary_until${personalEmail ? ',personal_email' : ''})
  VALUES($1,$2,$3,$4,'app',clock_timestamp()+interval '72 hours'${personalEmail ? ',$5' : ''}) ON CONFLICT (surface,email) WHERE NOT archived DO NOTHING RETURNING id,temporary_until`,
-      [
-        ctx.tenant,
-        email,
-        display,
-        password ? await hashPassword(password) : '!pending',
-        ...(personalEmail ? [personalEmail] : []),
-      ],
+      [ctx.tenant, email, display, temporary?.hash ?? '!pending', ...(personalEmail ? [personalEmail] : [])],
     )
     if (!row) fail(409, 'ACCOUNT_EXISTS')
     const { id } = await one<{ id: string }>(
@@ -222,7 +215,7 @@ export async function issueAccounts(
     batch.accounts.push({
       id,
       email,
-      temporaryPassword: password,
+      temporaryPassword: temporary?.password,
       expiresAt: row.temporary_until.toISOString(),
     })
   }
@@ -245,13 +238,13 @@ export async function reissue(ctx: Access, member: Member): Promise<Batch> {
   } else if (ctx.op !== 'recoverTenant' || !member.owner) fail(403, 'FORBIDDEN')
   // An address the member registered may be the reason for this request, so the new password never goes there.
   const mail = passwordLinksEnabled && ctx.surface === 'app' && member.emailDelivery
-  const password = mail ? undefined : secret(18)
+  const [temporary] = mail ? [] : temporaryPasswords(ctx, 1)
   const row = await one<{ id: string; temporary_until: Date }>(
     ctx.db,
     `UPDATE accounts a SET password_hash=$3,temporary_until=clock_timestamp()+interval '72 hours',
    personal_email=CASE WHEN a.personal_email_self OR m.is_owner THEN NULL ELSE a.personal_email END,personal_email_self=false
  FROM members m WHERE m.tenant_id=$1 AND m.id=$2 AND a.id=m.account_id AND a.company_id=$1 RETURNING a.id,a.temporary_until`,
-    [ctx.tenant, member.id, password ? await hashPassword(password) : '!pending'],
+    [ctx.tenant, member.id, temporary?.hash ?? '!pending'],
   )
   await invalidate(ctx, member.id)
   await ctx.db.query('UPDATE members SET version=version+1 WHERE tenant_id=$1 AND id=$2', [
@@ -269,7 +262,7 @@ export async function reissue(ctx: Access, member: Member): Promise<Batch> {
       {
         id: member.id,
         email: member.email,
-        temporaryPassword: password,
+        temporaryPassword: temporary?.password,
         expiresAt: row.temporary_until.toISOString(),
       },
     ],

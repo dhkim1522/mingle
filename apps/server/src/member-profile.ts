@@ -13,7 +13,7 @@ const photoSide = 320
 // camera and location details that a phone writes into the original.
 export async function savePhoto(ctx: Access) {
   const input = ctx.body as LogoInput
-  const content = prepare(ctx, async () => {
+  const content = prepare(ctx, 'upload', async () => {
     const copy = await decoding(async () => {
       await new LogoFile(input).inspect()
       return sharp(input.file, { limitInputPixels: 4096 * 4096 })

@@ -10,6 +10,7 @@ import {
   type Login,
   notifyAdmins,
   ok,
+  once,
   one,
   page,
   same,
@@ -17,7 +18,7 @@ import {
 } from './core'
 import { groupsChanged } from './groups'
 import { secondStep } from './otp'
-import { hashPassword, matches, passwordProblem, secret } from './password'
+import { correct, newHash, passwordProblem, secret } from './password'
 import { mask, queueNotice } from './password-mail'
 import { reserve, reserveLogin } from './throttle'
 
@@ -27,14 +28,14 @@ export const none: Schema['Roles'] = { admin: false, hrAll: false, leadTeamIds: 
 export async function verify(ctx: Access, password: string) {
   if (!ctx.auth.account_id) fail(401, 'UNAUTHENTICATED')
   const key = seal('reauth', ctx.surface, ctx.auth.account_id)
-  const clear = await reserveLogin(ctx.source, key)
+  const clear = await once(ctx, 'attempt', () => reserveLogin(ctx.source, key))
   const {
     rows: [row],
   } = await ctx.db.query(
     `SELECT password_hash FROM accounts WHERE surface=$1 AND id=$2 AND NOT archived AND temporary_until IS NULL FOR SHARE`,
     [ctx.surface, ctx.auth.account_id],
   )
-  if (!(await matches(password, row?.password_hash))) fail(401, 'INVALID_CREDENTIALS')
+  if (!correct(ctx, password, row?.password_hash)) fail(401, 'INVALID_CREDENTIALS')
   await clear()
 }
 
@@ -50,7 +51,7 @@ async function credentials(ctx: Access, input: Schema['Credentials']) {
   const id = input.email.toLowerCase()
   const email = id.includes('@') ? id : id + '@mingle.test'
   const key = seal('attempt', email)
-  const clear = await reserveLogin(ctx.source, key)
+  const clear = await once(ctx, 'attempt', () => reserveLogin(ctx.source, key))
   // Only a unique, active identifier may choose a realm. Never try a
   // second password hash or let a client choose a more privileged role.
   // Company membership and credential updates share the same lock order, so the
@@ -71,7 +72,7 @@ async function credentials(ctx: Access, input: Schema['Credentials']) {
     (ctx.op === 'loginOwner' && realm !== 'platform') ||
     (!id.includes('@') && realm !== 'platform')
   ) {
-    await matches(input.password, undefined)
+    correct(ctx, input.password)
     fail(401, 'INVALID_CREDENTIALS')
   }
   ctx.surface = realm
@@ -87,7 +88,7 @@ async function credentials(ctx: Access, input: Schema['Credentials']) {
      WHERE a.surface=$1 AND a.email=$2 AND NOT a.archived FOR UPDATE OF a`,
     [ctx.surface, email, ctx.tenant],
   )
-  if (!(await matches(input.password, row?.password_hash))) fail(401, 'INVALID_CREDENTIALS')
+  if (!correct(ctx, input.password, row?.password_hash)) fail(401, 'INVALID_CREDENTIALS')
   await clear()
   let membership: { id: string; version: number } | undefined
   if (ctx.surface === 'app') {
@@ -120,7 +121,7 @@ async function login(ctx: Access, input: Schema['Credentials']) {
   if (row.temporary_until && newPassword) {
     const changed = await db.query(
       'UPDATE accounts SET password_hash=$2,temporary_until=NULL WHERE id=$1 AND temporary_until>clock_timestamp()',
-      [accountId, await hashPassword(newPassword)],
+      [accountId, newHash(ctx, newPassword)],
     )
     if (!changed.rowCount) fail(403, 'TEMP_EXPIRED')
     await db.query('DELETE FROM sessions WHERE account_id=$1', [accountId])
@@ -416,7 +417,7 @@ export async function security(ctx: MemberContext) {
     if (input.newPassword === input.password) fail(422, 'PASSWORD_REUSED')
     await db.query('UPDATE accounts SET password_hash=$2 WHERE id=$1', [
       auth.account_id,
-      await hashPassword(input.newPassword),
+      newHash(ctx, input.newPassword),
     ])
   }
   await db.query('DELETE FROM sessions WHERE account_id=$1 AND surface=$2 AND ($3 OR digest<>$4)', [

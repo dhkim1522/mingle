@@ -75,7 +75,7 @@ async function upload(ctx: Access) {
   if (type === 'messageDraft') await room(ctx, input.roomId ?? '')
   if (type === 'approval') await approvalFile(ctx, parent)
   if (type === 'contractVersion') await contractFile(ctx, parent)
-  const { id, code } = prepare(ctx, async () => {
+  const { id, code } = prepare(ctx, 'upload', async () => {
     const id = randomUUID()
     const code = await inspect(input)
     if (!code) await storeObject(ctx, id, input.file)
@@ -136,15 +136,12 @@ export async function attachmentRows(ctx: Access, id?: string) {
 export async function storedFile(ctx: Access, row: Pick<Row, 'id' | 'bytes' | 'digest'>) {
   ctx.hold?.(row.bytes)
   const { tenant } = ctx
-  const read = prepare(ctx, async () => {
+  return prepare(ctx, `stored ${tenant} ${row.id}`, async () => {
     const bytes = await getObject(tenant, row.id)
     if (bytes.length !== row.bytes || digest(bytes) !== row.digest) fail(503, 'CORRUPT_OBJECT')
     if (!(await safeContent(bytes))) fail(409, 'FILE_BLOCKED')
-    return { tenant, id: row.id, bytes }
+    return bytes
   })
-  // Who may read it was judged again since. It has to be the same file.
-  if (read.tenant !== tenant || read.id !== row.id) fail(503, 'CORRUPT_OBJECT')
-  return read.bytes
 }
 export async function files(ctx: Access) {
   if (ctx.op === 'upload') return upload(ctx)
