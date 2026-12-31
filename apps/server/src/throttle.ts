@@ -39,14 +39,19 @@ export async function companyOf(session: string) {
   return tenant
 }
 
+/** The account name somebody signs in with. The part after the @ may be left out. */
+export function loginEmail(input: string) {
+  const id = input.toLowerCase()
+  return id.includes('@') ? id : id + '@mingle.test'
+}
 /** The same for signing in and password links, which have no session yet but wait for that company as well. */
 export async function companyOfAccount({ email, token }: { email?: unknown; token?: unknown }) {
   const nonce = typeof token === 'string' ? token.split('.')[0] : ''
-  if (typeof email !== 'string' && !/^[0-9a-f-]{36}$/.test(nonce)) return ''
+  if (typeof email !== 'string' && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(nonce)) return ''
   const { rows } = await quick.query<{ company: string | null }>(
     `SELECT company_id AS company FROM accounts WHERE ${typeof email === 'string' ? 'email' : 'link_nonce'}=$1
      AND NOT archived LIMIT 2`,
-    [typeof email === 'string' ? email.toLowerCase() : nonce],
+    [typeof email === 'string' ? loginEmail(email) : nonce],
   )
   return (rows.length === 1 && rows[0].company) || ''
 }

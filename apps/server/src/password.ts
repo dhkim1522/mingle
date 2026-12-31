@@ -23,10 +23,17 @@ export const hashConcurrency = hashSlots(
 )
 let available = hashConcurrency
 const waiting: Array<() => void> = []
+/**
+ * Turns somebody away while too many wait. Signing in asks before it counts the attempt: being turned away is
+ * no wrong password. The queue itself takes a few more, for those who were let through at the same moment.
+ */
+export function roomToCheck() {
+  if (waiting.length >= 128) fail(503, 'LOGIN_BUSY')
+}
 async function derive(value: string, salt: string) {
   // Checks wait here without a database connection, so a whole company signing in stops nobody's work.
   if (available > 0) available--
-  else if (waiting.length >= 128) fail(503, 'LOGIN_BUSY')
+  else if (waiting.length >= 160) fail(503, 'LOGIN_BUSY')
   else await measure('hashWaitMs', () => new Promise<void>((resolve) => waiting.push(resolve)))
   try {
     return await measure('hashMs', () => scryptOne(value, salt))
