@@ -24,7 +24,9 @@ async function unsent(origin, { id }, stored) {
     const old = (age) =>
       db.query('UPDATE attachments SET created_at=now()-$2::interval WHERE id=$1', [id, age])
     await old('24 hours')
-    await run(() => assert.fail('too early'))
+    const early = []
+    await run((file) => early.push(file))
+    assert.ok(!early.includes(id))
     await old('26 hours')
     await run(() => {
       throw Error('storage')

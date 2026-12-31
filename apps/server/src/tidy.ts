@@ -1,5 +1,5 @@
 import type { Pool } from 'pg'
-import { inCompany } from './drive-trash'
+import { inCompany } from './company-work'
 import { removeObject } from './objects'
 
 /** What one company no longer needs. A failure is left for the next hour and holds up no other company. */
