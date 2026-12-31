@@ -213,7 +213,9 @@ class ApiController {
     }
     if ((req.destroyed && !req.complete) || res.destroyed) return
     const cookie = sessionCookie(req)
-    const company = ['login', 'checkPasswordLink', 'completePasswordLink'].includes(definition.op)
+    const company = ['login', 'loginOwner', 'checkPasswordLink', 'completePasswordLink'].includes(
+      definition.op,
+    )
       ? await companyOfAccount(definition.body ?? {})
       : cookie && (await companyOf(seal('session', cookie)))
     const db = await connectDb(pool, company || '')

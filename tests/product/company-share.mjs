@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { request } from 'node:http'
 import { setTimeout as pause } from 'node:timers/promises'
 import { api } from './access.mjs'
@@ -58,6 +59,17 @@ export async function companyShare(origin, keys) {
   }
   await Promise.all([min.get('/rooms'), yun.get('/rooms')])
   await slowUploads(origin, min, yun, jin)
+  turnedAway()
+}
+// With too many passwords waiting to be checked, signing in is refused before the attempt is counted.
+function turnedAway() {
+  const code = `const { matches, roomToCheck } = require('./apps/server/dist/password.js')
+    roomToCheck()
+    for (let i = 0; i < 140; i++) void matches('x')
+    try { roomToCheck() } catch (error) { console.log(error.code) }
+    process.exit()`
+  const env = { ...process.env, MINGLE_INSTANCE: 'test' }
+  assert.equal(execFileSync(process.execPath, ['-e', code], { env }).toString().trim(), 'LOGIN_BUSY')
 }
 /** Starts an upload of the largest size and never sends the rest. Gives the status, once there is one. */
 function stalled(origin, cookie) {
