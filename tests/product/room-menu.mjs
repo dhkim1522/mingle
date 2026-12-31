@@ -168,7 +168,7 @@ export async function roomMenu(origin, keys) {
   await readAll(yun)
   await prefs(yun, { pinned: false, alerts: 'mentions' })
 
-  // Editing tells only people newly called by name, once. @모두 never notifies again.
+  // Editing tells only people the message calls for the first time, once.
   const draft = await send(min, group.id, '확인 부탁해요')
   assert.equal(await notices(yunId, draft.id), 0)
   const edit = (body) => min.request('PATCH', path + '/messages/' + draft.id, { body }, 200)
@@ -177,8 +177,19 @@ export async function roomMenu(origin, keys) {
   await edit('@이윤서 확인 부탁해요!')
   assert.equal(await calls(yunId, draft.id), 1)
   assert.equal((await edit('@모두 @이윤서 확인 부탁해요!')).mentionAll, true)
-  assert.equal(await notices(solId, draft.id), 1)
-  assert.equal(await calls(solId, draft.id), 0)
+  // @모두 added by an edit reaches everyone it did not call before.
+  assert.equal(await calls(solId, draft.id), 1)
+  assert.equal(await calls(yunId, draft.id), 1)
+  assert.equal(await calls(minId, draft.id), 0)
+  await edit('@이윤서 확인 부탁해요')
+  await edit('@모두 확인 부탁해요')
+  assert.equal(await calls(solId, draft.id), 1)
+  // A room that is switched off stays quiet.
+  const later = await send(min, group.id, '모두에게 할 말')
+  await prefs(yun, { pinned: false, alerts: 'off' })
+  await min.request('PATCH', path + '/messages/' + later.id, { body: '@모두 모두에게 할 말' }, 200)
+  assert.deepEqual([await calls(yunId, later.id), await calls(solId, later.id)], [0, 1])
+  await prefs(yun, { pinned: false, alerts: 'mentions' })
   // Removing a name removes the call and the inbox shows a plain message; adding
   // it back shows the call again without calling twice.
   const called = async () =>

@@ -765,13 +765,14 @@ export async function editMessage(ctx: Context) {
       const before = new Set(message.mention_ids ?? [])
       const called = await saveMentions(ctx, messageId, message.seq, body)
       const added = called.ids.filter((id) => !before.has(id))
-      if (added.length) {
+      const everyone = called.all && !message.mention_all
+      if (added.length || everyone) {
         const targets = await db.query<{ member_id: string }>(
           `SELECT p.member_id FROM room_members p WHERE p.tenant_id=$1 AND p.room_id=$2
-              AND p.member_id=ANY($3::text[]) AND p.alerts<>'off'
+              AND (p.member_id=ANY($3::text[]) OR ($5 AND p.member_id<>$6 AND p.first_seq<=$7)) AND p.alerts<>'off'
               AND NOT EXISTS (SELECT 1 FROM notices n WHERE n.tenant_id=p.tenant_id AND n.member_id=p.member_id
                 AND n.kind='message' AND n.target_id=$4 AND n.mention)`,
-          [tenant, roomId, added, messageId],
+          [tenant, roomId, added, messageId, everyone, member, message.seq],
         )
         const ids = targets.rows.map((r) => r.member_id)
         await notify(ctx as Access, 'message', messageId, ids, access.kind, [], access.kind, true)
