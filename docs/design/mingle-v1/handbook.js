@@ -154,7 +154,10 @@ function overview() {
           .join('')}</section>`,
     )
     .join('')
-  return `<p class="hb-lead">대화, 업무, 결재, 인사를 연결하는 그룹웨어 밍글의 제품 정책, 화면, 시스템 설계를 모았어요.</p>
+  return `<div class="ds-intro"><div>
+    <h2>밍글 통합 설계서</h2>
+    <p>대화, 업무, 결재, 인사를 연결하는 그룹웨어 밍글의 제품 정책, 화면, 시스템 설계를 모았어요.</p>
+    </div><img src="assets/mingle-kit.svg" alt=""></div>
     <div class="hb-cards">${cards}</div>`
 }
 function handbook(route) {

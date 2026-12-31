@@ -321,10 +321,9 @@ function render(scroll = false) {
   $('guide').setAttribute('aria-pressed', String(help))
   const reading = page === 'hub' || page.startsWith('docs/')
   $('hub').setAttribute('aria-pressed', String(reading))
-  const title = single ? s.name : page === 'hub' ? '밍글 통합 설계서' : docTitle(page)
+  const title = single ? s.name : page === 'hub' ? '홈' : docTitle(page)
   $('heading').textContent = groupFor.get(page)?.[1] || title
-  document.title = page === 'hub' ? title + ' v1' : title + ' · 밍글 통합 설계서 v1'
-  $('crumb').hidden = page === 'hub'
+  document.title = title + ' · 밍글 통합 설계서 v1'
   $('tabs').innerHTML = documentTabs(page)
   $('tabs').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' })
   $('refs').innerHTML = relatedLinks(single ? key : page)
