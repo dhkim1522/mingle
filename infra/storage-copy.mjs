@@ -82,7 +82,7 @@ export async function copy(from, to, write = true) {
     }
   }
   await Promise.all(Array.from({ length: parallel }, work))
-  result.extra = [...target.keys()].filter((key) => !source.has(key)).length
+  result.extra = [...target.keys()].filter((key) => !source.has(key))
   return result
 }
 
@@ -96,7 +96,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   console.log(
     `원본 ${result.files}개 · 새로 복사 ${result.copied}개 · 이미 같음 ${result.same}개 · 대조한 크기 ${(result.bytes / 1e6).toFixed(1)}MB`,
   )
-  if (result.extra) console.log(`대상에만 있는 파일 ${result.extra}개는 그대로 두었습니다.`)
+  // Before the switch these are files deleted since the last copy, afterwards also new uploads.
+  for (const key of result.extra) console.log('대상에만 있음 ' + key)
   for (const key of result.missing) console.log('대상에 없음 ' + key)
   for (const [key, reason] of result.failed) console.log(`실패 ${key}: ${reason}`)
   if (result.missing.length || result.failed.length) process.exitCode = 1
