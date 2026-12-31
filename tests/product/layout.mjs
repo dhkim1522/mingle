@@ -2217,7 +2217,7 @@ async function review(owner, large) {
       await click(/^지난 공지/, dialog)
       const pastItems = dialog.locator('.msw-room-notice-past li')
       await expect(pastItems).toHaveCount(20)
-      await dialog.locator('.msw-room-notice-more').scrollIntoViewIfNeeded()
+      await dialog.locator('.msw-list-end').scrollIntoViewIfNeeded()
       await expect(dialog.getByRole('alert')).toHaveText('불러오지 못했어요.')
       await expect(pastItems).toHaveCount(20)
       await expect(btn('더 보기', dialog)).toHaveCount(0)
@@ -2225,7 +2225,7 @@ async function review(owner, large) {
       await width(1440)
       await click('다시 시도', dialog)
       await expect(pastItems).toHaveCount(21)
-      await expect(dialog.locator('.msw-room-notice-more')).toHaveCount(0)
+      await expect(dialog.locator('.msw-list-end')).toHaveCount(0)
       await expect(dialog.getByText('지난 공지 1개를 더 불러왔어요.')).toBeAttached()
       await click('대화방 정보', dialog)
       await click('새 공지 작성', dialog)
@@ -2275,7 +2275,9 @@ async function review(owner, large) {
             subject: '신규 서비스 출시 준비 · 이윤서',
             mention: true,
           }
-          return route.fulfill({ json: { items: [item], nextCursor: null } })
+          return route.fulfill({
+            json: { items: [item], nextCursor: null, unreadCount: 1, kindUnreadCount: 1 },
+          })
         }
         const response = await route.fetch()
         const json = await response.json()
@@ -2707,6 +2709,25 @@ async function review(owner, large) {
       }
       await inspect('inbox')
       if (sampleNotifications) {
+        // A next page that fails keeps the rows and offers a retry at the end of the list.
+        const pages = (url) => url.pathname === '/v1/notifications' && url.searchParams.get('limit') === '30'
+        const failNext = async (route) => {
+          if (new URL(route.request().url()).searchParams.has('cursor'))
+            return route.fulfill({ status: 503, json: { code: 'UNAVAILABLE' } })
+          const response = await route.fetch()
+          await route.fulfill({ response, json: { ...(await response.json()), nextCursor: 'next' } })
+        }
+        await page.route(pages, failNext)
+        await click('알림 닫기', panel)
+        await bell.click()
+        await expect(panel.getByRole('alert')).toHaveText('불러오지 못했어요.')
+        await expect(panel.locator('.msw-notification')).toHaveCount(3)
+        await inspect('inbox-more-error')
+        await page.unroute(pages, failNext)
+        await click('알림 닫기', panel)
+        await bell.click()
+        await expect(panel.locator('.msw-list-end')).toHaveCount(0)
+        await expect(panel.locator('.msw-notification')).toHaveCount(3)
         const rows = panel.locator('.msw-notification')
         const ids = () => rows.evaluateAll((items) => items.map((item) => item.dataset.notice))
         const initial = await ids()
@@ -2749,7 +2770,7 @@ async function review(owner, large) {
           // A realtime revision can cancel an older GET while the refresh is held.
           await route.fallback()
         }
-        const list = origin + '/v1/notifications?limit=100'
+        const list = origin + '/v1/notifications?limit=30&unread=true'
         await page.route(list, delay)
         try {
           await envelope.press('Enter')

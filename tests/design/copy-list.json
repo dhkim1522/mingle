@@ -140,6 +140,7 @@
       "개인 이메일로 비밀번호 설정 링크를 보냈어요.",
       "발송 후 72시간 안에 설정할 수 있어요."
     ],
+    "apps/web/src/product/list-end.tsx": ["불러오지 못했어요."],
     "apps/web/src/product/main.tsx": [
       "관리 권한이 있는 구성원만 들어올 수 있어요.",
       "…에서 작성 중인 내용과 보내지 않은 메시지는 사라져요. 계속할까요?",
@@ -231,7 +232,6 @@
       ". 같은 이름이 있어 모두 함께 불려요",
       "이름이 같은 참여자는 함께 불려요."
     ],
-    "apps/web/src/product/workspace-notice.tsx": ["불러오지 못했어요."],
     "apps/web/src/product/workspace-room-menu.tsx": [
       "나가면 이 대화를 다시 볼 수 없고, 참여자에게 나갔다고 표시돼요.",
       "모든 참여자에게 보여요."

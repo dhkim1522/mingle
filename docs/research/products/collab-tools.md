@@ -43,3 +43,9 @@
 - 플로우: 알림에 모두 표시, 보낸 사람만, 모두 숨김 중에서 고른다. — [푸시 알림 내용 숨기기](https://support.flow.team/ko/flow/hide-push)
 - Apple: 암호화해 보낸 알림을 기기에서 풀어 표시하는 방법을 제공한다. — [알림 내용 바꾸기](https://developer.apple.com/documentation/usernotifications/modifying-content-in-newly-delivered-notifications)
 - Firebase: 대화 메시지처럼 민감한 내용은 서버에서 암호화하고 앱에서 풀도록 권한다. — [메시지 암호화](https://firebase.google.com/docs/cloud-messaging/encryption)
+
+## 알림 이어 불러오기
+
+- Jira: 안 읽은 알림이 60건이어도 20건쯤만 나오고 ‘모두 읽음’이 그 20건에만 적용된다는 버그가 신고돼 고쳐졌다(2024-11 해결). — [JRACLOUD-85017](https://jira.atlassian.com/browse/JRACLOUD-85017)
+- Jira: 며칠 전 알림부터 스크롤로도 볼 수 없다는 신고가 열려 있다(2026-12-31 확인). 공식 도움말에는 이어 불러오는 방법이 없다. — [CLOUD-13021](https://jira.atlassian.com/browse/CLOUD-13021)
+- GitLab: 접근성 문제로 자동 이어 받기 부품을 새로 쓰지 말고 ‘더 보기’나 페이지 나누기로 바꾸라고 안내한다. — [Infinite scroll](https://design.gitlab.com/components/infinite-scroll)

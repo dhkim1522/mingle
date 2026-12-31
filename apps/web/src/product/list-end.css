@@ -1,0 +1,38 @@
+/* The end of a list that has more: loading while scrolling, and a retry only after a failure. */
+.msw-list-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 10px;
+  min-height: 40px;
+  color: var(--muted);
+  font-size: var(--font-caption);
+}
+.msw-list-end [role="alert"] {
+  color: var(--danger);
+}
+.msw-list-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.msw-list-loading::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: msw-list-spin 0.8s linear infinite;
+}
+@keyframes msw-list-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .msw-list-loading::before {
+    animation: none;
+  }
+}

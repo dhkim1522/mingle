@@ -37,6 +37,7 @@ import { invitations } from './invitations.mjs'
 import { lastEditor } from './last-editor.mjs'
 import { lessInput } from './less-input.mjs'
 import { lostConnection } from './lost-connection.mjs'
+import { inboxPages } from './inbox-pages.mjs'
 import { readsGoOn } from './reads-go-on.mjs'
 import { savesGoOn } from './saves-go-on.mjs'
 import { mailTest } from './mail.mjs'
@@ -271,6 +272,7 @@ async function product() {
   )
   await notifications(origin, keys)
   await notificationPreferences(browser, origin, keys)
+  await inboxPages(browser, origin, keys)
   await mailFromPush(browser, origin, keys)
   console.log('PASS · notification visibility, device preferences, preview, consent and opt-out')
   notificationDelivery(origin)

@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight, ChevronUp, History, Megaphone, Pencil, Plus 
 import { useEffect, useRef, useState } from 'react'
 import { alertFor, errorMessage, Loading, useAction, useCommand } from './controls'
 import { useFieldErrors } from './field-errors'
+import { ListEnd } from './list-end'
 import { type Directory, memberLabel, type Room, wallClock } from './workspace-data'
 import './workspace-notice.css'
 
@@ -69,8 +70,6 @@ export function RoomNotices({
   const [retry, again] = useState(0)
   const [more, setMore] = useState<{ cursor: string; busy?: boolean; error?: boolean }>()
   const [loaded, setLoaded] = useState('')
-  // The end of the list is remounted when the window crosses the phone width.
-  const [end, setEnd] = useState<HTMLDivElement | null>(null)
   const generation = useRef(0)
   const ending = useAction()
   const command = useCommand()
@@ -107,19 +106,6 @@ export function RoomNotices({
       if (reload === generation.current) setMore({ ...more, busy: false, error: true })
     }
   }
-  // Reaching the end of the past notices loads the next page. A new observer for
-  // each cursor fires at once while the end is still in view, so a tall window fills up.
-  // After a failure it waits for the retry button.
-  const cursor = panel.kind === 'past' && more && !more.busy && !more.error ? more.cursor : undefined
-  useEffect(() => {
-    const node = end
-    if (!cursor || !node) return
-    const watch = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) void loadMore()
-    })
-    watch.observe(node)
-    return () => watch.disconnect()
-  }, [cursor, end])
   const close = () => show(undefined)
   if (panel.kind === 'write')
     return (
@@ -151,24 +137,7 @@ export function RoomNotices({
       ) : (
         <p className="msw-room-notice-empty">지난 공지가 없어요.</p>
       )}
-      {more && (
-        <div className="msw-room-notice-more" ref={setEnd}>
-          {more.error ? (
-            <>
-              <span role="alert">불러오지 못했어요.</span>
-              <Button variant="secondary" size="sm" onClick={() => void loadMore()}>
-                다시 시도
-              </Button>
-            </>
-          ) : (
-            more.busy && (
-              <span className="msw-room-notice-loading" role="status">
-                불러오는 중…
-              </span>
-            )
-          )}
-        </div>
-      )}
+      {more && <ListEnd {...more} load={() => void loadMore()} />}
       <span className="msw-sr" role="status">
         {loaded}
       </span>

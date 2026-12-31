@@ -85,7 +85,7 @@ export async function delivery(db: PoolClient, tenant: string, id: string, viewe
     events: [],
     source: 'push',
   }
-  const [note] = await list(ctx, false, item.notice)
+  const [note] = await list(ctx, false, [item.notice])
   if (!note || note.read) return
   return { item, note }
 }

@@ -261,7 +261,7 @@ export async function notificationPreferences(browser, origin, keys) {
       await sender.request('DELETE', '/auth/sessions/current', undefined, 204)
     }
     await page.reload()
-    const list = page.waitForResponse(origin + '/v1/notifications?limit=100')
+    const list = page.waitForResponse(origin + '/v1/notifications?limit=30')
     await button('알림').click()
     const { unreadCount } = await (await list).json()
     assert.ok(unreadCount > 0)
