@@ -442,7 +442,7 @@ async function start() {
     res.type('html').send(page),
   )
   server.get(['/signup', '/invite', '/reset'], (_req: Request, res: Response) => res.redirect(302, '/login'))
-  notify = connectSockets(app.getHttpServer(), pool)
+  notify = connectSockets(app.getHttpServer(), pool, companyOf)
   deliverMail = startMailDelivery(pool, notify)
   // In watch mode Vite owns the public loopback port and forwards the original Host and Origin.
   await app.listen(watch ? port + 3 : port, host)
