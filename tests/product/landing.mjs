@@ -33,7 +33,8 @@ export async function checkLanding(page, width) {
     ['서비스 미리보기', '#preview'],
     ['요금 안내', '#pricing'],
     ['자주 묻는 질문', '#faq'],
-    ['도입 문의하기', '#inquiry'],
+    // The short menu hides the ending. Its name must stay the visible text.
+    [width <= 540 ? '도입 문의' : '도입 문의하기', '#inquiry'],
   ]
   for (const [i, [name, target]] of menu.entries()) {
     await expect(links.nth(i)).toHaveAccessibleName(name)
