@@ -340,7 +340,7 @@
   "screens/mail-sent-1440.png": "730dbe1dc0ae2f01c8a74ea0ec14c8c0797d8e47ab2a6533960e29f48cdcf906",
   "screens/mail-failed-1440.png": "373e9c08dbc1e02b22d39277a60fc82d485b20fefd3e73aa1474a6caf273481a",
   "screens/correct-time-1440.png": "7866726a38e172efc6856bdfeca79e17528c04c9cbaeec33e7463357bfaa904f",
-  "screens/landing-1440.png": "e6f35ed62fda386f080bf9e7be413f4ea8a424d3d63910be9e5b4dba23cf58fb",
+  "screens/landing-1440.png": "c71a9aa43ce00a266f156f7298f1eb7e78b981483c35b222a02fa40f2dbc8054",
   "screens/ops-390.png": "12dae840bde8eb5b96db7b88667d9320b6d36738dcf137b10ca4fc0d47e60f50",
   "screens/create-company-390.png": "06857f70dce590d37075b12497057a8694e69635e2356928397d9526ec951429",
   "screens/invalid-390.png": "9a1ac092437d3132c39b80749bbd7ba35ea1a041a172aa1d3c28b6dfda57a6a8",
@@ -681,5 +681,5 @@
   "screens/mail-sent-390.png": "8fa5e324d02b5544352430ee8ccdd79923be81e3c139eb23a6fa37de0673910c",
   "screens/mail-failed-390.png": "5ab6f8db1733c6d25e6b6fac0d8c0730dceda6f19f8e35612c2b510f43cf59da",
   "screens/correct-time-390.png": "600c1d4a6e73fb9532c3d40e4350f895bd9596c40006cb8b9baf00b54dad0a2b",
-  "screens/landing-390.png": "7698f609535f5b10dff804ab20932fb785ad06d3589cbd6d280989e29fb15796"
+  "screens/landing-390.png": "5e78c8dcf311186f3e0c09b31594d51d6f208c988c87cfd89610201da4938870"
 }
