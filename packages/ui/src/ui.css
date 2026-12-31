@@ -741,6 +741,10 @@ textarea.mg-field {
     background: white;
   }
 }
+/* A name never covers what is under it. */
+[data-radix-popper-content-wrapper]:has(> .mg-tip) {
+  pointer-events: none;
+}
 .mg-tip {
   z-index: 2000;
   font-weight: 500;

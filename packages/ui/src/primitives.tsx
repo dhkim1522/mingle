@@ -10,6 +10,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react'
+import { flushSync } from 'react-dom'
 import { Dialog, Switch as RadixSwitch, Tooltip as Tip } from 'radix-ui'
 import {
   X,
@@ -57,11 +58,33 @@ export function Button({
     </button>
   )
 }
+// Focus also returns to a button by itself, after a menu or window closes. Only someone moving through the page
+// with Tab needs the name shown then.
+let tabbing = false
+if (typeof window !== 'undefined') {
+  const note = (event: Event) => {
+    tabbing = event instanceof KeyboardEvent && event.key === 'Tab'
+  }
+  window.addEventListener('keydown', note, true)
+  window.addEventListener('pointerdown', note, true)
+}
 export function Tooltip({ label, children }: { label: string } & Slot) {
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    if (!open) return
+    // Gone before anything else hears Escape, so the same press also closes the window below.
+    const leave = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') flushSync(() => setOpen(false))
+    }
+    window.addEventListener('keydown', leave, true)
+    return () => window.removeEventListener('keydown', leave, true)
+  }, [open])
   return (
-    <Tip.Provider delayDuration={350}>
-      <Tip.Root>
-        <Tip.Trigger asChild>{children}</Tip.Trigger>
+    <Tip.Provider delayDuration={350} disableHoverableContent>
+      <Tip.Root open={open} onOpenChange={setOpen}>
+        <Tip.Trigger asChild onFocus={(event) => !tabbing && event.preventDefault()}>
+          {children}
+        </Tip.Trigger>
         <Tip.Portal>
           <Tip.Content className="mg-tip" sideOffset={6}>
             {label}
