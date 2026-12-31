@@ -371,6 +371,12 @@ type TimelineProps = StaffProps & {
 }
 function Timeline({ client, session, initial, revision, requests, view, correct, ask }: TimelineProps) {
   const [month, move] = useState(initial)
+  // A new month takes along whoever was looking at the current one.
+  const [current, follow] = useState(initial)
+  if (current !== initial) {
+    follow(initial)
+    if (month === current) move(initial)
+  }
   const next = monthAt(month, 1)
   const pending = requests.filter((r) => r.status === 'pending')
   const { data, error, reload } = useLoad(

@@ -230,12 +230,9 @@ export function Home({
   const now = wallClock(instant.toISOString(), zone)
   const today = now.slice(0, 10)
   const outdated = !!data && data.today < today
-  const { reload: reloadShift } = clock
   useEffect(() => {
-    if (!outdated) return
-    reload()
-    reloadShift()
-  }, [outdated, reload, reloadShift])
+    if (outdated) reload()
+  }, [outdated, reload])
   const list = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (all) list.current?.querySelectorAll<HTMLElement>('.home-row')[shown]?.focus({ preventScroll: true })

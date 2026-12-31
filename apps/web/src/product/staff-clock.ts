@@ -78,7 +78,16 @@ export function useShiftClock({
     const timer = window.setTimeout(() => latest.current(), Date.parse(until) - Date.now() - sync + 1000)
     return () => clearTimeout(timer)
   }, [until, left, sync])
+  // Yesterday's record says nothing about today. While something is open or being sent this waits its turn.
   const zone = session.timeZone
+  const shownDay = data && wallClock(data.snapshot.serverTime, zone).slice(0, 10)
+  useEffect(() => {
+    if (!shownDay) return
+    const timer = window.setInterval(() => {
+      if (wallClock(new Date(Date.now() + sync).toISOString(), zone).slice(0, 10) > shownDay) latest.current()
+    }, 15_000)
+    return () => clearInterval(timer)
+  }, [shownDay, sync, zone])
   const refresh = () => {
     action.setError('')
     reload()

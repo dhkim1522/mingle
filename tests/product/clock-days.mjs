@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
+import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { freshCompany } from './fresh-company.mjs'
 import { publish, workRules } from './home.mjs'
-import { fixture } from './managed-login.mjs'
+import { fixture, loginPage, returnToTab } from './managed-login.mjs'
 
 const dayMs = 86_400_000
 const hourMs = 3_600_000
@@ -52,9 +53,10 @@ const workDate = (origin, { id }) =>
   })
 
 /** Which day a clock-in belongs to: days off under flexible hours, hours that begin at midnight, a new day. */
-export async function clockDays(origin, keys) {
+export async function clockDays(browser, origin, keys) {
   await flexibleDayOff(origin, keys)
   await fromMidnight(origin, keys)
+  await newDay(browser, origin, keys)
 }
 
 export async function flexibleDayOff(origin, keys) {
@@ -133,4 +135,64 @@ export async function fromMidnight(origin, keys) {
   await midnight.rule('schedules', [{ mode: 'fixed', window, breaks: [] }])
   const same = await midnight.moveTo(20)
   assert.equal(await workDate(origin, await evening.post('/me/shifts', clock('fixed'))), same)
+}
+
+/** The attendance screen is left open while the date changes, here on the last evening of a month. */
+export async function newDay(browser, origin, keys) {
+  const { admin, team } = await company(origin, keys, '켜 둔 화면', { mode: 'fixed', window })
+  const user = await admin.colleague('ma', '마루', [team.id])
+  const shift = await user.post('/me/shifts', clock('fixed'))
+  await user.post(`/me/shifts/${shift.id}/end`, undefined, 200, match(shift))
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  try {
+    const page = await context.newPage()
+    page.setDefaultTimeout(10000)
+    // The server says it is 23:30 in Seoul on the last day of the month, and an hour later once it has passed.
+    let ahead = Date.parse('2027-01-31T23:30:00+09:00') - Date.now()
+    const recorded = ahead
+    const moved = (at, by) => at && new Date(Date.parse(at) + by).toISOString()
+    let asked = 0
+    await page.route('**/v1/me/shifts/current', async (route) => {
+      const response = await route.fetch()
+      const json = await response.json()
+      const last = json.latestCompleted
+      asked++
+      await route.fulfill({
+        response,
+        json: {
+          ...json,
+          serverTime: moved(json.serverTime, ahead),
+          latestCompleted: {
+            ...last,
+            startedAt: moved(last.startedAt, recorded),
+            endedAt: moved(last.endedAt, recorded),
+          },
+        },
+      })
+    })
+    await page.clock.install()
+    await loginPage(page, origin, { [user.email]: user.password }, user.email)
+    await page.locator('nav').getByRole('button', { name: '근태', exact: true }).first().click()
+    const panel = page.locator('.staff-clock')
+    const records = page.locator('.staff-records')
+    const month = records.locator('b').first()
+    await expect(panel.getByText('퇴근 완료')).toBeVisible()
+    await expect(month).toHaveText('2027년 1월')
+    ahead += hourMs
+    await page.clock.fastForward(hourMs)
+    await expect(panel.getByText('출근 전')).toBeVisible()
+    await expect(panel.getByRole('button', { name: '출근하기', exact: true })).toBeVisible()
+    await expect(month).toHaveText('2027년 2월')
+    // Someone looking at an earlier month stays there.
+    await records.getByRole('button', { name: '이전 달' }).click()
+    await expect(month).toHaveText('2027년 1월')
+    ahead += 28 * dayMs
+    const before = asked
+    await returnToTab(page)
+    await expect.poll(() => asked).toBeGreaterThan(before)
+    await expect(records.getByRole('button', { name: '다음 달' })).toBeEnabled()
+    await expect(month).toHaveText('2027년 1월')
+  } finally {
+    await context.close()
+  }
 }
