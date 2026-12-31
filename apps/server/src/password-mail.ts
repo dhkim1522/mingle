@@ -5,6 +5,7 @@ import type { Pool } from 'pg'
 import { local, origin, pilot, passwordLinksEnabled } from './config'
 import { type Access, ApiFailure, fail, seal } from './core'
 import { reason } from './failure'
+import type { Inquiry } from './inquiry'
 
 export interface LinkRow {
   id: string
@@ -60,6 +61,12 @@ export function deliverySettings(recipient?: string) {
     fail(503, 'MAIL_UNAVAILABLE')
   return { key, from }
 }
+/** Where the landing page's inquiries go. The address is a server setting and never part of the page. */
+export function inquiryRecipient() {
+  if (!pilot) return 'inquiry@mingle.test'
+  const address = process.env.MINGLE_INQUIRY_TO?.trim() || process.env.MINGLE_MAIL_TEST_TO?.trim()
+  return address || fail(503, 'MAIL_UNAVAILABLE')
+}
 function escapeText(s: string) {
   return s
     .replaceAll('&', '&amp;')
@@ -75,39 +82,44 @@ const logo = pilot ? 'cid:' + contentId : 'data:image/png;base64,' + wordmark
 const base =
   'font-family:Apple SD Gothic Neo,Malgun Gothic,Arial,sans-serif;font-size:14px;line-height:22px;color:#222540;letter-spacing:-.35px;word-break:keep-all;overflow-wrap:anywhere;'
 const table = 'role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"'
-const fact = (k: string, v: string, p: number) =>
-  `<tr><td width="68" style="${base}color:#68718c;padding-top:${p}px">${k}</td><td style="${base}font-weight:700;text-align:right;padding-top:${p}px;word-break:break-all">${v}</td></tr>`
+const fact = (k: string, v: string, p: number, width: number) =>
+  `<tr><td width="${width}" style="${base}color:#68718c;padding-top:${p}px">${k}</td><td style="${base}font-weight:700;text-align:right;padding-top:${p}px;word-break:break-all">${v}</td></tr>`
 
 const digitsRow = (digits: string) =>
   `<tr><td class="space" style="${base}text-align:center;padding-top:17px;font-size:30px;line-height:40px;font-weight:700;letter-spacing:6px">${digits}</td></tr>\n`
 
 interface Letter {
   subject: string
-  copy: string
+  copy?: string
   facts?: [string, string][]
   digits?: string
   link?: { url: string; label: string }
-  note: string
+  /** What somebody wrote, with its line breaks. */
+  words?: string
+  note?: string
 }
-function letter({ subject, copy, facts = [], digits, link, note }: Letter) {
+function letter({ subject, copy, facts = [], digits, link, words, note }: Letter) {
+  const width = facts.some(([name]) => name.length > 5) ? 104 : 68
   const text = [
     subject,
-    copy,
+    ...(copy ? [copy] : []),
     ...(digits ? [digits] : []),
     ...facts.map(([name, value]) => name + (name === '유효 기간' ? ' · ' : ' ') + value),
     ...(link ? [link.label, link.url] : []),
-    note,
+    ...(words ? [words] : []),
+    ...(note ? [note] : []),
   ].join('\n')
   const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>body{margin:0} @media(max-width:560px){.box{padding:28px 23px!important}.space{padding-top:14px!important}.title{font-size:19px!important;line-height:28px!important}.info{padding:14px!important}}</style></head><body style="margin:0">
 <table ${table} bgcolor="#f7f8fc" style="table-layout:fixed"><tr><td align="center" style="padding:24px 16px">
 <table ${table} bgcolor="#ffffff" style="table-layout:fixed;max-width:540px;border:1px solid #e3e6f1;border-radius:19px"><tr><td class="box" style="padding:34px 38px">
 <table ${table} style="table-layout:fixed"><tr><td><img alt="Mingle" width="119" height="33" style="display:block;color:#6451ce;font:700 22px Arial" src="${logo}"></td></tr>
-<tr><td class="title" role="heading" aria-level="1" style="${base}text-align:left;padding-top:24px;font-size:22px;line-height:32px;font-weight:700;letter-spacing:-.7px">${subject}</td></tr>
-<tr><td class="space" style="${base}text-align:left;padding-top:17px">${escapeText(copy)}</td></tr>
-${digits ? digitsRow(digits) : ''}${facts.length ? `<tr><td class="space" style="padding-top:17px"><table ${table} style="table-layout:fixed;border-radius:14px" bgcolor="#f7f8fc"><tr><td class="info" style="padding:17px"><table ${table} style="table-layout:fixed">${facts.map(([name, value], at) => fact(name, escapeText(value), at ? 14 : 0)).join('')}</table></td></tr></table></td></tr>` : ''}
+<tr><td class="title" role="heading" aria-level="1" style="${base}text-align:left;padding-top:24px;font-size:22px;line-height:32px;font-weight:700;letter-spacing:-.7px">${escapeText(subject)}</td></tr>
+${copy ? `<tr><td class="space" style="${base}text-align:left;padding-top:17px">${escapeText(copy)}</td></tr>` : ''}
+${digits ? digitsRow(digits) : ''}${facts.length ? `<tr><td class="space" style="padding-top:17px"><table ${table} style="table-layout:fixed;border-radius:14px" bgcolor="#f7f8fc"><tr><td class="info" style="padding:17px"><table ${table} style="table-layout:fixed">${facts.map(([name, value], at) => fact(name, escapeText(value), at ? 14 : 0, width)).join('')}</table></td></tr></table></td></tr>` : ''}
 ${link ? `<tr><td class="space" style="padding-top:17px"><table ${table}><tr><td align="center" bgcolor="#6451ce" style="border-radius:12px"><a href="${link.url}" style="${base}display:block;text-align:center;color:white;text-decoration:none;line-height:24px;padding:12px 2px;font-size:16px;font-weight:700">${link.label}</a></td></tr></table></td></tr>` : ''}
-<tr><td style="padding-top:24px"><table ${table}><tr><td style="${base}text-align:left;border-top:1px solid #eceef5;padding-top:17px;color:#68718c;font-size:12px;line-height:18px">${note}</td></tr></table></td></tr>
+${words ? `<tr><td class="space" style="${base}text-align:left;padding-top:17px">${escapeText(words).replace(/\r?\n/g, '<br>')}</td></tr>` : ''}
+${note ? `<tr><td style="padding-top:24px"><table ${table}><tr><td style="${base}text-align:left;border-top:1px solid #eceef5;padding-top:17px;color:#68718c;font-size:12px;line-height:18px">${note}</td></tr></table></td></tr>` : ''}
 </table></td></tr></table></td></tr></table>
 </body></html>`
   return { subject, text, html }
@@ -173,8 +185,26 @@ function accountMessage(row: AccountMail) {
   })
 }
 
+export const inquiryLetter = ({ company, name, email, phone, people, body }: Inquiry) =>
+  letter({
+    subject: company + '에서 도입 문의가 왔어요',
+    facts: [
+      ['이름', name],
+      ['이메일', email],
+      ...(phone ? ([['연락처', phone]] as [string, string][]) : []),
+      ['예상 사용 인원', people],
+    ],
+    words: body,
+  })
+
 /** `id` makes a retry the same mail for the provider; `file` names it in the local mailbox. */
-async function deliver(id: string, recipient: string, file: string, body: ReturnType<typeof letter>) {
+export async function deliver(
+  id: string,
+  recipient: string,
+  file: string,
+  body: ReturnType<typeof letter>,
+  replyTo?: string,
+) {
   const settings = deliverySettings(recipient)
   if (!settings) {
     // Private local mailbox. No network and no credential-bearing output.
@@ -198,6 +228,7 @@ async function deliver(id: string, recipient: string, file: string, body: Return
       ...body,
       to: [recipient],
       from: settings.from,
+      ...(replyTo ? { reply_to: replyTo } : {}),
       attachments: [
         { filename: 'mingle.png', content: wordmark, content_id: contentId, content_type: 'image/png' },
       ],

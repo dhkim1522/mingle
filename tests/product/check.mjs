@@ -57,6 +57,7 @@ import { notificationPreferences, notifications } from './notifications.mjs'
 import { office } from './office.mjs'
 import { onboarding } from './onboarding.mjs'
 import { operations } from './operations.mjs'
+import { inquiryTest } from './inquiry.mjs'
 import { operatorOtp } from './operator-otp.mjs'
 import { overtimeTest } from './overtime.mjs'
 import { passwordLinksOff } from './password-links-off.mjs'
@@ -179,6 +180,8 @@ async function product() {
   console.log('PASS · password-only sign-in for previously enrolled platform, admin and member accounts')
   await operatorOtp(browser, origin, keys)
   console.log('PASS · operator second step: registration, single use, recovery codes, limits and screens')
+  await inquiryTest(browser, origin)
+  console.log('PASS · landing page inquiry: other origins, wrong values, form and mail')
   await access(origin, keys)
   console.log('PASS · sessions, company provisioning and recovery, tenant isolation and audit')
   await realtime(origin, keys)

@@ -1,13 +1,13 @@
 # 밍글 웹 호스팅용 파일
 
-두 페이지를 서로 다른 도메인에 올리거나 같은 도메인의 하위 경로로 나눌 수 있다. 이미지, 아이콘, CSS와 JavaScript를 각 폴더에 포함했다. 랜딩에는 `wordmark.svg`, `mingle-kit.svg`, `font.css`, `files/`와 `noto-LICENSE.txt`도 함께 배포한다. 별도 빌드, API, 로그인, 분석 스크립트가 없다.
+두 페이지를 서로 다른 도메인에 올리거나 같은 도메인의 하위 경로로 나눌 수 있다. 이미지, 아이콘, CSS와 JavaScript를 각 폴더에 포함했다. 랜딩에는 `wordmark.svg`, `mingle-kit.svg`, `font.css`, `files/`와 `noto-LICENSE.txt`도 함께 배포한다. 별도 빌드, 로그인, 분석 스크립트가 없다. 랜딩의 도입 문의만 같은 주소의 밍글 서버에 보낸다.
 
 | 목적 | 배포 루트 | 시작 파일 | 내용 |
 | --- | --- | --- | --- |
-| 서비스 랜딩 | `sites/landing` | [index.html](landing/index.html) | 서비스 미리보기 5종, 요금 안내, FAQ, 도입 문의 안내 |
+| 서비스 랜딩 | `sites/landing` | [index.html](landing/index.html) | 서비스 미리보기 5종, 요금 안내, FAQ, 도입 문의 |
 | 프로젝트 포트폴리오 | `sites/portfolio` | [index.html](portfolio/index.html) | 기획 배경과 범위, 대표 화면 16개, 테마 4종, 구조·관계도·순서도, 평가 계획 |
 
-도입 문의 양식은 입력과 전송을 막아 둔다. [후속 접수 기능](https://github.com/dhkim1522/mingle/issues/168)과 약관, 개인정보 안내를 준비한 후 개방한다. 계정 발급 시 서비스 접속 주소를 별도로 안내한다.
+도입 문의 양식은 [밍글 서버](../apps/server/README.md#도입-문의-메일)가 제공하는 주소에서만 전송된다. 랜딩만 정적 호스팅에 올리면 문의를 보낼 수 없다. 계정 발급 시 서비스 접속 주소를 별도로 안내한다.
 
 ## 배포 절차
 

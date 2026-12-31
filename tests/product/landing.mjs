@@ -79,8 +79,55 @@ export async function checkLanding(page, width) {
       await expect(section.locator('details[open] p')).toBeVisible()
     }
     if (i === 3) {
-      await expect(section.getByRole('button', { name: '문의 접수 준비 중' })).toBeDisabled()
-      await expect(section.locator('input:enabled,textarea:enabled,select:enabled,form')).toHaveCount(0)
+      const send = section.getByRole('button', { name: '문의 보내기' })
+      const steps = section.getByRole('listitem')
+      if (width <= 760) await expect(steps.first()).toBeHidden()
+      else await expect(steps).toHaveText(['문의 보내기', '메일이나 전화로 상담', '회사 계정을 받고 시작'])
+      const sent = []
+      let status = 503
+      await page.route('**/inquiries', (route) => {
+        sent.push(route.request().postDataJSON())
+        return route.fulfill({ status })
+      })
+      // The browser points at the field to correct, and nothing is sent.
+      await send.click()
+      await expect(section.getByLabel('회사명')).toBeFocused()
+      await section.getByLabel('회사명').fill('푸른물류')
+      await section.getByLabel('담당자 이름').fill('한도윤')
+      await section.getByLabel('예상 사용 인원').selectOption('21~50명')
+      await section.getByLabel('업무 이메일').fill('doyun@pureun')
+      await send.click()
+      await expect(section.getByLabel('업무 이메일')).toBeFocused()
+      expect(sent).toHaveLength(0)
+      await section.getByLabel('업무 이메일').fill('doyun@pureun.example')
+      // Not delivered: the form stays as it was and can be sent again.
+      const failed = page.waitForResponse('**/inquiries')
+      await send.click()
+      await failed
+      await expect(send).toBeEnabled()
+      await expect(section.getByLabel('회사명')).toHaveValue('푸른물류')
+      status = 204
+      await send.click()
+      await expect(section.getByRole('status')).toBeFocused()
+      await expect(section.getByRole('heading', { name: '문의를 보냈어요' })).toBeVisible()
+      await expect(send).toBeHidden()
+      expect(sent).toHaveLength(2)
+      expect(sent[1]).toEqual({
+        company: '푸른물류',
+        name: '한도윤',
+        email: 'doyun@pureun.example',
+        phone: '',
+        people: '21~50명',
+        body: '',
+      })
+      await page.unroute('**/inquiries')
+      const privacy = page.getByRole('button', { name: '개인정보처리방침' })
+      await privacy.click()
+      await expect(page.getByRole('dialog', { name: '개인정보처리방침' })).toContainText(
+        '상담이 끝난 뒤 3개월까지',
+      )
+      await page.keyboard.press('Escape')
+      await expect(privacy).toBeFocused()
     }
   }
 

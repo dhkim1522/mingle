@@ -22,6 +22,9 @@ services:
         sync: false
       - key: MINGLE_MAIL_FROM
         sync: false
+      # Receives inquiries from the landing page. Without it they go to MINGLE_MAIL_TEST_TO.
+      - key: MINGLE_INQUIRY_TO
+        sync: false
       - key: APP_ENV
         value: staging
       - key: DATABASE_URL
