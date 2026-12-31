@@ -9,6 +9,7 @@ import { access, isolation } from './access.mjs'
 import { account } from './account.mjs'
 import { accountRecovery } from './account-recovery.mjs'
 import { addressBook } from './address-book.mjs'
+import { amountRoute } from './amount-route.mjs'
 import { approvalFormsTest } from './approval-forms.mjs'
 import { approvalList } from './approval-list.mjs'
 import { approvalNotices } from './approval-notices.mjs'
@@ -333,6 +334,8 @@ async function product() {
   console.log('PASS · a reissued password keeps mail, approvals and missing days, and lets nobody in')
   await clockDays(browser, origin, keys)
   console.log('PASS · clock-in on flexible days off, hours from midnight and a screen left open overnight')
+  await amountRoute(browser, origin, keys)
+  console.log('PASS · amount route without its author: fixed for the others, chosen when nobody is left')
   await approvalNotices(browser, origin, keys)
   console.log('PASS · approval alerts name the outcome and the person')
   await approveTogether(browser, origin, keys)

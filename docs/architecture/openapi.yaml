@@ -16832,9 +16832,9 @@ components:
           minimum: 1
         stages:
           type: array
+          description: 금액별 결재선에서 기안자를 빼면 남는 사람이 없고 요청에 결재자가 없으면 비어 있다. source는 author이며 기안자가 결재자를 고른다.
           items:
             $ref: '#/components/schemas/StageInput'
-          minItems: 1
         referenceIds:
           type: array
           items:

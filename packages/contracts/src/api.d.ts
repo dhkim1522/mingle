@@ -6492,6 +6492,7 @@ export interface components {
         };
         RoutePreview: {
             policyVersion: number;
+            /** @description 금액별 결재선에서 기안자를 빼면 남는 사람이 없고 요청에 결재자가 없으면 비어 있다. source는 author이며 기안자가 결재자를 고른다. */
             stages: components["schemas"]["StageInput"][];
             referenceIds: components["schemas"]["Id"][];
             /** @enum {string} */

@@ -560,13 +560,13 @@ function SubmitRoute({
   const policy = policies.approval
   const modes = policy?.enabledModes ?? []
   const amount = item.amountKrw
-  const auto = item.kind === 'general' && amount !== undefined && modes.includes('amountRoute')
+  const byAmount = item.kind === 'general' && amount !== undefined && modes.includes('amountRoute')
   const path = `/approvals/${item.id}`
   const policyVersion = policy?.version
   const policyRoute = useBusinessData(
     useCallback(
       async (signal: AbortSignal) => {
-        if (!auto || policyVersion === undefined) return undefined
+        if (!byAmount || policyVersion === undefined) return undefined
         return client.request<Schema['RoutePreview']>(`${path}/route-preview`, {
           method: 'POST',
           body: { policyVersion },
@@ -574,14 +574,17 @@ function SubmitRoute({
           signal,
         })
       },
-      [auto, client, item.etag, path, policyVersion],
+      [byAmount, client, item.etag, path, policyVersion],
     ),
     { live: false },
   )
+  // The author was the only one on the amount route, so they choose. The leads do not step in either.
+  const alone = policyRoute.data?.source === 'author'
+  const auto = byAmount && !alone
   const route = activeForms?.find((f) => f.id === item.form?.id)
   const byLeads = !auto && !!route?.leadRoute
   // Without a settled lead the author chooses, as on a form without default approvers.
-  const approverIds = (byLeads ? leads : route?.approverIds) ?? []
+  const approverIds = (byLeads ? !alone && leads : route?.approverIds) || []
   const formRoute =
     approverIds.length && modes.includes('sequential')
       ? {
