@@ -389,7 +389,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
   useEffect(() => {
     if (showPresence) refresh('presence.changed')
   }, [showPresence, refresh])
-  const teams = useRows<Team>(client, '/teams', version.directory)
+  const teams = useRows<Team>(client, '/teams', version.directory, version.directory)
   const memberGroups = useRows<Schema['PublicMemberGroup']>(
     client,
     area === 'directory' ? '/groups' : '',
