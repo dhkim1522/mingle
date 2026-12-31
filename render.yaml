@@ -28,6 +28,7 @@ services:
         sync: false
       - key: S3_BUCKET
         value: mingle-probe
+      # File store: a Supabase project or a Cloudflare R2 account. See infra/pilot.md.
       - key: S3_REGION
         sync: false
       - key: S3_ENDPOINT

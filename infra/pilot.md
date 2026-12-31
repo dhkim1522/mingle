@@ -271,11 +271,23 @@
 [Render](../render.yaml)의 `After CI Checks Pass`로 연결해 `main` 검사 성공 후 배포한다. 자동 배포와 배포 훅을 동시에 켜지 않는다. 배포 완료는 `node infra/smoke.mjs https://mingle-staging-probe.onrender.com <병합된 전체 SHA>`로 확인한다. DB 변경은 자동 적용하지 않는다.
 
 - [루트 이미지](../Dockerfile)는 공개 페이지와 디자인 검토본, 로컬 도구, 초기 계정 파일을 제외한다. Render 싱가포르 무료 웹 서비스에서 저장소 루트, Dockerfile, main의 검사 통과 커밋을 사용한다. 기존 점검 주소를 유지한다. TLS는 Render가 종료하고 NestJS에서 동일 출처의 웹, API와 로그인한 소켓을 처리한다. 휴면 뒤 첫 요청은 느릴 수 있다.
-- Supabase 시험 프로젝트 안에서 전용 스키마 `mingle_release`, 로그인 역할 `mingle_runtime`, 비공개 버킷 `mingle-files`(파일당 상한 20MB)를 사용한다. 회사별 행 정책과 원문 권한을 별도로 확인한다. S3 키는 이 시험 프로젝트 범위다. 점검용 DB 역할 및 버킷은 앱이 사용하지 않는다.
+- Supabase 시험 프로젝트 안에서 전용 스키마 `mingle_release`, 로그인 역할 `mingle_runtime`, 비공개 버킷 `mingle-files`(파일당 상한 20MB)를 사용한다. 버킷은 [R2로 옮긴다](#파일-저장소를-r2로-전환). 회사별 행 정책과 원문 권한을 별도로 확인한다. S3 키는 이 시험 프로젝트 범위다. 점검용 DB 역할 및 버킷은 앱이 사용하지 않는다.
 - 새 격리 환경에서만 서버 빌드 후 `node infra/pilot.mjs prepare PROJECT_REF SESSION_HOST`로 초기 설정을 만든다. 기존 환경에서 초기화 SQL을 다시 실행하지 않는다. 생성된 `bootstrap.sql`은 관리자 연결에서 한 번 실행한다. 후속 변경은 새 버전 SQL과 체크섬을 같은 트랜잭션으로 적용한다. 런타임은 스키마를 변경하지 않는다. `node infra/pilot.mjs verify`로 비지정 범위와 생성 권한을 확인한다.
 - `MINGLE_WEB`는 로컬에 생성한 `web.env`에서 Render 비공개 설정으로 전달한다. 프로젝트 전용 S3 엔드포인트, 리전과 키 두 개도 서버 환경 변수로만 제공한다. 자동 생성된 외부 호스트와 포트로 바인딩한다. 기존 인증 앱 등록값은 암호화된 상태로만 남아 있고 로그인에 사용하지 않는다. 과거 암호화에 사용한 로그인용 서명 키는 백업·이전 계획 없이 교체하지 않는다.
 - [제품 CI](../.github/workflows/product.yml)에서 타입, 서식, 임시 DB·메일 및 Chromium 통합 시험과 이미지 검사 후 병합한다. `/health/ready`의 버전과 배포한 SHA 앞 12자리를 대조한다. 설치 기기에서 `node tests/product/pilot.mjs FULL_SHA`로 로그인, 권한, 실시간 연결과 파일 업로드·재다운로드를 검사한다. 전송하지 않은 파일은 하루 뒤 다음 정리 주기에 삭제된다.
 - 배포 실패 시 Render에서 스키마와 호환되는 직전 정상 배포를 선택하고 자동 배포 상태를 확인한다. 첫 웹 전환을 취소할 때는 기존 `infra/probe` 빌드 루트와 점검용 환경 변수로 복귀한다. 스키마·파일은 그대로 보존한다. 비호환 변경이 있다면 새 스키마에 검증한 백업을 복원하고 접속 대상을 전환한다.
+
+## 파일 저장소를 R2로 전환
+
+서버는 `S3_ENDPOINT`가 가리키는 저장소 한 곳만 쓴다. Supabase와 R2 주소만 받으며 버킷 이름은 둘 다 `mingle-files`, 객체 경로는 `assets/회사/파일`이다. 주소를 바꾸기 전까지는 기존 저장소를 그대로 쓴다.
+
+1. **준비**　서비스 소유자의 Cloudflare 계정에서 R2를 켜고 비공개 버킷 `mingle-files`를 아시아·태평양 위치로 만든다. 공개 주소(r2.dev)와 사용자 도메인은 연결하지 않는다. [R2 API 토큰](https://developers.cloudflare.com/r2/api/tokens/)은 이 버킷만 읽고 쓸 수 있게(Object Read & Write) 발급한다.
+2. **복사 설정**　`apps/server/.local/pilot/`에 원본은 `storage-from.env`, 대상은 `storage-to.env`로 둔다. 각각 `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`를 적고 Supabase에는 `S3_REGION`도 적는다. R2 주소는 `https://<계정 ID>.r2.cloudflarestorage.com`이다. 이 폴더는 Git에 올라가지 않는다. 키를 채팅과 실행 로그에 남기지 않는다.
+3. **첫 복사**　서버를 빌드한 뒤 `node infra/storage-copy.mjs`를 실행한다. 없는 파일만 복사하고 모든 파일을 양쪽에서 다시 읽어 SHA-256을 대조한다. 지우거나 덮어쓰지 않으므로 실패하면 원인을 고치고 다시 실행한다.
+4. **전환**　R2를 지원하는 버전이 배포됐는지 확인한다. 전환 직전에 3번을 다시 실행한다. 이때 `대상에만 있음`으로 나온 파일은 첫 복사 뒤 사용자가 지운 파일이므로 R2에서 지운다. 이어서 Render의 `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`를 한 번에 바꿔 다시 배포한다. R2에서는 `S3_REGION`을 쓰지 않으므로 그대로 둔다.
+5. **마지막 복사**　새 배포가 준비되면 바로 3번을 다시 실행해 그사이 올라온 파일을 옮긴다. 이 명령이 끝날 때까지는 막 올린 파일이 잠시 열리지 않을 수 있다. 사용자가 있으면 이용이 적은 시간에 한다. 며칠 뒤에 다시 실행하면 그동안 지운 파일이 되살아나므로 전환 직후에만 실행한다. 이때 `새로 복사`와 `대상에만 있음`에는 쓰는 파일과 전환하는 몇 분 사이에 지운 파일이 섞인다. Supabase SQL 편집기에서 관리자 권한으로 `mingle_release` 스키마의 `attachments.id`, `mail_files.object_id`, `drive_items.id`를 조회해 세 곳 모두에 없는 것만 R2에서 지운다. 메일은 `mail_files.id`로 찾지 않는다. 서버용 `mingle_runtime`으로 조회하면 행 정책 때문에 0행이 나오므로 쓰지 않는다. 조회 결과가 0행이면 지우지 않고 원인을 확인한다.
+6. **확인**　`node tests/product/pilot.mjs FULL_SHA render`로 올리기와 내려받기를, 화면에서 기존 파일 열기와 삭제를 확인한다.
+7. **복귀**　전환 뒤 올린 파일이 있으면 두 설정 파일의 이름을 서로 바꿔 Supabase로 복사하고 Render 값을 되돌린다. 새 배포가 준비되면 한 번 더 복사해 그사이 R2에 올라온 파일을 옮긴다. `새로 복사`와 `대상에만 있음`으로 나온 파일은 5번과 같은 기준으로 확인해 Supabase에서 정리한다. 확인이 끝날 때까지 Supabase 원본과 키를 지우지 않는다. 원본 삭제는 소유자가 따로 정한다.
 
 ## 시범판 서버 비교
 
