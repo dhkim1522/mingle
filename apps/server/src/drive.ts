@@ -1,7 +1,20 @@
 import { randomUUID } from 'node:crypto'
 import type { Schema } from '@mingle/contracts'
 import sharp from 'sharp'
-import { type Access, audit, check, empty, fail, ok, one, prepare, page, type Reply, tag } from './core'
+import {
+  type Access,
+  audit,
+  check,
+  empty,
+  fail,
+  ok,
+  one,
+  prepare,
+  page,
+  type Reply,
+  tag,
+  takeTurns,
+} from './core'
 import { createShare, listShares, shares, updateShare } from './drive-share'
 import { emptyTrash, restore, trash, trashList } from './drive-trash'
 import { findProgram, hasMacro } from './executable'
@@ -100,6 +113,26 @@ export async function item(ctx: Access, id: string, edit = false, kind?: Row['ki
   if (edit && kind !== 'folder' && row.space === 'share:' + row.id && !space.manage) fail(403, 'FORBIDDEN')
   return row
 }
+export const spaceKey = (space: string) => 'drive:' + space
+/**
+ * Everything a save relies on, such as names, folders and who may edit, lies within the spaces it touches: my
+ * drive, or one shared folder. So only those who change the same space take turns. Call this before looking.
+ * Without a folder it is my drive.
+ */
+export async function lockSpaces(ctx: Access, ...ids: Array<string | null | undefined>) {
+  const find = async () => {
+    const { rows } = await ctx.db.query<{ space: string }>(
+      'SELECT DISTINCT space FROM drive_items WHERE tenant_id=$1 AND id=ANY($2::text[])',
+      [ctx.tenant, ids.filter(Boolean)],
+    )
+    return [...rows.map((row) => row.space), ...(ids.every(Boolean) ? [] : [mine(ctx)])]
+  }
+  const locked = await find()
+  await takeTurns(ctx.db, ctx.tenant, locked.map(spaceKey))
+  // Moved to another space while this waited. The request starts again, as after a conflict of the database.
+  if ((await find()).some((space) => !locked.includes(space)))
+    throw Object.assign(Error('Moved meanwhile'), { code: '40001' })
+}
 /** Where something new goes: a folder, or the top of my drive. */
 export async function place(ctx: Access, folderId?: string | null) {
   if (!folderId) return { space: mine(ctx), parent: null }
@@ -141,7 +174,7 @@ function numbered(name: string, file: boolean, n: number) {
   while (stem.length + mark.length > 180) stem = Array.from(stem).slice(0, -1).join('')
   return stem + mark
 }
-/** The name itself, or with (1), (2)… when the folder has it. The company lock keeps the answer true until commit. */
+/** The name itself, or with (1), (2)… when the folder has it. The lock on the space keeps the answer true until commit. */
 export async function freeName(ctx: Access, at: Place, name: string, file: boolean, except?: string) {
   for (let from = 0; ; from += 100) {
     const names = Array.from({ length: 100 }, (_, n) => numbered(name, file, from + n))
@@ -174,6 +207,7 @@ async function refuse(name: string, file: Buffer = Buffer.alloc(0)) {
 
 async function createFolder(ctx: Access) {
   const input = ctx.body as Schema['DriveFolderInput']
+  await lockSpaces(ctx, input.folderId)
   const at = await place(ctx, input.folderId)
   if (!(await fits(ctx, at.parent))) fail(422, 'DRIVE_DEPTH')
   const name = await unusedName(ctx, at, input.name)
@@ -215,12 +249,29 @@ async function thumbnail({ name, file }: DriveUpload) {
     return small.length <= 262144 ? small : undefined
   }).catch(() => undefined)
 }
+// More than all connections together can be adding at one moment.
+const nearlyFull = 1024 ** 3
+/** Uploads take turns only when the drive is nearly full, so two of them can not both take the last space. */
+async function checkRoom(ctx: Access, bytes: number) {
+  const left = async () => {
+    const { usedBytes, limitBytes } = await usage(ctx)
+    return limitBytes - usedBytes - bytes
+  }
+  // Those who found plenty of room hold this until they are done, and the others wait for it.
+  if ((await left()) > nearlyFull) {
+    await takeTurns(ctx.db, ctx.tenant, ['drive-room'], true)
+    if ((await left()) > nearlyFull) return
+    // Taking it alone now would be waiting for others who do the same.
+    throw Object.assign(Error('Nearly full meanwhile'), { code: '40001' })
+  }
+  await takeTurns(ctx.db, ctx.tenant, ['drive-room'])
+  if ((await left()) < 0) fail(409, 'DRIVE_FULL')
+}
 async function upload(ctx: Access) {
   const input = ctx.body as DriveUpload
+  await lockSpaces(ctx, input.folderId)
   const at = await place(ctx, input.folderId)
-  // Writes of one company wait for each other, so two uploads can not both take the last space.
-  const { usedBytes, limitBytes } = await usage(ctx)
-  if (usedBytes + input.file.length > limitBytes) fail(409, 'DRIVE_FULL')
+  await checkRoom(ctx, input.file.length)
   const { id, preview } = prepare(ctx, 'upload', async () => {
     await refuse(input.name, input.file)
     if (await isUnsafe(input.file)) fail(422, 'UNSAFE_FILE')
@@ -270,6 +321,7 @@ async function preview(ctx: Access): Promise<Reply> {
 }
 
 async function rename(ctx: Access) {
+  await lockSpaces(ctx, ctx.params.id)
   const row = await item(ctx, ctx.params.id, true)
   check(ctx, row.version)
   const text = (ctx.body as Schema['DriveNameInput']).name
@@ -283,11 +335,12 @@ async function rename(ctx: Access) {
   return ok(await shown(ctx, row.id))
 }
 async function move(ctx: Access) {
+  const input = ctx.body as Schema['DriveMoveInput']
+  await lockSpaces(ctx, ctx.params.id, input.folderId)
   const row = await item(ctx, ctx.params.id, true)
   check(ctx, row.version)
   // A shared folder is a place of its own, not something that can be put inside another.
   if (row.space === 'share:' + row.id) fail(403, 'FORBIDDEN')
-  const input = ctx.body as Schema['DriveMoveInput']
   const at = await place(ctx, input.folderId)
   // The person was told who will see it. When that has changed since, they decide again.
   const top = topOf(at.space)

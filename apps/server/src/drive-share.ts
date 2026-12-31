@@ -1,6 +1,6 @@
 import type { Schema } from '@mingle/contracts'
 import { type Access, audit, check, fail, one } from './core'
-import { cleanName, item, type Row, select, shown, type Space, spaces, view } from './drive'
+import { cleanName, item, lockSpaces, type Row, select, shown, type Space, spaces, view } from './drive'
 
 /**
  * The shared folders the caller may open now, worked out from their teams at this moment. Leaving a team,
@@ -80,6 +80,7 @@ export async function createShare(ctx: Access) {
   return shown(ctx, id)
 }
 export async function updateShare(ctx: Access) {
+  await lockSpaces(ctx, ctx.params.id)
   const row = await item(ctx, ctx.params.id)
   const space = (await spaces(ctx)).find((one) => one.id === row.space)
   if (row.space !== 'share:' + row.id) fail(404, 'NOT_FOUND')

@@ -1,5 +1,6 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
 import type { Schema } from '@mingle/contracts'
+import { setTimeout as pause } from 'node:timers/promises'
 import type { PoolClient } from 'pg'
 import { appSecrets } from './config'
 import type { WorkDetail } from './work-history'
@@ -212,14 +213,55 @@ export async function emit(
 }
 // What a save shares with others of its company is told by the lock on the company's row. FOR UPDATE keeps
 // everybody else out, FOR KEY SHARE only those. See companyLock() for the saves in between.
-const locks = { write: 'FOR UPDATE', share: 'FOR KEY SHARE', read: '' }
-export async function bind(ctx: Access, tenant: string, use: keyof typeof locks = 'write') {
+const locks = { share: 'FOR KEY SHARE', read: '' }
+/**
+ * Saves that share the company never wait for each other, so in a busy company there is always one, and the row
+ * alone would never be free. They come in through this gate, and whoever needs the company alone closes it.
+ */
+export const gate = (tenant: string) => `hashtextextended('gate:'||${tenant},0)`
+const patience = [1000, 2000, 2500]
+/**
+ * Takes the company alone. Saves under way finish within moments, and later ones wait behind the closed gate. If
+ * one of them does not finish, the gate opens again, so it holds up this save but not everybody. Each attempt
+ * waits longer, for a database that is far away, and none as long as the others are ready to wait.
+ */
+export async function companyAlone(db: PoolClient, tenant: string) {
+  await takeTurns(db, tenant, ['alone'])
+  const { rows } = await db.query<{ usual: string }>("SELECT current_setting('lock_timeout') AS usual")
+  for (let attempt = 0; ; attempt++) {
+    await db.query(`SAVEPOINT alone; SET LOCAL lock_timeout=${patience[attempt]}`)
+    try {
+      await db.query(`SELECT pg_advisory_xact_lock(${gate('$1')})`, [tenant])
+      const { rowCount } = await db.query('SELECT 1 FROM tenants WHERE id=$1 FOR UPDATE', [tenant])
+      await db.query("SELECT set_config('lock_timeout',$1,true)", [rows[0].usual])
+      return !!rowCount
+    } catch (error) {
+      if ((error as { code?: string }).code !== '55P03' || attempt === patience.length - 1) throw error
+      await db.query('ROLLBACK TO SAVEPOINT alone')
+      // Those who waited go first.
+      await pause(200)
+    }
+  }
+}
+export async function bind(ctx: Access, tenant: string, use: keyof typeof locks | 'write' = 'write') {
+  if (use === 'write' && !(await companyAlone(ctx.db, tenant))) fail(404, 'NOT_FOUND')
   const bound = await ctx.db.query(
-    `SELECT set_config('mingle.tenant', id, true) FROM (SELECT id FROM tenants WHERE id=$1 ${locks[use]}) locked`,
+    `SELECT set_config('mingle.tenant', id, true) FROM (SELECT id FROM tenants WHERE id=$1 ${use === 'write' ? '' : locks[use]}) locked`,
     [tenant],
   )
   if (!bound.rowCount) fail(404, 'NOT_FOUND')
   ctx.tenant = tenant
+}
+/**
+ * Waits until nobody else is changing what the keys name, and keeps them out until this commits. Everybody asks
+ * in the same order, so no two wait for each other. Read what they protect afterwards, not before. With `share`
+ * only those who ask without it are kept out.
+ */
+export async function takeTurns(db: PoolClient, tenant: string, keys: string[], share = false) {
+  for (const key of [...new Set(keys)].sort())
+    await db.query(`SELECT pg_advisory_xact_lock${share ? '_shared' : ''}(hashtextextended($1,0))`, [
+      `${key}:${tenant}`,
+    ])
 }
 export async function one<T>(db: PoolClient, query: string, params: unknown[] = []): Promise<T> {
   return (await db.query(query, params)).rows[0] ?? fail(404, 'NOT_FOUND')
