@@ -17,7 +17,7 @@
 
 ## 인프라 v2 후보
 
-**출시 전까지 전환 보류**　현재 시범판은 Render Free와 Supabase Free를 유지한다. 아래 후보와 [구성도](system-design.md#시범판-인프라-v2), [사용량 계산](infra-review.html#load)은 초기 검토 자료다. 출시 전에 현행 구성의 성능과 비용을 다시 평가한 뒤 필요한 경우에만 후보를 비교한다.
+**출시 전까지 전환 보류**　현재 시범판은 Render Free와 Supabase Free를 유지한다. 아래 후보와 [구성도](system-design.md#시범판-인프라-v2), [사용량 계산](infra-review.html#load)은 초기 검토 자료다. 출시 전에 현행 구성의 성능과 비용을 다시 평가한 뒤 필요한 경우에만 후보를 비교한다. 파일 저장소만 예외로 먼저 옮긴다.
 
 | 대상 | 판단 근거 | 시험 전에 확인할 사항 |
 | --- | --- | --- |
@@ -25,7 +25,8 @@
 | 1순위 [Oracle Cloud A1](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) | 홈 리전에서 월 1,500 OCPU·시간과 9,000GB·시간까지 무료다. 2 OCPU와 12GB 한 대를 한 달 내내 쓰는 범위다. | [카드 인증과 가용 물량](https://www.oracle.com/cloud/free/faq/), Arm64 이미지 실행, 패치·인증서 관리 담당자를 확인한다. 7일간 저사용 조건을 충족하면 회수될 수 있어 재생성·복귀를 연습한다. |
 | 대안 [Northflank Sandbox](https://northflank.com/pricing) | 유휴 정지 없이 서비스 2개, 작업 2개, DB 1개에 월 최대 20달러 상당의 무료 리소스를 제공한다. | 카드 등록이 필요하다. 무료 계정에서 선택 가능한 리전·CPU·메모리·외부 전송 한도와 장시간 소켓 연결을 확인한다. |
 | 공통 Cloudflare | [무료 Workers](https://developers.cloudflare.com/workers/platform/limits/)는 요청당 CPU 10ms, 메모리 128MB이고 [Containers](https://developers.cloudflare.com/containers/platform/pricing/)는 유료다. 로그인과 소켓 처리는 앱 서버에 남긴다. | 도메인 관리 권한과 TLS, [캐시 규칙](https://developers.cloudflare.com/cache/how-to/cache-rules/), WSS 지원을 검증한다. 정적 파일의 캐시 적중과 인증 응답의 캐시 제외를 각각 확인한다. |
-| 유지 [Supabase Free](https://supabase.com/pricing) | 기존 DB와 비공개 파일을 유지한다. 1주일 미사용 시 프로젝트가 정지될 수 있다. | [리전](https://supabase.com/docs/guides/platform/regions)과 실제 앱 서버에서 DB까지의 왕복 시간을 확인한다. 연결 풀 수·저장량·전송량을 합산하고 무료 한도의 70%에 도달할 것으로 보이면 규모를 재검토한다. |
+| 파일 [Cloudflare R2](https://developers.cloudflare.com/r2/pricing/) | 매월 저장 10GB, 쓰기·목록 요청 100만 건, 읽기 요청 1,000만 건까지 무료이고 전송 요금이 없다. 초과 저장은 1GB당 월 0.0185달러다. Supabase Free의 파일 저장은 1GB다. 2026-12-31에 확인하고 먼저 옮기기로 했다. | 파일은 앱 서버를 거치므로 [Render의 월 전송량 5GB](https://render.com/pricing)는 그대로 적용된다. 한도에 가까워지면 권한 확인 뒤 짧게 유효한 링크로 직접 내려받는 방식을 따로 정한다. |
+| 유지 [Supabase Free](https://supabase.com/pricing) | 기존 DB를 유지한다. 1주일 미사용 시 프로젝트가 정지될 수 있다. | [리전](https://supabase.com/docs/guides/platform/regions)과 실제 앱 서버에서 DB까지의 왕복 시간을 확인한다. 연결 풀 수·저장량·전송량을 합산하고 무료 한도의 70%에 도달할 것으로 보이면 규모를 재검토한다. |
 
 ## 시범판 전환 판정
 
