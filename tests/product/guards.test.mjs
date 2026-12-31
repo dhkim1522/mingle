@@ -682,6 +682,8 @@ const generalText = new Set([
   'INVALID_RESULT',
   'STORAGE',
   'UNAVAILABLE',
+  // Only the landing page's inquiry form gets this, and it has its own sentence for a failure.
+  'RATE_LIMITED',
 ])
 
 test('서버가 보내는 오류 코드마다 화면 문구가 있고 서버가 보내지 않는 코드의 문구는 없다', () => {
