@@ -35,6 +35,7 @@ import { holidaysTest, workEveryDay } from './holidays.mjs'
 import { homeTest } from './home.mjs'
 import { invitations } from './invitations.mjs'
 import { lastEditor } from './last-editor.mjs'
+import { leaveLedgerTest } from './leave-ledger.mjs'
 import { lessInput } from './less-input.mjs'
 import { lostConnection } from './lost-connection.mjs'
 import { inboxPages } from './inbox-pages.mjs'
@@ -236,6 +237,8 @@ async function product() {
   console.log('PASS · company logo upload, validation, same-company display, isolation and removal')
   await businessTest(origin, keys)
   console.log('PASS · leave accounting, policy versions and concurrent decisions')
+  await leaveLedgerTest(origin, keys, browser)
+  console.log('PASS · releases in order, leave of the next period, automatic grants and corrected hire dates')
   await lessInput(browser, origin, keys)
   console.log('PASS · suggested codes, tidied input, error timing and leave adjustments')
   await timeInput(browser, origin, keys)
