@@ -1,14 +1,14 @@
+import { randomUUID } from 'node:crypto'
 import type { Schema } from '@mingle/contracts'
 import sharp from 'sharp'
 import { type Access, audit, check, empty, fail, ok, one, prepare, page, type Reply, tag } from './core'
 import { createShare, listShares, shares, updateShare } from './drive-share'
 import { emptyTrash, restore, trash, trashList } from './drive-trash'
 import { findProgram, hasMacro } from './executable'
-import { isUnsafe } from './files'
-import { getObject, putObject, removeObject } from './objects'
-import { safeContent } from './screening'
+import { isUnsafe, storedFile } from './files'
+import { storeObject } from './objects'
 import { decoding, pictureFormat } from './pictures'
-import { digest, type DriveUpload, validName } from './uploads'
+import { type DriveUpload, validName } from './uploads'
 
 // Every read and write starts from the spaces the caller may open now, so a folder that was
 // never theirs answers exactly like one that does not exist.
@@ -221,17 +221,27 @@ async function upload(ctx: Access) {
   // Writes of one company wait for each other, so two uploads can not both take the last space.
   const { usedBytes, limitBytes } = await usage(ctx)
   if (usedBytes + input.file.length > limitBytes) fail(409, 'DRIVE_FULL')
-  const preview = prepare(ctx, async () => {
+  const { id, preview } = prepare(ctx, async () => {
     await refuse(input.name, input.file)
     if (await isUnsafe(input.file)) fail(422, 'UNSAFE_FILE')
-    return thumbnail(input)
+    const preview = await thumbnail(input)
+    return { id: await storeObject(ctx, randomUUID(), input.file), preview }
   })
   const name = await freeName(ctx, at, input.name, true)
-  const { id } = await one<{ id: string }>(
-    ctx.db,
-    `INSERT INTO drive_items(tenant_id,space,owner_id,parent_id,kind,name,bytes,digest,created_by)
-     VALUES($1,$2,$3,$4,'file',$5,$6,$7,$8) RETURNING id`,
-    [ctx.tenant, at.space, ownerOf(at.space), at.parent, name, input.file.length, input.digest, ctx.member],
+  await ctx.db.query(
+    `INSERT INTO drive_items(tenant_id,id,space,owner_id,parent_id,kind,name,bytes,digest,created_by)
+     VALUES($1,$2,$3,$4,$5,'file',$6,$7,$8,$9)`,
+    [
+      ctx.tenant,
+      id,
+      at.space,
+      ownerOf(at.space),
+      at.parent,
+      name,
+      input.file.length,
+      input.digest,
+      ctx.member,
+    ],
   )
   if (preview)
     await ctx.db.query('INSERT INTO drive_previews(tenant_id,item_id,content) VALUES($1,$2,$3)', [
@@ -239,17 +249,13 @@ async function upload(ctx: Access) {
       id,
       preview,
     ])
-  ctx.onRollback = () => removeObject(ctx.tenant, id)
-  await putObject(ctx.tenant, id, input.file)
+  ctx.keeps = true
   await audit(ctx, 'uploaded', 'drive', id)
   return ok(await shown(ctx, id), 201)
 }
 async function download(ctx: Access): Promise<Reply> {
   const row = await item(ctx, ctx.params.id, false, 'file')
-  ctx.hold?.(row.bytes ?? 0)
-  const bytes = await getObject(ctx.tenant, row.id)
-  if (bytes.length !== row.bytes || digest(bytes) !== row.digest) fail(503, 'CORRUPT_OBJECT')
-  if (!(await safeContent(bytes))) fail(409, 'FILE_BLOCKED')
+  const bytes = await storedFile(ctx, { id: row.id, bytes: row.bytes ?? 0, digest: row.digest ?? '' })
   await audit(ctx, 'downloaded', 'drive', row.id)
   return { status: 200, download: { bytes, name: row.name } }
 }

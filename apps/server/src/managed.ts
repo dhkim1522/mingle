@@ -6,7 +6,20 @@ import { mailReceipt } from './password-links'
 import { verify } from './auth'
 import { validateMembership } from './business'
 import { CompanyCatalog } from './company-catalog'
-import { type Access, audit, change, checkTag, clean, emit, empty, fail, ok, one, tenant } from './core'
+import {
+  type Access,
+  audit,
+  change,
+  checkTag,
+  clean,
+  emit,
+  empty,
+  fail,
+  ok,
+  one,
+  prepare,
+  tenant,
+} from './core'
 import { primaryFirst } from './directory'
 import { groupsChanged } from './groups'
 import { LastEditor } from './last-editor'
@@ -96,9 +109,14 @@ export async function updateDomain(ctx: Access) {
   } else {
     const { customDomain, txtValue } = info
     if (!customDomain || !txtValue) fail(409, 'CONFLICT')
-    const dns = new Resolver({ timeout: 2500, tries: 2 })
-    const rows = await dns.resolveTxt('_mingle.' + customDomain + '.').catch(() => [])
-    if (!rows.some((r) => r.join('') === txtValue)) fail(422, 'DOMAIN_UNVERIFIED')
+    const found = prepare(ctx, async () => {
+      const dns = new Resolver({ timeout: 2500, tries: 2 })
+      const rows = await dns.resolveTxt('_mingle.' + customDomain + '.').catch(() => [])
+      return { customDomain, values: rows.map((r) => r.join('')) }
+    })
+    // Another administrator may have asked for a different domain meanwhile.
+    if (found.customDomain !== customDomain) fail(409, 'CONFLICT')
+    if (!found.values.includes(txtValue)) fail(422, 'DOMAIN_UNVERIFIED')
     await ctx.db.query(
       'UPDATE tenants SET domain_verified=true,txt_value=NULL,version=version+1 WHERE id=$1',
       [ctx.tenant],

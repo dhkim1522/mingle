@@ -58,22 +58,30 @@ export interface Access extends Context {
   hold?: (bytes: number) => void
   /** Files were deleted for good. What is stored for them goes once this commits. */
   purged?: boolean
-  /** What prepare() found out before this attempt. */
-  prepared?: { result: unknown }
+  /** What the jobs given to prepare() found out before this attempt, in the order it asked for them. */
+  prepared?: unknown[]
+  /** How many of them this attempt has used. */
+  used?: number
+  /** Files stored for this request. They are removed unless an attempt that keeps them commits. */
+  stored?: Array<{ tenant: string; id: string }>
+  keeps?: boolean
 }
 /**
- * Work on a file that must not hold up the company. The request is given up here, its transaction and
- * connection end, the job runs, and the request starts again with the result. It is judged anew then.
+ * Work that waits for something else than the database, and so must not hold up the company. The request is
+ * given up here, its transaction and connection end, the job runs, and the request starts again with the
+ * result. It is judged anew then.
  */
 export class Preparation extends Error {
   constructor(readonly job: () => Promise<unknown>) {
     super('Preparation')
   }
 }
-/** The result of the job, which runs outside the transaction. One for each request. */
+/** The result of the job, which runs outside the transaction and once for each request. */
 export function prepare<T>(ctx: Access, job: () => Promise<T>) {
-  if (!ctx.prepared) throw new Preparation(job)
-  return ctx.prepared.result as T
+  const at = ctx.used ?? 0
+  if (!ctx.prepared || at >= ctx.prepared.length) throw new Preparation(job)
+  ctx.used = at + 1
+  return ctx.prepared[at] as T
 }
 export interface Login {
   surface: 'app' | 'platform'

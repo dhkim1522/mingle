@@ -26,6 +26,7 @@ import { route } from './contract'
 import { type Access, ApiFailure, audit, bind, empty, type Login, type Notice, Preparation } from './core'
 import { clearStored, startDriveCleanup } from './drive-trash'
 import { expireDrafts } from './files'
+import { removeObject } from './objects'
 import { startAttendanceDays } from './attendance-worker'
 import { startMailDelivery, undoTime } from './mail-delivery'
 import { clearMailFiles, startMailCleanup } from './mail-trash'
@@ -123,11 +124,50 @@ async function followUp(request: Access, job: NonNullable<Access['after']>) {
     db.release()
   }
 }
+async function removeStored(files: Array<{ tenant: string; id: string }>) {
+  for (const { tenant, id } of files)
+    await removeObject(tenant, id).catch(() => console.error('Stored file not removed'))
+}
+/** One company at a time, so a failure keeps no other from being tidied. */
+async function tidy(tenant: string) {
+  const db = await pool.connect().catch(() => null)
+  if (!db) return console.error('Draft cleanup unavailable')
+  let drafts: string[] = []
+  try {
+    await db.query('BEGIN')
+    await db.query("SELECT set_config('mingle.tenant',$1,true)", [tenant])
+    await db.query("DELETE FROM realtime_events WHERE tenant_id=$1 AND created_at<now()-interval '1 day'", [
+      tenant,
+    ])
+    await db.query(
+      "DELETE FROM approval_recoveries WHERE tenant_id=$1 AND updated_at<=now()-interval '24 hours'",
+      [tenant],
+    )
+    drafts = await expireDrafts({ db, tenant })
+    await db.query('COMMIT')
+  } catch {
+    drafts = []
+    await db.query('ROLLBACK').catch(() => {})
+    console.error('Draft cleanup unavailable')
+  } finally {
+    db.release()
+  }
+  await removeStored(drafts.map((id) => ({ tenant, id })))
+}
 const downloads = new TransferBudget(60 * 1024 * 1024)
 @Controller('v1')
 class ApiController {
   @All('*route')
   async handle(@Req() req: Request, @Res() res: Response) {
+    res.locals.stored = []
+    try {
+      await this.attempts(req, res)
+    } finally {
+      // Stored, but not recorded: refused after the transfer, or the answer to an earlier request.
+      void removeStored(res.locals.stored)
+    }
+  }
+  private async attempts(req: Request, res: Response) {
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         if (!passwordLinksEnabled && /^\/v1\/auth\/(password-links\/|recovery-email)/.test(req.path))
@@ -152,7 +192,7 @@ class ApiController {
         }
         if (error instanceof Preparation) {
           try {
-            res.locals.prepared = { result: await error.job() }
+            res.locals.prepared = [...(res.locals.prepared ?? []), await error.job()]
           } catch (failure) {
             return respondError(res, failure)
           }
@@ -203,7 +243,9 @@ class ApiController {
         releaseAfter(res, free)
       },
       prepared: res.locals.prepared,
+      stored: res.locals.stored,
     }
+    let committing = false
     try {
       await db.query('BEGIN')
       const authReply = await authenticate(ctx, req, definition.access)
@@ -215,8 +257,10 @@ class ApiController {
       const response = authReply ?? (await run(ctx, req))
       definition.assertResult(response)
       await persistEvents(db, ctx.tenant, ctx.events)
+      committing = true
       await db.query('COMMIT')
       ctx.onRollback = undefined
+      if (ctx.keeps) res.locals.stored = []
       if (ctx.mail) void drainMail(pool)
       // It waits until the sender can no longer take it back. A restart meanwhile leaves it to the poll.
       if (ctx.companyMail) setTimeout(() => void deliverMail(ctx.tenant), undoTime).unref()
@@ -249,7 +293,13 @@ class ApiController {
       res.status(response.status).json(response.body)
       if (ctx.after) void followUp(ctx, ctx.after)
     } catch (error) {
-      await db.query('ROLLBACK')
+      try {
+        await db.query('ROLLBACK')
+      } catch (lost) {
+        // Whether it was committed is unknown, and a file too many is better than one missing.
+        if (committing && ctx.keeps) res.locals.stored = []
+        throw lost
+      }
       if (ctx.onRollback)
         await ctx.onRollback().catch(() => console.error('Follow-up after rollback', ctx.op, ctx.requestId))
       if (
@@ -393,28 +443,11 @@ async function start() {
   console.log('Mingle', origin)
   if (passwordLinksEnabled) setInterval(() => void drainMail(pool), 15000).unref()
   setInterval(async () => {
-    const db = await pool.connect().catch(() => null)
-    if (!db) return
     try {
-      for (const { id } of (await db.query('SELECT id FROM tenants')).rows) {
-        await db.query('BEGIN')
-        await db.query("SELECT set_config('mingle.tenant',$1,true)", [id])
-        await db.query(
-          "DELETE FROM realtime_events WHERE tenant_id=$1 AND created_at<now()-interval '1 day'",
-          [id],
-        )
-        await db.query(
-          "DELETE FROM approval_recoveries WHERE tenant_id=$1 AND updated_at<=now()-interval '24 hours'",
-          [id],
-        )
-        await expireDrafts({ db, tenant: id })
-        await db.query('COMMIT')
-      }
+      const { rows } = await pool.query<{ id: string }>('SELECT id FROM tenants')
+      for (const { id } of rows) await tidy(id)
     } catch {
-      await db.query('ROLLBACK').catch(() => {})
       console.error('Draft cleanup unavailable')
-    } finally {
-      db.release()
     }
   }, 3600000).unref()
   setInterval(async () => {
