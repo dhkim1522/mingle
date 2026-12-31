@@ -155,8 +155,13 @@ export async function autoClockOutTest(origin, keys, browser) {
 
   // Leave approved after the clock-in brings the end forward, and cancelling it puts it back.
   const cut = await half.post('/me/shifts', clock)
+  const calendar = async (user) =>
+    (await user.get('/notifications')).items.filter((item) => item.kind === 'calendar').length
+  const heard = [await calendar(half), await calendar(member)]
   await leaveFrom(half, at('16:00'), at('18:00'))
   assert.equal((await half.get('/me/shifts/' + cut.id)).autoEndsAt, at('16:00'))
+  // Their own absence in the team calendar is no second piece of news. The team hears of it.
+  assert.deepEqual([await calendar(half), await calendar(member)], [heard[0], heard[1] + 1])
   const taken = (await half.get('/me/leaves')).items[0]
   await half.post(`/me/leaves/${taken.id}/cancel`, { reason: '일정 변경' }, 204, match(taken))
   assert.equal((await half.get('/me/shifts/' + cut.id)).autoEndsAt, at('18:00'))
@@ -290,6 +295,16 @@ export async function autoClockOutTest(origin, keys, browser) {
     [made.effectiveStartedAt ?? made.startedAt, made.effectiveEndedAt ?? made.endedAt, made.overtime.minutes],
     [at('19:00'), at('20:30'), 90],
   )
+  // The planned hours are still open, for the member and for a correction of them.
+  const { auto: still } = await current(absent)
+  assert.equal(still.missing?.state, 'missing', 'approved overtime is no clock-in')
+  const range = `/me/shift-days?from=${day()}&to=${day(1)}`
+  const [gap] = (await absent.get(range)).items
+  assert.equal(gap.date, date)
+  const hours = { requestedStart: at('09:00'), requestedEnd: at('18:00'), reason: '출근 기록을 잊음' }
+  const filled = await absent.post(`/me/shift-days/${gap.id}/correction-requests`, hours, 201, match(gap))
+  await lead.post(decide(filled), { decision: 'approve' }, 200, match(filled))
+  assert.deepEqual((await absent.get(range)).items, [])
 
   const screens = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   try {

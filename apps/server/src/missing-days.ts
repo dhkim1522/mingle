@@ -72,7 +72,7 @@ const writeDay = (
       AND (r.member_id IS NULL OR (r.joined_on<=$2::date AND (r.ended_on IS NULL OR r.ended_on>=$2::date)))
       AND (chosen.rules->'workdays') @> to_jsonb(extract(isodow FROM $2::date)::int)
       AND NOT EXISTS (SELECT 1 FROM staff_shifts x WHERE x.tenant_id=member.tenant_id AND x.member_id=member.id
-        AND ${clockedInFor('x', '$2::date', 'plan')})
+        AND ${clockedInFor('x', '$2::date', 'plan')} AND NOT ${onlyOvertime('x')})
       AND (NOT $4 OR (plan.auto AND ($5::text IS NOT NULL OR plan.ends_at<=now()))) AND ($5::text IS NULL OR member.id=$5)
     ${today?.onlyLook ? '' : 'ON CONFLICT DO NOTHING'}`,
     [ctx.tenant, date, zone, !!today, today?.memberId ?? null],
@@ -127,6 +127,14 @@ export async function endAutoShifts(ctx: Company, memberId?: string) {
 const clockedInFor = (shift: string, date: string, plan: string) =>
   `(${shift}.work_date=${date} AND ${shift}.effective_start>=${plan}.ends_at-interval '24 hours')`
 
+/**
+ * A record that approved overtime made on a day without one. It says nothing about the planned hours. Only a
+ * correction that moves it into them can answer the day.
+ */
+const onlyOvertime = (shift: string) =>
+  `EXISTS (SELECT 1 FROM staff_requests o WHERE o.tenant_id=${shift}.tenant_id AND o.shift_id=${shift}.id
+    AND o.kind='overtime' AND o.status='approved' AND o.blocked_at IS NOT NULL)`
+
 /** When a schedule starts on a given work day. */
 export const scheduledStart = (schedule: string, date: string, zone: string) =>
   `((${date}+(${schedule}#>>'{window,start}')::time) AT TIME ZONE ${zone})`
@@ -148,7 +156,8 @@ export type MissingDay = {
   requested: boolean
 }
 /**
- * Days that still have no clock-in. A shift, a holiday or approved leave added later answers the day.
+ * Days that still have no clock-in. A shift, a holiday or approved leave added later answers the day, overtime
+ * alone does not.
  * A day settled as an absence stays in the list, because the member may still ask to correct it.
  * Where the clock-out is recorded by itself, leave for part of the day answers only that part: nobody can clock
  * in for the rest once it is over.
@@ -182,8 +191,10 @@ export async function missingDays(
       AND ($2::text IS NULL OR d.member_id=$2) AND ($3::text IS NULL OR d.id=$3)
       AND ($4::date IS NULL OR d.work_date>=$4) AND ($5::date IS NULL OR d.work_date<$5)
       AND NOT EXISTS (SELECT 1 FROM staff_shifts s WHERE s.tenant_id=d.tenant_id AND s.member_id=d.member_id
-        AND (${clockedInFor('s', 'd.work_date', 'd')} OR tstzrange(s.effective_start,coalesce(s.effective_end,s.effective_start),'[]')
-          && tstzrange(d.starts_at,d.ends_at,'[)')))
+        AND CASE WHEN ${onlyOvertime('s')}
+          THEN s.correction_id IS NOT NULL AND tstzrange(s.effective_start,s.effective_end,'[)') && tstzrange(d.starts_at,d.ends_at,'[)')
+          ELSE ${clockedInFor('s', 'd.work_date', 'd')} OR tstzrange(s.effective_start,coalesce(s.effective_end,s.effective_start),'[]')
+            && tstzrange(d.starts_at,d.ends_at,'[)') END)
     ORDER BY d.work_date DESC,d.id`,
     [ctx.tenant, where.memberId, where.id, where.from, where.to],
   )
