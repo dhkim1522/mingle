@@ -9,12 +9,11 @@ const screens = [
   '/notifications',
   '/members?limit=100',
   '/groups',
-  '/approvals?box=mine',
+  '/approvals?box=sent',
   '/me/leave-balances',
   '/me/shifts/current',
   '/me/shift-corrections',
   '/me/home',
-  '/me/shift-gaps',
   '/drive/items',
   '/drive/usage',
 ]

@@ -19,6 +19,8 @@ export async function companyShare(origin, keys) {
   await min.login('min', keys.min, 'sand')
   await yun.login('yun', keys.yun, 'sand')
   await jin.login('jin', keys.jin, 'moon')
+  // Otherwise the first save would ask for it, and wait twice.
+  for (const client of [min, yun, jin]) await client.get('/auth/csrf?surface=app')
   const held = await fixture(origin, async (db) => {
     await db.query("BEGIN; SELECT 1 FROM tenants WHERE id='sand' FOR UPDATE")
     try {
