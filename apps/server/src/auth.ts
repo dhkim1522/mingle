@@ -6,6 +6,7 @@ import {
   audit,
   bind,
   companyAlone,
+  takeTurns,
   empty,
   fail,
   gate,
@@ -300,9 +301,12 @@ export async function authenticate(ctx: Access, req: Request, access: string) {
       // caller's own membership, so colleagues can clock in concurrently.
       const lock = companyLock(ctx, req)
       const company = "SELECT tenant_id AS id FROM sessions WHERE digest=$1 AND surface='app'"
-      if (lock === 'FOR UPDATE') {
+      if (lock === 'FOR UPDATE' || lock === 'FOR NO KEY UPDATE') {
         const { rows } = await ctx.db.query<{ id: string | null }>(company, [ctx.sid])
-        if (rows[0]?.id) await companyAlone(ctx.db, rows[0].id)
+        const id = rows[0]?.id
+        if (id && lock === 'FOR UPDATE') await companyAlone(ctx.db, id)
+        // They line up here and not inside the gate, where whoever needs the company alone would wait for all.
+        else if (id) await takeTurns(ctx.db, id, ['ordinary'])
       }
       const locked = await ctx.db.query<{ tenant: string }>(
         `SELECT set_config('mingle.tenant',id,true) AS tenant FROM (${

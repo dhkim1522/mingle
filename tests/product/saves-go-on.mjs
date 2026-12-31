@@ -91,6 +91,20 @@ async function inOrder(origin, min, yun, room) {
     await Promise.all(busy)
   }
   await fixture(origin, async (db) => {
+    // Ordinary saves that wait for their turn are not in the way of such a change.
+    await db.query("BEGIN; SELECT pg_advisory_xact_lock(hashtextextended('ordinary:sand',0))")
+    let drafted = false
+    const draft = min
+      .post('/mail/drafts', { to: [], cc: [], bcc: [], subject: '차례', body: '' })
+      .then(() => (drafted = true))
+    try {
+      await pause(300)
+      assert.equal(drafted, false, 'an ordinary save did not wait for its turn')
+      await quick('a change of the company', status)
+    } finally {
+      await db.query('ROLLBACK')
+    }
+    await draft
     await db.query(`BEGIN; SELECT pg_advisory_xact_lock_shared(hashtextextended('gate:sand',0));
       SELECT 1 FROM tenants WHERE id='sand' FOR KEY SHARE`)
     let change
