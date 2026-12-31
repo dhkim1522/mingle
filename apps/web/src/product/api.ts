@@ -31,6 +31,8 @@ const hints: Record<string, string> = {
   SUCCESSOR_NOT_READY: '첫 로그인을 마친 활성 관리자에게만 이관할 수 있어요.',
   OWNER_REQUIRED: '최고관리자만 처리할 수 있어요.',
   ALREADY_USED: '이미 처리된 요청이에요. 최신 목록을 확인해 주세요.',
+  EMPLOYEE_NUMBER_TAKEN: '이미 사용 중인 사번이 있어요. 명단의 사번을 확인해 주세요.',
+  FILE_LIMIT: '첨부는 5개까지 넣을 수 있어요.',
   ACCOUNT_EXISTS: '이미 사용 중인 회사 아이디예요. 다른 아이디를 입력해 주세요.',
   LAST_ADMIN: '회사를 관리할 다른 관리자를 먼저 지정해 주세요.',
   INVALID_TEAM: '소속 조직과 담당할 조직을 확인해 주세요.',
