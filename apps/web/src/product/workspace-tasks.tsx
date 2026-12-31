@@ -169,7 +169,9 @@ function TeamPanel({
   const [showHistory, history] = useState(false)
   const editingProject = creatingProject === 'new' ? undefined : creatingProject
   const [projectName, setProjectName] = useState('')
-  const projectGuard = useDiscardGuard()
+  const projectGuard = useDiscardGuard('draft', {
+    unsaved: !!creatingProject && projectName.trim() !== (editingProject?.name ?? ''),
+  })
   const first = monthAt(selected, 0)
   const { from, to, dates } = monthGrid(first)
   const params = new URLSearchParams()
@@ -234,14 +236,11 @@ function TeamPanel({
   }
   function closeProject() {
     if (!action.busy)
-      projectGuard.request(
-        () => {
-          create(undefined)
-          action.setError('')
-          fields.clear()
-        },
-        projectName.trim() !== (editingProject?.name ?? ''),
-      )
+      projectGuard.request(() => {
+        create(undefined)
+        action.setError('')
+        fields.clear()
+      })
   }
   function saveProject(body: { name: string } | { archived: boolean }) {
     void action.run(async () => {

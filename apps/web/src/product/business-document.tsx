@@ -1,7 +1,15 @@
 import type { Schema } from '@mingle/contracts'
 import { Badge, Button, Modal, Notice, Steps, Textarea } from '@mingle/ui'
 import { Check, FilePenLine, RotateCcw } from 'lucide-react'
-import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import { MemberAvatar } from './photos'
 import { ApiError } from './api'
 import {
@@ -67,8 +75,13 @@ type DocumentProps = BusinessProps & {
   cancelledBy?: string
   footer?: ReactNode
 }
+/** Approvers and people in reference chosen for a draft, kept while the person goes back to edit it. */
+type PickedRoute = { formId?: string; stages?: Stage[]; refs?: string[] }
 type ContentProps = Omit<DocumentProps, 'id'> & {
   item: Approval
+  guard: ReturnType<typeof useDiscardGuard>
+  route: PickedRoute
+  pickRoute: (route: PickedRoute) => void
   reload: () => void
   activeForms?: ApprovalForm[]
   /** Who approves this member's documents on forms that leave it to the leads. */
@@ -77,16 +90,9 @@ type ContentProps = Omit<DocumentProps, 'id'> & {
 }
 export function DocumentDialog(props: DocumentProps) {
   const { client, id, close } = props
-  const guard = useDiscardGuard()
   const discard = useRef<Discard | null>(null)
   const switcher = useRef<FormSwitch | null>(null)
   const [switching, askSwitch] = useState(false)
-  function leaveEditor(done: () => void) {
-    guard.request(() => {
-      if (discard.current) discard.current(done)
-      else done()
-    })
-  }
   const creating = id === 'new'
   const doc = useBusinessData(
     useCallback(
@@ -99,6 +105,20 @@ export function DocumentDialog(props: DocumentProps) {
   const item = doc.data
   const [editing, edit] = useState(false)
   const [copying, copy] = useState(false)
+  const [picked, pickRoute] = useState<PickedRoute>({})
+  // Another form has its own approvers.
+  const route = picked.formId === item?.form?.id ? picked : {}
+  // A draft saves itself, and the editor asks when that failed. Approvers and a reason for refusing do not.
+  const guard = useDiscardGuard('draft', {
+    autosaved: creating || editing || copying,
+    unsaved: !!(route.stages || route.refs),
+  })
+  function leaveEditor(done: () => void, protect?: boolean) {
+    guard.request(() => {
+      if (discard.current) discard.current(done)
+      else done()
+    }, protect)
+  }
   const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState(false)
   // Active forms of this company. A form document checks whether its form is still in use.
@@ -321,16 +341,20 @@ export function DocumentDialog(props: DocumentProps) {
                     formInactive={formInactive}
                     changeForm={openPicker}
                     cancel={() =>
+                      // The approvers chosen for it stay, so only the edits are asked about.
                       leaveEditor(() => {
                         guard.reset()
                         edit(false)
-                      })
+                      }, guard.edited())
                     }
                   />
                 ) : (
                   <>
                     <DocumentBody
                       {...props}
+                      guard={guard}
+                      route={route}
+                      pickRoute={pickRoute}
                       item={item}
                       activeForms={forms.data}
                       leads={formList.data?.leadApproverIds}
@@ -535,7 +559,7 @@ function DocumentBody(props: ContentProps & Lock & LastStep & { edit: () => void
       {draft ? (
         !formRetired && !recovery.data?.draft && <SubmitRoute {...props} uploading={uploading} fix={edit} />
       ) : (
-        <DecisionPanel {...props} key={item.etag} />
+        <DecisionPanel {...props} />
       )}
     </>
   )
@@ -556,6 +580,8 @@ function SubmitRoute({
   formsState,
   previous,
   fix,
+  route: { stages: chosen, refs },
+  pickRoute,
 }: ContentProps & Lock & LastStep & { uploading: boolean; previous?: () => void; fix?: () => void }) {
   const policy = policies.approval
   const modes = policy?.enabledModes ?? []
@@ -578,10 +604,10 @@ function SubmitRoute({
     ),
     { live: false },
   )
-  const route = activeForms?.find((f) => f.id === item.form?.id)
-  const byLeads = !auto && !!route?.leadRoute
+  const usedForm = activeForms?.find((f) => f.id === item.form?.id)
+  const byLeads = !auto && !!usedForm?.leadRoute
   // Without a settled lead the author chooses, as on a form without default approvers.
-  const approverIds = (byLeads ? leads : route?.approverIds) ?? []
+  const approverIds = (byLeads ? leads : usedForm?.approverIds) ?? []
   const formRoute =
     approverIds.length && modes.includes('sequential')
       ? {
@@ -593,7 +619,7 @@ function SubmitRoute({
   const lead = suggestion?.source === 'lead'
   // The company decides these approvers. Only the people in reference can be changed.
   const fixed = auto || lead
-  const [chosen, update] = useState<Stage[]>()
+  const pick = (next: PickedRoute) => pickRoute({ formId: item.form?.id, stages: chosen, refs, ...next })
   const manual = fixed ? undefined : chosen
   const stages = manual ?? suggestion?.stages ?? []
   const defaultLabel =
@@ -605,7 +631,6 @@ function SubmitRoute({
       form: '양식 기본 결재선',
       lead: '조직장 자동 지정',
     }[suggestion.source]
-  const [refs, setRefs] = useState<string[]>()
   const [editingRoute, setEditingRoute] = useState(false)
   const [review, setPreview] = useState<{ signature: string; response: Schema['RoutePreview'] }>()
   const flow = useAction()
@@ -626,7 +651,7 @@ function SubmitRoute({
   const blocked = new Set(shownStages.flatMap((stage) => stage.approverIds))
   const available = candidates.filter((p) => !blocked.has(p.id))
   const references = modes.includes('reference')
-    ? (refs ?? route?.referenceIds ?? []).filter((id) => available.some((person) => person.id === id))
+    ? (refs ?? usedForm?.referenceIds ?? []).filter((id) => available.some((person) => person.id === id))
     : []
   const body: Schema['Submit'] = {
     policyVersion: policy.version,
@@ -799,7 +824,7 @@ function SubmitRoute({
                 <small>{manual ? '직접 지정한 결재선' : defaultLabel}</small>
               )}
               {manual && (
-                <Button size="sm" variant="secondary" onClick={() => update(undefined)}>
+                <Button size="sm" variant="secondary" onClick={() => pick({ stages: undefined })}>
                   추천 결재선 복원
                 </Button>
               )}
@@ -821,7 +846,7 @@ function SubmitRoute({
               stages={stages}
               onChange={(next) => {
                 fields.clear('route')
-                update(next)
+                pick({ stages: next })
               }}
               invalid={
                 fields.has('route')
@@ -838,7 +863,7 @@ function SubmitRoute({
               directory={directory}
               candidates={available}
               value={references}
-              onChange={setRefs}
+              onChange={(ids) => pick({ refs: ids })}
             />
           )}
         </fieldset>
@@ -944,6 +969,7 @@ function DecisionPanel({
   saved,
   reload,
   lock,
+  guard,
 }: ContentProps & Lock) {
   const me = session.membership.membershipId
   const pending = item.state === 'pending'
@@ -957,6 +983,7 @@ function DecisionPanel({
   const fields = useFieldErrors<'reason'>('biz-decision')
   function choose(next?: ActionChoice) {
     fields.clear()
+    guard.reset()
     pick(next)
   }
   const currentActor = (step: Schema['Step']) => actorOf(item, step, me, delegations, now)
@@ -968,6 +995,18 @@ function DecisionPanel({
       : item.steps.some(
           (s) => s.id === choice.stepId && currentActor(s) && currentActor(s)?.grant?.id === choice.grant?.id,
         ))
+  // Someone else settled it first, or the delegation ended, so there is nothing left to answer.
+  const settled = !!choice && !confirmation && !action.busy
+  const drop = useEffectEvent(() => {
+    const step = choice && choice.type !== 'withdraw' && item.steps.find((s) => s.id === choice.stepId)
+    const ended = step && choice.grant && item.state === 'pending' && step.state === 'active'
+    if (guard.edited())
+      action.setError(problem(new ApiError(409, ended ? 'DELEGATION_EXPIRED' : 'ALREADY_DECIDED')))
+    choose(undefined)
+  })
+  useEffect(() => {
+    if (settled) drop()
+  }, [settled])
   function decide(form: FormData) {
     if (!choice || !confirmation) return
     const reason = read(form, 'reason')
@@ -987,7 +1026,8 @@ function DecisionPanel({
       } catch (e) {
         action.setError(choice.type === 'withdraw' ? problem(e) : decisionProblem(e))
         if (e instanceof ApiError && [403, 404, 409, 412].includes(e.status)) {
-          choose(undefined)
+          // A reason already written stays for as long as it is still my turn.
+          if (choice.type !== 'reject') choose(undefined)
           reload()
           window.dispatchEvent(new Event('mingle:business'))
         }
@@ -1065,7 +1105,12 @@ function DecisionPanel({
       )}
       {alertFor(action.error)}
       {confirmation && choice && (
-        <form className="biz-stack biz-separator" onSubmit={submitted(decide)} noValidate>
+        <form
+          className="biz-stack biz-separator"
+          onChangeCapture={guard.markEdited}
+          onSubmit={submitted(decide)}
+          noValidate
+        >
           <b>
             {choice.type === 'withdraw'
               ? '결재를 요청한 문서를 회수할까요?'
@@ -1086,7 +1131,11 @@ function DecisionPanel({
             </label>
           )}
           <div className="mx-actions">
-            <Button variant="secondary" disabled={action.busy} onClick={() => choose(undefined)}>
+            <Button
+              variant="secondary"
+              disabled={action.busy}
+              onClick={() => guard.request(() => choose(undefined))}
+            >
               취소
             </Button>
             <Button

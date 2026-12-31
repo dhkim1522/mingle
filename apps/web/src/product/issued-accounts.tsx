@@ -163,8 +163,8 @@ export function IssuedAccounts({
   batch: Schema['IssuedBatch']
   close: () => void
 }) {
-  const guard = useDiscardGuard('issued')
   const mail = batch.accounts.every((item) => !!item.maskedEmail)
+  const guard = useDiscardGuard('issued', { unsaved: !mail })
   return (
     <Modal
       title={registration ? '고객사 등록 완료' : '계정 발급 완료'}

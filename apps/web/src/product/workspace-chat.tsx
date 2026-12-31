@@ -2239,26 +2239,31 @@ function Conversation({
         >
           <div className="msw-form">
             {alertFor(deletion.error)}
-            <Button
-              loading={deletion.busy}
-              variant="danger"
-              onClick={() =>
-                deletion.run(async () => {
-                  try {
-                    await client.request(`/rooms/${room.id}/messages/${removing}`, { method: 'DELETE' })
-                  } catch (e) {
-                    // The window closed while the dialog was open. Like an expired edit,
-                    // the message stays and the reason shows above the composer.
-                    if (!(e instanceof ApiError) || e.code !== 'DELETE_EXPIRED') throw e
-                    setMessageError(e.message)
-                  }
-                  remove(undefined)
-                  refresh('room.changed')
-                })
-              }
-            >
-              삭제
-            </Button>
+            <div className="mx-actions">
+              <Button variant="secondary" disabled={deletion.busy} onClick={() => remove(undefined)}>
+                취소
+              </Button>
+              <Button
+                loading={deletion.busy}
+                variant="danger"
+                onClick={() =>
+                  deletion.run(async () => {
+                    try {
+                      await client.request(`/rooms/${room.id}/messages/${removing}`, { method: 'DELETE' })
+                    } catch (e) {
+                      // The window closed while the dialog was open. Like an expired edit,
+                      // the message stays and the reason shows above the composer.
+                      if (!(e instanceof ApiError) || e.code !== 'DELETE_EXPIRED') throw e
+                      setMessageError(e.message)
+                    }
+                    remove(undefined)
+                    refresh('room.changed')
+                  })
+                }
+              >
+                삭제
+              </Button>
+            </div>
           </div>
         </Modal>
       )}

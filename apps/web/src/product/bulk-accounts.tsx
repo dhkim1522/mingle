@@ -25,7 +25,7 @@ type Props = {
   save: (job: () => Promise<unknown>, message: string) => void
 }
 
-type Entry = { row: number; account: Schema['StaffAccount']; issue: string; team: string }
+type Entry = { row: number; account: Schema['StaffAccount']; issues: string[]; team: string }
 const basic = ['아이디', '이름', '부서']
 if (passwordLinksEnabled) basic.push('개인 이메일')
 const extra = ['사용자 유형', '직책', '사번', '직급', '입사일']
@@ -92,7 +92,14 @@ async function readFile(file: File) {
   if (!/\.csv$/i.test(file.name)) throw Error('CSV나 XLSX 파일을 선택해 주세요.')
   return parseCsv(await file.text())
 }
-function review(rows: SourceRow[], { teams, members, domain, me, catalog }: Props): Entry[] {
+const keepsRecords = (roles?: Schema['Roles']) =>
+  !!roles && (!roles.hrPermissions || roles.hrPermissions.includes('records'))
+/** `taken` holds the employee numbers already in use, as far as this person may see them. */
+function review(
+  rows: SourceRow[],
+  { teams, members, domain, me, catalog }: Props,
+  taken: Set<string>,
+): Entry[] {
   const first = rows[0]?.values ?? []
   const matchesHeader = (names: string[]) =>
     names.every((name, i) => first[i] === name) && !first.slice(names.length).some(Boolean)
@@ -104,7 +111,7 @@ function review(rows: SourceRow[], { teams, members, domain, me, catalog }: Prop
   if (!columns) throw Error('첫 행은 양식의 열 이름과 순서를 그대로 사용해 주세요.')
   if (rows.length < 2 || rows.length > 41) throw Error('한 번에 1~40명까지 발급할 수 있어요.')
   const mine = members.find((m) => m.id === me)?.roles
-  const records = !!mine && (!mine.hrPermissions || mine.hrPermissions.includes('records'))
+  const records = keepsRecords(mine)
   const listed = (list: string[], value: string) => !value || list.includes(value)
   const seen = new Set<string>()
   const numbers = new Set<string>()
@@ -120,41 +127,44 @@ function review(rows: SourceRow[], { teams, members, domain, me, catalog }: Prop
     const record =
       position && joinedOn ? { position, joinedOn, ...(employeeNumber && { employeeNumber }) } : undefined
     const scoped = records && !!mine && (mine.hrAll || matches.some((t) => mine.hrTeamIds.includes(t.id)))
-    function validate() {
-      if (values.slice(columns).some(Boolean)) return '열 개수를 확인해 주세요.'
-      if (
-        passwordLinksEnabled &&
+    // Every problem of the row at once, so the file has to be corrected only once.
+    const issues: string[] = []
+    const need = (wrong: unknown, issue: string) => {
+      if (wrong) issues.push(issue)
+    }
+    need(values.slice(columns).some(Boolean), '열 개수를 확인해 주세요.')
+    need(
+      passwordLinksEnabled &&
         (!personalEmail ||
           broken(emailAddress, personalEmail, true) ||
-          personalEmail.toLowerCase() === username + '@' + domain)
-      )
-        return '개인 이메일을 확인해 주세요.'
-      if (!username) return '아이디를 입력해 주세요.'
-      const malformed = broken(accountId(domain), username, true)
-      if (malformed) return '아이디 · ' + malformed
-      if (seen.has(username)) return '명단에 중복된 아이디'
-      if (existing.has(username + '@' + domain)) return '이미 사용 중인 아이디'
-      if (!displayName || displayName.length > 100) return '이름을 확인해 주세요.'
-      if (matches.length > 1) return '같은 이름의 조직은 개별 발급해 주세요.'
-      if (!matches.length) return '등록된 부서 이름을 입력해 주세요.'
-      if (!listed(catalog.userTypes, userType)) return '사용자 유형 목록에 없는 값'
-      if (!listed(catalog.titles, title)) return '직책 목록에 없는 값'
-      if ((employeeNumber || position || joinedOn) && !record)
-        return '인사 정보를 등록하려면 직급과 입사일을 모두 입력해 주세요.'
-      if (!record) return ''
-      if (!scoped) return '인사 정보는 이 부서의 인사 담당자만 입력할 수 있어요.'
-      if (employeeNumber.length > 100) return '사번은 100자 이내로 입력해 주세요.'
-      if (employeeNumber && numbers.has(employeeNumber)) return '명단에 중복된 사번'
-      if (!isDate(joinedOn)) return '입사일은 실제 날짜로 입력해 주세요. 예) 2026-03-02'
-      if (!listed(catalog.ranks, position)) return '직급 목록에 없는 값'
-      return ''
+          personalEmail.toLowerCase() === username + '@' + domain),
+      '개인 이메일을 확인해 주세요.',
+    )
+    const malformed = username && broken(accountId(domain), username, true)
+    if (!username) need(true, '아이디를 입력해 주세요.')
+    else if (malformed) need(true, '아이디 · ' + malformed)
+    else if (seen.has(username)) need(true, '명단에 중복된 아이디')
+    else need(existing.has(username + '@' + domain), '이미 사용 중인 아이디')
+    need(!displayName || displayName.length > 100, '이름을 확인해 주세요.')
+    need(matches.length > 1, '같은 이름의 조직은 개별 발급해 주세요.')
+    need(!matches.length, '등록된 부서 이름을 입력해 주세요.')
+    need(!listed(catalog.userTypes, userType), '사용자 유형 목록에 없는 값')
+    need(!listed(catalog.titles, title), '직책 목록에 없는 값')
+    if (employeeNumber || position || joinedOn) {
+      need(!record, '인사 정보를 등록하려면 직급과 입사일을 모두 입력해 주세요.')
+      // Without a known team it is not yet clear who may enter this.
+      need(matches.length === 1 && !scoped, '인사 정보는 이 부서의 인사 담당자만 입력할 수 있어요.')
+      need(employeeNumber.length > 100, '사번은 100자 이내로 입력해 주세요.')
+      if (employeeNumber && numbers.has(employeeNumber)) need(true, '명단에 중복된 사번')
+      else need(taken.has(employeeNumber), '이미 사용 중인 사번')
+      need(joinedOn && !isDate(joinedOn), '입사일은 실제 날짜로 입력해 주세요. 예) 2026-03-02')
+      need(!listed(catalog.ranks, position), '직급 목록에 없는 값')
     }
-    const issue = validate()
     if (employeeNumber) numbers.add(employeeNumber)
     seen.add(username)
     return {
       row,
-      issue,
+      issues,
       team,
       account: {
         username,
@@ -186,7 +196,14 @@ export function BulkAccounts(props: Props) {
     wait(true)
     try {
       const source = await readFile(file)
-      load(review(source, props))
+      const mine = props.members.find((m) => m.id === props.me)?.roles
+      const numbered = source.slice(1).some(({ values }) => values[header.split(',').indexOf('사번')])
+      // Without them the server still refuses a number in use, only without naming the row.
+      const records =
+        numbered && keepsRecords(mine)
+          ? await client.list<Schema['HRRecord']>('/hr/records').catch(() => [])
+          : []
+      load(review(source, props, new Set(records.map((record) => record.employeeNumber))))
       props.onReviewTitle('발급 내용 확인')
     } catch (e) {
       fields.show(
@@ -199,7 +216,7 @@ export function BulkAccounts(props: Props) {
       wait(false)
     }
   }
-  const errors = rows.filter((r) => r.issue).length
+  const errors = rows.filter((r) => r.issues.length).length
   const issue = () =>
     fields.check({
       file: !rows.length
@@ -284,7 +301,7 @@ export function BulkAccounts(props: Props) {
             {errors ? rows.length + '명 중 ' + errors + '명 확인 필요' : rows.length + '명 발급 준비 완료'}
           </strong>
           <div className="mx-list mx-bulk">
-            {rows.map(({ row, account, team, issue }) => (
+            {rows.map(({ row, account, team, issues }) => (
               <div key={row} className="ma-bulk-entry">
                 <div className="mx-grow">
                   <b>
@@ -312,7 +329,15 @@ export function BulkAccounts(props: Props) {
                   </small>
                   {passwordLinksEnabled && <small>{account.personalEmail}</small>}
                 </div>
-                {issue && <Notice tone="danger">{issue}</Notice>}
+                {issues.length > 0 && (
+                  <Notice tone="danger">
+                    <div>
+                      {issues.map((issue) => (
+                        <div key={issue}>{issue}</div>
+                      ))}
+                    </div>
+                  </Notice>
+                )}
               </div>
             ))}
           </div>

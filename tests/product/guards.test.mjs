@@ -660,3 +660,65 @@ test('GitHub 규칙이 규칙 파일과 다르면 경고하고 GitHub가 덧붙�
   assert.deepEqual(rulesetDrift({ a: [1, 2] }, { a: [1, 2], b: 3 }), [])
   assert.deepEqual(rulesetDrift({ a: [1, 2] }, { a: [2, 1] }), ['a[0]', 'a[1]'])
 })
+
+// These read well enough as the general sentence for their status, or only a broken client can cause them.
+const generalText = new Set([
+  'BAD_REQUEST',
+  'INVALID_CURSOR',
+  'INVALID_MOVE',
+  'KEY_CONFLICT',
+  'PRECONDITION_REQUIRED',
+  'UNSUPPORTED_MEDIA',
+  // No permission, changed by someone else, too large, or a server that cannot answer now.
+  'FORBIDDEN',
+  'VERSION_CONFLICT',
+  'EVENT_CANCELLED',
+  'NOT_DRAFT',
+  'NO_BLOCKED_SHIFT',
+  'FILE_SIZE',
+  'CORRUPT_OBJECT',
+  'DOWNLOAD_BUSY',
+  'UPLOAD_BUSY',
+  'INVALID_RESULT',
+  'STORAGE',
+  'UNAVAILABLE',
+  // Only the landing page's inquiry form gets this, and it has its own sentence for a failure.
+  'RATE_LIMITED',
+])
+
+test('서버가 보내는 오류 코드마다 화면 문구가 있고 서버가 보내지 않는 코드의 문구는 없다', () => {
+  const code = /'([A-Z]{2,}(?:_[A-Z]+)*)'/g
+  const sources = (path) => {
+    const root = fileURLToPath(new URL('../../' + path, import.meta.url))
+    return readdirSync(root, { recursive: true })
+      .filter((name) => /\.tsx?$/.test(name))
+      .map((name) => readFileSync(join(root, name), 'utf8'))
+      .join('\n')
+  }
+  const codes = (text) => [...text.matchAll(code)].map(([, name]) => name)
+  const server = sources('apps/server/src')
+  const web = sources('apps/web/src')
+  const sent = new Set(
+    [...server.matchAll(/\b(?:fail|ApiFailure|super)\(\s*\d{3},([^)]*)/g)].flatMap(([, call]) => codes(call)),
+  )
+  assert.ok(sent.size > 50, 'the server sources are no longer read correctly')
+  const texts = [...web.matchAll(/(?:^\s+|\{ )([A-Z]{2,}(?:_[A-Z]+)+):\s/gm)].map(([, name]) => name)
+  const shown = new Set([...texts, ...codes(web)])
+  assert.deepEqual(
+    [...sent].filter((name) => !shown.has(name) && !generalText.has(name)).sort(),
+    [],
+    '화면 문구가 없는 코드',
+  )
+  // SERVER_ERROR is what the web itself says when an answer has no code.
+  const known = new Set([...codes(server), 'SERVER_ERROR'])
+  assert.deepEqual(
+    [...new Set(texts)].filter((name) => !known.has(name)),
+    [],
+    '서버가 보내지 않는 코드',
+  )
+  assert.deepEqual(
+    [...generalText].filter((name) => !known.has(name) || shown.has(name)),
+    [],
+    '낡은 예외',
+  )
+})

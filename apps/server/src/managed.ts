@@ -308,7 +308,7 @@ export async function handover(ctx: Access, old: string, next?: string) {
  SELECT FROM team_members tm WHERE tm.tenant_id=$1 AND tm.member_id=m.id AND tm.team_id=needed.id))`,
     [ctx.tenant, next, open.rows.map((t) => t.team_id)],
   )
-  if (!valid.rowCount) fail(409, 'HANDOVER_REQUIRED')
+  if (!valid.rowCount) fail(409, 'INVALID_HANDOVER')
   const { rows } = await ctx.db.query(
     `UPDATE tasks SET assignee_id=$3,${LastEditor.save('$4')} WHERE tenant_id=$1 AND status<>'done' AND assignee_id=$2 RETURNING team_id,id,version`,
     [ctx.tenant, old, next, LastEditor.id(ctx)],

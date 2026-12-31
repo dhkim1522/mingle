@@ -26,7 +26,7 @@ import {
   useState,
 } from 'react'
 import { ApiError } from './api'
-import { findUpdate } from './device'
+import { findUpdate, hasUnsaved, onAppLeave } from './device'
 import { FieldRejected } from './field-errors'
 import { type StatusName, statusTone } from './status-tones'
 
@@ -74,16 +74,37 @@ export function useAction() {
   return { run, busy, error, setError }
 }
 
-export function useDiscardGuard(kind: 'draft' | 'issued' | 'policy' = 'draft') {
+/**
+ * Asks before unsaved input is given up: by a button or Escape through `request`, and by a reload, a closed
+ * tab or an app update through `beforeunload`. Input that is compared instead of marked goes in `unsaved`.
+ */
+export function useDiscardGuard(
+  kind: 'draft' | 'issued' | 'policy' = 'draft',
+  /** What was marked comes back after a reload while `autosaved`, so only closing asks about it. */
+  { unsaved = false, autosaved = false } = {},
+) {
   const edited = useRef(false)
-  const [pending, setPending] = useState<() => void>()
+  const [pending, setPending] = useState<{ leave: () => void; stay?: () => void }>()
   const issued = kind === 'issued'
+  const warn = useEffectEvent((event: BeforeUnloadEvent) => {
+    if (!unsaved && (autosaved || !edited.current)) return
+    event.preventDefault()
+    event.returnValue = true
+  })
+  useEffect(() => {
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [])
   const reset = () => {
     edited.current = false
   }
-  const request = (leave: () => void, protect = edited.current || issued) => {
-    if (protect) setPending(() => leave)
+  const request = (leave: () => void, protect = edited.current || unsaved || issued, stay?: () => void) => {
+    if (protect) setPending({ leave, stay })
     else leave()
+  }
+  const stay = () => {
+    setPending(undefined)
+    pending?.stay?.()
   }
   const dialog = pending && (
     <Modal
@@ -96,17 +117,17 @@ export function useDiscardGuard(kind: 'draft' | 'issued' | 'policy' = 'draft') {
             ? '발행하지 않은 정책 변경 사항이 사라져요.'
             : '아직 저장하지 않은 내용이 사라져요.'
       }
-      onOpenChange={() => setPending(undefined)}
+      onOpenChange={stay}
     >
-      <div className="mx-row">
-        <Button variant="secondary" onClick={() => setPending(undefined)}>
+      <div className="mx-actions">
+        <Button variant="secondary" onClick={stay}>
           {issued ? '돌아가기' : '계속 작성'}
         </Button>
         <Button
           variant="danger"
           onClick={() => {
             setPending(undefined)
-            pending()
+            pending.leave()
           }}
         >
           {issued ? '닫기' : '나가기'}
@@ -120,6 +141,7 @@ export function useDiscardGuard(kind: 'draft' | 'issued' | 'policy' = 'draft') {
       if (event?.target instanceof HTMLInputElement && event.target.type === 'search') return
       edited.current = true
     },
+    edited: () => edited.current,
     reset,
     request,
     dialog,
@@ -393,22 +415,38 @@ const fixedControls = [
   '.mg-modal :is(.mx-actions, .biz-actions, .mp-actions)',
 ].join()
 export function Toasts() {
+  const guard = useDiscardGuard()
+  const ask = useEffectEvent(guard.request)
+  useEffect(() => onAppLeave((leave) => ask(leave, true)), [])
   useEffect(() => {
     let offered = false
     const look = async () => {
       const install = offered ? undefined : await findUpdate()
       if (!install || offered) return
       offered = true
+      // The app closes to install, so whatever is being written is asked about first.
       const start = () =>
-        void install().catch(() =>
-          toast.error('업데이트하지 못했어요.', { action: { label: '다시 시도', onClick: start } }),
+        ask(
+          () =>
+            void install().catch(() =>
+              toast.error('업데이트하지 못했어요.', { action: { label: '다시 시도', onClick: start } }),
+            ),
+          hasUnsaved(),
+          offer,
         )
-      toast.info('새 버전이 있어요', { keep: true, action: { label: '업데이트', onClick: start } })
+      const offer = () =>
+        toast.info('새 버전이 있어요', { keep: true, action: { label: '업데이트', onClick: start } })
+      offer()
     }
     void look()
     // The Windows app keeps running after its window closes, so one look at the start is not enough.
     const timer = window.setInterval(look, 86_400_000)
     return () => window.clearInterval(timer)
   }, [])
-  return <Toaster above={fixedControls} />
+  return (
+    <>
+      <Toaster above={fixedControls} />
+      {guard.dialog}
+    </>
+  )
 }

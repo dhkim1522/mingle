@@ -34,6 +34,7 @@ import { formerNames } from './former-names.mjs'
 import { holidaysTest, workEveryDay } from './holidays.mjs'
 import { homeTest } from './home.mjs'
 import { invitations } from './invitations.mjs'
+import { keepDrafts } from './keep-drafts.mjs'
 import { lastEditor } from './last-editor.mjs'
 import { lessInput } from './less-input.mjs'
 import { lostConnection } from './lost-connection.mjs'
@@ -220,6 +221,10 @@ async function product() {
   await homeTest(origin, keys, browser)
   await missedShiftsTest(origin, keys, browser)
   console.log("PASS · home: clock-in, forgotten clock-out, today's work, approvals, schedule and isolation")
+  await keepDrafts(browser, origin, keys)
+  console.log(
+    'PASS · nothing being written is lost to a reload, a reconnect, Escape, a colleague or an app update',
+  )
   await overtimeTest(origin, keys, browser)
   console.log('PASS · early leave and overtime: marks, requests, decisions, corrections, leave and isolation')
   await flexClockTest(origin, keys, browser)
