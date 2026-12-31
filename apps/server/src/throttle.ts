@@ -15,6 +15,7 @@ const limiter = new Pool({
   },
 })
 limiter.on('error', () => console.error('Login limiter unavailable'))
+limiter.on('connect', (db) => db.on('error', () => {})) // As in main.ts: lost while in use.
 
 async function claimQuery<T extends Record<string, unknown>>(text: string, values: unknown[]) {
   const db = await connectDb(limiter)

@@ -35,6 +35,7 @@ import { homeTest } from './home.mjs'
 import { invitations } from './invitations.mjs'
 import { lastEditor } from './last-editor.mjs'
 import { lessInput } from './less-input.mjs'
+import { lostConnection } from './lost-connection.mjs'
 import { mailTest } from './mail.mjs'
 import { mailBox } from './mail-box.mjs'
 import { mailCompose, mailFromPush } from './mail-compose.mjs'
@@ -269,6 +270,8 @@ async function product() {
   await freeSignIns()
   await securityTest(browser, origin, keys)
   console.log('PASS · account security, sign out other sessions, shared login throttle and outbox delivery')
+  await lostConnection(origin, keys)
+  console.log('PASS · a database connection lost during a request fails only that request')
   await sessionLocks(origin, keys)
   console.log(
     'PASS · same-session requests in parallel, renewal without waiting, expiry, logout, rotation, password and membership races',
