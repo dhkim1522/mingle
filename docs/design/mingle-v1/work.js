@@ -1313,6 +1313,7 @@ function work(id) {
     case 'inbox-unread':
     case 'inbox-unread-read':
     case 'inbox-read':
+    case 'inbox-more-error':
       return approvals()
     case 'detail':
       return modal(
@@ -1412,6 +1413,7 @@ function work(id) {
 const FEED_OVERLAY_CSS = `@media (min-width: 701px){ .work:has(> .feed){ position: relative; grid-template-columns: 95px minmax(0, 1fr);} .work > .feed{ position: absolute; z-index: 5; top: 0; bottom: 0; left: 95px; width: 360px; box-sizing: border-box; box-shadow: 6px 0 32px #22254019;}}`
 function notificationPanel(count) {
   const onlyUnread = current.startsWith('inbox-unread')
+  const failed = current === 'inbox-more-error'
   const allTab = count === 3 ? 'inbox' : 'inbox-read'
   const unreadTab = count === 3 ? 'inbox-unread' : 'inbox-unread-read'
   const rows = [
@@ -1423,14 +1425,16 @@ function notificationPanel(count) {
   ]
   return `<style>${FEED_OVERLAY_CSS}</style>` + div('feed',
     between('<h1>알림</h1>', flex(btn('알림 설정','alerts','settings-2','link'),ic('x','approvals'))),
-    between(tabs([[allTab,'전체'],[unreadTab,'안 읽음 '+count]],current),filterSelect('모든 종류')),
+    between(tabs([[allTab,'전체'],[unreadTab,'안 읽음 '+count]],failed?'inbox':current),filterSelect('모든 종류')),
     div('feed-day',between(b('오늘'),btn('모두 읽음',null,'list-checks','link'))),
     rows.map(([icon,tone,title,description,to],j)=>{
       const unread = j<3 && j>=3-count
       if (onlyUnread && !unread) return ''
       return div('feed-row'+(unread?'':' seen'), go(to, box(icon,tone)+copy(title,description),'feed-target'),
         unread ? go(j===0?(onlyUnread?'inbox-unread-read':'inbox-read'):null,i('mail-open',18),'iconbtn') : '')
-    }).join(''))
+    }).join(''),
+    // 30건씩 받고 목록 끝에 닿으면 다음 30건을 이어 받는다. 실패했을 때만 끝에 다시 시도를 둔다.
+    failed ? `<style>${NOTICE_MORE_CSS}</style>` + div('nmore', `<span class="err">불러오지 못했어요.</span>` + go('inbox','다시 시도','btn sm')) : '')
 }
 
 const MAIL_CSS = `<style>

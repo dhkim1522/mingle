@@ -19,8 +19,9 @@ import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useSta
 import { ApiError, type Client } from './api'
 import { modeLabels, unitLabels, workLabels } from './business-common'
 import { useGrantClock } from './business-document'
-import { alertFor, Loading, useAction, useLoad } from './controls'
+import { alertFor, errorMessage, Loading, useAction } from './controls'
 import { appPush } from './device'
+import { ListEnd } from './list-end'
 import { RequestCard } from './staff-common'
 import { ShiftReviewDialog } from './staff-gaps'
 import {
@@ -71,6 +72,10 @@ const tones = {
   mail: 'lilac',
 } as const
 type Item = Schema['Notification']
+type Page = Schema['NotificationPage']
+type View = { unread: boolean; filter: string }
+/** What has arrived for one tab and kind so far, and where its next page starts. */
+type Loaded = { items: Item[]; next: string | null; kindUnread: number }
 type Props = {
   directory: Directory
   data: ReturnType<typeof useInbox>
@@ -83,33 +88,22 @@ type Props = {
   openAttendance: () => void
   onSettings: () => void
 }
-type Info = { id: string } & (
+type Info = { item: Item; stamp: string } & (
   | { policy: Schema['Policies'] }
   | { correction: Schema['CorrectionRequest']; managed?: boolean }
   | { review: Schema['ShiftReview'] }
 )
 
-// Multiple notices from the same sender can have the same minute stamp.
-// Number them in delivery order without exposing any message content.
-function messagePositions(items: Item[]) {
-  const groups = new Map<string, Item[]>()
-  for (const item of items) {
-    if (item.kind !== 'message') continue
-    const key = JSON.stringify([item.roomId, item.subject, Math.floor(Date.parse(item.createdAt) / 60000)])
-    const group = groups.get(key) ?? []
-    group.push(item)
-    groups.set(key, group)
-  }
-  const positions = new Map<string, string>()
-  for (const group of groups.values()) {
-    if (group.length < 2) continue
-    group.sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0))
-    group.forEach((item, i) => {
-      positions.set(item.id, `${i + 1}/${group.length}`)
-    })
-  }
-  return positions
-}
+const listPath = ({ unread, filter }: View) =>
+  `/notifications?limit=30${filter && `&kind=${filter}`}${unread ? '&unread=true' : ''}`
+const after = (path: string, cursor: string) => `${path}&cursor=${encodeURIComponent(cursor)}`
+const shows = ({ unread, filter }: View, item: Item) =>
+  (!filter || filter === item.kind) && (!unread || !item.read)
+// A notice that arrives between two pages moves the rest down by one.
+const joined = (items: Item[], more: Item[]) => [
+  ...items,
+  ...more.filter(({ id }) => !items.some((item) => item.id === id)),
+]
 
 const noticeId = /^[A-Za-z0-9_-]{1,128}$/
 
@@ -120,43 +114,132 @@ export function useInbox(client: Client, revision: number) {
   })
   const open = !!panel
   // The list unmounts when it closes. Keep the tab, kind and scroll position for the next opening.
-  const [view, setView] = useState({ unread: false, filter: '' })
+  const [view, setView] = useState<View>({ unread: false, filter: '' })
   const scroll = useRef(0)
   const [count, setCount] = useState(0)
-  const [removed, setRemoved] = useState<string[]>([])
-  const [confirmed, setConfirmed] = useState<Set<string>>()
+  const [held, setLists] = useState<{ client: Client; revision: number; of: Record<string, Loaded> }>()
+  const [error, setError] = useState('')
+  const [loadingMore, setLoadingMore] = useState(false)
+  // The tab whose next page failed. Only the retry button or another tab clears it, not a refresh.
+  const [failed, setFailed] = useState('')
+  const [announced, setAnnounced] = useState('')
+  const [serial, setSerial] = useState(0)
+  // How many rows each tab holds, so a refresh keeps them and a reopened list reaches the same place.
+  const depth = useRef<Record<string, number>>({})
+  const shown = useRef('')
+  /** On closing: only the rows down to where the person stopped are needed again. */
+  const reach = useCallback((count: number, top: number) => {
+    // The last scroll event may still be waiting when the list closes.
+    scroll.current = top
+    depth.current = { [shown.current]: count }
+  }, [])
+  const current = useRef<AbortController>(undefined)
   const close = useCallback(() => setPanel(undefined), [])
   const toggle = () => setPanel((current) => (current ? undefined : { id: '' }))
-  const load = useCallback(
-    async (signal: AbortSignal) => {
+  const reload = useCallback(() => setSerial((x) => x + 1), [])
+  const path = listPath(view)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: serial asks for a refresh.
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    current.current = controller
+    shown.current = path
+    setError('')
+    setLoadingMore(false)
+    setFailed((previous) => (open && previous === path ? previous : ''))
+    const load = async () => {
       if (!open) {
-        const page = await client.request<Schema['NotificationPage']>('/notifications?limit=1', { signal })
-        return { count: page.unreadCount }
+        const page = await client.request<Page>('/notifications?limit=1', { signal })
+        if (!signal.aborted) setCount(page.unreadCount)
+        return
       }
-      return { rows: await client.list<Item>('/notifications?limit=100', { signal }) }
-    },
-    [client, open],
-  )
-  const { data, error, reload } = useLoad(load, { keepOnReload: true, revision: String(revision) })
-  // Apply successful reads to the list and badge together, even if a previous GET is still in flight.
-  const allowed = removed.length ? data?.rows?.filter((item) => !removed.includes(item.id)) : data?.rows
-  const rows = confirmed
-    ? allowed?.map((item) => (!item.read && confirmed.has(item.id) ? { ...item, read: true } : item))
-    : allowed
-  function confirmRead(ids: string[]) {
-    setConfirmed((previous) => new Set([...(previous ?? []), ...ids]))
+      let page = await client.request<Page>(path, { signal })
+      let items = page.items
+      while (page.nextCursor && items.length < (depth.current[path] ?? 0)) {
+        page = await client.request<Page>(after(path, page.nextCursor), { signal })
+        items = joined(items, page.items)
+      }
+      if (signal.aborted) return
+      depth.current[path] = items.length
+      const loaded = { items, next: page.nextCursor, kindUnread: page.kindUnreadCount }
+      // A change in the company may have taken access away, so other tabs keep nothing from before it.
+      setLists((previous) => {
+        const same = previous?.client === client && previous.revision === revision
+        return { client, revision, of: { ...(same ? previous.of : {}), [path]: loaded } }
+      })
+      setCount(page.unreadCount)
+      setError('')
+    }
+    void load().catch((e) => {
+      if (signal.aborted) return
+      setLists(undefined)
+      setCount(0)
+      setError(errorMessage(e))
+    })
+    return () => controller.abort()
+  }, [client, open, path, revision, serial])
+  useEffect(() => {
+    if (open) return
+    setLists(undefined)
+    setError('')
+    setAnnounced('')
+  }, [open])
+  const lists = held?.client === client ? held : undefined
+  const list = lists?.of[path]
+  async function loadMore() {
+    const signal = current.current?.signal
+    const cursor = list?.next
+    if (!cursor || loadingMore || !signal || signal.aborted) return
+    setLoadingMore(true)
+    setFailed('')
+    try {
+      const page = await client.request<Page>(after(path, cursor), { signal })
+      // Another tab or a newer refresh took over meanwhile; this page belongs to the old list.
+      if (signal.aborted) return
+      depth.current[path] = Math.max(depth.current[path] ?? 0, list.items.length + page.items.length)
+      setLists((previous) => {
+        const now = previous?.of[path]
+        // A refresh that was already under way may have moved the end. Then the new end loads again.
+        if (!previous || now?.next !== cursor) return previous
+        const items = joined(now.items, page.items)
+        const loaded = { items, next: page.nextCursor, kindUnread: page.kindUnreadCount }
+        return { ...previous, of: { ...previous.of, [path]: loaded } }
+      })
+      setCount(page.unreadCount)
+      setAnnounced(`알림 ${page.items.length}개를 더 불러왔어요.`)
+      setLoadingMore(false)
+    } catch {
+      if (signal.aborted) return
+      setLoadingMore(false)
+      setFailed(path)
+    }
+  }
+  // Until a tab has its own answer, what another tab already holds fills it.
+  const whole = lists?.of[listPath({ unread: false, filter: '' })]?.items.filter((item) => shows(view, item))
+  const arrived = list ? list.items.filter((item) => shows(view, item)) : whole
+  // Nothing left of what arrived is only an empty list when no more is coming.
+  const rows = arrived?.length || (list && !list.next) ? arrived : undefined
+  /** Apply a change to every tab at once, before the refresh that follows it arrives. */
+  function change(update: (item: Item) => Item | undefined, unreadLess: number) {
+    setLists(
+      (previous) =>
+        previous && {
+          ...previous,
+          of: Object.fromEntries(
+            Object.entries(previous.of).map(([key, value]) => {
+              const items = value.items.flatMap((item) => update(item) ?? [])
+              const unread = (of: Item[]) => of.filter((item) => !item.read).length
+              const kindUnread = Math.max(0, value.kindUnread - unread(value.items) + unread(items))
+              return [key, { ...value, items, kindUnread }]
+            }),
+          ),
+        },
+    )
+    setCount((previous) => Math.max(0, previous - unreadLess))
     reload()
   }
-  const unreadCount = rows?.filter((item) => !item.read).length ?? data?.count
-  useEffect(() => {
-    if (unreadCount !== undefined || error) setCount(unreadCount ?? 0)
-  }, [unreadCount, error])
-  useEffect(() => {
-    if (!open) {
-      setRemoved([])
-      setConfirmed(undefined)
-    }
-  }, [open])
+  const isUnread = (id: string) =>
+    Object.values(lists?.of ?? {}).some(({ items }) => items.some((item) => item.id === id && !item.read))
   useEffect(() => {
     const visible = () => {
       if (!document.hidden) reload()
@@ -204,10 +287,20 @@ export function useInbox(client: Client, revision: number) {
     view,
     setView,
     scroll,
-    count: unreadCount ?? count,
+    count,
     rows,
-    hide: (id: string) => setRemoved((previous) => [...previous, id]),
-    confirmRead,
+    kindUnread: list?.kindUnread ?? rows?.filter((item) => !item.read).length ?? 0,
+    end: list?.next
+      ? { busy: loadingMore, error: failed === path, cursor: list.next, load: loadMore }
+      : undefined,
+    stamp: `${revision}:${serial}`,
+    reach,
+    announced,
+    hide: (id: string) => change((item) => (item.id === id ? undefined : item), isUnread(id) ? 1 : 0),
+    confirmRead: (id: string) =>
+      change((item) => (item.id === id ? { ...item, read: true } : item), isUnread(id) ? 1 : 0),
+    confirmAll: (kind: string, read: number) =>
+      change((item) => (!kind || item.kind === kind ? { ...item, read: true } : item), read),
     error,
     reload,
   }
@@ -234,6 +327,7 @@ export function Inbox({
   )
   useGrantClock(grants.rows ?? [], data.reload)
   const { unread, filter } = data.view
+  const { stamp } = data
   const { setView } = data
   const setUnread = (next: boolean) => setView((view) => ({ ...view, unread: next }))
   const setFilter = (next: string) => setView((view) => ({ ...view, filter: next }))
@@ -256,6 +350,17 @@ export function Inbox({
       ?.querySelector<HTMLButtonElement>('.mg-tabs [aria-pressed="true"]')
       ?.focus({ preventScroll: true })
   }, [])
+  const { reach } = data
+  useLayoutEffect(() => {
+    const list = panel.current
+    return () => {
+      const end = list?.getBoundingClientRect().bottom ?? 0
+      const above = [...(list?.querySelectorAll('.msw-notice-row') ?? [])].filter(
+        (row) => row.getBoundingClientRect().top < end,
+      )
+      if (list && above.length) reach(above.length, list.scrollTop)
+    }
+  }, [reach])
   const restored = useRef(false)
   useLayoutEffect(() => {
     if (restored.current || !data.rows || !panel.current) return
@@ -304,7 +409,7 @@ export function Inbox({
   }, [dismiss])
 
   async function follow(item: Item, signal: AbortSignal) {
-    const { targetId, teamId, roomId, seq, id } = item
+    const { targetId, teamId, roomId, seq } = item
     switch (item.kind) {
       case 'message':
         if (roomId && seq && session.menus.includes('chat')) return openRoom(roomId, seq)
@@ -330,21 +435,25 @@ export function Inbox({
       case 'mail':
         return openMail(targetId)
       case 'policy':
-        return setDetail({ id, policy: await client.request<Schema['Policies']>('/me/policies', { signal }) })
+        return setDetail({
+          item,
+          stamp,
+          policy: await client.request<Schema['Policies']>('/me/policies', { signal }),
+        })
       case 'correction': {
         // A forgotten record is corrected from the member's own list of days.
         if (item.subject) return openAttendance()
         const own = (
           await client.list<Schema['CorrectionRequest']>('/me/shift-corrections', { signal })
         ).find((row) => row.id === targetId)
-        if (own) return setDetail({ id, correction: own })
+        if (own) return setDetail({ item, stamp, correction: own })
         const review = await client.request<Schema['ShiftReview']>(`/me/shift-reviews/${targetId}`, {
           signal,
         })
         return setDetail(
           review.managed || review.request.status !== 'pending'
-            ? { id, correction: review.request, managed: review.managed }
-            : { id, review },
+            ? { item, stamp, correction: review.request, managed: review.managed }
+            : { item, stamp, review },
         )
       }
     }
@@ -359,7 +468,7 @@ export function Inbox({
         // Even an already read notification is reauthorized on every open.
         const fresh = await client.request<Item>(`/notifications/${id}/read`, { method: 'PUT', signal })
         if (signal.aborted) return
-        data.confirmRead([id])
+        data.confirmRead(id)
         if (unread || !open) {
           const current = panel.current
           const target = unread
@@ -377,12 +486,28 @@ export function Inbox({
         if (signal.aborted) return
         if (error instanceof ApiError && [403, 404].includes(error.status)) {
           data.hide(id)
-          data.reload()
           action.setError('삭제됐거나 열람 권한이 없는 알림이에요.')
         } else throw error
       }
     })
   }
+  // An open detail closes once this person may no longer see it, even when its row is not in the list.
+  // Every refresh asks again: a new team or lead changes who may see it without a notice of its own.
+  useEffect(() => {
+    if (!detail || detail.stamp === stamp) return
+    const controller = new AbortController()
+    const { targetId } = detail.item
+    const allowed =
+      'policy' in detail
+        ? client.request('/me/policies', { signal: controller.signal })
+        : 'review' in detail || detail.correction.memberId !== session.membership.membershipId
+          ? client.request(`/me/shift-reviews/${targetId}`, { signal: controller.signal })
+          : undefined
+    allowed?.catch((error) => {
+      if (error instanceof ApiError && [403, 404].includes(error.status)) setDetail(undefined)
+    })
+    return () => controller.abort()
+  }, [client, detail, stamp, session])
   const followPush = useEffectEvent((id: string) => read(id, true))
   const handled = useRef<typeof data.panel>(undefined)
   useEffect(() => {
@@ -399,26 +524,22 @@ export function Inbox({
       const controller = new AbortController()
       opening.current = controller
       const { signal } = controller
-      await client.request('/notifications/read', {
+      const { count } = await client.request<Schema['ReadCount']>('/notifications/read', {
         method: 'PUT',
         body: filter ? { kind: filter } : {},
         signal,
       })
       if (signal.aborted) return
-      data.confirmRead(visible.filter((item) => !item.read).map((item) => item.id))
+      data.confirmAll(filter, count)
       panel.current
         ?.querySelector<HTMLButtonElement>('.mg-tabs [aria-pressed="true"]')
         ?.focus({ preventScroll: true })
       toast.success(filter ? '선택한 종류의 알림을 읽음 처리했어요.' : '알림을 모두 읽음 처리했어요.')
     })
   }
-  const list = data.rows ?? []
-  const showDetail = detail && list.some((item) => item.id === detail.id)
-  const visible = list.filter(({ kind }) => !filter || filter === kind)
-  const filtered = visible.filter((item) => !unread || !item.read)
+  const filtered = data.rows ?? []
   const chosen = Object.entries(kinds).find(([kind]) => kind === filter)?.[1]
   const unreadLabel = data.count ? `안 읽음 ${data.count}` : '안 읽음'
-  const positions = messagePositions(list)
   const today = wallClock(new Date().toISOString(), session.timeZone).slice(0, 10)
   const yesterday = dayAt(today, -1)
   const byDay = new Map<string, Item[]>()
@@ -489,12 +610,7 @@ export function Inbox({
       ) : (
         <div aria-busy={action.busy}>
           <div className="msw-notice-actions">
-            <Button
-              variant="ghost"
-              disabled={!visible.some((item) => !item.read)}
-              aria-disabled={action.busy}
-              onClick={readAll}
-            >
+            <Button variant="ghost" disabled={!data.kindUnread} aria-disabled={action.busy} onClick={readAll}>
               <ListChecks size={17} />
               모두 읽음
             </Button>
@@ -541,7 +657,7 @@ export function Inbox({
                           <time dateTime={item.createdAt}>
                             {wallClock(item.createdAt, session.timeZone).slice(11)}
                           </time>
-                          {positions.has(item.id) && ` · ${positions.get(item.id)}`}
+                          {item.burst && ` · ${item.burst.index}/${item.burst.count}`}
                         </small>
                       </span>
                     </button>
@@ -561,9 +677,13 @@ export function Inbox({
               })}
             </div>
           ))}
+          {data.end && <ListEnd {...data.end} load={() => void data.end?.load()} />}
+          <span className="msw-sr" role="status">
+            {data.announced}
+          </span>
         </div>
       )}
-      {showDetail && 'review' in detail && (
+      {detail && 'review' in detail && (
         <ShiftReviewDialog
           client={client}
           session={session}
@@ -571,7 +691,7 @@ export function Inbox({
           done={() => setDetail(undefined)}
         />
       )}
-      {showDetail && !('review' in detail) && (
+      {detail && !('review' in detail) && (
         <Modal
           open
           title={

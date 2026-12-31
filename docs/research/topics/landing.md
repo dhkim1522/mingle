@@ -1,0 +1,26 @@
+# 소개 사이트의 요금과 문의 구성
+
+조사일 2026-12-31 · 범위: 소개 사이트의 상단 메뉴, 요금 페이지, 문의 페이지. PC 1440px 화면을 직접 열어 확인했다.
+
+| 서비스 | 메뉴 이름 | 요금 페이지 | 금액 공개 | 문의 |
+| --- | --- | --- | --- | --- |
+| 네이버웍스 | 이용요금 | [별도, 상품별로 나뉨](https://naver.worksmobile.com/pricing/) | 공개 | [별도](https://naver.worksmobile.com/contactus/) |
+| 잔디 | 요금안내 | [별도](https://www.jandi.com/landing/kr/pricing) | 공개 | [별도](https://www.jandi.com/landing/kr/consult) |
+| flex | 없음 | 주소를 열면 첫 화면으로 이동 | 비공개 | [별도](https://flex.team/landing/form/inquiry) |
+| 두레이 | 요금안내 | [별도](https://dooray.com/main/pricing/) | 금액은 확인 못 함, 계산기 있음 | [별도](https://dooray.com/main/consult/) |
+| 하이웍스 | 이용요금 | [별도, 상품별로 나뉨](https://biz-solution.hiworks.com/market/groupware) | 공개 | [별도](https://www.hiworks.com/cs/consult) |
+| 다우오피스 | 가격 안내 | [별도](https://daouoffice.com/price.jsp) | 공개 | [별도](https://daouoffice.com/consult.jsp) |
+| 플로우 | 요금제 | [별도](https://flow.team/ko/pricing) | 공개 | [별도](https://flow.team/ko/consult) |
+| 카카오워크 | 요금안내 | [별도](https://www.kakaowork.com/pricing) | 공개 | [별도](https://www.kakaowork.com/consulting) |
+| 시프티 | 요금제 | [별도](https://shiftee.io/ko/pricing) | 공개 | [별도](https://shiftee.io/ko/contact-sales) |
+| 채널톡 | 가격 안내 | [별도](https://channel.io/kr/pricing) | 공개 | 확인 못 함 |
+| Slack | 요금 | [별도](https://slack.com/intl/ko-kr/pricing) | 공개 | [별도](https://slack.com/intl/ko-kr/contact-sales) |
+| Notion | 가격 | [별도](https://www.notion.com/ko/pricing) | 공개 | [별도](https://www.notion.com/ko/contact-sales) |
+
+- 요금 페이지는 대체로 요금제 카드, 기능 비교표, 추가 상품, 자주 묻는 질문, 문의나 체험 버튼 순서다. 잔디, 두레이, 다우오피스, 카카오워크에는 인원별 계산기가 있다.
+- 내용을 확인한 요금 페이지 9곳의 비교표는 자사 요금제끼리의 비교였다. 잔디는 [협업툴 비교](https://www.jandi.com/landing/kr/compare)를 다른 페이지에 둔다.
+- 문의 입력칸은 flex가 이름, 회사 이메일, 휴대전화번호 3개로 가장 적다. 다우오피스는 회사명, 직원 수, 이름, 연락처, 이메일을 받고, 네이버웍스는 업종과 관심 기능까지 받는다.
+
+## 확인 필요
+
+- 하이웍스, 채널톡, Slack의 요금 페이지 구성은 이번에 확인하지 않았다.

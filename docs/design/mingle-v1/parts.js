@@ -325,7 +325,7 @@ function shell(active, content, type = 'work', extra = '') {
     moved = desk && current === 'today-menu',
     accessing = ops && ['data', 'data-edit'].includes(current),
     nav = accessing ? accessNav : ops ? opNav : moved ? inOrder(movedMenus.pc) : desk ? (active === 'mail' ? workNav.toSpliced(2, 0, mailNav) : workNav) : adNav
-  const hasFeed = desk && ['inbox', 'inbox-read', 'inbox-unread', 'inbox-unread-read'].includes(current)
+  const hasFeed = desk && ['inbox', 'inbox-read', 'inbox-unread', 'inbox-unread-read', 'inbox-more-error'].includes(current)
   const count = hasFeed && current.endsWith('-read') ? 2 : 3
   const badge = hasFeed ? div('feed-badge', count) : ''
   const item = ([id, text, key]) =>

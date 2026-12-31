@@ -149,7 +149,7 @@
 | 휴가 | `GET /me/leave-balances`, `POST /me/leave-preview`, `GET·POST /me/leaves`, `GET /me/leaves/{id}`. 규칙은 [휴가 신청과 날짜 변경](#휴가-신청과-날짜-변경)을 따른다. |
 | 인사 기록 | `GET·POST /hr/records`, `GET·PATCH /hr/records/{memberId}`, `GET /hr/records/{memberId}/history`. 담당 범위에서만 열고 변경 사유와 이전 버전을 남긴다. |
 | 계약 | `GET·POST /hr/records/{memberId}/contracts`, `PATCH /hr/contracts/{id}`, `GET·POST /hr/contracts/{id}/versions`. 계약은 파일을 올리기 전에만 고친다. |
-| 알림 | `GET /notifications`, `PUT /notifications/{id}/read`. 권한이 회수된 항목은 목록과 건수에서 제거한다. 기기 설정은 [알림과 기기](#알림과-기기)를 따른다. |
+| 알림 | `GET /notifications`, `PUT /notifications/{id}/read`. 권한이 회수된 항목은 목록과 건수에서 제거한다. 이어 받기와 기기 설정은 [알림과 기기](#알림과-기기)를 따른다. |
 
 ### 첨부와 드라이브
 
@@ -442,6 +442,7 @@
 
 ## 알림과 기기
 
+- 알림 목록은 30건씩 서명 커서로 이어 받고 `kind`와 `unread=true`로 거른다. 제목과 사람은 돌려줄 행만 읽는다. `unreadCount`는 조건과 관계없이 전체, `kindUnreadCount`는 고른 종류의 안 읽은 수다.
 - `GET /notifications`는 기기의 푸시 선택과 관계없이 권한이 있는 모든 종류의 목록과 전체 안 읽은 수를 반환한다. 근태 정정 알림의 종류는 `correction`이다.
 - `PUT /notifications/{id}/read`는 한 건, `PUT /notifications/read`는 선택한 종류 전체를 읽음으로 바꾼다. 작성과 결재, 대화 읽음에 영향을 주지 않는다.
 - `GET·PUT /notifications/devices/{id}`는 설치별 무작위 ID와 현재 소속으로 이 기기의 푸시 종류, 미리보기, 알림음, 방해 금지를 조회하고 한 번에 저장한다. 응답의 `phone`은 서버에 Firebase가 설정됐는지 알린다.
