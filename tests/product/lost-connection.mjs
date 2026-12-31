@@ -20,6 +20,8 @@ export async function lostConnection(origin, keys) {
       let lost = 0
       for (let i = 0; i < 50 && !lost; i++) {
         await pause(50)
+        // Inside a transaction the list of connections stays as first read.
+        await db.query('SELECT pg_stat_clear_snapshot()')
         const { rowCount } = await db.query(
           `SELECT pg_terminate_backend(pid) FROM pg_stat_activity
            WHERE usename='mingle_runtime' AND pg_backend_pid()=ANY(pg_blocking_pids(pid))`,
