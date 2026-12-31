@@ -3,6 +3,7 @@ import { pilot, runtimeDb } from './config'
 import { hashConcurrency } from './password'
 import { connectDb } from './login-timing'
 import { fail, seal } from './core'
+import type { Owner } from './transfers'
 
 // Authentication failures roll back API transactions. Use an independent auto-commit
 // connection so a rollback (or a second web process) cannot reset the sliding window.
@@ -37,6 +38,17 @@ export async function companyOf(session: string) {
   if (companies.size >= 5000) companies.delete(companies.keys().next().value as string)
   companies.set(session, tenant)
   return tenant
+}
+
+/** Who is sending a file, asked before any of it is read. Whether they may is judged with the request. */
+export async function uploaderOf(session: string): Promise<Owner | undefined> {
+  const { rows } = await quick.query<Owner>(
+    `SELECT tenant_id AS company,account_id AS person FROM sessions
+     WHERE digest=$1 AND surface='app' AND managed AND member_id IS NOT NULL
+       AND expires_at>clock_timestamp() AND idle_until>clock_timestamp()`,
+    [session],
+  )
+  return rows[0]
 }
 
 async function claimQuery<T extends Record<string, unknown>>(text: string, values: unknown[]) {

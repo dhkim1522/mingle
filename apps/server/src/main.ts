@@ -47,8 +47,8 @@ import { connectDb, measure, traceLogin } from './login-timing'
 import { drainMail } from './password-mail'
 import { recordDenied } from './platform'
 import { connectSockets, persistEvents } from './realtime'
-import { companyOf, loginSlot, quick } from './throttle'
-import { DownloadWait, releaseAfter, TransferBudget } from './transfers'
+import { companyOf, loginSlot, quick, uploaderOf } from './throttle'
+import { DownloadWait, releaseAfter, TransferBudget, transferTime } from './transfers'
 import { driveUpload, fileUpload, multipart, receiveUpload } from './uploads'
 
 const pool = new Pool({
@@ -140,7 +140,8 @@ async function removeStored(files: Array<{ tenant: string; id: string }>) {
   for (const { tenant, id } of files)
     await removeObject(tenant, id).catch(() => console.error('Stored file not removed'))
 }
-const downloads = new TransferBudget(60 * 1024 * 1024)
+const megabyte = 1024 * 1024
+const downloads = new TransferBudget(50 * megabyte, { company: 40 * megabyte, person: 20 * megabyte })
 @Controller('v1')
 class ApiController {
   @All('*route')
@@ -171,7 +172,7 @@ class ApiController {
         return await traced(() => this.execute(req, res, definition))
       } catch (error) {
         if (error instanceof DownloadWait) {
-          const free = await downloads.take(error.bytes, 30000)
+          const free = await downloads.take(error.bytes, 30000, error.owner)
           if (!free) return respondError(res, error)
           releaseAfter(res, free)
           if (res.closed || res.destroyed) return
@@ -221,8 +222,9 @@ class ApiController {
       auth: undefined as unknown as Login,
       hold(bytes) {
         if (res.locals.held) return
-        const free = downloads.tryTake(bytes)
-        if (!free) throw new DownloadWait(bytes)
+        const owner = { company: ctx.tenant, person: ctx.auth.account_id ?? '' }
+        const free = downloads.tryTake(bytes, owner)
+        if (!free) throw new DownloadWait(bytes, owner)
         res.locals.held = true
         releaseAfter(res, free)
       },
@@ -261,7 +263,10 @@ class ApiController {
               (c) => '%' + c.charCodeAt(0).toString(16),
             ),
         })
-        res.status(200).send(response.download.bytes)
+        const { bytes } = response.download
+        const late = setTimeout(() => res.destroy(), transferTime(bytes.length))
+        res.once('close', () => clearTimeout(late))
+        res.status(200).send(bytes)
         return
       }
       if (ctx.events.length) notify(ctx.events)
@@ -362,9 +367,17 @@ async function start() {
   })
   server.post(
     ['/v1/attachments', '/v1/drive/files', '/v1/mail/drafts/:id/files'],
-    (req: Request, res: Response, next: NextFunction) => {
+    async (req: Request, res: Response, next: NextFunction) => {
       if (!req.headers.cookie || !req.get('X-CSRF-Token') || req.headers.origin !== origin)
         return respondError(res, new ApiFailure(403, 'CSRF'))
+      try {
+        // Only somebody signed in gets one of the few places.
+        const cookie = sessionCookie(req)
+        res.locals.uploader = cookie && (await uploaderOf(seal('session', cookie)))
+        if (!res.locals.uploader) throw new ApiFailure(401, 'UNAUTHENTICATED')
+      } catch (error) {
+        return respondError(res, error)
+      }
       next()
     },
     receiveUpload,

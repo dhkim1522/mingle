@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import busboy from 'busboy'
 import type { NextFunction, Request, Response } from 'express'
 import { fail } from './core'
-import { releaseAfter, TransferBudget } from './transfers'
+import { type Owner, releaseAfter, TransferBudget, transferTime } from './transfers'
 
 export type Upload = {
   parentType: 'message' | 'approval' | 'contractVersion' | 'messageDraft'
@@ -20,8 +20,9 @@ export const digest = (buf: Buffer) => createHash('sha256').update(buf).digest('
 // The multipart envelope adds a little to the file itself.
 const maxUploadBytes = maxFileBytes + 184320
 const megabytes = (n: number) => n * 1024 * 1024
-// At most three uploads at once, and never two of the largest files together.
-const uploads = new TransferBudget(megabytes(30))
+// One upload of a person at a time. Beside the largest file there is room for a colleague's, and beside those
+// of one company for another's.
+const uploads = new TransferBudget(megabytes(40), { company: megabytes(30), person: megabytes(10) })
 const slotBytes = megabytes(10)
 
 type Received = { fields: [string, string][]; name: string; file: Buffer; tooLarge: boolean }
@@ -80,11 +81,24 @@ export async function receiveUpload(req: Request, res: Response, next: NextFunct
     if (!req.is('multipart/form-data') || req.headers['content-encoding']) fail(415, 'UNSUPPORTED_MEDIA')
     const size = Number(req.headers['content-length'] ?? maxUploadBytes)
     if (!(size <= maxUploadBytes)) fail(413, 'FILE_SIZE')
-    const release = await uploads.take(Math.max(slotBytes, Math.min(size, maxFileBytes)), 30000)
+    const owner: Owner | undefined = res.locals?.uploader
+    const release = await uploads.take(Math.max(slotBytes, Math.min(size, maxFileBytes)), 30000, owner)
     if (!release) fail(503, 'UPLOAD_BUSY')
     releaseAfter(res, release)
     if (res.closed || res.destroyed) return
-    req.body = new Form(await read(req, size))
+    let late: NodeJS.Timeout | undefined
+    const slow = new Promise<'slow'>((resolve) => {
+      late = setTimeout(() => resolve('slow'), transferTime(size))
+    })
+    const received = await Promise.race([read(req, size), slow])
+    clearTimeout(late)
+    if (received === 'slow') {
+      // Sent too slowly to keep the place from others. The rest of it is not read any more.
+      res.setHeader('Connection', 'close')
+      res.once('finish', () => req.destroy())
+      fail(503, 'UPLOAD_BUSY')
+    }
+    req.body = new Form(received)
     next()
   } catch (error) {
     next(error)

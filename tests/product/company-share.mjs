@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
+import { request } from 'node:http'
 import { setTimeout as pause } from 'node:timers/promises'
 import { api } from './access.mjs'
+import { driveCalls } from './drive.mjs'
 import { fixture } from './managed-login.mjs'
 
 const timed = async (work) => {
@@ -43,4 +45,45 @@ export async function companyShare(origin, keys) {
     assert.ok(ms < 9500, `gave up after ${Math.round(ms)}ms`)
   }
   await Promise.all([min.get('/rooms'), yun.get('/rooms')])
+  await slowUploads(origin, min, yun, jin)
+}
+/** Starts an upload of the largest size and never sends the rest. Gives the status, once there is one. */
+function stalled(origin, cookie) {
+  const answer = {}
+  const req = request(origin + '/v1/drive/files', {
+    method: 'POST',
+    headers: {
+      Origin: origin,
+      Cookie: cookie,
+      'X-CSRF-Token': 'x',
+      'Content-Type': 'multipart/form-data; boundary=slow',
+      'Content-Length': 20 * 1024 * 1024,
+    },
+  })
+  req.on('response', (res) => {
+    answer.status = res.statusCode
+    res.resume()
+  })
+  req.on('error', () => {})
+  req.write('--slow\r\nContent-Disposition: form-data; name="file"; filename="a.bin"\r\n\r\n')
+  return { answer, end: () => req.destroy() }
+}
+// Places for files are few. Nobody who is not signed in gets one, and one person can not take them all.
+async function slowUploads(origin, min, yun, jin) {
+  const strangers = Array.from({ length: 4 }, () => stalled(origin, '__Host-mingle=made-up'))
+  const own = Array.from({ length: 4 }, () => stalled(origin, min.sessionCookie()))
+  try {
+    await pause(500)
+    assert.deepEqual(
+      strangers.map(({ answer }) => answer.status),
+      [401, 401, 401, 401],
+    )
+    for (const client of [yun, jin]) {
+      const { ms } = await timed(() => driveCalls(client).upload('다른 사람.txt'))
+      assert.ok(ms < 1000, `an upload waited ${Math.round(ms)}ms for somebody else's`)
+    }
+  } finally {
+    for (const { end } of [...strangers, ...own]) end()
+  }
+  await driveCalls(min).upload('이어서.txt')
 }

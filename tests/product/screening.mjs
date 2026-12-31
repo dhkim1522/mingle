@@ -44,6 +44,23 @@ async function transfers() {
   small()
   second()
   assert.ok(budget.tryTake(30))
+  // One person, then one company, stops short of the whole budget. One file is always allowed.
+  const shared = new TransferBudget(30, { company: 20, person: 10 })
+  const [ga, na, da] = [
+    { company: 'sand', person: 'ga' },
+    { company: 'sand', person: 'na' },
+    { company: 'moon', person: 'da' },
+  ]
+  const own = shared.tryTake(10, ga)
+  assert.equal(shared.tryTake(1, ga), undefined)
+  const next = shared.take(10, 5000, ga)
+  const colleague = shared.tryTake(10, na)
+  assert.equal(shared.tryTake(10, { company: 'sand', person: 'ra' }), undefined)
+  assert.ok(shared.tryTake(10, da))
+  own()
+  ;(await next)()
+  colleague()
+  assert.ok(shared.tryTake(20, ga))
   await cutOff()
 }
 

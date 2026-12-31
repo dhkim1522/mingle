@@ -126,7 +126,7 @@ export async function othersGoOn(origin, keys) {
   // The same request twice, as after a lost answer: one file, stored once.
   const key = randomUUID()
   const twice = () => mine.upload('두 번 보낸 파일.txt', '본문', undefined, 201, key)
-  const [one, other] = await during('repeated upload', () => Promise.all([twice(), twice()]), undefined, 2)
+  const [one, other] = await during('repeated upload', () => Promise.all([twice(), twice()]))
   assert.equal(one.id, other.id)
   await until(() => objects() === before + 2, 'the repeated file is stored twice')
   assert.equal((await mine.content(one)).toString(), '본문')
