@@ -23,7 +23,7 @@ export async function readsGoOn(origin, keys) {
   await min.login('min', keys.min, 'sand')
   const { items: members } = await min.get('/members?limit=100')
   const yun = members.find(({ displayName }) => displayName === '윤슬') ?? members.at(-1)
-  const room = await min.post('/rooms', { kind: 'direct', otherMemberIds: [yun.id] })
+  const room = await min.post('/rooms', { kind: 'direct', otherMemberIds: [yun.id] }, [200, 201])
   const { items: teams } = await min.get('/teams')
   const paths = [
     ...screens,
