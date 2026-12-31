@@ -35,10 +35,10 @@
 }
 .hub .ds-intro {
   margin-bottom: 20px;
-  padding: 22px 28px;
+  padding: 14px 28px;
 }
 .hub .ds-intro > img {
-  max-width: 186px;
+  max-width: 112px;
 }
 .hub .ds-intro h2 {
   font-size: var(--heading-pc);
