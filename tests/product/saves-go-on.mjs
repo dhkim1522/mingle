@@ -71,9 +71,45 @@ export async function savesGoOn(origin, keys) {
     await db.query('ROLLBACK')
     await queued
   })
+  await inOrder(origin, min, yun, room)
   await onlyTheSame(origin, min, yun, room)
   await together(origin, min, yun)
   await connected(origin, min, yun, room)
+}
+// A change that needs the company alone gets its turn however busy the others are, and one save that does not
+// finish keeps that change waiting but nobody else for long.
+async function inOrder(origin, min, yun, room) {
+  const status = () => min.request('PUT', '/me/presence', { choice: null, message: null, keep: 'manual' })
+  let going = true
+  const busy = Array.from({ length: 8 }, async (_, i) => {
+    while (going) await send(i % 2 ? min : yun, room)
+  })
+  try {
+    for (let i = 0; i < 5; i++) await quick('a change of the company', status)
+  } finally {
+    going = false
+    await Promise.all(busy)
+  }
+  await fixture(origin, async (db) => {
+    await db.query(`BEGIN; SELECT pg_advisory_xact_lock_shared(hashtextextended('gate:sand',0));
+      SELECT 1 FROM tenants WHERE id='sand' FOR KEY SHARE`)
+    let change
+    try {
+      change = status()
+      await pause(200)
+      let sent = false
+      const from = performance.now()
+      const message = send(yun, room).then(() => (sent = true))
+      await pause(200)
+      assert.equal(sent, false, 'a message overtook a change that was waiting')
+      await message
+      const ms = performance.now() - from
+      assert.ok(ms < 1800, `a save that does not finish held up a message for ${Math.round(ms)}ms`)
+    } finally {
+      await db.query('ROLLBACK')
+    }
+    await change
+  })
 }
 async function quick(name, work) {
   const from = performance.now()

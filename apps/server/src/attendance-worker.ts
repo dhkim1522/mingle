@@ -1,6 +1,6 @@
 import type { Pool } from 'pg'
 import { inCompany } from './company-work'
-import type { Access, Notice } from './core'
+import { type Access, companyAlone, type Notice } from './core'
 import { reason } from './failure'
 import { endAutoShifts, settleDays, settleToday } from './missing-days'
 import { presenceChanged } from './presence'
@@ -16,7 +16,7 @@ export async function settleCompanies(pool: Pool) {
         [id],
       )
       if (due.rowCount) return
-      await db.query('SELECT 1 FROM tenants WHERE id=$1 FOR UPDATE', [id])
+      await companyAlone(db, id)
       await settleDays({ db, tenant: id })
     }).catch((error) => console.error('Attendance days postponed', reason(error)))
   }
@@ -34,7 +34,7 @@ export async function endCompanies(pool: Pool, notify: (events: Notice[]) => voi
           [id],
         )
         if (!due.rowCount) return events
-        await db.query('SELECT 1 FROM tenants WHERE id=$1 FOR UPDATE', [id])
+        await companyAlone(db, id)
         const ctx = { db, tenant: id, events } as unknown as Access
         for (const member of new Set(await endAutoShifts(ctx))) await presenceChanged(ctx, member)
         await settleToday(ctx)
