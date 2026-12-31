@@ -128,6 +128,8 @@ ask.onsubmit = async event => {
   const send = ask.querySelector('button')
   if (send.disabled) return
   const inquiry = JSON.stringify(Object.fromEntries(new FormData(ask)))
+  const problem = $('#ask-error')
+  problem.hidden = true
   send.disabled = true
   // A failure leaves the form as it is, ready to be sent again.
   const response = await fetch('/inquiries', {
@@ -136,6 +138,7 @@ ask.onsubmit = async event => {
     body: inquiry,
   }).catch(() => null)
   send.disabled = false
+  problem.hidden = !!response?.ok
   if (!response?.ok) return
   ask.hidden = true
   $('.sent').hidden = false
