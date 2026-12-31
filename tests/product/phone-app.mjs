@@ -321,6 +321,9 @@ export async function phoneApp(browser, origin, keys) {
 
       // An approval draft that could not be saved yet is asked about too.
       const recovery = '**/v1/approvals/recovery/new'
+      // Leaving the page sends the copy once more, and now and then that gets past the block below. The next
+      // phone would then go on with it instead of choosing a form.
+      await fixture(origin, (db) => db.query('DELETE FROM approval_recoveries'))
       await page.goBack()
       await button(page, '결재').click()
       await button(page, '새 기안').click()
