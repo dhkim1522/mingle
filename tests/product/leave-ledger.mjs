@@ -508,7 +508,11 @@ async function dates(origin, operator, keys, browser) {
   await send('day', 'shiftNight', one + 'T22:00:00+09:00', add(one, 1) + 'T07:00:00+09:00')
   await send('halfDay', 'fixed', two + 'T13:30:00+09:00', two + 'T18:00:00+09:00')
   const shown = [korean(one), `${korean(two)} 13:30 ~ 18:00`]
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+  // Another year than the device's is written out, and CI is still in the old one on New Year's morning.
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    timezoneId: 'Asia/Seoul',
+  })
   try {
     const page = await context.newPage()
     page.setDefaultTimeout(10000)

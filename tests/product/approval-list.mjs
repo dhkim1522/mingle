@@ -95,7 +95,11 @@ export async function approvalList(browser, origin, keys) {
   ])
     assert.equal((await box(client, 'inbox')).approver, approver)
 
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ko-KR' })
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    timezoneId: 'Asia/Seoul',
+    locale: 'ko-KR',
+  })
   try {
     const open = async (person) => {
       const page = await context.newPage()
