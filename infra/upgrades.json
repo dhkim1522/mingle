@@ -48,5 +48,6 @@
   "054": ["054-auto-clock-out.sql"],
   "055": ["055-mail-push.sql"],
   "056": ["056-menu-order.sql"],
-  "057": ["057-push-queue.sql"]
+  "057": ["057-push-queue.sql"],
+  "058": ["058-first-sign-in.sql"]
 }

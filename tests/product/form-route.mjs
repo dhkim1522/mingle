@@ -152,7 +152,7 @@ export async function formRouteTest(browser, origin, keys) {
   await expectRoute(author, boss, chief)
   await setStatus(lead, 'active')
   await change(
-    `UPDATE accounts SET temporary_until=now()+interval '1 day' WHERE company_id=$1
+    `UPDATE accounts SET temporary_until=now()+interval '1 day',signed_in=false WHERE company_id=$1
        AND id=(SELECT account_id FROM members WHERE tenant_id=$1 AND id=$2)`,
     boss.id,
   )

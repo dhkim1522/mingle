@@ -3,7 +3,7 @@ import type { Pool, PoolClient } from 'pg'
 import { connectFor } from './connections'
 import type { Notice } from './core'
 import { reason } from './failure'
-import { roomParticipant } from './groups'
+import { colleague } from './groups'
 import { type FailureReason, sendOutside } from './mail-outbound'
 import { persistEvents } from './realtime'
 
@@ -19,8 +19,8 @@ type Person = { address: string; id: string; name: string }
 export async function colleagues(db: PoolClient, tenant: string, addresses?: string[]) {
   const { rows } = await db.query<Person>(
     `SELECT a.email AS address,m.id,m.display_name AS name FROM members m
-     JOIN accounts a ON a.id=m.account_id AND a.company_id=m.tenant_id AND a.surface='app'
-     WHERE m.tenant_id=$1 AND ($2::text[] IS NULL OR a.email=ANY($2::text[])) AND ${roomParticipant}
+     JOIN accounts a ON a.id=m.account_id AND a.company_id=m.tenant_id
+     WHERE m.tenant_id=$1 AND ($2::text[] IS NULL OR a.email=ANY($2::text[])) AND ${colleague}
      ORDER BY m.display_name,m.id`,
     [tenant, addresses],
   )

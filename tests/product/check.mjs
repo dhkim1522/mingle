@@ -60,6 +60,7 @@ import { operations } from './operations.mjs'
 import { operatorOtp } from './operator-otp.mjs'
 import { overtimeTest } from './overtime.mjs'
 import { passwordLinksOff } from './password-links-off.mjs'
+import { passwordReissue } from './password-reissue.mjs'
 import { measurePerformance } from './performance.mjs'
 import { phoneApp, windowsApp } from './phone-app.mjs'
 import { issuingGoesOn, othersGoOn } from './others-go-on.mjs'
@@ -327,6 +328,8 @@ async function product() {
   console.log(
     'PASS · shared folders: view and edit, teams below, revoked access, moving with its audience, departures and screens',
   )
+  await passwordReissue(origin, keys)
+  console.log('PASS · a reissued password keeps mail, approvals and missing days, and lets nobody in')
   await approvalNotices(browser, origin, keys)
   console.log('PASS · approval alerts name the outcome and the person')
   await approveTogether(browser, origin, keys)

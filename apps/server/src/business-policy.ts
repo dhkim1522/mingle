@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import type { Schema } from '@mingle/contracts'
 import { type Access, audit, clean, fail, notify, ok, tag } from './core'
+import { colleague } from './groups'
 import { dayAfter, daysOff } from './holidays'
 
 export const kinds = ['work', 'leave', 'approval'] as const
@@ -27,8 +28,7 @@ export async function activeMembers(ctx: Access, ids: string[]) {
   if (!ids.length) return true
   const result = await ctx.db.query(
     `SELECT m.id FROM members m JOIN accounts a ON a.id=m.account_id AND a.company_id=m.tenant_id
-        WHERE m.tenant_id=$1 AND m.id=ANY($2::text[]) AND m.status='active'
-          AND a.surface='app' AND NOT a.archived AND a.temporary_until IS NULL`,
+        WHERE m.tenant_id=$1 AND m.id=ANY($2::text[]) AND ${colleague}`,
     [ctx.tenant, ids],
   )
   return result.rowCount === new Set(ids).size
@@ -76,8 +76,7 @@ async function leaveDefault(
        ((m.roles->>'hrAll'='true' OR (m.roles->'hrTeamIds') ?| own.teams)
          AND (NOT m.roles ? 'hrPermissions' OR (m.roles->'hrPermissions') ? 'leave')) AS hr
      FROM members m JOIN accounts a ON a.id=m.account_id AND a.company_id=m.tenant_id CROSS JOIN own
-     WHERE m.tenant_id=$1 AND m.id<>$2 AND m.status='active'
-       AND a.surface='app' AND NOT a.archived AND a.temporary_until IS NULL`,
+     WHERE m.tenant_id=$1 AND m.id<>$2 AND ${colleague}`,
     [ctx.tenant, ctx.member],
   )
   const leads = rows.filter((r) => r.lead)

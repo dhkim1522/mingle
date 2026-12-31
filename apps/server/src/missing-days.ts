@@ -68,7 +68,7 @@ const writeDay = (
       FROM jsonb_array_elements(chosen.rules->'schedules') s
       WHERE s->>'mode'=chosen.rules#>>'{enabledModes,0}' LIMIT 1) plan
     WHERE member.tenant_id=$1 AND member.status='active' AND member.added_at<plan.starts_at
-      AND a.surface='app' AND NOT a.archived AND a.temporary_until IS NULL
+      AND a.surface='app' AND NOT a.archived AND a.signed_in
       AND (r.member_id IS NULL OR (r.joined_on<=$2::date AND (r.ended_on IS NULL OR r.ended_on>=$2::date)))
       AND (chosen.rules->'workdays') @> to_jsonb(extract(isodow FROM $2::date)::int)
       AND NOT EXISTS (SELECT 1 FROM staff_shifts x WHERE x.tenant_id=member.tenant_id AND x.member_id=member.id

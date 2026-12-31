@@ -334,7 +334,7 @@ async function traces(origin, { minId, yunId }) {
 }
 
 /** Delivers a sent mail now, instead of waiting until it can no longer be taken back. */
-export async function settle(origin, client, entry) {
+export async function settle(origin, client, entry, tenant = 'sand') {
   const pool = runtime()
   try {
     await fixture(origin, (db) =>
@@ -345,7 +345,7 @@ export async function settle(origin, client, entry) {
       ),
     )
     const { startMailDelivery } = server('./dist/mail-delivery.js')
-    await startMailDelivery(pool, () => {})('sand')
+    await startMailDelivery(pool, () => {})(tenant)
   } finally {
     await pool.end()
   }
