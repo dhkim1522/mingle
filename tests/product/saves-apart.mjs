@@ -106,6 +106,41 @@ export async function savesApart(origin, keys, min, yun, room) {
       )
     })
 
+    // A colleague's device is just signing out, or its settings are being saved. Telling them goes on without it.
+    const device = randomUUID()
+    const row = ['sand', ids.yun, device]
+    const types = '{direct,group,mention,calendar,mail}'
+    await db.query(
+      "INSERT INTO notification_preferences VALUES($1,$2,'{}') ON CONFLICT DO NOTHING",
+      row.slice(0, 2),
+    )
+    await db.query(
+      "INSERT INTO notification_devices(tenant_id,member_id,device_id,options,enabled_types) VALUES($1,$2,$3,'{}',$4)",
+      [...row, types],
+    )
+    await db.query(
+      `INSERT INTO push_subscriptions(tenant_id,member_id,device_id,session_digest,registration)
+       SELECT $1,$2,$3,digest,'{}' FROM sessions WHERE member_id=$2 LIMIT 1`,
+      row,
+    )
+    const pushes = () => db.query('SELECT 1 FROM push_deliveries WHERE device_id=$1', [device])
+    await send(min, room)
+    assert.equal((await pushes()).rowCount, 1)
+    await db.query('BEGIN')
+    await db.query('DELETE FROM push_subscriptions WHERE device_id=$1', [device])
+    await quick('a message', () => send(min, room))
+    await quick('a team event', () =>
+      min.post('/teams/product/events', {
+        title: '팀 일정 ' + mark,
+        startsAt: '2031-05-12T01:00:00.000Z',
+        endsAt: '2031-05-12T02:00:00.000Z',
+        timeZone: 'Asia/Seoul',
+      }),
+    )
+    await db.query('COMMIT')
+    assert.equal((await pushes()).rowCount, 0)
+    await db.query('DELETE FROM notification_devices WHERE device_id=$1', [device])
+
     // Whoever is first on a sent mail wins: it is either delivered or taken back.
     const path = '/mail/drafts/' + draft.id
     await min.request('POST', path + '/send', undefined, 204, at(draft))
