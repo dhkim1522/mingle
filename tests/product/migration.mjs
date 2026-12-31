@@ -169,7 +169,7 @@ export async function migrateLegacy(origin) {
             VALUES ('moon','member','staff2','archiveProject','project','old','allowed','r'),
               ('sand','member','staff1','archiveProject','project','old','allowed','r')`)
         }
-        if (version === '058') {
+        if (version === '059') {
           // A leave that was approved, one that was cancelled and an automatic grant, in each company.
           await db.query(`INSERT INTO leave_entries(tenant_id,id,member_id,leave_type,from_date,until_date,kind,minutes,actor_id,request_id,periodic)
               SELECT tenant_id,'debit',member_id,'annual','2027-01-01'::date,'2028-01-01'::date,'debit',-480,member_id,id,false FROM leave_requests
@@ -838,7 +838,7 @@ export async function migrateLegacy(origin) {
           await assert.rejects(db.query(order('moon')), { code: '23503' })
           await db.query('ROLLBACK TO SAVEPOINT menus')
         }
-        if (version === '058') {
+        if (version === '059') {
           const { rows } = await db.query(
             'SELECT count(*)::int AS entries,sum(minutes)::int AS minutes,count(moved_from)::int AS moved FROM leave_entries',
           )
