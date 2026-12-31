@@ -17,19 +17,31 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 960 })
     await page.goto(handbook)
     const title = page.locator('h1')
-    await expect(title).toHaveText('전체 문서')
+    await expect(title).toHaveText('홈')
     await expect(page.locator('.hb-card')).toHaveCount(6)
     await page.locator('main a[href="#docs/rules"]').first().click()
-    await expect(title).toHaveText('새 기능과 디자인 변경')
+    await expect(title).toHaveText('작업 지침')
+    const tab = page.locator('#tabs [aria-current]')
+    await expect(tab).toHaveText('새 기능과 디자인 변경')
     await expect(page.locator('.article h2').first()).toHaveText('제1원칙 · 가볍고 간결한 인터페이스')
-    await expect(page.getByRole('heading', { name: '설계서 확정 이력' })).toBeAttached()
-    await expect(
-      page.getByRole('row').filter({ hasText: 'v1.0' }).getByRole('link', { name: '#31' }),
-    ).toHaveAttribute('href', 'https://github.com/dhkim1522/mingle/pull/31')
-    await page.locator('#refs a[href="#login"]').click()
+    // The body starts where the title does and links stay inside their sentence.
+    const layout = await page.evaluate(() => ({
+      title: document.querySelector('h1')?.getBoundingClientRect().left,
+      body: document.querySelector('.article')?.getBoundingClientRect().left,
+      broken: [...document.querySelectorAll('.article :is(p, li, td) a')].filter(
+        (a) => getComputedStyle(a).display !== 'inline',
+      ).length,
+    }))
+    expect(layout.body).toBe(layout.title)
+    expect(layout.broken).toBe(0)
+    if (width === 390) await page.locator('.toc summary').click()
+    await page.locator('.toc a').last().click()
+    await expect(page.locator('.article > h2').last()).toBeInViewport()
+    await page.locator('.further a[href="#login"]').click()
     await expect(title).toHaveText('로그인')
+    await expect(page.locator('#tabs')).toBeHidden()
     await page.locator('#refs a[href="#docs/performance"]').click()
-    await expect(title).toHaveText('웹 응답 시간')
+    await expect(tab).toHaveText('웹 응답 시간')
     await expect(page.locator('.article')).toContainText('2,000ms')
     await page.goBack()
     await expect(title).toHaveText('로그인')
@@ -38,15 +50,19 @@ for (const width of [1440, 390]) {
     await expect(page.locator('#tree a[href="#docs/accounts"]')).toBeVisible()
     await page.locator('#tree a[href="#login-return"]').click()
     await expect(title).toHaveText('다시 로그인')
-    await page.locator('#refs a[href="#docs/infra"]').click()
-    await expect(page.locator('.article')).toContainText('3,583')
-    await page.locator('main a[href="#docs/system/시범판-인프라-v2"]').first().click()
-    await expect(page.getByRole('heading', { name: '시범판 인프라 v2', exact: true })).toBeInViewport()
+    await page.goto(handbook + '#docs/system')
+    await expect(page.locator('#tabs a')).toHaveCount(6)
     await expect(page.locator('.diagram img')).toHaveCount(2)
+    await page.locator('.diagram button').first().click()
+    await expect(page.locator('#zoom img')).toBeVisible()
+    await page.locator('#zc').click()
+    await page.locator('#tabs').getByRole('link', { name: '관계도' }).click()
+    await expect(title).toHaveText('시스템 설계')
+    await expect(tab).toHaveText('관계도')
     await page.goto(handbook + '#rules')
     await expect(page.locator('#view .canvas')).toBeVisible()
     await page.locator('#hub').click()
-    await expect(title).toHaveText('전체 문서')
+    await expect(title).toHaveText('홈')
 
     // Traverse from real links so a source without a route cannot quietly disappear.
     const problems = await page.evaluate(async () => {
@@ -71,7 +87,7 @@ for (const width of [1440, 390]) {
           location.hash = id
           await changed
         }
-        if (id !== 'hub' && !document.querySelector('.article .source')) issues.push(id + ' missing')
+        if (id !== 'hub' && !document.querySelector('.article :is(p, table)')) issues.push(id + ' missing')
         await Promise.all(
           [...document.querySelectorAll<HTMLImageElement>('main img')].map((img) => img.decode()),
         )
