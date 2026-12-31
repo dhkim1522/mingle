@@ -349,6 +349,7 @@ function render(scroll = false) {
   if (reading) {
     view.innerHTML = handbook(page)
     if (matchMedia('(max-width: 1240px)').matches) view.querySelector('.toc')?.removeAttribute('open')
+    readingPlace()
   } else if (gallery) {
     view.innerHTML = list.length
       ? `<div class="gallery-grid ${width === 390 ? 'mobilegallery' : ''}">${list.map((x) => `<a href="#${x.id}"><div class="thumbs"><img loading="lazy" alt="" src="${screenPath(x)}"></div><div class="catalogbar"><span>${x.no}</span>${x.name}</div></a>`).join('')}</div>`
@@ -507,6 +508,21 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowLeft') move(-1)
   if (e.key === 'ArrowRight') move(1)
 })
+// The contents follow the section being read.
+function readingPlace() {
+  const links = [...document.querySelectorAll('.toc nav a')]
+  if (!links.length) return
+  const last = scrollY + innerHeight >= document.documentElement.scrollHeight - 2
+  const passed = links.filter(
+    (a) => document.getElementById(a.getAttribute('href').slice(1)).getBoundingClientRect().top <= 120,
+  )
+  const current = last && scrollY > 0 ? links.at(-1) : passed.at(-1) || links[0]
+  for (const a of links) {
+    if (a === current) a.setAttribute('aria-current', 'location')
+    else a.removeAttribute('aria-current')
+  }
+}
+window.addEventListener('scroll', readingPlace, { passive: true })
 window.addEventListener('hashchange', openHash)
 mobile.addEventListener('change', () => {
   if (page !== 'guide') render()

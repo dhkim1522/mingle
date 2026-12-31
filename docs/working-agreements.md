@@ -79,7 +79,7 @@
 
 ## 로그인 변경 예시
 
-[로그인 화면](design/mingle-v1/index.html#login)과 [다시 로그인](design/mingle-v1/index.html#login-return), [회사 계정 정책](product/managed-accounts.md), [웹 응답 시간](product/prd.md#웹-응답-시간)을 함께 확인합니다. 로그인 완료 기준은 2초이며, [인프라 v2](architecture/delivery.md#시범판-전환-판정)의 1.5초는 검토 중인 후보 목표입니다.
+[로그인 화면](design/mingle-v1/index.html#login)과 [다시 로그인](design/mingle-v1/index.html#login-return), [회사 계정 정책](product/managed-accounts.md), [웹 응답 시간](product/prd.md#웹-응답-시간)을 함께 확인합니다. 로그인 클릭부터 홈의 오늘 일정 표시까지 2초가 기준입니다.
 
 ## 기준을 바꿀 때
 
