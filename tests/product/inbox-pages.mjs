@@ -100,7 +100,12 @@ export async function inboxPages(browser, origin, keys) {
       await bottom()
       await expect(panel.getByRole('alert')).toHaveText('불러오지 못했어요.')
       await expect(rows).toHaveCount(30)
+      // A refresh in the background does not try again by itself either.
+      const refreshed = page.waitForResponse(origin + '/v1/notifications?limit=30')
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+      await refreshed
       await page.waitForTimeout(300)
+      await expect(panel.getByRole('alert')).toHaveText('불러오지 못했어요.')
       assert.equal(asked, 1)
       await page.unroute(later, fail)
       const wait = Promise.withResolvers()
@@ -126,6 +131,20 @@ export async function inboxPages(browser, origin, keys) {
       await expect(rows).toHaveCount(78)
       await expect.poll(() => panel.evaluate((list) => list.scrollTop)).toBe(top)
 
+      // Closed at the top, the next opening asks for the first page only.
+      await panel.evaluate((list) => list.scrollTo(0, 0))
+      await page.keyboard.press('Escape')
+      let more = 0
+      const count = (request) => {
+        if (later(new URL(request.url()))) more++
+      }
+      page.on('request', count)
+      await bell.click()
+      await expect(rows).toHaveCount(30)
+      await page.waitForTimeout(300)
+      assert.equal(more, 0)
+      page.off('request', count)
+
       // The unread tab has the old ones at once, and reading one there updates every number.
       await button('안 읽음 5').click()
       await expect(rows).toHaveCount(5)
@@ -150,6 +169,9 @@ export async function inboxPages(browser, origin, keys) {
       await expect(button('모두 읽음')).toBeDisabled()
       await expect(bell).not.toHaveAttribute('aria-description', /.+/)
       assert.equal((await pageOf('limit=1')).unreadCount, 0)
+      await page.keyboard.press('Escape')
+      await detailCloses(page, origin, bell, panel)
+      await kindCleared(page, bell, panel)
     } finally {
       await page.close()
     }
@@ -158,4 +180,103 @@ export async function inboxPages(browser, origin, keys) {
     for (const client of [member, coworker])
       await client.request('DELETE', '/auth/sessions/current', undefined, 204)
   }
+}
+
+const listed = (url) => url.pathname === '/v1/notifications'
+const sample = (id, kind, extra = {}) => ({
+  id,
+  kind,
+  targetId: id,
+  createdAt: new Date().toISOString(),
+  read: false,
+  ...extra,
+})
+
+// Another lead takes over without a notice of its own. The next refresh closes what this person may no longer see.
+async function detailCloses(page, origin, bell, panel) {
+  let allowed = true
+  const item = sample('taken-over', 'correction', { category: 'attendance', person: '이윤서' })
+  const request = {
+    id: item.id,
+    version: 1,
+    etag: '"1"',
+    memberId: 'someone-else',
+    shiftVersion: 1,
+    requestedStart: '2026-12-29T00:00:00.000Z',
+    requestedEnd: '2026-12-29T09:00:00.000Z',
+    originalStart: '2026-12-29T00:10:00.000Z',
+    originalEnd: null,
+    reason: '정정 사유',
+    requestedAt: '2026-12-29T10:00:00.000Z',
+    status: 'approved',
+  }
+  const routes = [
+    [
+      listed,
+      (route) =>
+        route.fulfill({
+          json: { items: allowed ? [item] : [], nextCursor: null, unreadCount: 0, kindUnreadCount: 0 },
+        }),
+    ],
+    [
+      `${origin}/v1/notifications/${item.id}/read`,
+      (route) => route.fulfill({ json: { ...item, read: true } }),
+    ],
+    [
+      `${origin}/v1/me/shift-reviews/${item.id}`,
+      (route) =>
+        allowed
+          ? route.fulfill({ json: { request, displayName: '이윤서', managed: true } })
+          : route.fulfill({ status: 404, json: { code: 'NOT_FOUND' } }),
+    ],
+  ]
+  for (const [url, answer] of routes) await page.route(url, answer)
+  await bell.click()
+  await panel.locator('.msw-notification').click()
+  const dialog = page.getByRole('dialog', { name: '근태 정정 내역' })
+  await expect(dialog).toContainText('정정 사유')
+  await page.waitForTimeout(300)
+  await expect(dialog).toBeVisible()
+  allowed = false
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect(dialog).toHaveCount(0)
+  for (const [url, answer] of routes) await page.unroute(url, answer)
+  await page.keyboard.press('Escape')
+}
+
+// Everything that arrived is read, but others wait further down: loading, never "nothing left".
+async function kindCleared(page, bell, panel) {
+  const first = Array.from({ length: 30 }, (_, i) => sample('kind-' + i, 'task', { subject: '업무 ' + i }))
+  const rest = [sample('kind-rest', 'policy')]
+  let done = false
+  const hold = Promise.withResolvers()
+  const list = async (route) => {
+    const query = new URL(route.request().url()).searchParams
+    const kind = query.get('kind')
+    if (done && !kind) await hold.promise
+    const items = [...(done ? [] : first), ...rest].filter((item) => !kind || item.kind === kind)
+    const answer = { items: items.slice(0, 30), nextCursor: items.length > 30 ? 'next' : null }
+    await route.fulfill({ json: { ...answer, unreadCount: items.length, kindUnreadCount: items.length } })
+  }
+  const read = (route) => {
+    done = true
+    return route.fulfill({ json: { count: 30 } })
+  }
+  await page.route(listed, list)
+  await page.route('**/v1/notifications/read', read)
+  await bell.click()
+  const arrived = page.waitForResponse((response) => response.url().endsWith('?limit=30&unread=true'))
+  await panel.getByRole('button', { name: /^안 읽음/ }).click()
+  await arrived
+  await page.waitForTimeout(100)
+  await expect(panel.locator('.msw-notice-row')).toHaveCount(30)
+  await panel.getByLabel('알림 종류').selectOption('task')
+  await expect(panel.locator('.msw-notice-row')).toHaveCount(30)
+  await panel.getByRole('button', { name: '모두 읽음', exact: true }).click()
+  await expect(panel.getByText('안 읽은 업무 알림이 없어요')).toBeVisible()
+  await panel.getByLabel('알림 종류').selectOption('')
+  await expect(panel.getByText('불러오는 중…')).toBeVisible()
+  await expect(panel.getByText('안 읽은 알림이 없어요')).toHaveCount(0)
+  hold.resolve()
+  await expect(panel.locator('.msw-notice-row')).toHaveCount(1)
 }

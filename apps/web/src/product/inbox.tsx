@@ -88,7 +88,7 @@ type Props = {
   openAttendance: () => void
   onSettings: () => void
 }
-type Info = { item: Item; revision: number } & (
+type Info = { item: Item; stamp: string } & (
   | { policy: Schema['Policies'] }
   | { correction: Schema['CorrectionRequest']; managed?: boolean }
   | { review: Schema['ShiftReview'] }
@@ -119,11 +119,20 @@ export function useInbox(client: Client, revision: number) {
   const [count, setCount] = useState(0)
   const [held, setLists] = useState<{ client: Client; revision: number; of: Record<string, Loaded> }>()
   const [error, setError] = useState('')
-  const [more, setMore] = useState({ busy: false, error: false })
+  const [loadingMore, setLoadingMore] = useState(false)
+  // The tab whose next page failed. Only the retry button or another tab clears it, not a refresh.
+  const [failed, setFailed] = useState('')
   const [announced, setAnnounced] = useState('')
   const [serial, setSerial] = useState(0)
-  // How far each tab was read, so a refresh or a reopened list reaches the same place again.
+  // How many rows each tab holds, so a refresh keeps them and a reopened list reaches the same place.
   const depth = useRef<Record<string, number>>({})
+  const shown = useRef('')
+  /** On closing: only the rows down to where the person stopped are needed again. */
+  const reach = useCallback((count: number, top: number) => {
+    // The last scroll event may still be waiting when the list closes.
+    scroll.current = top
+    depth.current = { [shown.current]: count }
+  }, [])
   const current = useRef<AbortController>(undefined)
   const close = useCallback(() => setPanel(undefined), [])
   const toggle = () => setPanel((current) => (current ? undefined : { id: '' }))
@@ -134,8 +143,10 @@ export function useInbox(client: Client, revision: number) {
     const controller = new AbortController()
     const { signal } = controller
     current.current = controller
+    shown.current = path
     setError('')
-    setMore({ busy: false, error: false })
+    setLoadingMore(false)
+    setFailed((previous) => (open && previous === path ? previous : ''))
     const load = async () => {
       if (!open) {
         const page = await client.request<Page>('/notifications?limit=1', { signal })
@@ -178,8 +189,9 @@ export function useInbox(client: Client, revision: number) {
   async function loadMore() {
     const signal = current.current?.signal
     const cursor = list?.next
-    if (!cursor || more.busy || !signal || signal.aborted) return
-    setMore({ busy: true, error: false })
+    if (!cursor || loadingMore || !signal || signal.aborted) return
+    setLoadingMore(true)
+    setFailed('')
     try {
       const page = await client.request<Page>(after(path, cursor), { signal })
       // Another tab or a newer refresh took over meanwhile; this page belongs to the old list.
@@ -195,14 +207,18 @@ export function useInbox(client: Client, revision: number) {
       })
       setCount(page.unreadCount)
       setAnnounced(`알림 ${page.items.length}개를 더 불러왔어요.`)
-      setMore({ busy: false, error: false })
+      setLoadingMore(false)
     } catch {
-      if (!signal.aborted) setMore({ busy: false, error: true })
+      if (signal.aborted) return
+      setLoadingMore(false)
+      setFailed(path)
     }
   }
   // Until a tab has its own answer, what another tab already holds fills it.
   const whole = lists?.of[listPath({ unread: false, filter: '' })]?.items.filter((item) => shows(view, item))
-  const rows = (list?.items ?? (whole?.length ? whole : undefined))?.filter((item) => shows(view, item))
+  const arrived = list ? list.items.filter((item) => shows(view, item)) : whole
+  // Nothing left of what arrived is only an empty list when no more is coming.
+  const rows = arrived?.length || (list && !list.next) ? arrived : undefined
   /** Apply a change to every tab at once, before the refresh that follows it arrives. */
   function change(update: (item: Item) => Item | undefined, unreadLess: number) {
     setLists(
@@ -274,7 +290,11 @@ export function useInbox(client: Client, revision: number) {
     count,
     rows,
     kindUnread: list?.kindUnread ?? rows?.filter((item) => !item.read).length ?? 0,
-    end: list?.next ? { ...more, cursor: list.next, load: loadMore } : undefined,
+    end: list?.next
+      ? { busy: loadingMore, error: failed === path, cursor: list.next, load: loadMore }
+      : undefined,
+    stamp: `${revision}:${serial}`,
+    reach,
     announced,
     hide: (id: string) => change((item) => (item.id === id ? undefined : item), isUnread(id) ? 1 : 0),
     confirmRead: (id: string) =>
@@ -307,6 +327,7 @@ export function Inbox({
   )
   useGrantClock(grants.rows ?? [], data.reload)
   const { unread, filter } = data.view
+  const { stamp } = data
   const { setView } = data
   const setUnread = (next: boolean) => setView((view) => ({ ...view, unread: next }))
   const setFilter = (next: string) => setView((view) => ({ ...view, filter: next }))
@@ -329,6 +350,17 @@ export function Inbox({
       ?.querySelector<HTMLButtonElement>('.mg-tabs [aria-pressed="true"]')
       ?.focus({ preventScroll: true })
   }, [])
+  const { reach } = data
+  useLayoutEffect(() => {
+    const list = panel.current
+    return () => {
+      const end = list?.getBoundingClientRect().bottom ?? 0
+      const above = [...(list?.querySelectorAll('.msw-notice-row') ?? [])].filter(
+        (row) => row.getBoundingClientRect().top < end,
+      )
+      if (list && above.length) reach(above.length, list.scrollTop)
+    }
+  }, [reach])
   const restored = useRef(false)
   useLayoutEffect(() => {
     if (restored.current || !data.rows || !panel.current) return
@@ -405,7 +437,7 @@ export function Inbox({
       case 'policy':
         return setDetail({
           item,
-          revision,
+          stamp,
           policy: await client.request<Schema['Policies']>('/me/policies', { signal }),
         })
       case 'correction': {
@@ -414,14 +446,14 @@ export function Inbox({
         const own = (
           await client.list<Schema['CorrectionRequest']>('/me/shift-corrections', { signal })
         ).find((row) => row.id === targetId)
-        if (own) return setDetail({ item, revision, correction: own })
+        if (own) return setDetail({ item, stamp, correction: own })
         const review = await client.request<Schema['ShiftReview']>(`/me/shift-reviews/${targetId}`, {
           signal,
         })
         return setDetail(
           review.managed || review.request.status !== 'pending'
-            ? { item, revision, correction: review.request, managed: review.managed }
-            : { item, revision, review },
+            ? { item, stamp, correction: review.request, managed: review.managed }
+            : { item, stamp, review },
         )
       }
     }
@@ -460,8 +492,9 @@ export function Inbox({
     })
   }
   // An open detail closes once this person may no longer see it, even when its row is not in the list.
+  // Every refresh asks again: a new team or lead changes who may see it without a notice of its own.
   useEffect(() => {
-    if (!detail || detail.revision === revision) return
+    if (!detail || detail.stamp === stamp) return
     const controller = new AbortController()
     const { targetId } = detail.item
     const allowed =
@@ -474,7 +507,7 @@ export function Inbox({
       if (error instanceof ApiError && [403, 404].includes(error.status)) setDetail(undefined)
     })
     return () => controller.abort()
-  }, [client, detail, revision, session])
+  }, [client, detail, stamp, session])
   const followPush = useEffectEvent((id: string) => read(id, true))
   const handled = useRef<typeof data.panel>(undefined)
   useEffect(() => {
