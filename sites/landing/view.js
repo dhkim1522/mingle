@@ -102,8 +102,10 @@ const slide = $('#slide')
 
 function estimate(count) {
   const valid = Number.isInteger(count) && count >= 1 && count <= price.people
-  $('#people-error').hidden = valid
-  people.setAttribute('aria-invalid', String(!valid))
+  // An empty field is someone still typing, not a mistake.
+  const wrong = !valid && (people.value !== '' || people.validity.badInput)
+  $('#people-error').hidden = !wrong
+  people.setAttribute('aria-invalid', String(wrong))
   if (!valid) {
     $('#fee').textContent = '-'
     return
