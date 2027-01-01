@@ -166,7 +166,7 @@ async function sampleApp() {
 // The whole run comes from one address. Wrong passwords of earlier steps are not to count against later ones.
 const freeSignIns = () => fixture(origin, (db) => db.query('DELETE FROM login_attempts'))
 // CI runs the two parts side by side, each on a database of its own. Here they run one after the other, as the
-// second goes on with what the first left behind. Alone it starts from the companies and accounts of `access`.
+// second goes on with what the first left behind. Alone it starts from the companies of `access` and `staffTest`.
 const part = process.env.MINGLE_PRODUCT_PART
 if (part && !['first', 'second'].includes(part)) throw Error('MINGLE_PRODUCT_PART is first or second')
 
@@ -174,7 +174,11 @@ async function product() {
   if (part !== 'second') await beforeAccounts()
   const keys = await existingCompanies()
   if (part !== 'second') await peopleAndWork(keys)
-  else await access(origin, keys)
+  else {
+    await access(origin, keys)
+    // Contracts and corrections for the recovery at the end.
+    await staffTest(origin, keys, browser)
+  }
   if (part !== 'first') await rulesAndFiles(keys)
 }
 
