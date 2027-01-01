@@ -106,6 +106,15 @@ export async function realtime(origin, keys) {
     assert.deepEqual(Object.keys(org).sort(), ['eventId', 'resourceId', 'type', 'version'])
     assert.deepEqual(sender.frames.shift(), org)
     assert.equal(outsider.frames.length, 0)
+
+    // Sharing a folder tells every open drive of the company to read again, and neither which folder nor who.
+    await lead.request('POST', '/drive/shares', { name: '비공개 폴더 이름', sharedWith: [] })
+    await until(() => sender.frames.length && receiver.frames.length, '공유 폴더 변경 수신')
+    const drive = receiver.frames.shift()
+    assert.deepEqual([drive.type, drive.resourceId], ['drive.changed', 'drive'])
+    assert.deepEqual(Object.keys(drive).sort(), ['eventId', 'resourceId', 'type', 'version'])
+    assert.deepEqual(sender.frames.shift(), drive)
+    assert.equal(outsider.frames.length, 0)
     const base = `/rooms/${room.id}`
     const payload = { body: '실시간 수신 확인', clientMessageId: randomUUID() }
     const message = await lead.request('POST', `${base}/messages`, payload)
