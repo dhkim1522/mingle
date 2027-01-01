@@ -78,5 +78,14 @@ export async function cast(origin, keys) {
   const another = (label) => freshCompany(origin, operator, keys.owner, label)
   const owner = { client: operator, password: keys.owner }
   const db = (work) => fixture(origin, work)
-  return { ...people, hr, both, teamless, stranger, dev, design, another, owner, db }
+  // A login that nobody uses ends, the operator's after ten minutes. A run on a phone takes longer.
+  let awake = Date.now()
+  const keepAwake = async () => {
+    if (Date.now() - awake < 60_000) return
+    awake = Date.now()
+    const everyone = [...Object.values(people), hr, both, teamless, stranger].map((one) => one.get('/me'))
+    // Somebody whom a check signed out is its own matter.
+    await Promise.allSettled([operator.get('/platform/tenants'), ...everyone])
+  }
+  return { ...people, hr, both, teamless, stranger, dev, design, another, owner, db, keepAwake }
 }

@@ -309,22 +309,36 @@ export async function iphoneDevice({ origin, line, title, show, closing }) {
     const context = await session('GET', '/context')
     const native = () => session('POST', '/context', { name: 'NATIVE_APP' })
     const value = `type == "XCUIElementTypeButton" AND label == "${option}"`
-    const named = () => session('POST', '/elements', { using: '-ios predicate string', value })
+    // Where every button with these words is. The screen behind can have one too, such as a column of the board.
+    const named = async () => {
+      const found = await session('POST', '/elements', { using: '-ios predicate string', value })
+      const places = []
+      for (const one of found) {
+        const id = Object.values(one)[0]
+        // It can go away in between.
+        const place = await session('GET', `/element/${id}/rect`).catch(() => undefined)
+        if (place) places.push({ id, at: [place.x, place.y, place.width, place.height].join() })
+      }
+      return places
+    }
     try {
-      // The screen behind can have a button with the same words, such as a column of the board.
       await native()
-      const before = (await named()).length
+      const behind = (await named()).map(({ at }) => at)
       await session('POST', '/context', { name: context })
       await tap({ label, within })
       await native()
-      let pressed = false
-      // A touch while the list is still unfolding does nothing, so it is repeated until the list is gone.
-      for (const started = performance.now(); ; await pause(400)) {
+      let last
+      let pressed
+      for (const started = performance.now(); ; await pause(200)) {
         const found = await named()
-        if (found.length > before) {
-          await session('POST', `/element/${Object.values(found.at(-1))[0]}/click`, {}).catch(() => {})
-          pressed = true
-        } else if (pressed) break
+        if (pressed && !found.some(({ at }) => at === pressed)) break
+        const item = found.findLast(({ at }) => !behind.includes(at))
+        // A touch while the list is still unfolding does nothing, so it has to lie still first.
+        if (item && item.at === last) {
+          await session('POST', `/element/${item.id}/click`, {}).catch(() => {})
+          pressed = item.at
+        }
+        last = item?.at
         if (performance.now() - started > wait) throw Error(`${label}의 목록에서 ${option}을(를) 고르지 못함`)
       }
     } finally {

@@ -158,6 +158,7 @@ try {
       results.push(result)
       const started = performance.now()
       try {
+        await company.keepAwake()
         const who = typeof check.who === 'function' ? check.who(key) : (check.who ?? 'member')
         // Without anybody, the check signs in itself.
         if (key !== 'web' && check.who !== null) await seat(device, company[who])
@@ -199,6 +200,7 @@ try {
     }
     let current = '준비'
     try {
+      await company.keepAwake()
       await Promise.all(seats.map(({ key, role }) => seat(devices[key], company[role])))
       await run({
         ...devices,
