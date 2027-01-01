@@ -24,7 +24,12 @@ const { scenarios, seat } = await import('./scenarios.mjs')
 const { windowsDevice } = await import('./windows.mjs')
 
 const { values } = parseArgs({
-  options: { apps: { type: 'string' }, only: { type: 'string' }, show: { type: 'boolean' } },
+  options: {
+    apps: { type: 'string' },
+    only: { type: 'string' },
+    part: { type: 'string' },
+    show: { type: 'boolean' },
+  },
 })
 // A device without its app is played by a browser of the same size, and the result says so.
 const connect = { windows: windowsDevice, iphone: iphoneDevice, android: androidDevice }
@@ -33,8 +38,14 @@ if (apps.some((key) => !Object.hasOwn(connect, key)))
   throw Error(`--apps에는 ${Object.keys(connect).join(', ')}만 적을 수 있습니다.`)
 const only = values.only?.split(',')
 // Always in order: the last scenario moves a person to another team.
-const numbers = scenarios.map((_, at) => at + 1).filter((number) => !only || only.includes(String(number)))
-const chosen = checks.filter(({ ids }) => !only || ids.some((id) => only.includes(id)))
+// `--part 1/2` is the first of two machines that share the work. The scenarios go with the last one.
+const [part, parts] = (values.part ?? '1/1').split('/').map(Number)
+const numbers = scenarios
+  .map((_, at) => at + 1)
+  .filter((number) => (only ? only.includes(String(number)) : part === parts))
+const chosen = checks
+  .filter(({ ids }) => !only || ids.some((id) => only.includes(id)))
+  .filter((_, at) => at % parts === part - 1)
 if (!numbers.length && !chosen.length)
   throw Error(`--only에는 1~${scenarios.length} 사이 번호나 체크리스트 번호(D06)를 쉼표로 적으세요.`)
 
@@ -135,7 +146,10 @@ try {
   }
   // First the checks: the last scenario signs 가람 out everywhere, also from the server client the checks use.
   for (const key of [...targets, 'web'])
-    for (const check of chosen.filter(({ on }) => (on ? on.includes(key) : key !== 'web'))) {
+    for (const check of chosen.filter(
+      // What only an app can do is left out where a browser stands in for it.
+      ({ on, app }) => (on ? on.includes(key) : key !== 'web') && (!app || apps.includes(key)),
+    )) {
       if (stopping) break
       // What only administrators do has no app. Those checks go through the server alone.
       const device = devices[key] ?? { title: '웹', shot: async () => {}, offline: async () => {} }

@@ -240,12 +240,12 @@ export async function iphoneDevice({ origin, line, title, show, closing }) {
     'utf8',
   )
 
-  async function enter() {
+  async function enter({ offline } = {}) {
     for (const started = performance.now(); ; await pause(300)) {
       const pages = (await session('GET', '/contexts')).filter((name) => name.startsWith('WEBVIEW'))
       for (const name of pages) {
         await session('POST', '/context', { name })
-        if ((await execute('return location.origin')) === https.origin) return
+        if (offline || (await execute('return location.origin')) === https.origin) return
       }
       if (performance.now() - started > 60_000) throw Error('앱이 시험 서버의 화면을 열지 않았습니다.')
     }
@@ -361,13 +361,21 @@ export async function iphoneDevice({ origin, line, title, show, closing }) {
     },
     open: (url) => session('POST', '/url', { url }),
     offline: (value) => line.offline(value),
-    async restart() {
+    async away() {
+      await execute('mobile: pressButton', { name: 'home' })
+      await pause(3000)
+      await execute('mobile: activateApp', { bundleId: app })
+    },
+    turn: (sideways) => session('POST', '/orientation', { orientation: sideways ? 'LANDSCAPE' : 'PORTRAIT' }),
+    front: async () => (await execute('mobile: activeAppInfo')).bundleId,
+    own: app,
+    async restart(more) {
       // Leaving the app first is what a person does, and when the app writes the login down.
       await execute('mobile: pressButton', { name: 'home' })
       await pause(1000)
       await execute('mobile: terminateApp', { bundleId: app })
       await execute('mobile: launchApp', { bundleId: app })
-      await enter()
+      await enter(more)
     },
     shot: (file) => simctl('io', udid, 'screenshot', file),
     close: () => {},

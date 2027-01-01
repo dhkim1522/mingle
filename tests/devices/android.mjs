@@ -104,7 +104,8 @@ export async function androidDevice({ origin, line, title, show, closing }) {
     const own = activities.split(head)[1]
     return own !== undefined && !/^ +state=(STOPPED|DESTROYED)\b/.test(own.match(/^ +state=.*/m)?.[0] ?? '')
   }
-  async function start() {
+  const shell = async (command) => String(await device.shell(command)).trim()
+  async function start({ offline } = {}) {
     // Leaving the app first is what a person does. The app writes the login down then, and has stopped only
     // once that is done.
     await device.shell('input keyevent KEYCODE_HOME')
@@ -115,7 +116,7 @@ export async function androidDevice({ origin, line, title, show, closing }) {
     await device.shell(`am force-stop ${app}`)
     await device.shell(`am start -W -n ${app}/app.mingle.dev.MainActivity`)
     page = await (await device.webView({ pkg: app })).page()
-    await page.waitForURL(https.origin + '/**')
+    if (!offline) await page.waitForURL(https.origin + '/**')
   }
   await start()
   return {
@@ -125,6 +126,20 @@ export async function androidDevice({ origin, line, title, show, closing }) {
     kind: 'Android 앱, 에뮬레이터',
     offline: (value) => line.offline(value),
     restart: start,
+    back: () => shell('input keyevent KEYCODE_BACK'),
+    async away() {
+      await shell('input keyevent KEYCODE_HOME')
+      await pause(3000)
+      await shell(`am start -W -n ${app}/app.mingle.dev.MainActivity`)
+    },
+    async turn(sideways) {
+      await shell('settings put system accelerometer_rotation 0')
+      await shell(`settings put system user_rotation ${sideways ? 1 : 0}`)
+    },
+    /** The app in front, which is another one after a link that leads outside. */
+    front: async () =>
+      (await shell('dumpsys activity activities')).match(/topResumedActivity=.* (\S+)\//)?.[1],
+    own: app,
     // The whole screen, with the keyboard and the system bars.
     shot: (path) => device.screenshot({ path }),
     close: () => {},

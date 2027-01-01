@@ -1062,4 +1062,293 @@ export const cases = [
       assert.ok(!(await lead.get('/members?limit=100')).items.some(({ id }) => id === person.id))
     },
   },
+  {
+    ids: ['K15'],
+    title: '양식의 모든 입력 항목',
+    async run({ device, me, company: { admin, lead, dev } }) {
+      const name = token('종합 양식')
+      const field = (kind, more = {}) => ({ id: kind, label: `${kind} 칸`, kind, required: false, ...more })
+      const form = await admin.post('/admin/approval-forms', {
+        name,
+        description: '',
+        fields: [
+          field('text'),
+          field('longText'),
+          field('number'),
+          field('amount'),
+          field('date'),
+          field('period'),
+          field('choice', { options: ['가', '나'] }),
+          field('multiChoice', { options: ['다', '라'] }),
+          field('member'),
+          field('department', { required: true }),
+          field('table', { columns: [{ id: 'item', label: '항목', kind: 'text' }] }),
+          field('file'),
+          field('notice', { text: '가상 안내' }),
+          field('divider'),
+        ],
+        approverIds: [lead.id],
+        referenceIds: [],
+        active: true,
+      })
+      const title = token('종합 문서')
+      const values = {
+        text: '짧은 글',
+        longText: '긴 글 첫 줄\n둘째 줄',
+        number: 12,
+        amount: 34000,
+        date: '2027-03-02',
+        period: '2027-03-02/2027-03-03',
+        choice: '나',
+        multiChoice: ['다', '라'],
+        member: [lead.id],
+        department: [dev.id],
+        table: [{ item: '표의 값' }],
+      }
+      const draft = await me.post('/approvals', {
+        title,
+        body: '',
+        formId: form.id,
+        formVersion: form.version,
+        values,
+      })
+      const upload = new FormData()
+      upload.set('parentType', 'approval')
+      upload.set('parentId', draft.id)
+      upload.set('fieldId', 'file')
+      upload.set('file', new Blob(['가상 파일'], { type: 'text/plain' }), '첨부.txt')
+      await me.post('/attachments', upload, [201, 422])
+      await menu(device, '결재')
+      await device.tap(button('내 기안'))
+      await openDocument(device, title)
+      // A filled draft goes on with its approvers, one step after the fields.
+      await device.tap(button('이전', { within: dialog() }))
+      await until(async () => (await device.value(/^text 칸/, dialog())) === '짧은 글', '적은 값이 남아 있다')
+      await device.fill(/^text 칸/, '고친 글', dialog())
+      await device.fill(/^number 칸/, '56', dialog())
+      await device.fill(/^date 칸/, '2027-03-04', dialog())
+      await device.tap(button('다음', { within: dialog() }))
+      await device.tap(button('다음', { within: dialog() }))
+      await device.tap(button('결재 요청', { within: dialog() }))
+      await until(async () => (await inbox(lead)).includes(title), '결재자에게 간다')
+      const sent = (await lead.get('/approvals?box=inbox&limit=100')).items.find((one) => one.title === title)
+      const seen = (await lead.get('/approvals/' + sent.id)).values
+      assert.deepEqual(seen, { ...values, text: '고친 글', number: 56, date: '2027-03-04' })
+    },
+  },
+  {
+    ids: ['T02'],
+    who: null,
+    title: '평일: 출근, 대화에서 업무, 지출 결재와 퇴근',
+    async run({ device, company: { admin, dev, lead } }) {
+      const person = await admin.colleague('wd' + crypto.randomUUID().slice(0, 4), '평일', [dev.id])
+      if (device.person) await signOut(device)
+      await signIn(device, person)
+      await menu(device, '홈')
+      await device.tap(button('출근하기'))
+      await device.see(button('퇴근하기'))
+      const [text, title] = [token('자료 부탁해요'), token('지출 기안')]
+      await say(lead, await direct(lead, person), text)
+      await openRoom(device, lead.name)
+      await device.tap(button('메시지 메뉴', { within: message(text) }))
+      await device.tap({ role: 'menuitem', name: '업무 만들기' })
+      await device.tap(button('팀에 공유', { within: dialog() }))
+      await device.gone(dialog())
+      await device.open(device.origin + '/app')
+      await menu(device, '업무')
+      await device.see(button(text))
+      for (const state of ['진행 중', '완료']) await device.choose(`${text} 상태 변경`, state)
+      const done = async () =>
+        (await lead.get(`/teams/${dev.id}/tasks?limit=100`)).items.find((one) => one.title === text)
+          ?.status === 'done'
+      await until(done, '팀에도 완료로 보인다')
+      const doc = await file(person, title, [[lead]])
+      await decide(lead, doc)
+      await menu(device, '결재')
+      await device.tap(button('내 기안'))
+      await device.see(button(undefined, { has: title }))
+      await menu(device, '홈')
+      await device.tap(button('퇴근하기'))
+      await device.see({ role: 'region', name: '오늘의 근무', has: '퇴근 완료' })
+      await signOut(device)
+    },
+  },
+  {
+    ids: ['T03'],
+    title: '휴가: 승인, 날짜 변경, 부재와 잔액',
+    async run({ device, me, company: { lead, admin, hr } }) {
+      const [first, second] = [260 + taken++, 290 + taken++].map((days) => seoulDay(days))
+      const used = async () =>
+        (await hr.get(`/hr/records/${me.id}/leave-balances`)).items.reduce(
+          (sum, one) => sum + one.usedMinutes,
+          0,
+        )
+      const before = await used()
+      const ask = async (date, more = {}) => {
+        const period = {
+          leaveType: 'annual',
+          unit: 'day',
+          workMode: 'fixed',
+          startsAt: `${date}T09:00:00+09:00`,
+          endsAt: `${date}T18:00:00+09:00`,
+        }
+        const { workPolicyVersion, leavePolicyVersion } = await me.post(
+          '/me/leave-preview',
+          { ...period, ...more },
+          200,
+        )
+        const leave = await me.post('/me/leaves', {
+          period,
+          reason: '가상 사유',
+          workPolicyVersion,
+          leavePolicyVersion,
+          ...more,
+        })
+        const draft = await me.get('/approvals/' + leave.approvalId)
+        const { version } = (await me.get('/me/policies')).approval
+        const stages = [lead, admin].map(({ id }) => ({ mode: 'sequential', approverIds: [id] }))
+        await me.post(
+          `/approvals/${draft.id}/submit`,
+          { policyVersion: version, stages, referenceIds: [] },
+          200,
+          match(draft),
+        )
+        return leave
+      }
+      const absent = async (date) => {
+        const next = new Date(Date.parse(date) + 86400000).toISOString().slice(0, 10)
+        return JSON.stringify(await lead.get(`/company/calendar?from=${date}&to=${next}`)).includes(me.name)
+      }
+      const leave = await ask(first)
+      for (const person of [lead, admin]) await decide(person, { id: leave.approvalId })
+      assert.ok(await absent(first))
+      const moved = await ask(second, { replacesId: leave.id })
+      await decide(lead, { id: moved.approvalId })
+      assert.ok((await absent(first)) && !(await absent(second)), '승인 전에는 기존 휴가가 남는다')
+      await decide(admin, { id: moved.approvalId })
+      assert.ok(!(await absent(first)) && (await absent(second)), '승인되면 한 번에 바뀐다')
+      assert.equal(await used(), before + 540, '하루만 차감한다')
+      await menu(device, '근태')
+      await device.tap(button('내 휴가'))
+      const shown = `${Number(second.slice(5, 7))}월 ${Number(second.slice(8))}일`
+      await until(() => says(device, shown), '바뀐 날짜가 보인다')
+    },
+  },
+  {
+    ids: ['S01'],
+    on: ['android', 'iphone'],
+    app: true,
+    title: '연결할 수 없을 때의 안내와 다시 시도',
+    async run({ device }) {
+      await device.offline(true)
+      await device.restart({ offline: true })
+      await until(
+        () =>
+          device.run(() => /연결(하지 못했|되지 않았)어요/.test(document.body.innerText)).catch(() => false),
+        '안내가 보인다',
+        40_000,
+      )
+      await device.offline(false)
+      await device.tap(button('다시 시도'))
+      await until(
+        async () => device.visible({ role: 'navigation', name: '주 메뉴' }).catch(() => false),
+        '보던 화면으로 돌아온다',
+        40_000,
+      )
+    },
+  },
+  {
+    ids: ['S02', 'S06'],
+    on: ['android', 'iphone'],
+    app: true,
+    title: '키보드와 시스템 막대에 가려지지 않음',
+    async run({ device, me, company: { lead } }) {
+      await direct(lead, me)
+      const inside = (label) =>
+        device.run((name) => {
+          const one = [...document.querySelectorAll('button')].find(
+            (item) =>
+              (item.getAttribute('aria-label') ?? item.innerText.trim()) === name && item.offsetParent,
+          )
+          const box = one.getBoundingClientRect()
+          return box.top >= 0 && box.bottom <= visualViewport.height
+        }, label)
+      assert.ok(await inside('홈'), '하단 메뉴가 화면 안에 있다')
+      await openRoom(device, lead.name)
+      const full = await device.run(() => visualViewport.height)
+      await device.tap({ role: 'textbox', name: '메시지 보내기' })
+      await until(
+        async () => (await device.run(() => visualViewport.height)) < full - 100,
+        '키보드가 올라온다',
+      )
+      await until(() => inside('메시지 전송'), '전송 버튼이 키보드 위에 있다')
+    },
+  },
+  {
+    ids: ['S03'],
+    // The simulator does not take a made-up swipe from the edge. An iPhone in the hand has to show it.
+    on: ['android'],
+    app: true,
+    title: '뒤로 가기',
+    async run({ device, me, company: { lead } }) {
+      await direct(lead, me)
+      await menu(device, '업무')
+      await device.see({ role: 'heading', name: /개발팀/ })
+      await menu(device, '결재')
+      await device.see(button('새 기안'))
+      await device.back()
+      await device.see(button('새 업무'))
+    },
+  },
+  {
+    ids: ['S04'],
+    app: true,
+    title: '다른 앱에 다녀와도 쓰던 글과 최신 대화',
+    async run({ device, me, company: { lead } }) {
+      const [draft, text] = [token('쓰던 글'), token('그사이 온 말')]
+      const room = await direct(lead, me)
+      await openRoom(device, lead.name)
+      await device.fill('메시지 보내기', draft)
+      const back = device.away()
+      await say(lead, room, text)
+      await back
+      await device.see(message(text))
+      assert.equal(await device.value('메시지 보내기'), draft)
+      await device.fill('메시지 보내기', '')
+    },
+  },
+  {
+    ids: ['S05'],
+    on: ['android', 'iphone'],
+    app: true,
+    title: '가로로 돌리기',
+    async run({ device }) {
+      try {
+        await device.turn(true)
+        await until(() => device.run(() => innerWidth > innerHeight), '가로가 된다')
+        for (const name of ['홈', '업무', '결재']) {
+          await menu(device, name)
+          assert.ok(await device.run(() => document.documentElement.scrollWidth - innerWidth <= 1), name)
+        }
+      } finally {
+        await device.turn(false)
+      }
+      await until(() => device.run(() => innerWidth < innerHeight), '세로로 돌아온다')
+    },
+  },
+  {
+    ids: ['S08'],
+    on: ['android', 'iphone'],
+    app: true,
+    title: '밖의 링크는 기본 브라우저로',
+    async run({ device, me, company: { lead } }) {
+      const room = await direct(lead, me)
+      await say(lead, room, 'https://example.com/' + token('a').replace(' ', ''))
+      await openRoom(device, lead.name)
+      await device.tap({ role: 'link', name: /example\.com/ })
+      await until(async () => (await device.front()) !== device.own, '다른 앱이 열린다')
+      await device.away()
+      await device.see({ role: 'textbox', name: '메시지 보내기' })
+    },
+  },
 ]

@@ -89,6 +89,17 @@ export async function windowsDevice({ origin, line, title, closing }) {
     kind: 'Windows 앱',
     offline: (value) => line.offline(value),
     restart: start,
+    async away() {
+      const windows = (act) =>
+        spawnSync('powershell', [
+          '-NoProfile',
+          '-Command',
+          `(New-Object -ComObject Shell.Application).${act}()`,
+        ])
+      windows('MinimizeAll')
+      await pause(3000)
+      windows('UndoMinimizeAll')
+    },
     close: () => {},
   }
 }
