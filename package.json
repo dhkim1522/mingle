@@ -46,6 +46,7 @@
     "test:visual": "pnpm run build:app && node --test tests/product/visual.test.mjs && node tests/product/visual.mjs",
     "test:layout": "pnpm run build:app && node tests/product/check.mjs --layout",
     "test:app": "pnpm run build:app && node tests/product/check.mjs && node tests/product/check.mjs --rendering && node tests/product/check.mjs --performance && node tests/product/check.mjs --layout",
+    "test:devices": "pnpm run build:app && node tests/devices/run.mjs",
     "agent:check": "node scripts/quality.mjs agent",
     "mockup:check": "node scripts/mockup-check.mjs",
     "scope:check": "node scripts/quality.mjs scope",
