@@ -339,6 +339,7 @@ export async function iphoneDevice({ origin, line, title, show, closing }) {
       const key = `mingle${randomUUID()}`
       await execute(
         `const key = arguments[0]
+        globalThis[key] = { waiting: true }
         Promise.resolve().then(() => (${code})(arguments[1])).then(
           (value) => { globalThis[key] = { value } },
           (error) => { globalThis[key] = { error: String(error) } },
@@ -348,8 +349,9 @@ export async function iphoneDevice({ origin, line, title, show, closing }) {
       )
       for (const started = performance.now(); ; await pause(50)) {
         const done = await execute('return globalThis[arguments[0]] ?? null', key)
-        if (done?.error) throw Error(done.error)
-        if (done) return done.value
+        if (!done) throw Error('답하기 전에 다른 화면으로 넘어갔습니다.')
+        if (done.error) throw Error(done.error)
+        if (!done.waiting) return done.value
         if (performance.now() - started > wait) throw Error('앱 화면이 답하지 않았습니다.')
       }
     },
