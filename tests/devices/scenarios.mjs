@@ -106,6 +106,10 @@ async function write(device, text) {
 
 const group = (from, name, others) =>
   from.post('/rooms', { kind: 'group', name, otherMemberIds: others.map(({ id }) => id) })
+/** How many messages wait for this person. Earlier checks may have left some. */
+const unread = async (device) =>
+  Number((await device.describe(button('대화', { within: nav })))?.match(/안 읽음 (\d+)건/)?.[1] ?? 0)
+
 export { button, dialog, message, nav, openRoom, seat, signOut, status, token, until, write }
 
 /** The order in which a device shows these messages, each as often as it is shown. */
@@ -139,22 +143,17 @@ export const scenarios = [
       await menu(windows, '업무')
       await openRoom(iphone, lead.name)
       const first = token('점심 먹고 회의할까요?')
+      const before = await unread(windows)
       await step('보낸 대화가 새로고침 없이 안 읽음으로 뜬다', async () => {
         const arrived = arrival(windows)
         await write(iphone, first)
-        await until(
-          async () => (await windows.describe(button('대화', { within: nav }))) === '안 읽음 1건',
-          '상대에게 안 읽음 1건이 뜬다',
-        )
+        await until(async () => (await unread(windows)) === before + 1, '상대의 안 읽음이 하나 늘어난다')
         arrived()
       })
       await step('읽으면 안 읽음이 사라진다', async () => {
         await openRoom(windows, member.name)
         await windows.see(message(first))
-        await until(
-          async () => !(await windows.describe(button('대화', { within: nav }))),
-          '안 읽음이 사라진다',
-        )
+        await until(async () => (await unread(windows)) <= before, '안 읽음이 다시 줄어든다')
       })
       const second = token('네, 1시에 봐요')
       await step('답장이 열린 대화에 바로 뜬다', async () => {
@@ -381,19 +380,16 @@ export const scenarios = [
       await menu(android, '업무')
       await openRoom(iphone, lead.name)
       const text = token('자료 보냈어요')
-      const unread = (device) => device.describe(button('대화', { within: nav }))
+      const before = await unread(windows)
       await step('두 기기에 안 읽음이 뜬다', async () => {
         await write(iphone, text)
         for (const device of [windows, android])
-          await until(
-            async () => (await unread(device)) === '안 읽음 1건',
-            `${device.title}에 안 읽음이 뜬다`,
-          )
+          await until(async () => (await unread(device)) === before + 1, `${device.title}에 안 읽음이 뜬다`)
       })
       await step('휴대폰에서 읽으면 PC에서도 사라진다', async () => {
         await openRoom(android, member.name)
         await android.see(message(text))
-        await until(async () => !(await unread(windows)), 'PC의 안 읽음이 사라진다')
+        await until(async () => (await unread(windows)) <= before, 'PC의 안 읽음도 줄어든다')
       })
     },
   },

@@ -1,5 +1,5 @@
 // 이미 제품 검사(tests/product)가 확인하는 체크리스트 항목. 규칙은 어느 앱에서나 서버와 같은 웹 화면이 정하므로 다시 만들지 않는다.
-// 항목마다 검사 파일과 그 안의 문장을 적는다. 문장이 없어지면 판정표를 만들 때 오류가 난다.
+// 항목마다 검사 파일과 그 안의 문장을 적고, 한 앱만 확인하면 그 앱을 덧붙인다. 문장이 없어지면 판정표를 만들 때 오류가 난다.
 // biome-ignore-start lint/suspicious/noTemplateCurlyInString: quotes the code of a check
 export const coverage = {
   A05: ['security', 'Only wrong passwords use up what the address is allowed.'],
@@ -173,6 +173,29 @@ export const coverage = {
   Q04: ['access', 'Access to one company confirms nothing for another'],
   Q08: ['access', "The operator's own history keeps every action with its reason, and only what they did."],
   R04: ['presence', 'other company receives no event'],
+  A12: ['managed-accounts', '72 * 3600000'],
+  F03: ['board', 'The line shows where the card lands, also below the last one.'],
+  F07: ['board', 'The calendar stays on its date when a task moves to another month or loses its date.'],
+  F11: ['board', "{ status: 'done' }, task.etag, 403"],
+  F15: ['board', 'assert.ok(cancelled.cancelledAt)'],
+  H05: ['drive', "'WEBP'"],
+  H12: ['drive', "'DRIVE_FULL'"],
+  H13: ['drive', "{ status: 'departed', handoverId: leader.id }"],
+  J10: ['business', 'unless it began before the decision.'],
+  J15: ['leave-ledger', "'CARRY_CONFLICT'"],
+  J16: ['business', "entry(initial, 'grant', 720), 403"],
+  K20: ['business', "'approverSuspended'"],
+  L16: ['notification-delivery', "quiet('2026-12-13T13:00:00Z'), true"],
+  L24: ['notification-delivery', "Error('removed app')"],
+  N17: ['business', '!row.reason && !row.rules'],
+  R05: ['holidays', 'another company keeps its own days'],
+  // Only the Windows app has a check of its own. The other apps still need theirs.
+  L09: ['../../apps/desktop/smoke', '숨은 동안 알림', ['windows']],
+  S01: ['../../apps/desktop/smoke', '다시 연결', ['windows']],
+  S07: ['../../apps/desktop/smoke', '파일 저장과 선택', ['windows']],
+  S08: ['../../apps/desktop/smoke', '외부 링크는 기본 브라우저에서 연다', ['windows']],
+  S09: ['../../apps/desktop/smoke', '알림을 켠 앱은 창을 닫아도 계속 실행되고', ['windows']],
+  S11: ['../../.github/workflows/windows.yml', 'Build the installer, install it and remove it', ['windows']],
   S10: ['../../apps/desktop/smoke', '업데이트 서명'],
   A04: ['security', "'PASSWORD_COMMON'"],
   A06: ['onboarding', "name: '아이디 저장'"],

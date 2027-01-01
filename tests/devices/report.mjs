@@ -54,16 +54,18 @@ if (unknown.length) throw Error(`체크리스트에 없는 항목: ${unknown.joi
 
 // A check that no longer says this may have been taken away, and would then pass the item for nothing.
 for (const [id, [file, words]] of Object.entries(coverage)) {
-  const text = readFileSync(join(root, 'tests/product', file + '.mjs'), 'utf8').replace(
-    /\n\s*(\/\/|\*)?\s*/g,
-    ' ',
-  )
+  const text = readFileSync(
+    join(root, 'tests/product', /\.yml$/.test(file) ? file : file + '.mjs'),
+    'utf8',
+  ).replace(/\n\s*(\/\/|\*)?\s*/g, ' ')
   if (!known.has(id) || !text.includes(words)) throw Error(`${id}을(를) 확인하던 검사를 찾지 못함: ${file}`)
 }
 
 // An app's own result counts first. Without one, a rule that the product checks cover is settled there.
 const state = ({ id, on }, app) =>
-  on.includes(app) ? (results[app]?.[id] ?? (coverage[id] ? '검사' : '미실행')) : undefined
+  on.includes(app)
+    ? (results[app]?.[id] ?? ((coverage[id]?.[2] ?? on).includes(app) && coverage[id] ? '검사' : '미실행'))
+    : undefined
 const passed = (one) => one === '통과' || one === '검사'
 const count = (items, app) => {
   const all = items.map((item) => state(item, app)).filter(Boolean)

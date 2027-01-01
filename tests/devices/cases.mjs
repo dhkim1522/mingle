@@ -476,8 +476,8 @@ export const cases = [
   },
   {
     ids: ['I01', 'I03'],
-    // A day has one clock-in, so each device has somebody of its own.
-    who: (key) => ({ android: 'designer', windows: 'lead' })[key] ?? 'member',
+    // A day has one clock-in. 가람 has theirs in the scenario about the whole day.
+    who: (key) => (key === 'windows' ? 'lead' : 'designer'),
     title: '연결이 끊긴 채 누른 출근과 두 화면의 같은 시각',
     async run({ device, me, company: { hr } }) {
       const count = async () =>

@@ -133,6 +133,33 @@ try {
     ran.push({ title: device.title, kind: device.kind })
     console.log(`${device.title} · ${device.kind}`)
   }
+  // First the checks: the last scenario signs 가람 out everywhere, also from the server client the checks use.
+  for (const key of targets)
+    for (const check of chosen.filter(({ on }) => !on || on.includes(key))) {
+      if (stopping) break
+      const device = devices[key]
+      const name = check.ids.join(' ')
+      const result = { ids: check.ids, title: check.title, device: device.title, state: '통과' }
+      results.push(result)
+      const started = performance.now()
+      try {
+        const who = typeof check.who === 'function' ? check.who(key) : (check.who ?? 'member')
+        await seat(device, company[who])
+        await check.run({ device, company, me: company[who] })
+      } catch (error) {
+        result.state = '실패'
+        result.error = error.message
+        process.exitCode = 1
+        await device.shot(join(evidence, `${name}-failed-${key}.png`)).catch(() => {})
+      } finally {
+        await device.offline(false)
+      }
+      result.ms = Math.round(performance.now() - started)
+      if (apps.includes(key))
+        for (const id of check.ids) if (cases[key][id] !== '실패') cases[key][id] = result.state
+      console.log(`${result.state} · ${device.title} · ${name} ${check.title} · ${result.ms}ms`)
+      if (result.error) console.error('  ' + result.error.split('\n').slice(0, 4).join('\n  '))
+    }
   const all = Object.values(devices)
   for (const number of numbers) {
     if (stopping) break
@@ -187,32 +214,6 @@ try {
     console.log(`${result.state} · ${number}. ${title}${times ? ` · 도착 ${times}` : ''}`)
     if (result.failed) console.error(`  ${result.failed.step}\n  ${result.failed.error}`)
   }
-  for (const key of targets)
-    for (const check of chosen.filter(({ on }) => !on || on.includes(key))) {
-      if (stopping) break
-      const device = devices[key]
-      const name = check.ids.join(' ')
-      const result = { ids: check.ids, title: check.title, device: device.title, state: '통과' }
-      results.push(result)
-      const started = performance.now()
-      try {
-        const who = typeof check.who === 'function' ? check.who(key) : (check.who ?? 'member')
-        await seat(device, company[who])
-        await check.run({ device, company, me: company[who] })
-      } catch (error) {
-        result.state = '실패'
-        result.error = error.message
-        process.exitCode = 1
-        await device.shot(join(evidence, `${name}-failed-${key}.png`)).catch(() => {})
-      } finally {
-        await device.offline(false)
-      }
-      result.ms = Math.round(performance.now() - started)
-      if (apps.includes(key))
-        for (const id of check.ids) if (cases[key][id] !== '실패') cases[key][id] = result.state
-      console.log(`${result.state} · ${device.title} · ${name} ${check.title} · ${result.ms}ms`)
-      if (result.error) console.error('  ' + result.error.split('\n').slice(0, 4).join('\n  '))
-    }
 } catch (error) {
   console.error(error)
   process.exitCode = 1
