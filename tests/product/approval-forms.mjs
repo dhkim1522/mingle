@@ -1020,12 +1020,27 @@ async function transferLayout({ page, admin, button, draft, route, inspect }) {
   await button('결재').click()
   await button('새 기안').click()
   await draft.getByText(transferForm, { exact: true }).click()
+  // The department is not there yet. It fills itself in, so the focus goes to what the writer left out.
+  const teams = /\/v1\/teams(\?|$)/
+  let arrive
+  const late = new Promise((resolve) => {
+    arrive = resolve
+  })
+  await page.route(teams, async (request) => {
+    await late
+    await request.continue()
+  })
   await button('다음', draft).click()
   await draft.getByLabel('문서 제목').fill('12월 사무용품 대금 지급')
-  await expect(peopleField(draft, '신청자')).not.toHaveText('구성원을 선택해 주세요')
+  await expect(draft.getByLabel('부서', { exact: true })).toHaveValue('불러오는 중…')
   await button('다음', draft).click()
   await expect(draft.getByText('받는 곳을 입력해 주세요.', { exact: true })).toBeVisible()
   await expect(draft.getByLabel('받는 곳')).toBeFocused()
+  await expect(draft.getByText('부서를 선택해 주세요.', { exact: true })).toHaveCount(0)
+  arrive()
+  await expect(draft.getByLabel('부서', { exact: true })).not.toHaveValue('불러오는 중…')
+  await expect(draft.getByLabel('받는 곳')).toBeFocused()
+  await page.unroute(teams)
   await draft.getByLabel('받는 곳').fill('달빛문구')
   await draft.getByLabel('지급 희망일').fill('2026-12-28')
   await draft.getByLabel('금액(VAT 포함)').fill('330000')

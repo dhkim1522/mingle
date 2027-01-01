@@ -341,13 +341,16 @@ const chosenKinds = ['choice', 'date', 'period', ...listKinds]
 export function missing(fields: FormField[], values: Values, files: number, directory?: FormDirectory) {
   const sent = payload(fields, values)
   const gaps: Record<string, string> = {}
+  // A department that is still loading fills itself in, so it is named only when nothing else is missing.
+  const loading: Record<string, string> = {}
   for (const f of fields) {
     if (!f.required || (f.kind === 'file' ? files > 0 : sent[f.id] !== undefined)) continue
     if (departmentless(f, fields, values, directory)) continue
     const verb = f.kind === 'file' ? '첨부해' : chosenKinds.includes(f.kind) ? '선택해' : '입력해'
-    gaps[f.id] = `${withObject(f.label)} ${verb} 주세요.`
+    const into = !directory && follows(f, fields) ? loading : gaps
+    into[f.id] = `${withObject(f.label)} ${verb} 주세요.`
   }
-  return gaps
+  return Object.keys(gaps).length ? gaps : loading
 }
 
 // The default forms come first, the most used ones on top. A company's own forms follow by name.
