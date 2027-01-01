@@ -76,9 +76,12 @@ async function seat(device, person) {
       async () => (await device.visible(nav)) || (await device.visible(button('로그인'))),
       `${device.title}에 첫 화면이 뜬다`,
     )
-    // A login lost in one scenario fails that one, not every scenario after it.
     if (await device.visible(nav)) return
-  } else if (device.person) await signOut(device)
+    // Nobody signed this person out. The next scenario signs in again, so that it can still run.
+    device.person = undefined
+    throw Error(`${device.title}에서 로그인이 풀려 있음`)
+  }
+  if (device.person) await signOut(device)
   await signIn(device, person)
 }
 
