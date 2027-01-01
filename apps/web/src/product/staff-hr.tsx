@@ -46,6 +46,7 @@ import {
 } from './staff-common'
 import { Contracts } from './staff-contracts'
 import { Ledger } from './staff-ledger'
+import { WorkLog } from './staff-worklog'
 import { dayLabel, todayIn } from './workspace-data'
 import './account-forms.css'
 import './staff.css'
@@ -691,6 +692,9 @@ export function HR(props: StaffProps & { correctionId?: string; addRank?: () => 
           members,
           names: new Map(names.map((m) => [m.id, m.displayName])),
           departments: [...new Set(teams.map((team) => team.name))],
+          teams: teams.filter(
+            ({ id }) => (session.hrAll || allowed.has(id)) && members.some((m) => m.teamIds.includes(id)),
+          ),
         }
       },
       [client, session.hrAll, teamScope, canRead],
@@ -720,18 +724,22 @@ export function HR(props: StaffProps & { correctionId?: string; addRank?: () => 
   return (
     <PhotoProvider client={client} people={data?.members}>
       <div className="mx-body staff-root">
-        {hasPeople && canReview && (
+        {canReview && (
           <Tabs
             label="인사 관리 메뉴"
-            items={['구성원', '근태 정정']}
-            active={tab === '기록' ? '구성원' : '근태 정정'}
-            onChange={(item) => chooseTab(item === '구성원' ? '기록' : '정정')}
+            items={[...(hasPeople ? ['구성원'] : []), '근무 조회', '근태 정정']}
+            active={tab === '기록' ? '구성원' : tab === '조회' ? '근무 조회' : '근태 정정'}
+            onChange={(item) =>
+              chooseTab(item === '구성원' ? '기록' : item === '근무 조회' ? '조회' : '정정')
+            }
           />
         )}
         <div className="staff-content">
           {!session.hrAll && <h2 className="staff-heading">담당 조직 인사</h2>}
           {!people ? (
             <Loading error={error} reload={reload} />
+          ) : tab === '조회' ? (
+            <WorkLog {...props} teams={data.teams} />
           ) : tab === '정정' ? (
             <Reviews {...props} actorName={actorName} />
           ) : (

@@ -1,0 +1,134 @@
+.worklog-find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.worklog-find > .mg-tabs {
+  margin-right: auto;
+}
+.worklog-find select {
+  width: auto;
+}
+.worklog-find > :last-child {
+  flex: 0 1 200px;
+}
+.worklog-range {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.worklog:focus {
+  outline: 0;
+}
+.worklog table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.worklog :is(th, td) {
+  height: 52px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  white-space: nowrap;
+}
+.worklog thead th {
+  height: 38px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.worklog :is(th, td):first-child,
+.worklog-days :is(th, td):is(:nth-child(2), :last-child) {
+  text-align: left;
+}
+.worklog tbody th {
+  font-weight: 500;
+}
+.worklog tr:last-child > * {
+  border-bottom: 0;
+}
+.worklog-total > * {
+  font-weight: 700 !important;
+}
+.worklog th .mg-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.worklog th .mg-btn:hover:enabled {
+  background: none;
+  color: inherit;
+}
+.worklog th .mg-btn span:last-child {
+  display: grid;
+}
+.worklog th strong {
+  font-weight: 600;
+}
+.worklog-days td:last-child > * + * {
+  margin-left: 4px;
+}
+@media (max-width: 700px) {
+  .worklog-find > .mg-tabs {
+    flex: 1 0 100%;
+  }
+  .worklog-find > .mg-tabs > * {
+    flex: 1;
+  }
+  .worklog-find > .mg-field {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .worklog-find > :last-child {
+    flex: 1 1 100%;
+  }
+  .worklog-range {
+    flex: 1 0 100%;
+  }
+  .worklog-range > * {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .worklog thead {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+  .worklog tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .worklog :is(th, td) {
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+  .worklog tbody th {
+    flex: 1 0 100%;
+  }
+  .worklog td:is(:empty, .worklog-none) {
+    display: none;
+  }
+  .worklog td[data-label]::before {
+    content: attr(data-label) " ";
+    color: var(--muted);
+  }
+  .worklog-days tbody th {
+    flex: 0 0 auto;
+  }
+  .worklog-days td:last-child {
+    margin-left: auto;
+  }
+}

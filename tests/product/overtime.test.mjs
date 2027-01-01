@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { activePlan, backFromLeave, opensTonight, shiftMarks } from '../../apps/server/dist/overtime.js'
+import {
+  activePlan,
+  backFromLeave,
+  opensTonight,
+  shiftMarks,
+  workedMinutes,
+} from '../../apps/server/dist/overtime.js'
+import { dayWorked } from '../../apps/web/src/product/home-day.ts'
 
 const at = (date, time) => Date.parse(`${date}T${time}+09:00`)
 const next = (date, days = 1) => new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10)
@@ -367,4 +374,32 @@ test('0시 무렵 시작하는 근무는 시작 2시간 전 출근부터 그날 
     ].map(([time, start]) => opensTonight(time, start)),
     [false, true, true, false, true, false, false],
   )
+})
+
+test('휴게를 뺀 근무 시간은 홈에서 본인에게 보이는 시간과 같다', () => {
+  const late = {
+    ...night,
+    breaks: [
+      { start: '23:30', end: '00:30', endsNextDay: true },
+      { start: '02:00', end: '03:00' },
+    ],
+  }
+  const wall = (value) => new Date(value + 9 * 3_600_000).toISOString().slice(0, 16)
+  const shown = (minutes) =>
+    [minutes >= 60 && `${Math.floor(minutes / 60)}시간`, (minutes % 60 || !minutes) && `${minutes % 60}분`]
+      .filter(Boolean)
+      .join(' ') + ' 근무'
+  assert.equal(workedMinutes(record('08:58', '18:05')), 487)
+  assert.equal(workedMinutes(record('22:00', at(next(mon), '07:00'), { schedule: late })), 420)
+  assert.equal(workedMinutes(record('09:00', null)), undefined)
+  for (const schedule of [day, flex, night, late])
+    for (let start = 0; start < 48; start++)
+      for (const length of [1, 75, 240, 605, 1440]) {
+        const from = at(mon, '00:00') + start * 1_800_000 + 40_000
+        const until = from + length * 60_000
+        const date = wall(from).slice(0, 10)
+        const times = { schedule, since: wall(from), until: wall(until) }
+        const minutes = workedMinutes(record(from, until, { date, schedule }))
+        assert.equal(shown(minutes), dayWorked(times).text, JSON.stringify(times))
+      }
 })

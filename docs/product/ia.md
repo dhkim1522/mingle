@@ -54,7 +54,7 @@ PC는 왼쪽, 모바일은 하단과 더보기에 허용된 메뉴만 표시한�
 | [관리 홈](../design/mingle-v1/index.html#home) | 계정 상태별 인원, 최근 변경, 정책 발행 여부 | 관리자 |
 | [회사 설정](../design/mingle-v1/index.html#theme) | 회사 정보(테마, 시간대, 로고), [휴일](../design/mingle-v1/index.html#holidays) | 관리자. 회사 이름과 [도메인](../design/mingle-v1/index.html#domain)은 최고관리자 |
 | [조직 관리](../design/mingle-v1/index.html#members) | 전체 구성원, 조직, 권한, 직책·직급·유형, 그룹. 계정 발급·재발급·정지·퇴사 처리 | 관리자. 관리자와 기능 담당자의 권한 지정·복구, 최고관리자 이관은 최고관리자 |
-| [인사 관리](../design/mingle-v1/index.html#hr) | 구성원별 인사 정보, [계약 문서](../design/mingle-v1/index.html#contracts), [휴가 원장](../design/mingle-v1/index.html#ledger). [근태 정정](../design/mingle-v1/index.html#correction)과 연장근무 검토 | 인사 담당자. 허용된 기능과 담당 범위만 |
+| [인사 관리](../design/mingle-v1/index.html#hr) | 구성원별 인사 정보, [계약 문서](../design/mingle-v1/index.html#contracts), [휴가 원장](../design/mingle-v1/index.html#ledger). [근무 조회](../design/mingle-v1/index.html#worklog), [근태 정정](../design/mingle-v1/index.html#correction)과 연장근무 검토 | 인사 담당자. 허용된 기능과 담당 범위만 |
 | [근태 설정](../design/mingle-v1/index.html#rules) | 근무 시간, [휴가](../design/mingle-v1/index.html#leave-policy), [출퇴근 제한](../design/mingle-v1/index.html#attendance-check) | 관리자 |
 | [결재 설정](../design/mingle-v1/index.html#approval-policy) | 결재선, [결재 양식](../design/mingle-v1/index.html#approval-forms) | 관리자. 양식은 양식 담당자만 고친다 |
 | 보안 | [변경 이력](../design/mingle-v1/index.html#changes). 회사 설정과 조직·권한 등의 확정 내역만 표시 | 관리자 |

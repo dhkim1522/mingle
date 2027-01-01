@@ -88,6 +88,7 @@ import { teamOrder } from './team-order.mjs'
 import { timeInput } from './time-input.mjs'
 import { visualInstant } from './visual-fixture.mjs'
 import { workHistory } from './work-history.mjs'
+import { worklogPerformance, worklogTest } from './worklog.mjs'
 import { workspace } from './workspace.mjs'
 
 const lock = await acquireTestLock(testPort + 3, true)
@@ -237,6 +238,10 @@ async function product() {
   console.log('PASS · recorded clock-out: leave, days off, overtime by date, missing days and isolation')
   await staffTest(origin, keys, browser)
   console.log('PASS · attendance, correction, HR scope and contract versions')
+  await worklogTest(origin, keys, browser)
+  console.log(
+    'PASS · work log: same numbers as the member sees, totals, periods, HR scope, isolation and screens',
+  )
   await attendanceNetworkTest(origin, keys, browser)
   console.log('PASS · office clock-in by company network, forged headers, blocked-day requests and isolation')
   await freeSignIns()
@@ -402,6 +407,10 @@ try {
         JSON.parse(readFileSync(localDirectory('test') + '/accounts.json', 'utf8')),
       )
       await schedulePerformance(
+        origin,
+        JSON.parse(readFileSync(localDirectory('test') + '/accounts.json', 'utf8')),
+      )
+      await worklogPerformance(
         origin,
         JSON.parse(readFileSync(localDirectory('test') + '/accounts.json', 'utf8')),
       )

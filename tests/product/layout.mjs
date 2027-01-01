@@ -47,7 +47,7 @@ const stableTabs = new Map([
   ['근태 설정 메뉴', { rules: '근무 시간', 'leave-policy': '휴가', 'attendance-check': '출퇴근 제한' }],
   ['결재 설정 메뉴', { 'approval-policy': '결재선', 'approval-forms': '결재 양식' }],
   ['보안 메뉴', { changes: '변경 이력' }],
-  ['인사 관리 메뉴', { hr: '구성원', correction: '근태 정정' }],
+  ['인사 관리 메뉴', { hr: '구성원', worklog: '근무 조회', correction: '근태 정정' }],
   ['구성원별 인사 메뉴', { hr: '인사 정보', contracts: '계약 문서', ledger: '휴가 원장' }],
   [
     '결재함',
@@ -3222,6 +3222,8 @@ async function review(owner, large) {
       await item('register', '정보 등록', true)
       await item('contracts', '계약 문서')
       await item('ledger', '휴가 원장')
+      await item('worklog', '근무 조회')
+      if (!visual) await item('worklog-days', '날짜별')
       await item('correction', '근태 정정')
       if (!visual) await futureChange()
       await click('관리 홈')

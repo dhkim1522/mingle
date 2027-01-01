@@ -204,6 +204,8 @@ const events: Record<string, string> = {
   remindShiftGaps: '출퇴근 누락 알림',
   resolveShiftGap: '출퇴근 누락 처리',
   listCorrections: '정정 요청 목록 조회',
+  getWorkLog: '근무 조회',
+  listWorkLogDays: '근무 조회',
 }
 function auditTitle({ action, targetType }: Of<'audit'>) {
   if (targetType === 'authorization') return '권한 없는 요청'
