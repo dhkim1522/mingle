@@ -40,24 +40,33 @@ jobs:
           MINGLE_CI_BASE: ${{ github.event.pull_request.base.sha }}
         run: node scripts/ci-scope.mjs
 
-  product:
-    name: ${{ github.event.pull_request.draft && 'draft-product' || 'product' }}
+  # Each part runs on its own runner and fresh database, about half the time of one job.
+  product-part:
+    name: ${{ github.event.pull_request.draft && 'draft-product' || 'product' }} (${{ matrix.part }})
     if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && inputs.only != 'visual'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [first, second]
     needs: scope
     env:
       STORYBOOK_DISABLE_TELEMETRY: '1'
+      MINGLE_PRODUCT_PART: ${{ matrix.part }}
       PRODUCT: ${{ needs.scope.outputs.product }}
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      - if: matrix.part == 'first' || env.PRODUCT != 'false'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
           fetch-depth: 2
-      - uses: ./.github/actions/prepare
+      - if: matrix.part == 'first' || env.PRODUCT != 'false'
+        uses: ./.github/actions/prepare
         with:
           browsers: ${{ env.PRODUCT != 'false' && 'chromium' || '' }}
       - name: Check integration, generated types and policy
+        if: matrix.part == 'first'
         env:
           MINGLE_QUALITY_BASE: ${{ github.event.pull_request.base.sha || github.sha }}
         run: |
@@ -71,10 +80,27 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mingle-product-${{ github.run_id }}-${{ github.run_attempt }}
+          name: mingle-product-${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: test-results/product/
           retention-days: 7
           if-no-files-found: ignore
+
+  # The required check. It passes only when both parts above passed.
+  product:
+    name: ${{ github.event.pull_request.draft && 'draft-product' || 'product' }}
+    needs: product-part
+    if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) && inputs.only != 'visual'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require both product parts
+        env:
+          RESULT: ${{ needs.product-part.result }}
+        run: |
+          if [ "$RESULT" != success ]; then
+            echo "::error::Product parts finished as $RESULT"
+            exit 1
+          fi
 
   rendering:
     name: ${{ github.event.pull_request.draft && 'draft-rendering' || 'rendering' }}
