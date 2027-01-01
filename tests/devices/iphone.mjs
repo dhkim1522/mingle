@@ -6,6 +6,7 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import { promisify } from 'node:util'
+import { wait } from './browser.mjs'
 import { secure } from './secure.mjs'
 
 const run = promisify(execFile)
@@ -14,7 +15,6 @@ const root = resolve(import.meta.dirname, '../..')
 const tools = join(homedir(), 'Library/Caches/mingle-devices')
 const simulator = 'mingle_test'
 const app = 'app.mingle.dev'
-const wait = 15_000
 
 /** Builds the app against the test server, then leaves the folder as an ordinary build expects it. */
 function build(origin) {
@@ -40,6 +40,9 @@ function build(origin) {
   }
   return join(output, 'Build/Products/Debug-iphonesimulator/App.app')
 }
+
+/** The app is built for one address, so that it can be built before the server runs. */
+const ownPort = (origin) => Number(new URL(origin).port) + 4
 
 async function freePort() {
   const probe = createServer().listen(0, '127.0.0.1')
@@ -176,9 +179,9 @@ export async function iphoneDevice({ origin, line, title, show, closing }) {
     own = await find()
   }
   const { udid } = own
-  const https = await secure(line, origin)
+  const https = await secure(line, origin, { listen: ownPort(origin) })
   closing.push(() => https.close())
-  const path = build(https.origin)
+  const path = process.env.MINGLE_IPHONE_APP ?? build(https.origin)
   if (own.state !== 'Booted') closing.push(() => simctl('shutdown', udid))
   await simctl('bootstatus', udid, '-b')
   const cert = join(tools, `${randomUUID()}.pem`)
@@ -363,4 +366,10 @@ export async function iphoneDevice({ origin, line, title, show, closing }) {
     shot: (file) => simctl('io', udid, 'screenshot', file),
     close: () => {},
   }
+}
+
+// `node tests/devices/iphone.mjs http://127.0.0.1:52900` builds the app for that test server and says where it is.
+if (process.argv[1] === import.meta.filename) {
+  const [origin] = process.argv.slice(2)
+  console.log(build(`https://127.0.0.1:${ownPort(origin)}`))
 }

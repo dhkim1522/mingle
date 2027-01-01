@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { setTimeout as pause } from 'node:timers/promises'
 import { seoulDay } from '../product/home.mjs'
 import { dayText } from '../product/managed-login.mjs'
+import { wait } from './browser.mjs'
 import { leaveDay } from './company.mjs'
 
 const button = (name, more) => ({ role: 'button', name, ...more })
@@ -12,7 +13,7 @@ const message = (text) => ({ role: 'article', has: text })
 const room = (name) => button(undefined, { has: name, within: { role: 'complementary' } })
 const token = (label) => `${label} ${randomUUID().slice(0, 6)}`
 
-async function until(check, label, ms = 15_000) {
+async function until(check, label, ms = wait) {
   const end = Date.now() + ms
   let last
   while (Date.now() < end) {

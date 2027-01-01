@@ -95,7 +95,22 @@ jobs:
         run: |
           project=$(find ~/Library/Caches/mingle-devices/node_modules -name WebDriverAgent.xcodeproj -maxdepth 6 | head -1)
           xcodebuild build-for-testing -quiet -project "$project" -scheme WebDriverAgentRunner -destination 'platform=iOS Simulator,name=mingle_test' -derivedDataPath ~/Library/Caches/mingle-devices/driver CODE_SIGNING_ALLOWED=NO
+      - name: Build the app and start the simulator
+        run: |
+          app=$(node tests/devices/iphone.mjs http://127.0.0.1:52900 | tail -1)
+          echo "MINGLE_IPHONE_APP=$app" >> "$GITHUB_ENV"
+          sudo mdutil -a -i off > /dev/null
+          xcrun simctl bootstatus mingle_test -b
+          # A new simulator is busy with itself for minutes, and the whole computer with it.
+          for _ in $(seq 1 40); do
+            load=$(sysctl -n vm.loadavg | awk '{print int($2)}')
+            echo "load $load"
+            [ "$load" -lt 4 ] && break
+            sleep 10
+          done
       - name: Run every scenario with the iPhone app
+        env:
+          MINGLE_DEVICE_WAIT: '45'
         run: pnpm run test:devices --apps iphone
       - name: Keep the result and the screens
         if: always()

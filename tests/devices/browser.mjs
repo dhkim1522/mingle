@@ -1,6 +1,7 @@
 import { chromium, expect } from '@playwright/test'
 
-const wait = 15_000
+/** How long a screen may take. Only GitHub's Macs, which are slow, ask for more. */
+export const wait = Number(process.env.MINGLE_DEVICE_WAIT ?? 15) * 1000
 
 /**
  * What a scenario can do on a device. Every device offers the same names. A target is
