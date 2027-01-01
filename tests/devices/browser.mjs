@@ -65,7 +65,7 @@ export async function browserDevice({ origin, line, title, viewport, app, show }
     ...pageDevice(() => page),
     title,
     origin,
-    kind: '맥북 브라우저',
+    kind: '브라우저',
     offline: (value) => line.offline(value),
     async restart() {
       await page.close()

@@ -31,7 +31,9 @@ function build({ origin, cert }) {
   writeFileSync(join(raw, 'device_test_cert.pem'), cert)
   sync(origin)
   try {
-    execFileSync('./gradlew', ['-q', 'assembleDeviceTest'], {
+    // Maven Central refuses GitHub's machines now and then.
+    const mirror = process.env.CI ? ['-I', 'gradle/central-mirror.gradle'] : []
+    execFileSync('./gradlew', ['-q', ...mirror, 'assembleDeviceTest'], {
       cwd: android,
       env: { ...process.env, ANDROID_HOME: sdk },
       stdio: ['ignore', 'ignore', 'inherit'],
@@ -96,10 +98,20 @@ export async function androidDevice({ origin, line, title, show, closing }) {
   device.setDefaultTimeout(30_000)
   closing.push(() => device.close())
   let page
+  async function running() {
+    const activities = String(await device.shell('dumpsys activity activities'))
+    const head = new RegExp(`\\* Hist +#\\d+: ActivityRecord\\{[^}]*${app}/app.mingle.dev`)
+    const own = activities.split(head)[1]
+    return own !== undefined && !/^ +state=(STOPPED|DESTROYED)\b/.test(own.match(/^ +state=.*/m)?.[0] ?? '')
+  }
   async function start() {
-    // Leaving the app first is what a person does, and when the app writes the login down.
+    // Leaving the app first is what a person does. The app writes the login down then, and has stopped only
+    // once that is done.
     await device.shell('input keyevent KEYCODE_HOME')
-    await pause(1000)
+    for (let attempt = 0; await running(); attempt++) {
+      if (attempt > 100) throw Error('앱이 뒤로 가지 않았습니다.')
+      await pause(100)
+    }
     await device.shell(`am force-stop ${app}`)
     await device.shell(`am start -W -n ${app}/app.mingle.dev.MainActivity`)
     page = await (await device.webView({ pkg: app })).page()

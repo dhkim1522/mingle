@@ -9,6 +9,7 @@ on:
       - '!tests/devices/*.md'
       - 'apps/mobile/**'
       - '!apps/mobile/*.md'
+      - 'packages/assets/app/**'
       - '.github/workflows/devices.yml'
   schedule:
     # 03:00 in Korea
