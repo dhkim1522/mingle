@@ -27,8 +27,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
-      # Inside the range the prepare step keeps free of outgoing connections.
-      MINGLE_TEST_PORT: '49850'
+      # The same database as on a Mac, without Docker.
+      MINGLE_DB: local
       IMAGE: system-images;android-36;google_apis;x86_64
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -37,8 +37,9 @@ jobs:
       - uses: ./.github/actions/prepare
         with:
           browsers: chromium
-      - name: Let the emulator use the processor directly
+      - name: Keep the test ports free and let the emulator use the processor directly
         run: |
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=49825-49859,52900-52904
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
