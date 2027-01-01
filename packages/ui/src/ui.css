@@ -944,6 +944,9 @@ textarea.mg-field {
   gap: 8px;
   color: var(--muted);
 }
+.mg-empty > .mg-tile {
+  margin-bottom: 4px;
+}
 .mg-empty strong {
   font-size: var(--font-group);
   line-height: var(--leading-group);

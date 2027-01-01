@@ -229,14 +229,6 @@
   padding: 8px 28px 28px;
   text-align: center;
 }
-.msw-mail-empty {
-  display: grid;
-  justify-items: center;
-  gap: 12px;
-  margin: auto;
-  padding: 28px;
-  color: var(--muted);
-}
 .msw-mail-warning {
   overflow-wrap: anywhere;
 }
@@ -386,6 +378,7 @@ html[data-text-size="large"] .msw-mail-text {
   display: none;
 }
 .msw-mail-write {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -536,12 +529,17 @@ html[data-text-size="large"] .msw-mail-text {
   flex: none;
   padding: 0 28px 16px;
 }
+.msw-mail-attach {
+  display: grid;
+  flex: none;
+  gap: 10px;
+  padding: 14px 28px 0;
+}
 .msw-mail-attached {
   display: flex;
-  flex: none;
   flex-wrap: wrap;
   gap: 10px;
-  padding: 0 28px 16px;
+  max-width: 100%;
 }
 .msw-mail-attached .mg-attachment-row {
   max-width: 100%;

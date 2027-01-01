@@ -2586,7 +2586,7 @@ async function review(owner, large) {
         await page.getByLabel('참조', { exact: true }).fill('확인할 주소')
         await page.getByLabel('제목', { exact: true }).fill('소식지 인쇄 견적')
         await page.getByLabel('내용', { exact: true }).fill('견적서를 보냅니다.')
-        await page.locator('.msw-mail-send input[type=file]').setInputFiles([
+        await page.locator('.msw-mail-attach input[type=file]').setInputFiles([
           { name: '설치도구.exe', mimeType: 'application/octet-stream', buffer: Buffer.from('MZ') },
           { name: '견적서.txt', mimeType: 'text/plain', buffer: Buffer.from('견적') },
         ])

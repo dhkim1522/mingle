@@ -543,8 +543,7 @@
   padding: 5px;
 }
 .mx-stack,
-.mx-facts,
-.mx-empty {
+.mx-facts {
   background: var(--canvas);
   border-radius: var(--panel-radius);
   padding: var(--panel-pad);
@@ -556,10 +555,67 @@
 .mx-stack {
   grid-template-columns: minmax(0, 1fr);
 }
-.mx-empty {
-  color: var(--muted);
-  padding: 36px 18px;
-  text-align: center;
+/* With nothing to show, or nothing loaded, the message stands in the middle of what is left of the screen. */
+.msw-section > .msw-page:not(.home):has(.mg-empty) {
+  min-height: 100%;
+}
+:is(
+  .msw-page:not(.home),
+  .msw-page:not(.home) > div:not([hidden]),
+  .biz-body,
+  .biz-card,
+  .drive-body,
+  .msw-mail-scroll,
+  .msw-inbox
+):has(> .mg-empty:last-child, > :last-child .mg-empty),
+.staff-content:has(> [role="alert"]),
+.staff-root:has(> .staff-content > [role="alert"]),
+.biz-root:has(> .biz-body > [role="alert"]),
+.mg-management-body > :is(.mx-body, .msw-section):has(> [role="alert"]:last-child) {
+  display: flex;
+  flex-direction: column;
+}
+:is(
+    .msw-page:not(.home),
+    .msw-page:not(.home) > div:not([hidden]),
+    .biz-body,
+    .biz-card,
+    .drive-body,
+    .msw-mail-scroll,
+    .msw-inbox
+  )
+  > .mg-empty:last-child,
+:is(
+    .msw-page:not(.home),
+    .msw-page:not(.home) > div:not([hidden]),
+    .biz-body,
+    .biz-card,
+    .drive-body,
+    .msw-mail-scroll,
+    .msw-inbox
+  )
+  > :last-child:has(.mg-empty),
+.staff-content > [role="alert"],
+.staff-root > .staff-content:has(> [role="alert"]),
+.biz-root > .biz-body:has(> [role="alert"]),
+.mg-management-body > :is(.mx-body, .msw-section) > [role="alert"]:last-child,
+.msw-calendar > [role="alert"] {
+  flex: 1 0 auto;
+}
+.msw-page:has(.mg-empty) > .mg-tabs.mg-tabs {
+  align-self: flex-start;
+  max-width: 100%;
+}
+.msw-calendar:has(> [role="alert"]) {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+}
+[role="alert"]:has(> .mg-empty) {
+  display: grid;
+}
+.mg-empty {
+  align-content: center;
 }
 .mx-facts {
   gap: var(--fact-gap);

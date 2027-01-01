@@ -103,48 +103,42 @@ export function GroupsPanel({
           <EmptyState icon={UsersRound} title={empty} />
         )}
       </section>
-      <section className="ma-card" aria-label="그룹 상세">
-        {current ? (
-          <>
-            <div className="ma-filters">
-              <h2>
-                <IconTile icon={UsersRound} size="section" />
-                {current.name}
-              </h2>
-              <div className="mx-inline">
-                <Button variant="secondary" onClick={() => onEdit(current)}>
-                  <Pencil size={16} />
-                  구성원 편집
-                </Button>
-                <Button variant="ghost" onClick={() => onDelete(current)}>
-                  삭제
-                </Button>
-              </div>
+      {current && (
+        <section className="ma-card" aria-label="그룹 상세">
+          <div className="ma-filters">
+            <h2>
+              <IconTile icon={UsersRound} size="section" />
+              {current.name}
+            </h2>
+            <div className="mx-inline">
+              <Button variant="secondary" onClick={() => onEdit(current)}>
+                <Pencil size={16} />
+                구성원 편집
+              </Button>
+              <Button variant="ghost" onClick={() => onDelete(current)}>
+                삭제
+              </Button>
             </div>
-            {current.description && <p>{current.description}</p>}
-            {people.length ? (
-              <div className="mx-list ma-members">
-                {people.map((m) => (
-                  <div key={m.id}>
-                    <MemberAvatar memberId={m.id} name={m.displayName} size={39} />
-                    <div className="mx-grow">
-                      <b>{m.displayName}</b> {m.id === current.leaderId && <Badge>그룹장</Badge>}
-                      {m.status === 'suspended' && <StatusBadge name="이용 정지" />}
-                      <small>{teamNames(m, names)}</small>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <EmptyState icon={UsersRound} title="구성원이 없어요" />
-            )}
-          </>
-        ) : (
-          <div className="mx-idcard">
-            <p className="mx-muted">{empty}</p>
           </div>
-        )}
-      </section>
+          {current.description && <p>{current.description}</p>}
+          {people.length ? (
+            <div className="mx-list ma-members">
+              {people.map((m) => (
+                <div key={m.id}>
+                  <MemberAvatar memberId={m.id} name={m.displayName} size={39} />
+                  <div className="mx-grow">
+                    <b>{m.displayName}</b> {m.id === current.leaderId && <Badge>그룹장</Badge>}
+                    {m.status === 'suspended' && <StatusBadge name="이용 정지" />}
+                    <small>{teamNames(m, names)}</small>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <EmptyState icon={UsersRound} title="구성원이 없어요" />
+          )}
+        </section>
+      )}
     </div>
   )
 }
