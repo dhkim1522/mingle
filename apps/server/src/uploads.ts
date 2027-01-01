@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import busboy from 'busboy'
 import type { NextFunction, Request, Response } from 'express'
 import { fail } from './core'
+import { maxFileBytes } from './limits'
 import { type Owner, releaseAfter, TransferBudget, transferTime } from './transfers'
 
 export type Upload = {
@@ -15,7 +16,6 @@ export type Upload = {
   digest: string
 }
 /** The same limit is a CHECK on attachments.bytes. */
-export const maxFileBytes = 20 * 1024 * 1024
 export const digest = (buf: Buffer) => createHash('sha256').update(buf).digest('hex')
 // The multipart envelope adds a little to the file itself.
 const maxUploadBytes = maxFileBytes + 184320

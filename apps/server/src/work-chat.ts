@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Schema } from '@mingle/contracts'
 import { type Access, type Context, clean, emit, fail, notify, seal, tag } from './core'
-import { RoomInvitation, roomParticipant } from './groups'
+import { RoomInvitation, signsIn } from './groups'
 import { type NoticeRow, noticeValue } from './work-notices'
 
 type RoomRow = Omit<Schema['Room'], 'joinedAt' | 'newMemberIds' | 'notice'> & {
@@ -664,7 +664,7 @@ export async function inviteMembers(ctx: Context) {
   const direct = access.kind === 'direct'
   const eligible = await db.query<{ id: string; display_name: string }>(
     `SELECT m.id,m.display_name FROM members m JOIN accounts a ON a.id=m.account_id
-      WHERE m.tenant_id=$1 AND m.id=ANY($2::text[]) AND ${roomParticipant}
+      WHERE m.tenant_id=$1 AND m.id=ANY($2::text[]) AND ${signsIn}
       ORDER BY m.id`,
     [tenant, direct ? [...new Set([...memberIds, ...current])] : memberIds],
   )
@@ -810,8 +810,7 @@ export async function forwardMessage(ctx: Context) {
     // Same rule as starting a direct conversation (the forwarder included), for everyone at once in id order.
     const valid = await db.query(
       `SELECT m.id FROM members m JOIN accounts a ON a.id=m.account_id
-        WHERE m.tenant_id=$1 AND m.id=ANY($2::text[]) AND m.status='active'
-          AND a.temporary_until IS NULL AND NOT a.archived
+        WHERE m.tenant_id=$1 AND m.id=ANY($2::text[]) AND ${signsIn}
         ORDER BY m.id`,
       [tenant, [member, ...others].sort()],
     )

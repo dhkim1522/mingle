@@ -21,7 +21,7 @@ import {
   tenant,
 } from './core'
 import { primaryFirst } from './directory'
-import { groupsChanged } from './groups'
+import { groupsChanged, signsIn } from './groups'
 import { LastEditor } from './last-editor'
 import { secret, temporaryPasswords } from './password'
 import { openRecord } from './staff-records'
@@ -310,7 +310,7 @@ export async function handover(ctx: Access, old: string, next?: string) {
   if (!next && open.rows.length === 0) return
   if (!next || next === old) fail(409, 'HANDOVER_REQUIRED')
   const valid = await ctx.db.query(
-    `SELECT 1 FROM members m JOIN accounts a ON a.id=m.account_id WHERE tenant_id=$1 AND m.id=$2 AND m.status='active' AND a.temporary_until IS NULL
+    `SELECT 1 FROM members m JOIN accounts a ON a.id=m.account_id WHERE tenant_id=$1 AND m.id=$2 AND ${signsIn}
  AND NOT EXISTS (SELECT 1 FROM unnest($3::text[]) AS needed(id) WHERE NOT EXISTS(
  SELECT FROM team_members tm WHERE tm.tenant_id=$1 AND tm.member_id=m.id AND tm.team_id=needed.id))`,
     [ctx.tenant, next, open.rows.map((t) => t.team_id)],

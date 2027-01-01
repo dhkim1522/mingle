@@ -4,6 +4,7 @@ import { isEmail } from './contract'
 import { type Access, audit, check, empty, fail, ok, one, prepare, tag } from './core'
 import { findProgram, hasMacro } from './executable'
 import { isUnsafe } from './files'
+import { maxMailFilesBytes } from './limits'
 import { cleanOriginal } from './mail-clean'
 import { colleagues, mailChanged, undoTime } from './mail-delivery'
 import { discard, lockFiles, openMailbox } from './mail-trash'
@@ -17,7 +18,6 @@ const maxRecipients = 100
 const maxFiles = 20
 const maxOriginal = 500_000
 /** All files of one mail together, as Gmail and NAVER WORKS allow. */
-const maxFilesBytes = 25 * 1024 * 1024
 
 /** Only a mail that is still in the drafts can be changed. One already sent or deleted is not found. */
 const find = (ctx: Access) =>
@@ -176,7 +176,7 @@ async function attach(ctx: Access) {
     [ctx.tenant, draft.message_id],
   )
   if (count >= maxFiles) fail(409, 'MAIL_FILE_COUNT')
-  if (bytes + input.file.length > maxFilesBytes) fail(409, 'MAIL_FILE_SIZE')
+  if (bytes + input.file.length > maxMailFilesBytes) fail(409, 'MAIL_FILE_SIZE')
   const id = prepare(ctx, 'upload', async () => {
     await refuse(input)
     return storeObject(ctx, randomUUID(), input.file)

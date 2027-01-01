@@ -5,7 +5,7 @@
   --mc-shadow: rgb(20 22 40 / 22%);
   position: fixed;
   inset: 0;
-  z-index: 1500;
+  z-index: var(--layer-above);
   overflow: hidden;
   cursor: crosshair;
   touch-action: none;

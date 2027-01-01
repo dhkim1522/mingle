@@ -3,6 +3,7 @@ import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { freshCompany } from './fresh-company.mjs'
 import { loginPage } from './managed-login.mjs'
+import { publish } from './home.mjs'
 
 /** Several waiting documents are approved or rejected together after ‘일괄 처리’. */
 export async function approveTogether(browser, origin, keys) {
@@ -15,17 +16,11 @@ export async function approveTogether(browser, origin, keys) {
   const boss = await admin.colleague('ra', '라온', [team.id])
   const away = await admin.colleague('da', '다온', [team.id])
   const match = (row) => ({ 'If-Match': row.etag })
-  await admin.request(
-    'PUT',
-    '/admin/policies/approval',
-    {
-      effectiveFrom: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date()),
-      reason: '일괄 처리',
-      rules: { enabledModes: ['sequential', 'delegation'], parallelRule: 'all', amountRoutes: [] },
-    },
-    200,
-    match(await admin.get('/admin/policies/approval')),
-  )
+  await publish(admin, 'approval', {
+    enabledModes: ['sequential', 'delegation'],
+    parallelRule: 'all',
+    amountRoutes: [],
+  })
   const { version } = (await author.get('/me/policies')).approval
   const submit = async (client, title, extra = {}, approver = boss) => {
     const draft = await client.post('/approvals', { title, body: title, ...extra })
