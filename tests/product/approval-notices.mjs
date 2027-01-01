@@ -4,6 +4,7 @@ import { api } from './access.mjs'
 import { openLive } from './capacity.mjs'
 import { freshCompany } from './fresh-company.mjs'
 import { loginPage } from './managed-login.mjs'
+import { publish } from './home.mjs'
 
 // An approval alert says what happened and who did it, so the document need not be opened to find out.
 export async function approvalNotices(browser, origin, keys) {
@@ -15,21 +16,11 @@ export async function approvalNotices(browser, origin, keys) {
   const first = await admin.colleague('na', '나래', [team.id])
   const last = await admin.colleague('ra', '라온', [team.id])
   const match = (row) => ({ 'If-Match': row.etag })
-  await admin.request(
-    'PUT',
-    '/admin/policies/approval',
-    {
-      effectiveFrom: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date()),
-      reason: '결재 알림',
-      rules: {
-        enabledModes: ['sequential', 'parallel', 'reference', 'delegation'],
-        parallelRule: 'all',
-        amountRoutes: [],
-      },
-    },
-    200,
-    match(await admin.get('/admin/policies/approval')),
-  )
+  await publish(admin, 'approval', {
+    enabledModes: ['sequential', 'parallel', 'reference', 'delegation'],
+    parallelRule: 'all',
+    amountRoutes: [],
+  })
   const { version } = (await author.get('/me/policies')).approval
   const steps = [first, last].map(({ id }) => ({ mode: 'sequential', approverIds: [id] }))
   const submit = async (title, stages = steps, referenceIds = []) => {

@@ -231,7 +231,7 @@
 .msw-drag-preview {
   position: fixed;
   top: 0;
-  z-index: 1500;
+  z-index: var(--layer-above);
   pointer-events: none;
   padding: 15px 18px;
   background: var(--surface);

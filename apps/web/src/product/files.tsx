@@ -3,6 +3,7 @@ import { AttachmentRow, FilePicker, fileSize } from '@mingle/ui'
 import { Download, FileText, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { findProgram } from '../../../server/src/executable'
+import { maxFileBytes } from '../../../server/src/limits'
 import type { Client } from './api'
 import { errorMessage } from './controls'
 import { saveFile } from './device'
@@ -11,12 +12,11 @@ import './file.css'
 export type Parent =
   | { parentType: 'approval' | 'contractVersion' | 'message'; parentId: string }
   | { parentType: 'messageDraft'; roomId: string; clientMessageId: string }
-export const attachmentLimit = 20 * 1024 * 1024
 export const attachmentHint = '파일당 최대 20MB'
 /** 올리기 전에 알 수 있는 첨부 불가 이유. 첨부할 수 있으면 빈 문자열이다. */
 export async function attachmentProblem(file: File) {
   if (file.size === 0) return '빈 파일은 첨부할 수 없어요'
-  if (file.size > attachmentLimit) return '20MB까지 첨부할 수 있어요'
+  if (file.size > maxFileBytes) return '20MB까지 첨부할 수 있어요'
   const read = async (start: number, end: number) =>
     new Uint8Array(await file.slice(start, end).arrayBuffer())
   // 읽지 못한 파일은 올릴 때 서버가 같은 기준으로 다시 확인한다.

@@ -1,6 +1,6 @@
 import type { Schema } from '@mingle/contracts'
 import { leaveTypeNameSql } from './business-ledger'
-import { overlap, scheduledWithin, scheduleMinutes } from './business-policy'
+import { overlap, scheduledWithin, scheduled } from './business-policy'
 import type { Access, Company } from './core'
 import { dayAfter, daysOff } from './holidays'
 import { scheduledEnd, scheduledStart } from './missing-days'
@@ -62,7 +62,7 @@ function hoursOf(record: WorkRecord) {
   const { schedule, own, before, end } = record
   if (!schedule) return own
   if (end === null) return dayOf(record) === own.date ? own : before
-  const { start } = scheduleMinutes(schedule)
+  const { start } = scheduled(schedule)
   const [hour, minutes] = (schedule.flexStartFrom ?? schedule.window.start).split(':').map(Number)
   const opens = own.startsAt + (hour * 60 + minutes - start) * minute
   return end <= opens ? before : own
@@ -106,7 +106,7 @@ export function backFromLeave(
 ) {
   if (!schedule.flexStartTo) return false
   const hours = dayOf({ ...days, start: now }) === days.own.date ? days.own : days.before
-  const { start, breaks } = scheduleMinutes(schedule)
+  const { start, breaks } = scheduled(schedule)
   const [hour, minutes] = schedule.flexStartTo.split(':').map(Number)
   const latest = hour * 60 + minutes
   const local = (at: number) => start + (at - hours.startsAt) / minute
@@ -128,7 +128,7 @@ export function backFromLeave(
  */
 export function workedMinutes({ schedule, own, start, end }: WorkRecord) {
   if (!schedule || end === null) return undefined
-  const shift = scheduleMinutes(schedule)
+  const shift = scheduled(schedule)
   // Minutes since midnight of the record's work day.
   const local = (at: number) => shift.start + (floor(at) - own.startsAt) / minute
   const [from, to] = [local(start), local(end)]
@@ -233,7 +233,7 @@ export function shiftMarks(
  * leave runs into, or that led up to it, is over by then as well. Time in between without leave still counts.
  */
 function leaveBefore(hours: Hours, first: number, schedule: Schema['Schedule'], leaves: WorkLeave[]) {
-  const shift = scheduleMinutes(schedule)
+  const shift = scheduled(schedule)
   const local = (at: number) => shift.start + (at - hours.startsAt) / minute
   const arrival = local(first)
   let used = 0
@@ -259,7 +259,7 @@ function startAfterLeave(
   schedule: Schema['Schedule'],
   leaves: WorkLeave[],
 ) {
-  const { start, breaks } = scheduleMinutes(schedule)
+  const { start, breaks } = scheduled(schedule)
   const pauses = breaks.map((pause) => ({
     startsAt: hours.startsAt + (pause.start - start) * minute,
     endsAt: hours.startsAt + (pause.end - start) * minute,
@@ -283,7 +283,7 @@ function endAfterLeave(
   schedule: Schema['Schedule'],
   leaves: WorkLeave[],
 ) {
-  const { start, breaks } = scheduleMinutes(schedule)
+  const { start, breaks } = scheduled(schedule)
   const pauses = breaks.map((pause) => ({
     from: hours.startsAt + (pause.start - start) * minute,
     to: hours.startsAt + (pause.end - start) * minute,

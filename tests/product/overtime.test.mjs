@@ -8,6 +8,7 @@ import {
   workedMinutes,
 } from '../../apps/server/dist/overtime.js'
 import { dayWorked } from '../../apps/web/src/product/home-day.ts'
+import limits from '../../apps/server/dist/limits.js'
 
 const at = (date, time) => Date.parse(`${date}T${time}+09:00`)
 const next = (date, days = 1) => new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10)
@@ -408,4 +409,21 @@ test('휴게를 뺀 근무 시간은 홈에서 본인에게 보이는 시간과 
         const minutes = workedMinutes(record(from, until, { date, schedule }))
         assert.equal(shown(minutes), dayWorked(times).text, JSON.stringify(times))
       }
+})
+
+test('비어 있는 시각이 있는 근무표는 자정으로 계산하지 않는다', () => {
+  const schedule = (start, end, from = '12:00', to = '13:00') =>
+    limits.scheduleMinutes({
+      window: { start, end, endsNextDay: false },
+      breaks: [{ start: from, end: to, endsNextDay: false }],
+    })
+  assert.equal(schedule('09:00', '18:00').duration, 480)
+  assert.equal(schedule('00:00', '18:00').duration, 1020)
+  for (const times of [
+    ['', '18:00'],
+    ['09:00', ''],
+    ['09:00', '18:00', '', '13:00'],
+    ['09:00', '18:00', '12:00', ''],
+  ])
+    assert.equal(schedule(...times), undefined, times.join(' '))
 })

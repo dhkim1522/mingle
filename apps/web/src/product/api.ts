@@ -107,7 +107,8 @@ export class ApiError extends Error {
 /** The connection or the server failed for a moment. Says nothing about the item or my access to it. */
 export function isTransient(error: unknown) {
   return (
-    error instanceof TypeError || (error instanceof ApiError && (error.status >= 500 || error.status === 429))
+    error instanceof TypeError ||
+    (error instanceof ApiError && (error.status >= 500 || [408, 429].includes(error.status)))
   )
 }
 
