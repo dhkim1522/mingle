@@ -1,4 +1,4 @@
-import { execFile, execFileSync, spawn } from 'node:child_process'
+import { execFile, execFileSync, execSync, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
@@ -19,7 +19,8 @@ const wait = 15_000
 /** Builds the app against the test server, then leaves the folder as an ordinary build expects it. */
 function build(origin) {
   const sync = (server) =>
-    execFileSync('pnpm', ['--filter', '@mingle/mobile', 'run', 'sync:ios'], {
+    // Through the shell: not every pnpm is a file that the system can start by itself.
+    execSync('pnpm --filter @mingle/mobile run sync:ios', {
       cwd: root,
       env: { ...process.env, MINGLE_APP_SERVER: server },
       stdio: ['ignore', 'ignore', 'inherit'],
