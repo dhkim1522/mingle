@@ -1,7 +1,6 @@
 import type { Schema } from '@mingle/contracts'
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import './management.css'
-import { kit } from '@mingle/assets'
 import {
   Badge,
   Button,
@@ -479,7 +478,7 @@ function CompanyAdmin({
           />
         ) : (
           <div className={policies ? 'msw-section' : 'mx-body'} key={section}>
-            {policies && (
+            {policies && (data || !problem) && (
               <Policies
                 area={section}
                 client={client}
@@ -489,7 +488,8 @@ function CompanyAdmin({
               />
             )}
             {!data ? (
-              <Loading error={problem} reload={reload} />
+              // The policies above say themselves that they are on their way.
+              (problem || !policies) && <Loading error={problem} reload={reload} />
             ) : (
               <>
                 {section === 'home' && (
@@ -499,23 +499,20 @@ function CompanyAdmin({
                     </button>
                     {teams.length === 0 ? (
                       <div className="mx-idcard ma-first-team">
-                        <div>
-                          <strong>등록된 조직이 없어요</strong>
-                          <Button onClick={() => open({ kind: 'create-team', parentId: '' })}>
-                            <Plus size={16} />첫 조직 만들기
-                          </Button>
-                        </div>
-                        <img src={kit} alt="" />
+                        <strong>등록된 조직이 없어요</strong>
+                        <Button onClick={() => open({ kind: 'create-team', parentId: '' })}>
+                          <Plus size={16} />첫 조직 만들기
+                        </Button>
                       </div>
                     ) : ownProfile && !ownProfile.teamIds.length && session.owner ? (
-                      <div className="mx-idcard">
-                        <strong>내 소속 조직을 선택해 주세요</strong>
-                        <p className="mx-muted">소속을 변경하면 다시 로그인해야 해요.</p>
+                      <div className="mx-idcard ma-first-team">
                         <div>
-                          <Button onClick={() => open({ kind: 'member', member: ownProfile })}>
-                            내 소속 설정
-                          </Button>
+                          <strong>내 소속 조직을 선택해 주세요</strong>
+                          <p>소속을 변경하면 다시 로그인해야 해요.</p>
                         </div>
+                        <Button onClick={() => open({ kind: 'member', member: ownProfile })}>
+                          내 소속 설정
+                        </Button>
                       </div>
                     ) : null}
                     <div className="ma-member-stats">

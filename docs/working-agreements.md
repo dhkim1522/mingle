@@ -94,6 +94,7 @@
 
 | 버전 | 확정일 | 변경 내용 | 관련 PR |
 | --- | --- | --- | --- |
+| v1.112 | 2027-01-01 | 빈 화면과 불러오기 실패 안내는 같은 타일 아이콘으로 통일하고 남은 공간의 가운데에 하나만 둡니다. PC에서 파일을 끌어 오면 [대화](design/mingle-v1/index.html#chat)는 메시지가 보이는 칸, [드라이브](design/mingle-v1/index.html#drive)는 목록 칸, [메일 쓰기](design/mingle-v1/index.html#mail-write)는 첨부 칸에만 놓을 자리를 표시합니다. 메일의 첨부 칸은 제목 바로 아래로 옮깁니다. 드라이브의 올리기 버튼은 하나만 두고, [관리 홈](design/mingle-v1/index.html#home)의 첫 안내는 버튼을 오른쪽 끝에 둡니다. | [#323](https://github.com/dhkim1522/mingle/pull/323) |
 | v1.111 | 2027-01-01 | [첫 정책](design/mingle-v1/index.html#publish)은 흔한 값과 오늘 날짜로 채우고 변경 사유를 묻지 않습니다. 연차 일수와 결재자는 채우지 않습니다. 여러 [계정을 발급](design/mingle-v1/index.html#issued)하면 한 사람을 한 줄에 두고 한 명씩 복사합니다. 이름이 같은 조직과 지난 적용일은 고칠 칸 아래에 이유를 알립니다. 하나뿐인 탭을 없애고 ‘순서 변경’, ‘이용 정지’, ‘열람’으로 말을 맞춥니다. | [#319](https://github.com/dhkim1522/mingle/pull/319) |
 | v1.110 | 2027-01-01 | 제품 전체에서 시각을 24시간제(‘16:48’)로 적습니다. [홈](design/mingle-v1/index.html#today)과 일정은 다시 열 때 앞서 받은 내용을 바로 보여 주고 새 내용으로 바꿉니다. 새 버전이 배포되면 창이 가려져 있고 쓰던 내용이 없을 때만 [조용히 새로고침](design/mingle-v1/index.html#app-update)합니다. 근무·휴가 정책이 없으면 관리자에게만 ‘설정하기’를 보여 줍니다. | [#318](https://github.com/dhkim1522/mingle/pull/318) |
 | v1.109 | 2027-01-01 | [결재선](design/mingle-v1/index.html#route)은 고른 사람을 칸 아래에 순서대로 보여 주고, [내 휴가](design/mingle-v1/index.html#leave)의 신청 내역은 전체, 진행 중, 완료 탭으로 나눕니다. [내 근무](design/mingle-v1/index.html#attendance)에서 휴가 신청으로 바로 가고, 근무 기록의 줄을 누르면 정정 창이 열립니다. 위임은 처음부터 전체 문서를 고르고 ‘휴가 외 문서’도 고를 수 있습니다. | [#317](https://github.com/dhkim1522/mingle/pull/317) |

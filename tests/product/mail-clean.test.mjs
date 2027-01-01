@@ -43,13 +43,20 @@ test('nothing in an original can run, load or send', () => {
     '<p style="background:URL( \'https://out.example/a\')">글</p>',
     '<p style="background:image-set(\'https://out.example/a\' 1x)">글</p>',
     '<style></style><script>run()</script>',
+    '<style>a</\\style><script>run()</script><a href="javascript:run()">x</a></style>',
+    '<style>a</s\\74yle><img src=x onerror="run()"></style>',
+    '<style>a</\\73 tyle><script>run()</script></style>',
+    '<style>a<\\/style><script>run()</script></style>',
+    '<style>a<\\2f style><script>run()</script></style>',
+    '<style>a\\3c /style><script>run()</script></style>',
     '<noscript><p title="</noscript><img src=x onerror=run()>"></noscript>',
     '<link rel="stylesheet" href="https://out.example"><base href="https://out.example">',
     '<meta http-equiv="refresh" content="0;url=https://out.example">',
   ]) {
     const left = cleanOriginal(html)
+    // A browser ends a style at the first closing tag. Before that everything is only text.
     assert.doesNotMatch(
-      left,
+      left.replace(/<style[^>]*>[\s\S]*?<\/style>/gi, ''),
       /run\(\)[^<]*>|<script|\son\w+=|javascript:|<(?:svg|math|iframe|form|input|link|base|meta)/i,
       html,
     )

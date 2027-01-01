@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, IconTile, Notice, toast } from '@mingle/ui'
+import { Badge, Button, EmptyState, IconTile, Notice, toast } from '@mingle/ui'
 import {
   ArrowRight,
   CalendarDays,
@@ -9,7 +9,6 @@ import {
   Clock3,
   LogIn,
   LogOut,
-  type LucideIcon,
   SquareCheck,
   WifiOff,
 } from 'lucide-react'
@@ -65,15 +64,6 @@ function Row({
       {end}
       <ChevronRight size={16} />
     </Button>
-  )
-}
-
-function Nothing({ icon, tone, children }: { icon: LucideIcon; tone: 'lilac' | 'blue'; children: string }) {
-  return (
-    <div className="home-nothing">
-      <IconTile icon={icon} tone={tone} />
-      {children}
-    </div>
   )
 }
 
@@ -376,9 +366,7 @@ export function Home({
                     {all ? rows : rows.slice(0, shown)}
                   </div>
                 ) : (
-                  <Nothing icon={SquareCheck} tone="lilac">
-                    할 일이 없어요
-                  </Nothing>
+                  <EmptyState icon={SquareCheck} title="할 일이 없어요" />
                 )}
                 {!all && rows.length > shown && (
                   <Button variant="secondary" onClick={() => showAll(true)}>
@@ -423,9 +411,7 @@ export function Home({
                       ))}
                     </div>
                   ) : (
-                    <Nothing icon={CalendarDays} tone="blue">
-                      오늘 일정이 없어요
-                    </Nothing>
+                    <EmptyState icon={CalendarDays} title="오늘 일정이 없어요" />
                   )}
                 </section>
                 {data.mail && (

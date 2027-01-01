@@ -82,3 +82,19 @@
   flex: none;
   color: inherit;
 }
+.mf-drop {
+  position: absolute;
+  z-index: 5;
+  inset: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px dashed var(--accent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--rail) 92%, transparent);
+  color: var(--accent-ink);
+  font-size: var(--font-body);
+  font-weight: 650;
+  pointer-events: none;
+}

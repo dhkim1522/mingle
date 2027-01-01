@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Button, Checkbox, IconButton, IconTile, Modal, SearchField, toast } from '@mingle/ui'
+import { Button, Checkbox, EmptyState, IconButton, Modal, SearchField, toast } from '@mingle/ui'
 import {
   ArrowLeft,
   ChevronDown,
@@ -514,10 +514,10 @@ export function Mail({
               )}
             </>
           ) : (
-            <div className="msw-mail-empty">
-              <IconTile icon={searching ? Search : here.icon} />
-              <strong>{searching ? '검색 결과가 없어요' : here.empty}</strong>
-            </div>
+            <EmptyState
+              icon={searching ? Search : here.icon}
+              title={searching ? '검색 결과가 없어요' : here.empty}
+            />
           )}
         </div>
         {!selecting && !searching && folder !== 'trash' && (

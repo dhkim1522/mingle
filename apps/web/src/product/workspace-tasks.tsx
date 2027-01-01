@@ -212,6 +212,16 @@ function TeamPanel({
   const command = useCommand()
   const term = query.trim().toLocaleLowerCase()
   const match = (task: Task) => [task.title, task.description].join(' ').toLocaleLowerCase().includes(term)
+  // Projects and the view below them are read apart. When both fail, one message and one press cover both.
+  const shown = board ? tasks : items
+  const unread = !(board ? changes.rows : items.rows)
+  const failure = {
+    error: (unread && shown.error) || projects.error,
+    reload() {
+      if (projects.error) projects.reload()
+      if (shown.error) shown.reload()
+    },
+  }
   const results = changes.rows?.filter(
     (t) => (!project || t.projectId === project) && (!assignee || t.assigneeId === assignee) && match(t),
   )
@@ -454,11 +464,13 @@ function TeamPanel({
             )}
           </div>
         )}
-        {projects.error && <Loading {...projects} />}
+        {!unread && projects.error && <Loading {...projects} />}
         {!creatingProject && alertFor(action.error)}
         {board ? (
           !results ? (
-            <Loading {...tasks} />
+            <div className="msw-intro msw-panel-empty">
+              <Loading {...failure} />
+            </div>
           ) : (assignee || term) && !results.length ? (
             <div className="msw-intro msw-panel-empty">
               <EmptyState icon={Search} title="검색 결과가 없어요">
@@ -524,7 +536,7 @@ function TeamPanel({
                 schedule={schedule}
               />
             ) : (
-              <Loading {...items} />
+              <Loading {...failure} />
             )}
           </div>
         )}

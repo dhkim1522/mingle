@@ -15,7 +15,12 @@ const dayMs = 86_400_000
 const atOnce = 200
 
 type Person = { id: string; name: string; teamName?: string; active: boolean; dailyMinutes?: number }
-type Day = Omit<Schema['WorkLogDay'], 'displayName' | 'leave'> & { leaveMinutes: number }
+// Times stay numbers until a row is sent: a list has thousands of rows and shows a page of them.
+type Day = Omit<Schema['WorkLogDay'], 'displayName' | 'leave' | 'startedAt' | 'endedAt'> & {
+  leaveMinutes: number
+  start?: number
+  end?: number | null
+}
 type State = NonNullable<Schema['WorkLogState']>
 
 /** The members this person settles attendance for, and the length of a working day each of them has today. */
@@ -94,13 +99,14 @@ async function days(ctx: Access, members: string[], from: string, to: string): P
       closed,
       taken.get(record.memberId) ?? [],
       approved.get(record.id) ?? [],
+      false,
     )
     const worked = workedMinutes(record)
     rows.push({
       memberId: record.memberId,
       date: record.startsOn,
-      startedAt: new Date(record.start).toISOString(),
-      ...(record.end === null ? {} : { endedAt: new Date(record.end).toISOString() }),
+      start: record.start,
+      end: record.end,
       ...(worked === undefined ? {} : { workedMinutes: worked }),
       overtimeMinutes: overtime?.minutes ?? 0,
       late: !!late,
@@ -114,7 +120,7 @@ async function days(ctx: Access, members: string[], from: string, to: string): P
   for (const row of rows) {
     const key = `${row.memberId} ${row.date}`
     const other = byDay.get(key)
-    if (!other || (row.startedAt ?? '') < (other.startedAt ?? '')) byDay.set(key, row)
+    if (!other || (row.start ?? 0) < (other.start ?? 0)) byDay.set(key, row)
   }
   const on = (memberId: string, date: string) => {
     const key = `${memberId} ${date}`
@@ -200,11 +206,13 @@ export async function worklog(ctx: Access): Promise<Reply> {
   const order = new Map(visible.map(({ id, name }, index) => [id, { name, index }]))
   const place = (row: Day) => order.get(row.memberId)?.index ?? 0
   // Dates and times in one format sort as they are. A locale would take its time over thousands of them.
-  const compare = (a = '', b = '') => (a < b ? -1 : a > b ? 1 : 0)
-  rows.sort((a, b) => compare(b.date, a.date) || place(a) - place(b) || compare(a.startedAt, b.startedAt))
+  const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
+  rows.sort((a, b) => compare(b.date, a.date) || place(a) - place(b) || (a.start ?? 0) - (b.start ?? 0))
   const listed = page(ctx, rows)
-  const items = listed.items.map(({ leaveMinutes, ...row }): Schema['WorkLogDay'] => ({
+  const items = listed.items.map(({ leaveMinutes, start, end, ...row }): Schema['WorkLogDay'] => ({
     ...row,
+    ...(start === undefined ? {} : { startedAt: new Date(start).toISOString() }),
+    ...(end == null ? {} : { endedAt: new Date(end).toISOString() }),
     displayName: order.get(row.memberId)?.name ?? '',
     leave: leaveMinutes > 0,
   }))

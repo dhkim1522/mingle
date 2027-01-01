@@ -211,7 +211,7 @@ function drive(id) {
     case 'drive-empty':
       return drivePage(
         'drive',
-        div('dv-none', box('hard-drive', 'lilac', 22), b('파일이 없어요'), pcOnly(btn('올리기', 'drive-upload', 'upload'))),
+        div('dv-none', box('hard-drive', 'lilac', 22), b('파일이 없어요')),
       )
     case 'drive-menu':
       return (
