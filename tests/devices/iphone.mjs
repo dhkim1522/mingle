@@ -307,20 +307,24 @@ export async function iphoneDevice({ origin, line, title, show, closing }) {
   /** Opens the list of iOS and touches the option there, as a person does. */
   async function choose(label, option, within) {
     const context = await session('GET', '/context')
-    await tap({ label, within })
-    await session('POST', '/context', { name: 'NATIVE_APP' })
+    const native = () => session('POST', '/context', { name: 'NATIVE_APP' })
+    const value = `type == "XCUIElementTypeButton" AND label == "${option}"`
+    const named = () => session('POST', '/elements', { using: '-ios predicate string', value })
     try {
-      const value = `type == "XCUIElementTypeButton" AND label == "${option}"`
-      const listed = () => session('POST', '/elements', { using: '-ios predicate string', value })
+      // The screen behind can have a button with the same words, such as a column of the board.
+      await native()
+      const before = (await named()).length
+      await session('POST', '/context', { name: context })
+      await tap({ label, within })
+      await native()
       let pressed = false
       // A touch while the list is still unfolding does nothing, so it is repeated until the list is gone.
       for (const started = performance.now(); ; await pause(400)) {
-        const [found] = await listed()
-        if (!found && pressed) break
-        if (found) {
-          await session('POST', `/element/${Object.values(found)[0]}/click`, {}).catch(() => {})
+        const found = await named()
+        if (found.length > before) {
+          await session('POST', `/element/${Object.values(found.at(-1))[0]}/click`, {}).catch(() => {})
           pressed = true
-        }
+        } else if (pressed) break
         if (performance.now() - started > wait) throw Error(`${label}의 목록에서 ${option}을(를) 고르지 못함`)
       }
     } finally {

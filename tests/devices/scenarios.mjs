@@ -49,7 +49,19 @@ export async function signIn(device, person) {
   await device.fill('아이디', person.email)
   await device.fill('비밀번호', person.password)
   await device.tap(button('로그인'))
-  await device.see(nav)
+  await device.see(nav).catch(async (error) => {
+    // Once an app refused a login that should have worked. This says whether the fields were right.
+    const right = await device
+      .run(
+        (wanted) =>
+          ['email', 'password'].map(
+            (name, at) => document.querySelector(`input[name="${name}"]`)?.value === wanted[at],
+          ),
+        [person.email, person.password],
+      )
+      .catch(() => [])
+    throw Error(`${error.message}\n아이디와 비밀번호 칸이 맞는지: ${right.join(', ')}`, { cause: error })
+  })
   device.person = person
 }
 

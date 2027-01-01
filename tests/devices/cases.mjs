@@ -98,6 +98,10 @@ const back = async (person, company) => {
   await person.get('/auth/csrf?surface=app')
   await person.login(person.email, person.password, company)
 }
+const cancelEvent = async (person, { id }) => {
+  const path = '/company/events/' + id
+  await person.post(path + '/cancel', undefined, [200, 204], match(await person.get(path)))
+}
 const clockIn = async (person) => {
   const workPolicyVersion = (await person.get('/me/policies')).work.version
   return person.post('/me/shifts', { mode: 'fixed', location: 'office', workPolicyVersion })
@@ -614,14 +618,16 @@ export const cases = [
       const now = await lead.get('/company/events/' + event.id)
       await lead.patch('/company/events/' + event.id, { audienceTeamIds: [design.id] }, now.etag)
       await until(async () => !(await visible()), '열어 둔 화면에서 사라진다')
+      // Attendees show as being in a meeting while it lasts, which other checks must not meet.
+      await cancelEvent(lead, event)
       const long = token('사흘 행사')
       const edge = (at) => `${seoulDay(at)}T00:00:00+09:00`
-      const days = { ...input, title: long, allDay: true, startsAt: edge(0), endsAt: edge(3) }
+      const days = { ...input, title: long, allDay: true, startsAt: edge(30), endsAt: edge(33) }
       await lead.post('/company/events', days)
       for (const [at, wanted] of [
-        [0, true],
-        [2, true],
-        [3, false],
+        [30, true],
+        [32, true],
+        [33, false],
       ]) {
         const listed = await me.get(`/company/calendar?from=${seoulDay(at)}&to=${seoulDay(at + 1)}`)
         assert.equal(JSON.stringify(listed).includes(long), wanted, `${at}일 뒤`)
@@ -719,6 +725,7 @@ export const cases = [
       const mail = await me.post('/mail/drafts', { to, cc: [], bcc: [], subject: '가상', body: '가상' })
       for (const path of [`/company/events/${event.id}`, `/mail/drafts/${mail.id}`])
         await stranger.get(path, 404)
+      await cancelEvent(me, event)
       // Nobody of another company can be brought in anywhere either.
       const other = stranger.id
       const refused = [403, 404, 409, 422]
@@ -1503,13 +1510,15 @@ export const cases = [
     title: '밖의 링크는 기본 브라우저로',
     async run({ device, me, company: { lead } }) {
       const room = await direct(lead, me)
-      await say(lead, room, 'https://example.com/' + token('a').replace(' ', ''))
+      const address = 'https://example.com/' + token('a').replace(' ', '')
+      await say(lead, room, address)
       await openRoom(device, lead.name)
       // The page waits for a move that happens in another app.
       await device.tap({ role: 'link', name: /example\.com/ }).catch(() => {})
       await until(async () => (await device.front()) !== device.own, '다른 앱이 열린다')
       await device.away()
-      await device.see({ role: 'textbox', name: '메시지 보내기' })
+      // The tool still waits for the page to move on, which it never does. The page itself can be asked.
+      await until(() => says(device, address), '보던 대화로 돌아온다')
     },
   },
   {
@@ -1985,7 +1994,7 @@ export const cases = [
       ]) {
         await device.open(device.origin + '/app')
         await device.tap(button('알림'))
-        await device.tap(button(new RegExp(words)))
+        await device.tap(button(new RegExp(words), { within: { role: 'region', name: '알림 목록' } }))
         await until(() => says(device, shown), `${words} 알림이 자료를 연다`)
       }
       await device.open(device.origin + '/app')
