@@ -211,6 +211,14 @@ async function editMember(ctx: Access) {
     await db.query('DELETE FROM team_members WHERE tenant_id=$1 AND member_id=$2', [org, id])
     await db.query(primaryFirst, [org, teamIds, id])
   }
+  // The administrator who issued the account chose this address. Once the account reaches what that person may
+  // not see, its reset links must not go there. An address the member registered stays.
+  if (privileged(roles) && !privileged(old.roles))
+    await db.query(
+      `UPDATE accounts a SET personal_email=NULL FROM members m
+       WHERE m.tenant_id=$1 AND m.id=$2 AND a.company_id=$1 AND a.id=m.account_id AND NOT a.personal_email_self`,
+      [org, id],
+    )
   const keepSession = id === ctx.member && !patch.roles && !patch.teamIds
   await invalidate(ctx, id, keepSession)
   if (status === 'departed') {

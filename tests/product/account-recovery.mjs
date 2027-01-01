@@ -327,6 +327,44 @@ async function topAdministrator(origin, keys) {
   assert.deepEqual((await promoted.get('/auth/security')).recovery, {})
 }
 
+// Administrator and HR rights drop the address typed by whoever issued the account, with a link already sent to it.
+async function newRights(origin, keys) {
+  const manager = api(origin)
+  await manager.login('min', keys.min, 'sand')
+  const anonymous = api(origin)
+  const give = async (user, rights) => {
+    const target = '/admin/members/' + user.id
+    await manager.patch(target, { roles: { ...roles, ...rights } }, (await manager.get(target)).etag)
+  }
+  for (const rights of [{ hrTeamIds: ['product'] }, { hrAll: true }, { admin: true }]) {
+    const user = await issue(origin, manager, 'rights')
+    await give(user, { leadTeamIds: ['product'] })
+    assert.equal((await user.row()).personal_email, user.personalEmail)
+    const { token } = await requestLink(origin, anonymous, user.email)
+    await give(user, rights)
+    await anonymous.post(links + 'check', { token }, 404)
+    const { personal_email, link_nonce } = await user.row()
+    assert.deepEqual([personal_email, link_nonce], [null, null])
+    await anonymous.post(links + 'request', { email: user.email }, 200)
+    await delay(300)
+    assert.equal((await user.row()).link_nonce, null)
+    // Later checks count the HR staff of this company.
+    await give(user, {})
+  }
+  // An address the member registered stays.
+  const user = await issue(origin, manager, 'rights')
+  const client = api(origin)
+  await client.login(user.email, user.password, 'sand')
+  const own = 'own-' + user.personalEmail
+  await client.post(path, { email: own, password: user.password }, 200)
+  await client.post(path + '/confirm', { code: await mailedCode(user.account) }, 204)
+  await accountMail(user.account, 'recoveryChanged')
+  await give(user, { hrAll: true })
+  assert.equal((await user.row()).personal_email, own)
+  await give(user, {})
+  await fixture(origin, (db) => db.query('DELETE FROM login_attempts'))
+}
+
 async function screens(browser, origin, keys) {
   const manager = api(origin)
   await manager.login('min', keys.min, 'sand')
@@ -445,5 +483,6 @@ async function screens(browser, origin, keys) {
 export async function accountRecovery(browser, origin, keys) {
   await server(origin, keys)
   await topAdministrator(origin, keys)
+  await newRights(origin, keys)
   await screens(browser, origin, keys)
 }

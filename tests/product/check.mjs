@@ -84,6 +84,7 @@ import { roomNotices } from './room-notices.mjs'
 import { savesGoOn } from './saves-go-on.mjs'
 import { schedulePerformance } from './schedule-performance.mjs'
 import { scheduleUI } from './schedule-ui.mjs'
+import { ruleLimitsTest } from './rule-limits.mjs'
 import { screening } from './screening.mjs'
 import { securityTest } from './security.mjs'
 import { sessionLocks } from './session-locks.mjs'
@@ -264,6 +265,7 @@ async function product() {
   await businessTest(origin, keys)
   console.log('PASS · leave accounting, policy versions and concurrent decisions')
   await leaveLedgerTest(origin, keys, browser)
+  await ruleLimitsTest(origin, keys)
   console.log('PASS · releases in order, leave of the next period, automatic grants and corrected hire dates')
   await lessInput(browser, origin, keys)
   console.log('PASS · suggested codes, tidied input, error timing and leave adjustments')
