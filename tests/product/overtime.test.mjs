@@ -41,8 +41,14 @@ const record = (from, to, { date = mon, schedule = day, id = 'one' } = {}) => ({
   own: planned(date, schedule),
   before: planned(next(date, -1), schedule),
 })
-const marks = (one, { others = [], closed = [], leaves = [], requests = [] } = {}) =>
-  shiftMarks(one, [one, ...others], new Set(closed), leaves, requests)
+const marks = (one, { others = [], closed = [], leaves = [], requests = [] } = {}) => {
+  const given = [one, [one, ...others], new Set(closed), leaves, requests]
+  const all = shiftMarks(...given)
+  // A list of everybody's records says the same in every case below, only without the overtime to ask for.
+  const { overtimeOffer: _, ...listed } = all
+  assert.deepEqual(shiftMarks(...given, false), listed)
+  return all
+}
 const clock = (value) =>
   new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', timeStyle: 'short' }).format(new Date(value))
 const offered = (value) =>
