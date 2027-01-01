@@ -13,7 +13,7 @@ const root = resolve(import.meta.dirname, '../..')
 const sdk = process.env.ANDROID_HOME ?? join(homedir(), 'Library/Android/sdk')
 const tool = join(sdk, 'platform-tools/adb')
 const emulator = { name: 'mingle_test', port: 5584 }
-// The test app sits next to the ordinary one, so a phone in daily use keeps its own login.
+// The test app sits next to the ordinary one, which keeps its own login.
 const app = 'app.mingle.dev.test'
 
 /** Builds the app against the test server, then leaves the folder as an ordinary build expects it. */
@@ -43,22 +43,20 @@ function build({ origin, cert }) {
   return join(android, 'app/build/outputs/apk/deviceTest/app-deviceTest.apk')
 }
 
-/** The Android app, on the phone named by MINGLE_ANDROID_SERIAL or on an emulator of its own. */
+/** The Android app on an emulator of its own. */
 export async function androidDevice({ origin, line, title, show, closing }) {
   if (!existsSync(tool)) throw Error('Android SDK를 찾지 못했습니다. ANDROID_HOME을 지정하세요.')
-  const phone = process.env.MINGLE_ANDROID_SERIAL
-  const serial = phone ?? `emulator-${emulator.port}`
+  const serial = `emulator-${emulator.port}`
   const adb = async (...args) => (await run(tool, ['-s', serial, ...args])).stdout.trim()
   const online = () =>
     adb('get-state').then(
       (state) => state === 'device',
       () => false,
     )
-  const https = await secure(line, origin)
+  const https = await secure(line, origin, new URL(origin).port)
   closing.push(() => https.close())
   const apk = build(https)
   if (!(await online())) {
-    if (phone) throw Error('MINGLE_ANDROID_SERIAL의 휴대폰이 연결되지 않았습니다.')
     const started = spawn(
       join(sdk, 'emulator/emulator'),
       [
@@ -108,7 +106,7 @@ export async function androidDevice({ origin, line, title, show, closing }) {
     ...pageDevice(() => page),
     title,
     origin: https.origin,
-    kind: phone ? 'Android 앱, 실제 휴대폰' : 'Android 앱, 에뮬레이터',
+    kind: 'Android 앱, 에뮬레이터',
     offline: (value) => line.offline(value),
     restart: start,
     // The whole screen, with the keyboard and the system bars.

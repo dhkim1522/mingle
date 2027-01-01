@@ -27,9 +27,10 @@ function certificate() {
 /**
  * HTTPS in front of a device's line, because a phone keeps the login cookie only there. The server accepts
  * one origin, its own, so that of this address is put in its place. Any other origin goes on as it is.
+ * `port` is the one the device uses, when that is not the port opened here.
  */
-export async function secure(line, origin) {
-  const own = origin.replace('http:', 'https:')
+export async function secure(line, origin, port) {
+  let own
   const pair = certificate()
   const forward = (req) =>
     request({
@@ -80,6 +81,7 @@ export async function secure(line, origin) {
   })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
+  own = `https://127.0.0.1:${port ?? server.address().port}`
   return {
     origin: own,
     port: server.address().port,
