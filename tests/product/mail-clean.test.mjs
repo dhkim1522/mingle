@@ -56,7 +56,7 @@ test('nothing in an original can run, load or send', () => {
     const left = cleanOriginal(html)
     // A browser ends a style at the first closing tag. Before that everything is only text.
     assert.doesNotMatch(
-      left.replace(/<style[^>]*>[^]*?<\/style>/gi, ''),
+      left.replace(/<style[^>]*>[\s\S]*?<\/style>/gi, ''),
       /run\(\)[^<]*>|<script|\son\w+=|javascript:|<(?:svg|math|iframe|form|input|link|base|meta)/i,
       html,
     )
