@@ -55,7 +55,7 @@ export function Drive({
 }) {
   const { client, session, me } = directory
   const { timeZone } = session
-  const { place, folderId } = view
+  const { folderId } = view
   const [query, setQuery] = useState('')
   const [searching, search] = useState(false)
   const [cards, showCards] = useState(() => localStorage.getItem(storedView) === 'cards')
@@ -74,9 +74,9 @@ export function Drive({
 
   const term = useDelayed(query.trim())
   const path =
-    place === 'trash'
+    view.place === 'trash'
       ? '/drive/trash?limit=100'
-      : place === 'shared' && !folderId
+      : view.place === 'shared' && !folderId
         ? '/drive/shares?limit=100'
         : '/drive/items?limit=100' + (folderId ? '&folderId=' + folderId : '')
   const list = useRows<DriveItem>(client, path, revision)
@@ -104,6 +104,9 @@ export function Drive({
     ),
     { keepOnReload: true, revision: String(revision) },
   )
+  const current = folder.data?.id === folderId ? folder.data : undefined
+  // Back may lead to a folder that was mine when it was left and has been shared since.
+  const place = view.place === 'mine' && current?.share ? 'shared' : view.place
   const usage = useLoad(
     useCallback((signal) => client.request<Schema['DriveUsage']>('/drive/usage', { signal }), [client]),
     { keepOnReload: true, keepOnError: true, revision: String(revision) },
@@ -172,7 +175,6 @@ export function Drive({
   const pick = () => picker.current?.click()
   // The first screen of the shared folders and the trash hold no files of their own, so they go to my drive.
   const target = place === 'trash' || !folderId ? undefined : folderId
-  const current = folder.data?.id === folderId ? folder.data : undefined
   const canAdd = place === 'mine' || !!current?.canEdit
   const share = current?.share
   const uploadButton = (

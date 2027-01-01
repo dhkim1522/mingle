@@ -744,6 +744,9 @@ export async function driveShareScreens(browser, origin, keys) {
     const plan = await me.folder('행사 준비')
     await me.upload('일정표.txt', text(), plan.id)
     await button('내 드라이브', places).click()
+    await row('행사 준비').getByRole('button').first().click()
+    await expect(row('일정표.txt')).toBeVisible()
+    await button('내 드라이브', places).click()
     await (await menuOf('행사 준비')).filter({ hasText: /^공유$/ }).click()
     await expect(dialog).toHaveAccessibleName('행사 준비 공유')
     await expect(button('공유', dialog)).toBeDisabled()
@@ -759,6 +762,13 @@ export async function driveShareScreens(browser, origin, keys) {
       (await sol.shares()).map((one) => [one.id, one.access]),
       [[plan.id, 'view']],
     )
+    // Back to when it was still mine: it is shown where it is now.
+    await page.goBack()
+    await expect(button('내 드라이브', places)).toHaveAttribute('aria-current', 'page')
+    await page.goBack()
+    await expect(row('일정표.txt')).toBeVisible()
+    await expect(button('공유 폴더', places)).toHaveAttribute('aria-current', 'page')
+    await expect(button('공유 폴더', main.locator('.drive-bar'))).toBeVisible()
     await me.trash((await me.shares()).find((one) => one.id === plan.id))
 
     // The one who may only look gets nothing to change with.
