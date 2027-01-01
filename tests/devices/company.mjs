@@ -83,7 +83,9 @@ export async function cast(origin, keys) {
   const keepAwake = async () => {
     if (Date.now() - awake < 60_000) return
     awake = Date.now()
-    const everyone = [...Object.values(people), hr, both, teamless, stranger].map((one) => one.get('/me'))
+    const everyone = [...Object.values(people), hr, both, teamless, stranger].map((one) =>
+      one.get('/me/policies'),
+    )
     // Somebody whom a check signed out is its own matter.
     await Promise.allSettled([operator.get('/platform/tenants'), ...everyone])
   }

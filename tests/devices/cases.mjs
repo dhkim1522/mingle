@@ -1058,13 +1058,23 @@ export const cases = [
   },
   {
     ids: ['S12'],
+    who: null,
     title: '긴 이름, 많은 업무와 긴 대화',
-    async run({ device, me, company: { lead, dev, designer } }) {
+    async run({ device, company: { admin, lead, designer } }) {
+      // A team of its own: a full board would slow down every check that comes after.
+      const team = await admin.post('/admin/teams', { name: token('업무가 많은 팀') })
+      const person = await admin.colleague('lo' + crypto.randomUUID().slice(0, 4), '많음', [team.id])
+      if (device.person) await signOut(device)
+      await signIn(device, person)
       const long = '아주긴업무제목'.repeat(20)
       for (let n = 0; n < 40; n++)
-        await lead.post(`/teams/${dev.id}/tasks`, { title: `${long} ${n}`, assigneeId: me.id })
+        await person.post(`/teams/${team.id}/tasks`, { title: `${long} ${n}`, assigneeId: person.id })
       const name = token('아주긴대화방이름'.repeat(6))
-      const room = await lead.post('/rooms', { kind: 'group', name, otherMemberIds: [me.id, designer.id] })
+      const room = await lead.post('/rooms', {
+        kind: 'group',
+        name,
+        otherMemberIds: [person.id, designer.id],
+      })
       for (let n = 0; n < 80; n++) await say(lead, room, `${n}번째 말 ${'가나다'.repeat(n % 30)}`)
       const fits = () => device.run(() => document.documentElement.scrollWidth - innerWidth <= 1)
       await menu(device, '업무')
@@ -1077,10 +1087,7 @@ export const cases = [
       await device.open(device.origin + '/app')
       await menu(device, '홈')
       assert.ok(await fits(), '홈 화면이 넘치지 않는다')
-      const mine = (await lead.get(`/teams/${dev.id}/tasks?limit=100`)).items.filter(({ title }) =>
-        title.startsWith(long),
-      )
-      for (const task of mine) await lead.patch('/tasks/' + task.id, { status: 'done' }, task.etag)
+      await signOut(device)
     },
   },
   {

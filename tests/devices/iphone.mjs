@@ -97,9 +97,20 @@ function inPage({ target, label, within, ask, arg }) {
   const find = (scope, { role, name, has, within: around }) => {
     const scopes = around ? find(scope, around) : [scope]
     const pattern = name?.source === undefined ? name : new RegExp(name.source, name.flags)
-    const found = scopes.flatMap((one) =>
-      queryAllByRole(one, role, pattern === undefined ? {} : { name: pattern }),
-    )
+    const found = scopes.flatMap((one) => {
+      if (pattern === undefined) return queryAllByRole(one, role)
+      // Working out a name takes long, and a full board has hundreds of buttons. Those with the words come first.
+      const likely = queryAllByRole(one, role, { hidden: true }).filter((element) => {
+        const words = [element.getAttribute('aria-label'), element.title, element.textContent]
+          .filter(Boolean)
+          .map((text) => text.replace(/\s+/g, ' ').trim())
+        return words.some((text) => (pattern.test ? pattern.test(text) : text.includes(pattern)))
+      })
+      const sure = likely.filter((element) =>
+        queryAllByRole(element.parentElement, role, { name: pattern }).includes(element),
+      )
+      return sure.length ? sure : queryAllByRole(one, role, { name: pattern })
+    })
     return [...new Set(found)].filter(
       (one) =>
         shown(one) &&
@@ -339,7 +350,9 @@ export async function iphoneDevice({ origin, line, title, show, closing }) {
           pressed = item.at
         }
         last = item?.at
-        if (performance.now() - started > wait) throw Error(`${label}의 목록에서 ${option}을(를) 고르지 못함`)
+        // Reading the screen from outside takes seconds on a full one.
+        if (performance.now() - started > 3 * wait)
+          throw Error(`${label}의 목록에서 ${option}을(를) 고르지 못함`)
       }
     } finally {
       await session('POST', '/context', { name: context })
