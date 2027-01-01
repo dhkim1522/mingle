@@ -55,7 +55,7 @@ export async function androidDevice({ origin, line, title, show, closing }) {
       (state) => state === 'device',
       () => false,
     )
-  const https = await secure(line, origin, new URL(origin).port)
+  const https = await secure(line, origin, { port: new URL(origin).port })
   closing.push(() => https.close())
   const apk = build(https)
   let started

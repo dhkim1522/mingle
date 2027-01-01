@@ -16,6 +16,7 @@ const { acquireTestLock } = await import('../../scripts/local-runtime.mjs')
 const { localDirectory, testPort, testSite: origin } = await import('../product/managed-login.mjs')
 const { androidDevice } = await import('./android.mjs')
 const { browserDevice } = await import('./browser.mjs')
+const { cases: checks } = await import('./cases.mjs')
 const { cast } = await import('./company.mjs')
 const { iphoneDevice } = await import('./iphone.mjs')
 const { relay } = await import('./relay.mjs')
@@ -30,12 +31,12 @@ const connect = { windows: windowsDevice, iphone: iphoneDevice, android: android
 const apps = values.apps?.split(',') ?? []
 if (apps.some((key) => !Object.hasOwn(connect, key)))
   throw Error(`--apps에는 ${Object.keys(connect).join(', ')}만 적을 수 있습니다.`)
+const only = values.only?.split(',')
 // Always in order: the last scenario moves a person to another team.
-const numbers = values.only
-  ? [...new Set(values.only.split(',').map(Number))].sort((a, b) => a - b)
-  : scenarios.map((_, at) => at + 1)
-if (!numbers.length || numbers.some((number) => !scenarios[number - 1]))
-  throw Error(`--only에는 1~${scenarios.length} 사이 번호를 쉼표로 적으세요.`)
+const numbers = scenarios.map((_, at) => at + 1).filter((number) => !only || only.includes(String(number)))
+const chosen = checks.filter(({ ids }) => !only || ids.some((id) => only.includes(id)))
+if (!numbers.length && !chosen.length)
+  throw Error(`--only에는 1~${scenarios.length} 사이 번호나 체크리스트 번호(D06)를 쉼표로 적으세요.`)
 
 const evidence = resolve(import.meta.dirname, '../../test-results/devices')
 const env = { ...process.env, MINGLE_INSTANCE: 'test', MINGLE_PASSWORD_LINKS_ENABLED: 'true' }
@@ -103,7 +104,10 @@ try {
   await serve()
   const company = await cast(origin, JSON.parse(readFileSync(localDirectory('test') + '/accounts.json')))
   const devices = {}
-  for (const { key, ...one } of seats) {
+  // The checks need one device each, everybody else acts through the server. Without an app, a browser of the
+  // size of a phone and one of a PC stand in.
+  const targets = apps.length ? apps : ['iphone', 'windows']
+  for (const { key, ...one } of seats.filter(({ key }) => numbers.length || targets.includes(key))) {
     const line = await relay(testPort)
     closing.push(() => line.close())
     const real = apps.includes(key)
@@ -183,6 +187,31 @@ try {
     console.log(`${result.state} · ${number}. ${title}${times ? ` · 도착 ${times}` : ''}`)
     if (result.failed) console.error(`  ${result.failed.step}\n  ${result.failed.error}`)
   }
+  for (const key of targets)
+    for (const check of chosen.filter(({ on }) => !on || on.includes(key))) {
+      if (stopping) break
+      const device = devices[key]
+      const name = check.ids.join(' ')
+      const result = { ids: check.ids, title: check.title, device: device.title, state: '통과' }
+      results.push(result)
+      const started = performance.now()
+      try {
+        await seat(device, company[check.who ?? 'member'])
+        await check.run({ device, company, me: company[check.who ?? 'member'] })
+      } catch (error) {
+        result.state = '실패'
+        result.error = error.message
+        process.exitCode = 1
+        await device.shot(join(evidence, `${name}-failed-${key}.png`)).catch(() => {})
+      } finally {
+        await device.offline(false)
+      }
+      result.ms = Math.round(performance.now() - started)
+      if (apps.includes(key))
+        for (const id of check.ids) if (cases[key][id] !== '실패') cases[key][id] = result.state
+      console.log(`${result.state} · ${device.title} · ${name} ${check.title} · ${result.ms}ms`)
+      if (result.error) console.error('  ' + result.error.split('\n').slice(0, 4).join('\n  '))
+    }
 } catch (error) {
   console.error(error)
   process.exitCode = 1

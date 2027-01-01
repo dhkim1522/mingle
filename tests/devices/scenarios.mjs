@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { setTimeout as pause } from 'node:timers/promises'
 import { seoulDay } from '../product/home.mjs'
 import { dayText } from '../product/managed-login.mjs'
+import { wait } from './browser.mjs'
 import { leaveDay } from './company.mjs'
 
 const button = (name, more) => ({ role: 'button', name, ...more })
@@ -12,7 +13,7 @@ const message = (text) => ({ role: 'article', has: text })
 const room = (name) => button(undefined, { has: name, within: { role: 'complementary' } })
 const token = (label) => `${label} ${randomUUID().slice(0, 6)}`
 
-async function until(check, label, ms = 15_000) {
+async function until(check, label, ms = wait) {
   const end = Date.now() + ms
   let last
   while (Date.now() < end) {
@@ -105,6 +106,8 @@ async function write(device, text) {
 
 const group = (from, name, others) =>
   from.post('/rooms', { kind: 'group', name, otherMemberIds: others.map(({ id }) => id) })
+export { button, dialog, message, nav, openRoom, seat, signOut, status, token, until, write }
+
 /** The order in which a device shows these messages, each as often as it is shown. */
 const shown = async (device, texts) =>
   (await device.texts({ role: 'article' })).flatMap((text) => texts.filter((one) => text.includes(one)))
@@ -437,4 +440,3 @@ export const scenarios = [
     },
   },
 ]
-export { seat }
