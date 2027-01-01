@@ -86,9 +86,12 @@ async function choose(device, name) {
 }
 /** The teams are beside the board on a PC, and in a field behind a button on a phone. */
 async function pickTeam(device, name) {
-  const [team, more] = [button(new RegExp(`^${name}`)), button('팀·프로젝트')]
+  const team = button(new RegExp(`^${name}`), { within: { role: 'complementary' } })
+  const more = button('팀·프로젝트')
   await until(async () => (await device.visible(team)) || (await device.visible(more)), '팀이 보인다')
   if (await device.visible(team)) return device.tap(team)
+  // The one on the screen is chosen already, and choosing it again is nothing a person does.
+  if (await device.visible({ role: 'heading', name })) return
   const field = { role: 'combobox', name: '업무 팀' }
   if (!(await device.visible(field))) await device.tap(more)
   await device.choose('업무 팀', name)
@@ -1345,10 +1348,69 @@ export const cases = [
       const room = await direct(lead, me)
       await say(lead, room, 'https://example.com/' + token('a').replace(' ', ''))
       await openRoom(device, lead.name)
-      await device.tap({ role: 'link', name: /example\.com/ })
+      // The page waits for a move that happens in another app.
+      await device.tap({ role: 'link', name: /example\.com/ }).catch(() => {})
       await until(async () => (await device.front()) !== device.own, '다른 앱이 열린다')
       await device.away()
       await device.see({ role: 'textbox', name: '메시지 보내기' })
+    },
+  },
+  {
+    ids: ['J05'],
+    title: '이어지는 두 시간 휴가',
+    async run({ company: { another } }) {
+      const admin = await another('시간 휴가')
+      const team = await admin.post('/admin/teams', { name: '가상 팀' })
+      const person = await admin.colleague('ga', '가람', [team.id])
+      const publish = async (kind, rules) =>
+        admin.request(
+          'PUT',
+          '/admin/policies/' + kind,
+          { rules, reason: '가상 사유', effectiveFrom: seoulDay() },
+          200,
+          match(await admin.get('/admin/policies/' + kind)),
+        )
+      await publish('approval', { enabledModes: ['sequential'], parallelRule: 'all', amountRoutes: [] })
+      await publish('work', workRules)
+      await publish('leave', {
+        enabledUnits: ['day', 'hour'],
+        allowOverlap: false,
+        targetTeamIds: [],
+        leaveTypes: [
+          {
+            code: 'free',
+            name: '공가',
+            paid: true,
+            usesBalance: false,
+            grantMode: 'none',
+            carryLimitMinutes: 0,
+            periodBasis: 'hireDate',
+          },
+        ],
+      })
+      let day = 10
+      while ([0, 6].includes(new Date(seoulDay(day)).getUTCDay())) day++
+      const ask = async (from, until, wanted) => {
+        const period = {
+          leaveType: 'free',
+          unit: 'hour',
+          workMode: 'fixed',
+          startsAt: `${seoulDay(day)}T${from}:00+09:00`,
+          endsAt: `${seoulDay(day)}T${until}:00+09:00`,
+        }
+        const seen = await person.post('/me/leave-preview', period, wanted)
+        if (wanted !== 200) return
+        const { workPolicyVersion, leavePolicyVersion } = seen
+        const input = { period, reason: '가상 사유', workPolicyVersion, leavePolicyVersion }
+        const draft = await person.get('/approvals/' + (await person.post('/me/leaves', input)).approvalId)
+        const { version } = (await person.get('/me/policies')).approval
+        const stages = [{ mode: 'sequential', approverIds: [admin.id] }]
+        const body = { policyVersion: version, stages, referenceIds: [] }
+        await person.post(`/approvals/${draft.id}/submit`, body, 200, match(draft))
+      }
+      await ask('09:00', '10:00', 200)
+      await ask('10:00', '11:00', 200)
+      await ask('10:00', '12:00', 409)
     },
   },
 ]

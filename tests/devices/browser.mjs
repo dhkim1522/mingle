@@ -35,7 +35,15 @@ export function pageDevice(page) {
       field(label, within).selectOption({ label: option }, { timeout: wait }),
     attach: (label, file) => page().getByLabel(label, { exact: true }).setInputFiles(file, { timeout: wait }),
     run: (code, arg) => page().evaluate(code, arg),
-    open: (url) => page().goto(url),
+    async open(url) {
+      // The page may be on its way elsewhere by itself, such as to the login screen.
+      await page()
+        .goto(url)
+        .catch((error) => {
+          if (!/interrupted by another navigation|ERR_ABORTED/.test(error.message)) throw error
+          return page().goto(url)
+        })
+    },
     shot: (path) => page().screenshot({ path }),
   }
 }
