@@ -174,6 +174,7 @@ export const coverage = {
   Q08: ['access', "The operator's own history keeps every action with its reason, and only what they did."],
   R04: ['presence', 'other company receives no event'],
   A12: ['managed-accounts', '72 * 3600000'],
+  D28: ['layout', "getByRole('toolbar', { name: '캡처 편집' })"],
   F03: ['board', 'The line shows where the card lands, also below the last one.'],
   F07: ['board', 'The calendar stays on its date when a task moves to another month or loses its date.'],
   F11: ['board', "{ status: 'done' }, task.etag, 403"],

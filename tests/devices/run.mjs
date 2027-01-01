@@ -129,7 +129,7 @@ try {
             throw Error(`${device.title} · ${error.message}`, { cause: error })
           }
         }
-    devices[key] = Object.assign(device, { key })
+    devices[key] = Object.assign(device, { key, server: origin })
     ran.push({ title: device.title, kind: device.kind })
     console.log(`${device.title} · ${device.kind}`)
   }
@@ -145,7 +145,8 @@ try {
       const started = performance.now()
       try {
         const who = typeof check.who === 'function' ? check.who(key) : (check.who ?? 'member')
-        if (key !== 'web') await seat(device, company[who])
+        // Without anybody, the check signs in itself.
+        if (key !== 'web' && check.who !== null) await seat(device, company[who])
         await check.run({ device, company, me: company[who] })
       } catch (error) {
         result.state = '실패'

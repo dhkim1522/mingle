@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { setTimeout as pause } from 'node:timers/promises'
+import { api } from '../product/access.mjs'
+import { activateIssuedAccount } from '../product/password-links.mjs'
 import { seoulDay, workRules } from '../product/home.mjs'
 import {
   button,
@@ -876,6 +878,188 @@ export const cases = [
         headers,
       )
       assert.equal((await member.get('/approvals/' + doc.id)).state, 'pending')
+    },
+  },
+  {
+    ids: ['E03'],
+    title: '전체 답장이 받는 사람과 원문을 채움',
+    async run({ device, me, company: { lead, designer } }) {
+      const subject = token('함께 받은 메일')
+      const to = [me, designer].map(({ email }) => ({ address: email }))
+      const draft = await lead.post('/mail/drafts', { to, cc: [], bcc: [], subject, body: '가상 원문입니다' })
+      await lead.post(`/mail/drafts/${draft.id}/send`, undefined, 204, match(draft))
+      const arrived = async () =>
+        (await me.get('/mail?folder=inbox')).items.some((one) => one.subject === subject)
+      await until(arrived, '메일이 도착한다', 40_000)
+      await menu(device, '메일')
+      await device.tap(button(undefined, { has: subject, within: { role: 'main' } }))
+      await device.tap(button('전체 답장'))
+      // The original is in a frame of its own, apart from the page.
+      const quoted = () =>
+        device.run(
+          () =>
+            [...document.querySelectorAll('iframe')].some(({ srcdoc }) =>
+              srcdoc.includes('가상 원문입니다'),
+            ) ||
+            [...document.querySelectorAll('textarea')].some(({ value }) =>
+              value.includes('가상 원문입니다'),
+            ) ||
+            document.body.innerText.includes('가상 원문입니다'),
+        )
+      if (!(await quoted()) && (await device.visible(button(/원문/)))) await device.tap(button(/원문/))
+      await until(quoted, '원문이 보인다')
+      await device.open(device.origin + '/app')
+    },
+  },
+  {
+    ids: ['H07'],
+    who: 'designer',
+    title: '팀에 공유한 폴더와 팀 이동',
+    async run({ device, me, company: { admin, lead, design, dev } }) {
+      const below = await admin.post('/admin/teams', { name: token('디자인 1파트'), parentId: design.id })
+      const inside = await admin.colleague('pt' + crypto.randomUUID().slice(0, 4), '파트원', [below.id])
+      const name = token('팀 자료')
+      const sharedWith = [{ kind: 'team', id: design.id, role: 'view' }]
+      const folder = await lead.post('/drive/shares', { name, sharedWith })
+      await inside.get('/drive/folders/' + folder.id)
+      await menu(device, '드라이브')
+      await device.tap(button('공유 폴더'))
+      await device.see(button(undefined, { has: name, within: { role: 'main' } }))
+      const path = '/admin/members/' + inside.id
+      await admin.patch(path, { teamIds: [dev.id] }, (await admin.get(path)).etag)
+      await inside.get('/auth/csrf?surface=app')
+      await inside.login(inside.email, inside.password, admin.tenantId)
+      await inside.get('/drive/folders/' + folder.id, 404)
+      await me.get('/drive/folders/' + folder.id)
+    },
+  },
+  {
+    ids: ['Q06'],
+    who: null,
+    title: '회사를 정지하면 앱이 끊기고 재개하면 다시 씀',
+    async run({ device, company: { another, owner } }) {
+      const admin = await another('정지 시험')
+      const team = await admin.post('/admin/teams', { name: '가상 팀' })
+      const person = await admin.colleague('ga', '가람', [team.id])
+      if (device.person) await signOut(device)
+      await signIn(device, person)
+      const path = '/platform/tenants/' + admin.tenantId
+      const set = async (state) => {
+        const now = (await owner.client.get('/platform/tenants')).items.find(
+          ({ id }) => id === admin.tenantId,
+        )
+        await owner.client.patch(path, { state, reason: '가상 사유', password: owner.password }, now.etag)
+      }
+      await set('suspended')
+      await device.see(button(/로그인/))
+      await set('active')
+      await signIn(device, person)
+      await signOut(device)
+    },
+  },
+  {
+    ids: ['S12'],
+    title: '긴 이름, 많은 업무와 긴 대화',
+    async run({ device, me, company: { lead, dev, designer } }) {
+      const long = '아주긴업무제목'.repeat(20)
+      for (let n = 0; n < 40; n++)
+        await lead.post(`/teams/${dev.id}/tasks`, { title: `${long} ${n}`, assigneeId: me.id })
+      const name = token('아주긴대화방이름'.repeat(6))
+      const room = await lead.post('/rooms', { kind: 'group', name, otherMemberIds: [me.id, designer.id] })
+      for (let n = 0; n < 80; n++) await say(lead, room, `${n}번째 말 ${'가나다'.repeat(n % 30)}`)
+      const fits = () => device.run(() => document.documentElement.scrollWidth - innerWidth <= 1)
+      await menu(device, '업무')
+      await until(() => says(device, long), '업무가 보인다')
+      assert.ok(await fits(), '업무 화면이 넘치지 않는다')
+      await openRoom(device, name)
+      // With so many unread it opens at the first of them.
+      await device.see(message(/번째 말/))
+      assert.ok(await fits(), '대화 화면이 넘치지 않는다')
+      await device.open(device.origin + '/app')
+      await menu(device, '홈')
+      assert.ok(await fits(), '홈 화면이 넘치지 않는다')
+      const mine = (await lead.get(`/teams/${dev.id}/tasks?limit=100`)).items.filter(({ title }) =>
+        title.startsWith(long),
+      )
+      for (const task of mine) await lead.patch('/tasks/' + task.id, { status: 'done' }, task.etag)
+    },
+  },
+  {
+    ids: ['T01'],
+    who: null,
+    title: '입사: 계정 발급부터 첫 출근까지',
+    async run({ device, company: { admin, dev, lead } }) {
+      const id = crypto.randomUUID().slice(0, 6)
+      const { accounts } = await admin.post('/admin/accounts', {
+        accounts: [
+          {
+            username: 'new' + id,
+            personalEmail: `new${id}@example.com`,
+            displayName: '새봄' + id,
+            teamIds: [dev.id],
+            roles: { admin: false, hrAll: false, hrTeamIds: [], leadTeamIds: [] },
+          },
+        ],
+      })
+      const [account] = accounts
+      const password = crypto.randomUUID()
+      if (device.person) await signOut(device)
+      // Accounts here get their first password by mail, which a check of its own covers on the screen.
+      await activateIssuedAccount(device.server, api(device.server), account, password)
+      await signIn(device, { email: account.email, password })
+      const name = token('환영 방')
+      await lead.post('/rooms', { kind: 'group', name, otherMemberIds: [account.id, admin.id] })
+      await openRoom(device, name)
+      await write(device, '안녕하세요, 잘 부탁드립니다')
+      await device.see(message('안녕하세요, 잘 부탁드립니다'))
+      // A conversation on a phone covers the menu.
+      await device.open(device.origin + '/app')
+      await menu(device, '홈')
+      await device.tap(button('출근하기'))
+      await device.see(button('퇴근하기'))
+      assert.equal((await lead.get('/members/' + account.id)).presence?.state, 'working')
+      await signOut(device)
+    },
+  },
+  {
+    ids: ['T04', 'T05'],
+    who: null,
+    title: '인사 이동과 퇴사',
+    async run({ device, company: { admin, dev, design, lead, member } }) {
+      const person = await admin.colleague('yu' + crypto.randomUUID().slice(0, 4), '유진', [dev.id])
+      const [old, fresh] = [token('이전 팀 업무'), token('새 팀 업무')]
+      const task = await lead.post(`/teams/${dev.id}/tasks`, { title: old, assigneeId: person.id })
+      const room = await direct(person, member)
+      await say(person, room, '가상 인사말')
+      if (device.person) await signOut(device)
+      await signIn(device, person)
+      await menu(device, '업무')
+      await until(() => says(device, old), '이전 팀의 업무가 보인다')
+      const path = '/admin/members/' + person.id
+      await admin.patch(path, { teamIds: [design.id] }, (await admin.get(path)).etag)
+      await device.see(button(/로그인/))
+      await signIn(device, person)
+      await admin.post(`/teams/${design.id}/tasks`, { title: fresh }, [201, 403, 404])
+      await menu(device, '업무')
+      assert.ok(!(await says(device, old)), '이전 팀의 업무가 보이지 않는다')
+      await admin.patch(
+        path,
+        { status: 'departed', handoverId: lead.id },
+        (await admin.get(path)).etag,
+        [200, 409],
+      )
+      await device.see(button(/로그인/))
+      await device.open(device.origin + '/login')
+      await device.fill('아이디', person.email)
+      await device.fill('비밀번호', person.password)
+      await device.tap(button('로그인'))
+      await device.see({ role: 'alert' })
+      device.person = undefined
+      assert.ok(
+        (await member.get(`/rooms/${room.id}/messages`)).items.some(({ body }) => body === '가상 인사말'),
+      )
+      assert.ok(await lead.get('/tasks/' + task.id))
+      assert.ok(!(await lead.get('/members?limit=100')).items.some(({ id }) => id === person.id))
     },
   },
 ]
