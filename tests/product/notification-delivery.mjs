@@ -102,7 +102,10 @@ async function exercise() {
     await run()
     assert.equal(sent.length, 3)
     // In quiet hours the notice is only listed. It is not sent late either, when they are over.
-    const always = { quiet: true, start: '00:00', end: '23:59', days: [1, 2, 3, 4, 5, 6, 7] }
+    // From noon to just before the next noon, so that no run meets the minute that is left out.
+    const noon = new Date().getUTCHours() % 12 === 2 ? '18:00' : '12:00'
+    const end = noon === '12:00' ? '11:59' : '17:59'
+    const always = { quiet: true, start: noon, end, days: [1, 2, 3, 4, 5, 6, 7] }
     await client.request('PUT', device, { options: { ...options, ...always }, subscription })
     await send()
     await run()

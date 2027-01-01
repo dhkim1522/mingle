@@ -481,7 +481,11 @@ async function start() {
   await app.listen(watch ? port + 3 : port, host)
   const stopNotifications = startNotificationWorker(pool)
   // A deployment or a restart asks first and kills after 30 seconds. What is under way gets to end.
+  let finishing = false
   const finish = async () => {
+    // Ctrl+C in development sends both signals.
+    if (finishing) return
+    finishing = true
     setTimeout(() => process.exit(1), 25000).unref()
     const closed = once(http, 'close')
     http.close()

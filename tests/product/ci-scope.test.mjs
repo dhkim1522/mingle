@@ -140,7 +140,11 @@ test('latency budgets and the pilot image run only for changes that can affect t
     image: false,
     ui: true,
   })
-  for (const path of ['tests/product/schedule-performance.mjs', '.node-version'])
+  for (const path of [
+    'tests/product/schedule-performance.mjs',
+    'tests/product/notice-performance.mjs',
+    '.node-version',
+  ])
     assert.equal(scope(diff(path)).performance, true, path)
   for (const path of ['Dockerfile', 'pnpm-lock.yaml', 'apps/server/package.json', 'sites/landing/index.html'])
     assert.equal(scope(diff(path)).image, true, path)

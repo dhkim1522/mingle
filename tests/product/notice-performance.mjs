@@ -31,6 +31,7 @@ export async function noticePerformance(origin, keys) {
   console.log(
     `10,000 more notices · ${Math.ceil(few.ms)}ms → ${Math.ceil(many.ms)}ms · unread ${many.unread}`,
   )
+  assert.equal(many.unread - few.unread, 10000)
   assert.ok(many.ms - few.ms < 1000, '알림이 많을수록 알림 수를 읽는 시간이 늘어납니다')
   await viewer.request('DELETE', '/auth/sessions/current', undefined, 204)
 }
