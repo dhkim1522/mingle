@@ -311,13 +311,17 @@ export async function iphoneDevice({ origin, line, title, show, closing }) {
     await session('POST', '/context', { name: 'NATIVE_APP' })
     try {
       const value = `type == "XCUIElementTypeButton" AND label == "${option}"`
-      for (const started = performance.now(); ; await pause(200)) {
-        const [found] = await session('POST', '/elements', { using: '-ios predicate string', value })
+      const listed = () => session('POST', '/elements', { using: '-ios predicate string', value })
+      let pressed = false
+      // A touch while the list is still unfolding does nothing, so it is repeated until the list is gone.
+      for (const started = performance.now(); ; await pause(400)) {
+        const [found] = await listed()
+        if (!found && pressed) break
         if (found) {
-          await session('POST', `/element/${Object.values(found)[0]}/click`, {})
-          break
+          await session('POST', `/element/${Object.values(found)[0]}/click`, {}).catch(() => {})
+          pressed = true
         }
-        if (performance.now() - started > wait) throw Error(`${label}의 목록에 ${option}이(가) 없음`)
+        if (performance.now() - started > wait) throw Error(`${label}의 목록에서 ${option}을(를) 고르지 못함`)
       }
     } finally {
       await session('POST', '/context', { name: context })
