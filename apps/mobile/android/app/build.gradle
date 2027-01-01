@@ -50,4 +50,8 @@ dependencies {
 apply from: 'capacitor.build.gradle'
 
 // The file comes from the Firebase project and stays out of the repository. Without it the app has no notifications.
-if (file('google-services.json').exists()) apply plugin: 'com.google.gms.google-services'
+if (file('google-services.json').exists()) {
+    apply plugin: 'com.google.gms.google-services'
+    // The file does not know the app of the device tests, which has no notifications either.
+    tasks.configureEach { if (name == 'processDeviceTestGoogleServices') enabled = false }
+}

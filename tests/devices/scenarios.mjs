@@ -72,9 +72,13 @@ async function signOut(device) {
 async function seat(device, person) {
   if (device.person === person) {
     await device.open(device.origin + '/app')
-    return device.see(nav)
-  }
-  if (device.person) await signOut(device)
+    await until(
+      async () => (await device.visible(nav)) || (await device.visible(button('로그인'))),
+      `${device.title}에 첫 화면이 뜬다`,
+    )
+    // A login lost in one scenario fails that one, not every scenario after it.
+    if (await device.visible(nav)) return
+  } else if (device.person) await signOut(device)
   await signIn(device, person)
 }
 

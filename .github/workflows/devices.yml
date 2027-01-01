@@ -9,6 +9,7 @@ on:
       - '!tests/devices/*.md'
       - 'apps/mobile/**'
       - '!apps/mobile/*.md'
+      - 'packages/assets/app/**'
       - '.github/workflows/devices.yml'
   schedule:
     # 03:00 in Korea
@@ -52,7 +53,6 @@ jobs:
           (yes || true) | "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
           echo no | "$tools/avdmanager" create avd -n mingle_test -k "$IMAGE" -d pixel_7
           "$ANDROID_HOME/emulator/emulator" -list-avds
-      - run: pnpm run build:app
       - name: Run every scenario with the Android app
         run: JAVA_HOME="$JAVA_HOME_21_X64" pnpm run test:devices --apps android
       - name: Keep the result and the screens
