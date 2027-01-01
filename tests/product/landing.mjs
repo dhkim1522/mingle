@@ -9,6 +9,10 @@ export async function checkLanding(page, width) {
     return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size
   })
   expect(lines, '서비스 소개 제목의 강조 문구가 한 줄에 있어야 합니다.').toBe(1)
+  // Messengers show this image with a shared link. They need a full address.
+  const share = await page.locator('meta[property="og:image"]').getAttribute('content')
+  const picture = await page.request.get(new URL(new URL(share).pathname, page.url()).href)
+  expect(picture.headers()['content-type']).toBe('image/png')
   await page.setViewportSize({ width, height: 844 })
   const header = page.locator('header')
   const links = header.getByRole('navigation').getByRole('link')
