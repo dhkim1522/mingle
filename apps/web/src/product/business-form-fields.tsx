@@ -721,7 +721,9 @@ export function FormInputs({
       )
     }
     if (field.kind === 'table') {
-      const rows = rowsOf(value)
+      const filled = rowsOf(value)
+      // One empty row is ready to type in. It is nothing until something is typed.
+      const rows = filled.length ? filled : [{}]
       const columns = field.columns ?? []
       const update = (next: Row[]) => put(field.id, next)
       // Once saving is refused, wrong amounts are marked in their own cells and the first takes the focus.
@@ -813,19 +815,16 @@ export function FormInputs({
                       )
                     })}
                     <td>
-                      <IconButton label={`${r + 1}행 삭제`} onClick={() => removeRow(r)}>
+                      <IconButton
+                        label={`${r + 1}행 삭제`}
+                        disabled={!filled.length}
+                        onClick={() => removeRow(r)}
+                      >
                         <X size={15} />
                       </IconButton>
                     </td>
                   </tr>
                 ))}
-                {!rows.length && (
-                  <tr>
-                    <td colSpan={columns.length + 1}>
-                      <small className="biz-muted">행 추가를 눌러 내용을 입력해 주세요.</small>
-                    </td>
-                  </tr>
-                )}
               </tbody>
               <TableSum field={field} rows={rows} trailing />
             </table>

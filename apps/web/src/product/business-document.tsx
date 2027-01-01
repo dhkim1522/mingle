@@ -481,11 +481,33 @@ function DocumentBody(props: ContentProps & Lock & LastStep & { edit: () => void
     uploadNotes.delete(item.id)
     return note
   })
-  if (draft && item.form && !formRetired && !recovery.data?.draft) {
+  const files = (takesFiles || item.attachmentIds.length > 0) && (
+    <Files
+      client={client}
+      ids={item.attachmentIds}
+      upload={takesFiles ? { parentType: 'approval', parentId: item.id } : undefined}
+      onBusy={(value) => {
+        setUploading(value)
+        props.lock(value)
+      }}
+      onUploaded={() => {
+        setOutdated(item.etag)
+        reload()
+      }}
+    />
+  )
+  if (draft && !leave && !formRetired && !recovery.data?.draft) {
     return (
       <>
         {uploadNote && <Notice tone="warning">{uploadNote}</Notice>}
-        <SubmitRoute {...props} uploading={uploading} previous={edit} fix={edit} />
+        <SubmitRoute
+          {...props}
+          uploading={uploading}
+          previous={edit}
+          fix={edit}
+          // A form asks for its files while writing. A general document takes them here.
+          files={item.form ? undefined : files}
+        />
       </>
     )
   }
@@ -539,21 +561,7 @@ function DocumentBody(props: ContentProps & Lock & LastStep & { edit: () => void
         </>
       )}
       {uploadNote && <Notice tone="warning">{uploadNote}</Notice>}
-      {(takesFiles || item.attachmentIds.length > 0) && (
-        <Files
-          client={client}
-          ids={item.attachmentIds}
-          upload={takesFiles ? { parentType: 'approval', parentId: item.id } : undefined}
-          onBusy={(value) => {
-            setUploading(value)
-            props.lock(value)
-          }}
-          onUploaded={() => {
-            setOutdated(item.etag)
-            reload()
-          }}
-        />
-      )}
+      {files}
       {draft ? (
         !formRetired && !recovery.data?.draft && <SubmitRoute {...props} uploading={uploading} fix={edit} />
       ) : (
@@ -578,9 +586,12 @@ function SubmitRoute({
   formsState,
   previous,
   fix,
+  files,
   route: { stages: chosen, refs },
   pickRoute,
-}: ContentProps & Lock & LastStep & { uploading: boolean; previous?: () => void; fix?: () => void }) {
+}: ContentProps &
+  Lock &
+  LastStep & { uploading: boolean; previous?: () => void; fix?: () => void; files?: ReactNode }) {
   const policy = policies.approval
   const modes = policy?.enabledModes ?? []
   const amount = item.amountKrw
@@ -661,15 +672,49 @@ function SubmitRoute({
   }
   const signature = JSON.stringify([item.etag, body])
   const preview = review?.signature === signature ? review.response : undefined
-  const collapsed = !!previous && !editingRoute && !preview
-  const mainAction = (
-    <Button
-      onClick={act}
-      loading={flow.busy}
-      disabled={uploading || (auto && !policyRoute.data && !policyRoute.error)}
-    >
-      {preview ? '결재 요청' : '다음'}
-    </Button>
+  // Without a route to start from there is nothing to sum up, so the author chooses right away.
+  const summed = !!previous && (fixed || !!suggestion?.stages.length)
+  const collapsed = summed && !editingRoute && !preview
+  function back() {
+    flow.setError('')
+    if (preview) setPreview(undefined)
+    else if (summed && editingRoute) setEditingRoute(false)
+    else previous?.()
+  }
+  const actions = (
+    <div className="mx-actions">
+      {(previous || preview) && (
+        <Button variant="secondary" disabled={flow.busy || uploading} onClick={back}>
+          이전
+        </Button>
+      )}
+      <Button
+        onClick={act}
+        loading={flow.busy}
+        disabled={uploading || (auto && !policyRoute.data && !policyRoute.error)}
+      >
+        {preview ? '결재 요청' : '다음'}
+      </Button>
+    </div>
+  )
+  const head = previous && (
+    <>
+      <div className="biz-inset">
+        <strong>{item.title}</strong>
+        <small>
+          {[
+            item.form?.name,
+            nameOf(names, item.authorId),
+            amount !== undefined ? `${amount.toLocaleString('ko-KR')}원` : undefined,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </small>
+      </div>
+      {!preview && files
+        ? files
+        : item.attachmentIds.length > 0 && <Files client={client} ids={item.attachmentIds} block />}
+    </>
   )
   function blame(issue: StageIssue) {
     setRouteIssue(issue)
@@ -729,19 +774,7 @@ function SubmitRoute({
   if (collapsed)
     return (
       <section className="biz-stack">
-        <div className="biz-inset">
-          <strong>{item.title}</strong>
-          <small>
-            {[
-              item.form?.name,
-              nameOf(names, item.authorId),
-              amount !== undefined ? `${amount.toLocaleString('ko-KR')}원` : undefined,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </small>
-        </div>
-        {item.attachmentIds.length > 0 && <Files client={client} ids={item.attachmentIds} block />}
+        {head}
         <div className="biz-between">
           <h3>
             {shownStages.length && shownStages.every((stage) => stage.mode === 'sequential')
@@ -781,36 +814,25 @@ function SubmitRoute({
             </small>
           </div>
         )}
-        {alertFor(flow.error)}
-        <div className="mx-actions">
-          <Button variant="secondary" disabled={flow.busy} onClick={previous}>
-            이전
-          </Button>
-          {(!fixed || (modes.includes('reference') && (lead || policyRoute.data))) && (
-            <Button variant="secondary" disabled={flow.busy} onClick={() => setEditingRoute(true)}>
+        {(!fixed || (modes.includes('reference') && (lead || policyRoute.data))) && (
+          <div>
+            <Button size="sm" variant="secondary" disabled={flow.busy} onClick={() => setEditingRoute(true)}>
               {fixed ? '참조자 수정' : '결재선 수정'}
             </Button>
-          )}
-          {mainAction}
-        </div>
+          </div>
+        )}
+        {alertFor(flow.error)}
+        {actions}
       </section>
     )
   return (
-    <section className="biz-stack biz-separator">
+    <section className={previous ? 'biz-stack' : 'biz-stack biz-separator'}>
+      {head}
       <h3>{preview ? '요청 전 확인' : '결재선'}</h3>
       {preview ? (
         <>
           <AtLastStep confirming={confirming} />
-          <div className="biz-inset">
-            <strong>
-              {preview.source === 'policy'
-                ? '금액 기준으로 지정된 결재선'
-                : defaultLabel && !manual
-                  ? defaultLabel
-                  : '직접 지정한 결재선'}
-            </strong>
-            <Route names={names} stages={preview.stages} refs={preview.referenceIds} />
-          </div>
+          <Route names={names} stages={preview.stages} refs={preview.referenceIds} />
           <Notice>
             요청 후에는 본문과 결재선을 수정할 수 없어요. 첫 결재자가 처리하기 전까지 회수할 수 있어요.
           </Notice>
@@ -870,33 +892,7 @@ function SubmitRoute({
         </fieldset>
       )}
       {alertFor(flow.error)}
-      <div className="mx-actions">
-        {preview && (
-          <Button
-            variant="secondary"
-            disabled={flow.busy}
-            onClick={() => {
-              setPreview(undefined)
-              flow.setError('')
-            }}
-          >
-            이전
-          </Button>
-        )}
-        {previous && editingRoute && !preview && (
-          <Button
-            variant="secondary"
-            disabled={flow.busy}
-            onClick={() => {
-              flow.setError('')
-              setEditingRoute(false)
-            }}
-          >
-            요약 보기
-          </Button>
-        )}
-        {mainAction}
-      </div>
+      {actions}
     </section>
   )
 }

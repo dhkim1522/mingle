@@ -209,7 +209,7 @@ async function route(world) {
   await page.keyboard.press('Escape')
   const chosen = () => expect(dialog).toContainText(first.actor.displayName)
   await chosen()
-  await button(dialog, '초안 편집').click()
+  await button(dialog, '이전').click()
   await dialog.getByLabel('문서 제목').fill('책상 두 개 구매')
   await button(dialog, '다음').click()
   await expect(dialog.getByRole('heading', { name: '결재선', exact: true })).toBeVisible()

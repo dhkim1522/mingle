@@ -7,7 +7,7 @@ import {
   fillWhen,
   leaveForm,
   peopleField,
-  routeSteps,
+  expectRoute,
 } from './people.mjs'
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
@@ -326,8 +326,9 @@ async function checkFirstPolicy(page) {
 
 async function submit(page, reference = false) {
   const panel = doc(page)
-  if (!(await routeSteps(panel).count())) await choosePeople(peopleField(panel, '결재자'), '김하늘')
-  await expect(routeSteps(panel)).toHaveText([/김하늘/])
+  await expectRoute(panel)
+  await choosePeople(peopleField(panel, '결재자'), '김하늘')
+  await expectRoute(panel, '김하늘')
   if (reference) {
     await choosePeople(peopleField(panel, '참조자'), '박솔')
     await expect(peopleField(panel, '참조자')).toHaveText('박솔')
@@ -359,10 +360,10 @@ async function draft(page, title, edit = false) {
   }
   await button(panel, '다음').click()
   if (edit) {
-    await button(panel, '초안 편집').click()
+    await button(panel, '이전').click()
     await panel.getByLabel('본문').fill('기안자가 검토한 내용')
     await button(panel, '다음').click()
-    await expect(panel.getByText('기안자가 검토한 내용')).toBeVisible()
+    await expect(panel.getByText(title, { exact: true })).toBeVisible()
     // The upload makes a new version, so the review waits until the document is read again.
     const reads = /\/v1\/approvals\/[^/?]+$/
     let release
@@ -383,6 +384,7 @@ async function draft(page, title, edit = false) {
     await uploaded
     await reread
     await expect(button(panel, '다음')).toBeDisabled()
+    await expect(button(panel, '이전')).toBeDisabled()
     release()
     await expect(panel.getByText('review.txt', { exact: true })).toBeVisible()
     await page.unroute(reads)
@@ -422,6 +424,7 @@ async function reviewWithDelegate(author, lead, delegate, suffix) {
   await button(form, '등록').click()
   await expect(button(form, '철회')).toBeVisible()
   // What you read stays beside the name; what you press stays apart at the end of the row.
+  await expect(form.getByText('내가 지정한 대결자 · 휴가 외 문서', { exact: true })).toBeVisible()
   const named = form.locator('.biz-named')
   await expect(named).toHaveText('박솔위임 중')
   await expect(named.getByRole('button')).toHaveCount(0)
@@ -491,17 +494,16 @@ async function checkLeave(author, lead, suffix) {
   await typedDate.fill(date)
   await expect(form.time('오전 09:00 ~ 14:00')).toHaveAttribute('aria-pressed', 'true')
   await panel.getByLabel('신청 사유').fill(`반차 검토 ${suffix}`)
-  const steps = routeSteps(panel)
-  await expect(steps).toHaveText([/김하늘/])
+  await expectRoute(panel, '김하늘')
   // The order of checking is the order of approval, and the lines on top change it.
   await choosePeople(peopleField(panel, '결재자'), '박솔')
-  await expect(steps).toHaveText([/김하늘/, /박솔/])
+  await expectRoute(panel, '김하늘', '박솔')
   await button(panel, '박솔 앞으로').click()
-  await expect(steps).toHaveText([/박솔/, /김하늘/])
+  await expectRoute(panel, '박솔', '김하늘')
   await button(panel, '김하늘 빼기').click()
-  await expect(steps).toHaveText([/박솔/])
+  await expectRoute(panel, '박솔')
   await button(panel, '추천 결재선 복원').click()
-  await expect(steps).toHaveText([/김하늘/])
+  await expectRoute(panel, '김하늘')
   await form.request.click()
   await expect(panel).toHaveCount(0)
   await button(lead, '결재 대기').click()
@@ -513,12 +515,13 @@ async function checkLeave(author, lead, suffix) {
   await expect(doc(lead)).toHaveCount(0)
   await returnToTab(author)
   await expect(row(author, listed).first()).toContainText('승인 완료')
-  const filter = author.getByLabel('휴가 신청 상태')
-  await filter.selectOption('rejected')
+  const filter = author.getByRole('group', { name: '휴가 신청 분류' })
+  await expect(filter.getByRole('button')).toHaveText(['전체', '진행 중', '완료'])
+  await button(filter, '진행 중').click()
   await expect(row(author, listed)).toHaveCount(0)
-  await filter.selectOption('approved')
+  await button(filter, '완료').click()
   await expect(row(author, listed).first()).toContainText('승인 완료')
-  await filter.selectOption('')
+  await button(filter, '전체').click()
   // The list has only the name, the days and how it stands. What can be done with a leave is behind the line.
   await expect(row(author, listed).first()).toHaveText(`개인 휴가${listed} 09:00 ~ 14:00승인 완료`)
   await expect(button(author, '날짜 변경')).toHaveCount(0)
@@ -559,17 +562,20 @@ async function checkLeave(author, lead, suffix) {
   await expect(doc(lead)).toHaveCount(0)
   await returnToTab(author)
   await expect(row(author, `${listed} 14:00 ~ 18:00`).first()).toContainText('승인 완료')
-  await filter.selectOption('cancelled')
-  await expect(row(author, listed).first()).toContainText('날짜 변경')
-  await row(author, listed).first().click()
+  // Both are over: the leave that was moved and the one that took its place.
+  await button(filter, '진행 중').click()
+  await expect(row(author, listed)).toHaveCount(0)
+  await button(filter, '완료').click()
+  await expect(row(author, `${listed} 14:00 ~ 18:00`).first()).toContainText('승인 완료')
+  const moved = row(author, `${listed} 09:00 ~ 14:00`).first()
+  await expect(moved).toContainText('날짜 변경')
+  await moved.click()
   // The moved leave shows when it ended, and only the new one can be asked for again.
   await expect(panel.getByText('취소 시각', { exact: true })).toBeVisible()
   await expect(panel.getByText('취소한 사람', { exact: true })).toHaveCount(0)
   await expect(button(panel, '재신청')).toHaveCount(0)
   await author.keyboard.press('Escape')
   await expect(panel).toHaveCount(0)
-  await filter.selectOption('approved')
-  await expect(row(author, `${listed} 09:00`)).toHaveCount(0)
 }
 
 export async function operations(browser, origin, keys) {

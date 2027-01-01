@@ -401,7 +401,7 @@ const delegationList = () =>
         [
           ['박솔', true, ['위임 중', 'mint'], '전체 문서', '12월 14일 09:00 ~ 12월 18일 18:00'],
           ['이윤서', true, ['위임 예정', 'gray'], '휴가', '12월 21일 09:00 ~ 12월 23일 09:00'],
-          ['정다은', false, ['위임 중', 'mint'], '일반 기안', '12월 15일 09:00 ~ 12월 16일 18:00'],
+          ['정다은', false, ['위임 중', 'mint'], '휴가 외 문서', '12월 15일 09:00 ~ 12월 16일 18:00'],
         ]
           .map(([name, own, state, scope, when]) =>
             div(
@@ -613,7 +613,6 @@ function attendance(id = 'attendance') {
         })
         .join(''),
     ),
-    small('근무 기록을 선택하면 정정을 요청할 수 있어요.'),
   )
   const mine = card(
     between(b('내 정정 요청'), tag('검토 대기', 'peach')),
@@ -660,7 +659,7 @@ function attendance(id = 'attendance') {
   )
   return desk(
     'attendance',
-    header('근태', leave ? main('휴가 신청', 'request', 'plus') : '') +
+    header('근태', (leave ? main : btn)('휴가 신청', 'request', 'plus')) +
       tabs(
         [
           ['attendance', '내 근무', 'clock-3'],
@@ -908,7 +907,7 @@ function hr(id, empty = false) {
       div('panel mint', copy('정정 요청', missed ? '08:52 출근' : '09:00 ~ 18:30')),
     ),
     inp('정정 사유', missed ? '사무실 와이파이가 끊겨 휴대폰 데이터로 접속했어요.' : '고객사 회의 종료 시간이 연장되었어요.'),
-    inp('처리 의견', '처리 사유 입력', 'hint'),
+    inp('처리 의견 (선택)', ''),
     flex(btn('반려', 'correction'), main('승인', 'hr')),
   )
   const reviewing = missed || id === 'correction'
@@ -1188,10 +1187,9 @@ function people(id) {
           div('panel', copy('연말 워크숍 진행 요청', '김하늘 · 450,000원')),
           b('결재선'),
           open
-            ? pickField(label, placeholder('결재자 추가'), pickList(pickPeople(['박솔', '정다은'], { order: true }), true))
+            ? pickField(label, placeholder('결재자 추가'), pickList(pickPeople(['박솔', '정다은'], { order: true }) + btn('병렬 합의 추가', '', 'plus', 'link'), true))
             : go('route-pick', sel(label, placeholder('결재자 추가'))),
           routeLines('박솔', '정다은'),
-          flex(btn('병렬 합의 추가', '', 'plus')),
           sel(counted('참조자 (선택)', 1), '이윤서'),
         ),
         footer('compose', '다음', 'route-review', '이전'),
@@ -1246,7 +1244,7 @@ function people(id) {
         '위임 등록',
         stack(
           sel('대결자', '박솔'),
-          sel('위임 범위', '일반 기안'),
+          sel('위임 범위', '전체 문서'),
           whenPair(['위임 시작', '2026. 12. 21.', '09:00'], ['위임 종료', '2026. 12. 24.', '09:00']),
           small('종료 시각 제외'),
         ),
@@ -1376,7 +1374,7 @@ function people(id) {
             div('panel mint', copy('정정 요청', '09:00 ~ 18:00')),
           ),
           div('panel', copy('정정 사유', '퇴근 버튼을 누르지 않고 퇴근')),
-          inp('처리 의견', '처리 사유 입력', 'hint'),
+          inp('처리 의견 (선택)', ''),
         ),
         footer('today', '승인', 'today', '반려'),
       )
@@ -1392,7 +1390,7 @@ function people(id) {
             div('panel mint', copy('연장근무', '18:00 ~ 20:10 · 2시간 10분')),
           ),
           div('panel', copy('사유', '배포 전 점검')),
-          inp('처리 의견', '처리 사유 입력', 'hint'),
+          inp('처리 의견 (선택)', ''),
         ),
         footer('today', '승인', 'today', '반려'),
       )

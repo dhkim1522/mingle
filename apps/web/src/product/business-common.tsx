@@ -32,7 +32,9 @@ export async function loadPeople(client: Client, signal?: AbortSignal) {
 export type Stage = Schema['StageInput']
 export type Approval = Schema['Approval']
 export type Delegation = Schema['Delegation']
-export const kindLabels = { general: '일반 기안', leave: '휴가', all: '전체 문서' }
+export const kindLabels = { general: '일반 기안', leave: '휴가' }
+/** What a delegation covers. The first one is chosen at the start, so that leave does not wait either. */
+export const scopeLabels = { all: '전체 문서', leave: '휴가', general: '휴가 외 문서' }
 export function leaveDuration(leave: Pick<Schema['Leave'], 'duration' | 'period'>) {
   if (leave.period.unit !== 'day') return unitLabels[leave.period.unit]
   if (!leave.duration) return '일 단위'
@@ -259,16 +261,22 @@ export function Route({
   refs?: string[]
 }) {
   return (
-    <div className="biz-stack">
+    <dl className="mx-facts biz-inset">
       {stages.map((stage, index) => (
-        <p key={stage.mode + (index + 1)}>
-          <Badge tone="neutral">
-            {index + 1} · {modeLabels[stage.mode]}
-          </Badge>{' '}
-          {stage.approverIds.map((id) => nameOf(names, id)).join(', ')}
-        </p>
+        <div key={stage.mode + (index + 1)}>
+          <dt>{stages.length > 1 ? `${index + 1}단계` : '결재자'}</dt>
+          <dd>
+            {stage.mode === 'parallel' && <Badge tone="neutral">{modeLabels[stage.mode]}</Badge>}{' '}
+            {stage.approverIds.map((id) => nameOf(names, id)).join(', ')}
+          </dd>
+        </div>
       ))}
-      {refs.length > 0 && <p>참조 · {refs.map((id) => nameOf(names, id)).join(', ')}</p>}
-    </div>
+      {refs.length > 0 && (
+        <div>
+          <dt>참조자</dt>
+          <dd>{refs.map((id) => nameOf(names, id)).join(', ')}</dd>
+        </div>
+      )}
+    </dl>
   )
 }

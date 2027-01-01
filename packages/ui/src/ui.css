@@ -1467,6 +1467,12 @@ fieldset.mg-themes {
   overscroll-behavior: contain;
   list-style: none;
 }
+.mg-btn.mg-pick-more {
+  flex: none;
+  justify-content: flex-start;
+  min-height: 44px;
+  padding: 6px 10px;
+}
 .mg-pick-empty {
   padding: 12px 10px;
   color: var(--muted);

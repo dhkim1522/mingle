@@ -81,6 +81,8 @@ type ListProps = {
   stepOf?: (id: string) => number | undefined
   onPick: (id: string, chosen: boolean) => void
   onNone?: () => void
+  /** A command under the names. */
+  footer?: ReactNode
 }
 
 /** The one list people are chosen from: a search and the names, each with a team at the right. */
@@ -97,6 +99,7 @@ function PeopleList({
   stepOf,
   onPick,
   onNone,
+  footer,
 }: ListProps) {
   const { teams } = directory
   const [query, setQuery] = useState('')
@@ -191,6 +194,7 @@ function PeopleList({
           </li>
         )}
       </ul>
+      {footer}
     </div>
   )
 }
@@ -291,7 +295,7 @@ export function ChoiceField({
   )
 }
 
-type ChoiceProps = Omit<ListProps, 'kind' | 'stepOf' | 'onPick' | 'onNone' | 'directory'> & {
+type ChoiceProps = Omit<ListProps, 'kind' | 'stepOf' | 'onPick' | 'onNone' | 'footer' | 'directory'> & {
   /** Missing while it is still loading. */
   directory?: PeopleDirectory
   multiple?: boolean
@@ -445,8 +449,8 @@ export function stageProblem(
 }
 
 /**
- * The approval route: a field that opens the list and the chosen steps under it. Each person chosen becomes
- * the next step. A parallel step takes everyone chosen until the list closes.
+ * The approval route: a field that opens the list. One approver shows in the field; more of them make steps
+ * under it, in the order chosen. A parallel step takes everyone chosen until the list closes.
  */
 export function RouteEditor({
   directory,
@@ -480,6 +484,10 @@ export function RouteEditor({
     open(blamed) ??
     (serial ? undefined : open(stages.findLastIndex((stage) => stage.mode === 'parallel')))
   const empty = aim !== undefined && !stages[aim].approverIds.length
+  const [first] = stages
+  // One approver has no order to change, so the field itself holds the name.
+  const alone = stages.length === 1 && serial && first.mode === 'sequential' && first.approverIds.length === 1
+  const onField = invalid && (blamed === undefined || alone) ? invalid : undefined
 
   /** Applies the change and keeps aiming at the same step wherever it moved. */
   function put(next: Stage[], aimed?: Stage) {
@@ -542,11 +550,12 @@ export function RouteEditor({
                 {naming} {count > 0 && <Badge>{count}명</Badge>}
               </>
             }
+            value={alone ? fullName(directory, first.approverIds[0]) : undefined}
             placeholder={aim !== undefined ? '합의자 추가' : count ? '결재자 추가' : '결재자를 선택해 주세요'}
             open={shown}
-            data-field={invalid && blamed === undefined ? invalid.field['data-field'] : undefined}
-            aria-invalid={invalid && blamed === undefined ? invalid.field['aria-invalid'] : undefined}
-            aria-describedby={invalid && blamed === undefined ? invalid.field['aria-describedby'] : undefined}
+            data-field={onField?.field['data-field']}
+            aria-invalid={onField?.field['aria-invalid']}
+            aria-describedby={onField?.field['aria-describedby']}
           />
         }
       >
@@ -558,10 +567,29 @@ export function RouteEditor({
           value={chosen}
           stepOf={(one) => stages.findIndex((stage) => stage.approverIds.includes(one)) + 1}
           onPick={pick}
+          footer={
+            // Not while a parallel step is being filled, unless there is no other kind of step.
+            parallel &&
+            !empty &&
+            (aim === undefined) === serial && (
+              <Button
+                variant="ghost"
+                className="mg-pick-more"
+                onClick={(e) => {
+                  // The button goes away, so the search takes the focus.
+                  e.currentTarget.closest('.mg-pick-box')?.querySelector('input')?.focus()
+                  addParallel()
+                }}
+              >
+                <Plus size={16} />
+                병렬 합의 추가
+              </Button>
+            )
+          }
         />
       </Floating>
-      {invalid && blamed === undefined && invalid.message}
-      {stages.length > 0 && (
+      {onField?.message}
+      {stages.length > 0 && !alone && (
         <ol className="mg-pick-lines">
           {stages.map((stage, index) => {
             const both = stage.mode === 'parallel'
@@ -604,16 +632,24 @@ export function RouteEditor({
                         <UserRoundPlus size={16} />
                       </IconButton>
                     )}
-                    <IconButton label={`${subject} 앞으로`} disabled={!index} onClick={() => move(index, -1)}>
-                      <ArrowUp size={16} />
-                    </IconButton>
-                    <IconButton
-                      label={`${subject} 뒤로`}
-                      disabled={index === stages.length - 1}
-                      onClick={() => move(index, 1)}
-                    >
-                      <ArrowDown size={16} />
-                    </IconButton>
+                    {stages.length > 1 && (
+                      <>
+                        <IconButton
+                          label={`${subject} 앞으로`}
+                          disabled={!index}
+                          onClick={() => move(index, -1)}
+                        >
+                          <ArrowUp size={16} />
+                        </IconButton>
+                        <IconButton
+                          label={`${subject} 뒤로`}
+                          disabled={index === stages.length - 1}
+                          onClick={() => move(index, 1)}
+                        >
+                          <ArrowDown size={16} />
+                        </IconButton>
+                      </>
+                    )}
                     <IconButton
                       label={`${subject} 빼기`}
                       onClick={() =>
@@ -632,14 +668,6 @@ export function RouteEditor({
             )
           })}
         </ol>
-      )}
-      {parallel && (serial || stages.length > 0) && (
-        <div>
-          <Button size="sm" variant="secondary" disabled={shown} onClick={addParallel}>
-            <Plus size={16} />
-            병렬 합의 추가
-          </Button>
-        </div>
       )}
     </div>
   )

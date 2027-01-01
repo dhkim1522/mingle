@@ -928,6 +928,13 @@ async function stepButtons({ page, admin, button, writer, large }) {
         .click()
       await expect(button(action, dialog)).toBeVisible()
       await page.setViewportSize({ width, height })
+      if (action === '반려') {
+        // The button stands out from the box it is in.
+        const shades = await button(action, dialog).evaluate((node) =>
+          [node, node.closest('.biz-inset')].map((part) => getComputedStyle(part).backgroundColor),
+        )
+        assert.notEqual(shades[0], shades[1], '반려 버튼이 상자와 같은 색입니다')
+      }
       // Someone who read to the end presses the button there.
       await dialog.evaluate((node) => node.scrollTo(0, node.scrollHeight))
       await button(action, dialog).click()
@@ -1091,7 +1098,12 @@ async function newDefaultsLayout({ page, admin, button, draft, route, inspect, l
       await draft.getByLabel('지급 방법').selectOption('개인 카드·현금')
       await draft.getByLabel('지출일(지급 희망일)').fill('2026-12-12')
       await draft.getByLabel('증빙 종류').selectOption('카드 영수증')
-      await button('행 추가', draft).click()
+      // The ready row left empty is not saved, and the optional table does not hold the document back.
+      await draft.getByLabel('합계 금액(VAT 포함)').fill('1')
+      await button('다음', draft).click()
+      await button('이전', route).click()
+      await expect(draft.locator('tbody tr')).toHaveCount(1)
+      await expect(button('1행 삭제', draft)).toBeDisabled()
       await cell('1행 항목').fill('대관비')
       await cell('1행 금액').fill('350000')
     },
@@ -1104,7 +1116,6 @@ async function newDefaultsLayout({ page, admin, button, draft, route, inspect, l
     async () => {
       await draft.getByLabel('구매 목적').fill('새 자리 준비')
       await draft.getByLabel('필요한 날').fill('2026-12-28')
-      await button('행 추가', draft).click()
       await cell('1행 품명').fill('모니터 받침대')
       await cell('1행 수량').fill('5')
       await cell('1행 금액').fill('150000')
@@ -1401,8 +1412,11 @@ async function newKindsLayout({ page, admin, button, draft, route, inspect, larg
   await page.keyboard.press('Escape')
   await expect(list).toHaveCount(0)
   await draft.getByLabel('명함').check()
-  await button('행 추가', draft).click()
+  // One row is ready to type in, and there is nothing to take away yet.
+  await expect(draft.locator('tbody tr')).toHaveCount(1)
+  await expect(button('1행 삭제', draft)).toBeDisabled()
   await draft.getByLabel('1행 구분').selectOption('교통')
+  await expect(button('1행 삭제', draft)).toBeEnabled()
   // An amount that can never be right is marked as it is typed, and the total says it cannot add up.
   const cost = draft.getByLabel('1행 금액')
   const issue = draft.getByText('0 이상의 원 단위 숫자로 입력해 주세요.', { exact: true })

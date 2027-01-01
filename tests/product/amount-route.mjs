@@ -93,18 +93,22 @@ async function screens(browser, origin, { author, write }) {
         .click()
     }
     await show('본인을 뺀 결재선', 1500)
-    await expect(route.getByText('금액에 따라 결재선이 자동으로 정해져요.')).toBeVisible()
+    // The steps show who approves from the start, with no one to choose.
+    await expect(route.getByText('금액 기준으로 지정된 결재선')).toBeVisible()
+    await expect(route.locator('.biz-person')).toHaveText([/나래.*1단계/])
     await expect(peopleField(route, '결재자')).toHaveCount(0)
     await button('다음').click()
-    await expect(route.getByText('금액 기준으로 지정된 결재선')).toBeVisible()
-    await expect(route.getByText('나래')).toBeVisible()
     await expect(button('결재 요청')).toBeVisible()
+    // The last check says what is asked for and who answers.
+    await expect(route.locator('.biz-inset').first()).toHaveText(/^본인을 뺀 결재선.*1,500원$/)
+    await expect(route.locator('dl')).toHaveText(/^결재자\s*나래$/)
 
     await show('직접 고르는 결재선', 500)
-    await expect(route.getByText('금액에 따라 결재선이 자동으로 정해져요.')).toHaveCount(0)
+    await expect(peopleField(route, '결재자')).toBeVisible()
+    await expect(route.getByText('금액 기준으로 지정된 결재선')).toHaveCount(0)
     await choosePeople(peopleField(route, '결재자'), '다온')
     await button('다음').click()
-    await expect(route.getByText('직접 지정한 결재선')).toBeVisible()
+    await expect(route.locator('dl')).toHaveText(/^결재자\s*다온$/)
     await button('결재 요청').click()
     await expect(route).toHaveCount(0)
     const [doc] = (await author.get('/approvals?box=sent&limit=100')).items

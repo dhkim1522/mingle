@@ -1,6 +1,6 @@
 import type { Schema } from '@mingle/contracts'
 import { Badge, Button, EmptyState, IconButton, IconTile, Modal, Notice, Tabs, toast } from '@mingle/ui'
-import { CalendarDays, ChevronLeft, ChevronRight, Clock3, LogIn, LogOut, WifiOff } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, Clock3, LogIn, LogOut, Plus, WifiOff } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { Leave } from './business'
 import { scheduleOf, useWrite } from './business-common'
@@ -429,113 +429,110 @@ function Timeline({ client, session, initial, revision, requests, view, correct,
       ) : !rows.length ? (
         <EmptyState icon={Clock3} title="근무 기록이 없어요" />
       ) : (
-        <>
-          <div className="staff-list">
-            {rows.map((row) => {
-              const zone = session.timeZone
-              if ('requestedStart' in row) {
-                const waits = row.status === 'pending'
-                return (
-                  <Record
-                    key={row.id}
-                    date={dayName(dayOf(row, zone))}
-                    note={
-                      <>
-                        {shiftTimes(row.requestedStart, row.requestedEnd, zone, false)}{' '}
-                        <span className="staff-over">+{duration(minutesOf(row))}</span>
-                      </>
-                    }
-                    mark={<StatusBadge name={waits ? waitingName(row) : '반려'} />}
-                    opens={waits ? '요청 내용' : overtimeTab}
-                    open={() => (waits ? view(row) : ask(dayOf(row, zone)))}
-                  />
-                )
-              }
-              if ('date' in row) {
-                const waiting =
-                  row.state === 'requested'
-                    ? pending.find((r) => !r.shiftId && !r.overtime && dayOf(r, zone) === row.date)
-                    : undefined
-                return (
-                  <Record
-                    key={row.id}
-                    date={dayName(row.date)}
-                    note={row.reason ?? '출근 기록 없음'}
-                    mark={
-                      <StatusBadge
-                        name={
-                          row.state === 'requested'
-                            ? '정정 검토 중'
-                            : row.state === 'absent'
-                              ? '결근'
-                              : '출근 누락'
-                        }
-                      />
-                    }
-                    {...(row.state === 'requested'
-                      ? { opens: '요청 내용', open: () => waiting && view(waiting) }
-                      : { open: () => correct({ day: row }) })}
-                  />
-                )
-              }
-              const from = start(row)
-              const until = end(row)
-              const waiting = pending.find((r) => r.shiftId === row.id)
-              // Approved time stays on the day even when asking for more was turned down.
-              const refused = row.overtime ? undefined : refusedOf(requests, row)
-              const over = row.overtime?.minutes ?? (refused && minutesOf(refused, row.overtimeOffer))
+        <div className="staff-list">
+          {rows.map((row) => {
+            const zone = session.timeZone
+            if ('requestedStart' in row) {
+              const waits = row.status === 'pending'
               return (
                 <Record
                   key={row.id}
-                  date={dayName(wallClock(from, zone))}
+                  date={dayName(dayOf(row, zone))}
                   note={
                     <>
-                      {row.missed ? clockedIn(from, zone, false) : shiftTimes(from, until, zone, false)}
-                      {row.leave &&
-                        until &&
-                        ` · ${leaveText(row.leave, wallClock(from, zone), wallClock(until, zone))}`}
-                      {!!over && (
-                        <>
-                          {' '}
-                          <span className="staff-over">+{duration(over)}</span>
-                        </>
-                      )}
+                      {shiftTimes(row.requestedStart, row.requestedEnd, zone, false)}{' '}
+                      <span className="staff-over">+{duration(minutesOf(row))}</span>
                     </>
                   }
-                  original={
-                    row.correctionId &&
-                    (row.endedAt || row.autoEndsAt || !(until || row.missed)
-                      ? shiftTimes(
-                          row.startedAt,
-                          row.endedAt ?? (until ? (row.autoEndsAt ?? null) : null),
-                          zone,
-                        )
-                      : recorded(row.startedAt, null, zone))
-                  }
-                  tone={!row.missed && (!until || row.correctionId) ? 'mint' : 'gray'}
-                  mark={
-                    waiting ? (
-                      <StatusBadge name={waitingName(waiting)} />
-                    ) : row.missed ? (
-                      <StatusBadge name="퇴근 누락" />
-                    ) : refused ? (
-                      <StatusBadge name="반려" />
-                    ) : (
-                      <>
-                        {row.late && <StatusBadge name="지각" />}
-                        {row.leftEarly && <StatusBadge name="조퇴" />}
-                      </>
-                    )
-                  }
-                  {...(waiting
-                    ? { opens: '요청 내용', open: () => view(waiting) }
-                    : { open: () => correct({ shift: row }) })}
+                  mark={<StatusBadge name={waits ? waitingName(row) : '반려'} />}
+                  opens={waits ? '요청 내용' : overtimeTab}
+                  open={() => (waits ? view(row) : ask(dayOf(row, zone)))}
                 />
               )
-            })}
-          </div>
-          <small>근무 기록을 선택하면 정정을 요청할 수 있어요.</small>
-        </>
+            }
+            if ('date' in row) {
+              const waiting =
+                row.state === 'requested'
+                  ? pending.find((r) => !r.shiftId && !r.overtime && dayOf(r, zone) === row.date)
+                  : undefined
+              return (
+                <Record
+                  key={row.id}
+                  date={dayName(row.date)}
+                  note={row.reason ?? '출근 기록 없음'}
+                  mark={
+                    <StatusBadge
+                      name={
+                        row.state === 'requested'
+                          ? '정정 검토 중'
+                          : row.state === 'absent'
+                            ? '결근'
+                            : '출근 누락'
+                      }
+                    />
+                  }
+                  {...(row.state === 'requested'
+                    ? { opens: '요청 내용', open: () => waiting && view(waiting) }
+                    : { open: () => correct({ day: row }) })}
+                />
+              )
+            }
+            const from = start(row)
+            const until = end(row)
+            const waiting = pending.find((r) => r.shiftId === row.id)
+            // Approved time stays on the day even when asking for more was turned down.
+            const refused = row.overtime ? undefined : refusedOf(requests, row)
+            const over = row.overtime?.minutes ?? (refused && minutesOf(refused, row.overtimeOffer))
+            return (
+              <Record
+                key={row.id}
+                date={dayName(wallClock(from, zone))}
+                note={
+                  <>
+                    {row.missed ? clockedIn(from, zone, false) : shiftTimes(from, until, zone, false)}
+                    {row.leave &&
+                      until &&
+                      ` · ${leaveText(row.leave, wallClock(from, zone), wallClock(until, zone))}`}
+                    {!!over && (
+                      <>
+                        {' '}
+                        <span className="staff-over">+{duration(over)}</span>
+                      </>
+                    )}
+                  </>
+                }
+                original={
+                  row.correctionId &&
+                  (row.endedAt || row.autoEndsAt || !(until || row.missed)
+                    ? shiftTimes(
+                        row.startedAt,
+                        row.endedAt ?? (until ? (row.autoEndsAt ?? null) : null),
+                        zone,
+                      )
+                    : recorded(row.startedAt, null, zone))
+                }
+                tone={!row.missed && (!until || row.correctionId) ? 'mint' : 'gray'}
+                mark={
+                  waiting ? (
+                    <StatusBadge name={waitingName(waiting)} />
+                  ) : row.missed ? (
+                    <StatusBadge name="퇴근 누락" />
+                  ) : refused ? (
+                    <StatusBadge name="반려" />
+                  ) : (
+                    <>
+                      {row.late && <StatusBadge name="지각" />}
+                      {row.leftEarly && <StatusBadge name="조퇴" />}
+                    </>
+                  )
+                }
+                {...(waiting
+                  ? { opens: '요청 내용', open: () => view(waiting) }
+                  : { open: () => correct({ shift: row }) })}
+              />
+            )
+          })}
+        </div>
       )}
     </section>
   )
@@ -825,13 +822,27 @@ function Hours(props: StaffProps & { visible: boolean }) {
   )
 }
 export function Attendance(props: StaffProps) {
-  const [tab, select] = useState('내 근무')
+  const [tab, show] = useState('내 근무')
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null)
+  // Set when the leave tab opens with its request form.
+  const [applying, apply] = useState(false)
+  const select = (next: string, asks = false) => {
+    show(next)
+    apply(asks)
+  }
   return (
     <div className="msw-page staff-root">
       <header className="msw-top staff-header">
         <h1>근태</h1>
-        <div className="staff-inline" ref={setToolbar} />
+        <div className="staff-inline" ref={setToolbar}>
+          {tab === '내 근무' && (
+            // Clocking in is the main action here, so this one is not filled.
+            <Button variant="secondary" onClick={() => select('내 휴가', true)}>
+              <Plus size={17} />
+              휴가 신청
+            </Button>
+          )}
+        </div>
       </header>
       <fieldset className="mg-tabs" aria-label="근태 메뉴">
         <button type="button" aria-pressed={tab === '내 근무'} onClick={() => select('내 근무')}>
@@ -844,7 +855,7 @@ export function Attendance(props: StaffProps) {
       <div hidden={tab !== '내 근무'}>
         <Hours {...props} visible={tab === '내 근무'} />
       </div>
-      {tab === '내 휴가' && <Leave {...props} toolbar={toolbar} />}
+      {tab === '내 휴가' && <Leave {...props} toolbar={toolbar} applying={applying} />}
     </div>
   )
 }

@@ -180,7 +180,8 @@ export async function formOwnerLayout({ page, inspect, click, origin }) {
     const preview = page.getByRole('dialog', { name: '지출결의서', exact: true })
     await preview.getByLabel('문서 제목').fill('저장되지 않는 입력')
     await expect(page.locator('.bfe')).toHaveCount(0)
-    await expect(preview.getByRole('button', { name: /저장|삭제|양식 설정/ })).toHaveCount(0)
+    // The table has its ready row, whose own button takes away what was typed and not a part of the form.
+    await expect(preview.getByRole('button', { name: /저장|(?<!\d행 )삭제|양식 설정/ })).toHaveCount(0)
     await inspect('approval-forms-view-open')
     await preview.getByRole('button', { name: '닫기', exact: true }).last().click()
     await expect(preview).toHaveCount(0)

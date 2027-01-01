@@ -103,10 +103,9 @@ export function ShiftReviewDialog({
           <p className="staff-plain">{request.reason}</p>
         </div>
         <label htmlFor="shift-review-reason">
-          처리 의견
+          처리 의견 (선택)
           <Input
             id="shift-review-reason"
-            placeholder="처리 사유 입력"
             value={reason}
             onChange={(event) => note(event.target.value)}
             {...fields.field('reason', { limit: 1000 })}
