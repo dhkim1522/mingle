@@ -94,6 +94,7 @@
 
 | 버전 | 확정일 | 변경 내용 | 관련 PR |
 | --- | --- | --- | --- |
+| v1.108 | 2027-01-01 | 인사 관리에 [근무 조회](design/mingle-v1/index.html#worklog)를 추가합니다. 근태를 맡은 인사 담당자가 담당 범위의 근무 시간, 연장근무, 지각, 조퇴, 결근, 휴가를 사람별이나 [날짜별](design/mingle-v1/index.html#worklog-days)로 봅니다. 기간, 조직, 상태, 이름으로 거르면 합계도 바뀌고, 한 번에 3개월까지 봅니다. | [#316](https://github.com/dhkim1522/mingle/pull/316) |
 | v1.107 | 2027-01-01 | 내 드라이브의 폴더를 [메뉴의 ‘공유’](design/mingle-v1/index.html#drive-menu)로 바로 공유하고, 뒤로 가면 앞에 보던 폴더로 돌아갑니다. 글 없이 보낸 파일은 [카드만](design/mingle-v1/index.html#chat) 보여 주고 긴 이름은 PC 두 줄, 모바일 세 줄까지 보여 줍니다. 대화, 공지, 메일 본문의 http·https 주소는 새 창에서 엽니다. [대화에서 만든 업무](design/mingle-v1/index.html#from-chat)는 메시지 첫 줄이 제목에 들어갑니다. 완료 알림은 마침표로 끝내고 용량은 ‘84KB’처럼 붙여 씁니다. | [#315](https://github.com/dhkim1522/mingle/pull/315) |
 | v1.106 | 2026-12-31 | 하루 휴가는 [홈](design/mingle-v1/index.html#today), 결재 일괄 처리, 휴가 취소와 휴가 원장에서도 날짜만 보여 줍니다. [금액별 결재선](design/mingle-v1/index.html#route-form)에서는 기안자 본인을 빼고, 남는 사람이 없으면 직접 고릅니다. 바로 다음 기간의 휴가를 미리 신청할 수 있고, 입사일을 고치면 쓴 휴가도 새 기간으로 옮깁니다. 0시 무렵 시작하는 근무는 시작 2시간 전 출근부터 그날 근무로 남깁니다. | [#311](https://github.com/dhkim1522/mingle/pull/311) |
 | v1.105 | 2026-12-31 | 쓰던 내용이 있으면 Esc, 새로고침, Windows 앱의 종료와 업데이트 전에 [한 번 확인](design/mingle-v1/index.html#compose-form-changed)합니다. 출근한 뒤 3초 동안은 같은 자리의 ‘퇴근하기’를 잠급니다. [일괄 발급](design/mingle-v1/index.html#import-check)은 틀린 행을 한 번에 모두 알려 줍니다. ‘저장하지 않고 나갈까요?’, 휴가 취소, 메시지 삭제 확인 창도 다른 창처럼 하단 버튼을 1 대 2로 두고 왼쪽에 취소, 오른쪽에 실행을 둡니다. | [#310](https://github.com/dhkim1522/mingle/pull/310) |

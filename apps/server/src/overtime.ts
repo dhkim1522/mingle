@@ -30,6 +30,8 @@ export type WorkLeave = {
   name: string
   /** The work days it was counted for. */
   dates: string[]
+  /** What it counts for on each of those days. */
+  minutes: number[]
 }
 export type OvertimeRequest = {
   shiftId: string
@@ -118,6 +120,26 @@ export function backFromLeave(
       Math.max(to, ...joined.map((pause) => pause.end)) > latest
     )
   })
+}
+
+/**
+ * The time between clock-in and clock-out without the breaks, as home shows a finished day (dayWorked in
+ * home-day.ts). Nobody knows it before the clock-out.
+ */
+export function workedMinutes({ schedule, own, start, end }: WorkRecord) {
+  if (!schedule || end === null) return undefined
+  const shift = scheduleMinutes(schedule)
+  // Minutes since midnight of the record's work day.
+  const local = (at: number) => shift.start + (floor(at) - own.startsAt) / minute
+  const [from, to] = [local(start), local(end)]
+  const day = 24 * 60
+  let midnight = Math.floor(from / day) * day
+  // After midnight a night shift still has the breaks of the evening before.
+  if (schedule.window.endsNextDay && from - midnight < shift.end - day) midnight -= day
+  return shift.breaks.reduce(
+    (worked, pause) => worked - overlap(from, to, midnight + pause.start, midnight + pause.end),
+    to - from,
+  )
 }
 
 /** Whether overtime was asked for next to the record, on a day whose clock-out is recorded by itself. */
@@ -288,44 +310,55 @@ const hoursSql = (schedule: string, date: string, zone: string) => `jsonb_build_
     'startsAt',extract(epoch FROM ${scheduledStart(schedule, date, zone)})*1000,
     'endsAt',extract(epoch FROM ${scheduledEnd(schedule, date, zone)})*1000)`
 
-/** The member's own records around the given ones, from the day before the first to the day after the last. */
-async function recordsAround(ctx: Access, ids: string[]): Promise<WorkRecord[]> {
-  const { rows } = await ctx.db.query<Omit<WorkRecord, 'start' | 'end'> & { start: Date; end: Date | null }>(
-    `SELECT s.id,s.work_date::text AS date,s.effective_start AS start,s.effective_end AS "end",
+/**
+ * Everything the members of the listed shifts recorded around them, from the day before each one's first to the
+ * day after the last. `listed` is a condition on staff_shifts, with its parameters from $2 on.
+ */
+export async function recordsAround(ctx: Company, listed: string, params: unknown[]) {
+  const { rows } = await ctx.db.query<
+    Omit<WorkRecord, 'start' | 'end'> & { memberId: string; startsOn: string; start: Date; end: Date | null }
+  >(
+    `SELECT s.id,s.member_id AS "memberId",s.work_date::text AS date,
+      (s.effective_start AT TIME ZONE s.time_zone)::date::text AS "startsOn",s.effective_start AS start,
+      -- A recorded end that has come counts even before somebody writes it down.
+      coalesce(s.effective_end,CASE WHEN s.auto_end<=now() THEN s.auto_end END) AS "end",
       coalesce(s.policy#>'{rules,workdays}','[]') AS workdays,plan.value AS schedule,
       ${hoursSql('plan.value', 's.work_date', 's.time_zone')} AS own,
       ${hoursSql('plan.value', '(s.work_date-1)', 's.time_zone')} AS before
-    FROM staff_shifts s
+    FROM (SELECT member_id,min(work_date)-1 AS first,max(work_date)+1 AS last FROM staff_shifts
+      WHERE tenant_id=$1 AND ${listed} GROUP BY member_id) around
+    JOIN staff_shifts s ON s.tenant_id=$1 AND s.member_id=around.member_id
+      AND s.work_date BETWEEN around.first AND around.last
     LEFT JOIN LATERAL (SELECT value FROM jsonb_array_elements(s.policy#>'{rules,schedules}')
       WHERE value->>'mode'=s.mode LIMIT 1) plan ON true
-    WHERE s.tenant_id=$1 AND s.member_id=$2 AND s.work_date BETWEEN
-      (SELECT min(work_date)-1 FROM staff_shifts WHERE tenant_id=$1 AND member_id=$2 AND id=ANY($3::text[])) AND
-      (SELECT max(work_date)+1 FROM staff_shifts WHERE tenant_id=$1 AND member_id=$2 AND id=ANY($3::text[]))
-    ORDER BY s.work_date`,
-    [ctx.tenant, ctx.member, ids],
+    ORDER BY s.work_date,s.effective_start,s.id`,
+    [ctx.tenant, ...params],
   )
   return rows.map((row) => ({ ...row, start: +row.start, end: row.end && +row.end }))
 }
 
-/** The member's own approved leave that may touch the work days from `from` to `through`. */
-async function approvedLeaves(
-  ctx: Pick<Access, 'db' | 'tenant' | 'member'>,
+/** The members' approved leave that may touch the work days from `from` to `through`. */
+export async function approvedLeaves(
+  ctx: Company,
+  members: string[],
   from: string,
   through: string,
-): Promise<WorkLeave[]> {
+): Promise<(WorkLeave & { memberId: string })[]> {
   const { rows } = await ctx.db.query<
-    Omit<WorkLeave, 'startsAt' | 'endsAt'> & { startsAt: Date; endsAt: Date }
+    Omit<WorkLeave, 'startsAt' | 'endsAt'> & { memberId: string; startsAt: Date; endsAt: Date }
   >(
-    `SELECT l.starts_at AS "startsAt",l.ends_at AS "endsAt",l.unit,${leaveTypeNameSql} AS name,
-        ARRAY(SELECT slot->>'date' FROM jsonb_array_elements(l.portions) part,jsonb_array_elements(part->'days') slot) AS dates
+    `SELECT l.member_id AS "memberId",l.starts_at AS "startsAt",l.ends_at AS "endsAt",l.unit,${leaveTypeNameSql} AS name,
+        ARRAY(SELECT slot->>'date' ${slots}) AS dates,ARRAY(SELECT (slot->>'minutes')::int ${slots}) AS minutes
       FROM leave_requests l JOIN approvals a ON a.tenant_id=l.tenant_id AND a.id=l.approval_id
-      WHERE l.tenant_id=$1 AND l.member_id=$2 AND a.state='approved' AND l.cancelled_at IS NULL
+      WHERE l.tenant_id=$1 AND l.member_id=ANY($2::text[]) AND a.state='approved' AND l.cancelled_at IS NULL
         AND l.starts_at<($4::date+3)::timestamptz AND l.ends_at>($3::date-2)::timestamptz
       ORDER BY l.starts_at,l.id`,
-    [ctx.tenant, ctx.member, from, through],
+    [ctx.tenant, members, from, through],
   )
   return rows.map((row) => ({ ...row, startsAt: +row.startsAt, endsAt: +row.endsAt }))
 }
+const slots = `FROM jsonb_array_elements(l.portions) WITH ORDINALITY part(value,n),
+  jsonb_array_elements(part.value->'days') WITH ORDINALITY day(slot,n) ORDER BY part.n,day.n`
 
 /** Whether the member may clock in after the last arrival time, because approved leave has just ended. */
 export async function mayArriveLate(
@@ -339,16 +372,24 @@ export async function mayArriveLate(
     `SELECT ${hoursSql('$1::jsonb', '$2::date', '$3')} AS own,${hoursSql('$1::jsonb', '($2::date-1)', '$3')} AS before`,
     [JSON.stringify(schedule), date, zone],
   )
-  return backFromLeave(rows[0], schedule, +now, await approvedLeaves(ctx, dayAfter(date, -1), date))
+  return backFromLeave(
+    rows[0],
+    schedule,
+    +now,
+    await approvedLeaves(ctx, [ctx.member], dayAfter(date, -1), date),
+  )
 }
+
+const recordsOf = (ctx: Access, ids: string[]) =>
+  recordsAround(ctx, 'member_id=$2 AND id=ANY($3::text[])', [ctx.member, ids])
 
 /** When the shift in progress is planned to start and end. */
 export async function activeHours(ctx: Access, id: string) {
-  const records = await recordsAround(ctx, [id])
+  const records = await recordsOf(ctx, [id])
   const record = records.find((one) => one.id === id)
   if (!record) return undefined
   const leaves = record.schedule?.flexStartFrom
-    ? await approvedLeaves(ctx, dayAfter(record.date, -1), record.date)
+    ? await approvedLeaves(ctx, [ctx.member], dayAfter(record.date, -1), record.date)
     : []
   const plan = activePlan(record, records, leaves)
   const { rows } = await ctx.db.query<{ end: Date }>(
@@ -379,7 +420,7 @@ export async function plannedDay(
   const [days] = rows
   const hours = now && dayOf({ ...days, start: +now }) !== days.own.date ? days.before : days.own
   const working = await isWorkday(ctx, rules, hours.date)
-  const leaves = await approvedLeaves(ctx, dayAfter(hours.date, -1), hours.date)
+  const leaves = await approvedLeaves(ctx, [ctx.member], dayAfter(hours.date, -1), hours.date)
   const { until, leave } = endAfterLeave(hours, hours, schedule, leaves)
   const startsAt = startAfterLeave(hours, hours, schedule, leaves)
   return { working, startsAt, endsAt: until, off: !!leave && until <= startsAt }
@@ -419,40 +460,43 @@ export async function moveAutoEnds(source: Access, member: string) {
   }
 }
 
-/** Adds late arrivals, early leaves and overtime to one member's own shifts, from the records as they are now. */
-export async function withMarks(ctx: Access, shifts: Schema['Shift'][]): Promise<Schema['Shift'][]> {
-  if (!shifts.length) return shifts
-  const ids = shifts.map(({ id }) => id)
-  const records = await recordsAround(ctx, ids)
-  if (!records.length) return shifts
-  const from = dayAfter(records[0].date, -1)
-  const through = records[records.length - 1].date
-  const [closed, leaves, requests] = [
-    new Set((await daysOff(ctx, from, through)).map(({ date }) => date)),
-    await approvedLeaves(ctx, from, through),
-    await ctx.db.query<
-      Pick<OvertimeRequest, 'shiftId' | 'kind' | 'status'> & {
-        start: Date
-        end: Date | null
-        originalStart: Date | null
-        originalEnd: Date | null
-      }
-    >(
-      `SELECT shift_id AS "shiftId",kind,status,requested_start AS start,requested_end AS "end",
-        original_start AS "originalStart",original_end AS "originalEnd"
-      FROM staff_requests WHERE tenant_id=$1 AND shift_id=ANY($2::text[])
-        AND (status='pending' OR (status='approved' AND kind='overtime'))
-      ORDER BY decided_at DESC,id`,
-      [ctx.tenant, ids],
-    ),
-  ]
-  const asked = requests.rows.map((row) => ({
+/** What these shifts wait for, and the overtime approved on them. The latest decision comes first. */
+export async function overtimeRequests(ctx: Company, shifts: string[]): Promise<OvertimeRequest[]> {
+  const { rows } = await ctx.db.query<
+    Pick<OvertimeRequest, 'shiftId' | 'kind' | 'status'> & {
+      start: Date
+      end: Date | null
+      originalStart: Date | null
+      originalEnd: Date | null
+    }
+  >(
+    `SELECT shift_id AS "shiftId",kind,status,requested_start AS start,requested_end AS "end",
+      original_start AS "originalStart",original_end AS "originalEnd"
+    FROM staff_requests WHERE tenant_id=$1 AND shift_id=ANY($2::text[])
+      AND (status='pending' OR (status='approved' AND kind='overtime'))
+    ORDER BY decided_at DESC,id`,
+    [ctx.tenant, shifts],
+  )
+  return rows.map((row) => ({
     ...row,
     start: +row.start,
     end: row.end && +row.end,
     originalStart: row.originalStart && +row.originalStart,
     originalEnd: row.originalEnd && +row.originalEnd,
   }))
+}
+
+/** Adds late arrivals, early leaves and overtime to one member's own shifts, from the records as they are now. */
+export async function withMarks(ctx: Access, shifts: Schema['Shift'][]): Promise<Schema['Shift'][]> {
+  if (!shifts.length) return shifts
+  const ids = shifts.map(({ id }) => id)
+  const records = await recordsOf(ctx, ids)
+  if (!records.length) return shifts
+  const from = dayAfter(records[0].date, -1)
+  const through = records[records.length - 1].date
+  const closed = new Set((await daysOff(ctx, from, through)).map(({ date }) => date))
+  const leaves = await approvedLeaves(ctx, [ctx.member], from, through)
+  const asked = await overtimeRequests(ctx, ids)
   const byId = new Map(records.map((record) => [record.id, record]))
   return shifts.map((shift) => {
     const record = byId.get(shift.id)

@@ -3499,6 +3499,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/hr/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 담당 범위의 사람별 근무 합계
+         * @description 근태 권한이 있는 인사 담당자가 담당 범위 안에서만 본다. 기간은 92일까지이며 넘으면 INVALID_INPUT이다. 합계는 고른 조건에 맞는 날만 더한다. 상태를 고르지 않으면 기록이 없는 재직자도 포함한다.
+         */
+        get: operations["getWorkLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/hr/attendance/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 담당 범위의 날짜별 근무 기록
+         * @description 최근 날짜부터 근무 기록 한 건이 한 줄이다. 휴가나 결근만 있는 날도 한 줄이다. 권한, 기간과 합계의 기준은 getWorkLog와 같다.
+         */
+        get: operations["listWorkLogDays"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hr/shift-corrections": {
         parameters: {
             query?: never;
@@ -6728,6 +6768,81 @@ export interface components {
             people: number;
             items: components["schemas"]["ShiftGap"][];
         };
+        /** @enum {string} */
+        WorkLogState: "late" | "leftEarly" | "absent" | "overtime" | "leave";
+        WorkLogTotals: {
+            /** @description 퇴근 기록이 있는 근무에서 근무표의 휴게를 뺀 시간(분). 근무 기록과 따로 승인된 연장근무는 포함하지 않는다. */
+            workedMinutes: number;
+            /** @description 승인된 연장근무(분) */
+            overtimeMinutes: number;
+            /** @description 지각 횟수 */
+            late: number;
+            /** @description 조퇴 횟수 */
+            leftEarly: number;
+            /** @description 인사 담당자가 결근으로 처리한 날 수 */
+            absent: number;
+            /** @description 승인된 휴가(분) */
+            leaveMinutes: number;
+            /** @description 오늘 적용되는 근무 정책의 하루 근무 시간(분). 휴가를 일 단위로 읽는 기준이며 근무 정책이 없거나 서로 다르면 없음 */
+            dailyMinutes?: number;
+        };
+        WorkLogPerson: {
+            memberId: components["schemas"]["Id"];
+            displayName: string;
+            /** @description 주 소속 조직 */
+            teamName?: string;
+            /** @description 퇴근 기록이 있는 근무에서 근무표의 휴게를 뺀 시간(분). 근무 기록과 따로 승인된 연장근무는 포함하지 않는다. */
+            workedMinutes: number;
+            /** @description 승인된 연장근무(분) */
+            overtimeMinutes: number;
+            /** @description 지각 횟수 */
+            late: number;
+            /** @description 조퇴 횟수 */
+            leftEarly: number;
+            /** @description 인사 담당자가 결근으로 처리한 날 수 */
+            absent: number;
+            /** @description 승인된 휴가(분) */
+            leaveMinutes: number;
+            /** @description 오늘 적용되는 근무 정책의 하루 근무 시간(분). 휴가를 일 단위로 읽는 기준이며 근무 정책이 없거나 서로 다르면 없음 */
+            dailyMinutes?: number;
+        };
+        WorkLog: {
+            total: components["schemas"]["WorkLogTotals"];
+            people: components["schemas"]["WorkLogPerson"][];
+        };
+        WorkLogDay: {
+            memberId: components["schemas"]["Id"];
+            displayName: string;
+            /**
+             * Format: date
+             * @description 출근한 회사 현지 날짜. 기록이 없으면 휴가나 결근한 근무일
+             */
+            date: string;
+            /**
+             * Format: date-time
+             * @description 정정을 반영한 출근 시각. 기록이 없는 날에는 없음
+             */
+            startedAt?: string;
+            /**
+             * Format: date-time
+             * @description 정정을 반영한 퇴근 시각. 근무 중이거나 퇴근 기록이 없으면 없음
+             */
+            endedAt?: string;
+            /** @description 퇴근 시각이 있을 때만 있다. 휴게를 뺀 시간(분) */
+            workedMinutes?: number;
+            /** @description 승인된 연장근무(분) */
+            overtimeMinutes: number;
+            late: boolean;
+            leftEarly: boolean;
+            absent: boolean;
+            /** @description 승인된 휴가가 하루나 일부라도 있는 날. 그날의 첫 기록에만 표시한다. 휴가 종류와 사유는 제공하지 않는다. */
+            leave: boolean;
+        };
+        WorkLogDays: {
+            total: components["schemas"]["WorkLogTotals"];
+            items: components["schemas"]["WorkLogDay"][];
+            nextCursor: string | null;
+        };
         ShiftGapReminder: {
             count: number;
         };
@@ -7972,6 +8087,24 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["ShiftGaps"];
+            };
+        };
+        /** @description 조회 또는 처리 결과 */
+        WorkLogResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["WorkLog"];
+            };
+        };
+        /** @description 조회 또는 처리 결과 */
+        WorkLogDaysResult: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["WorkLogDays"];
             };
         };
         /** @description 조회 또는 처리 결과 */
@@ -15377,6 +15510,82 @@ export interface operations {
             415: components["responses"]["Error415"];
             422: components["responses"]["Error422"];
             428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    getWorkLog: {
+        parameters: {
+            query: {
+                /** @description 회사 현지 날짜, 포함 */
+                from: components["parameters"]["From"];
+                /** @description 회사 현지 날짜, 제외 */
+                to: components["parameters"]["To"];
+                /** @description 권한 범위 내 필터 */
+                teamId?: components["parameters"]["teamId"];
+                /** @description 권한 범위 내 필터 */
+                memberId?: components["parameters"]["memberId"];
+                /** @description 이름에 들어 있는 글자 */
+                q?: string;
+                /** @description 이 상태인 날만 */
+                state?: components["schemas"]["WorkLogState"];
+            };
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["WorkLogResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    listWorkLogDays: {
+        parameters: {
+            query: {
+                /** @description 같은 세션과 검색 조건에서 받은 nextCursor */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description 한 번에 반환할 최대 항목 수 */
+                limit?: components["parameters"]["Limit"];
+                /** @description 회사 현지 날짜, 포함 */
+                from: components["parameters"]["From"];
+                /** @description 회사 현지 날짜, 제외 */
+                to: components["parameters"]["To"];
+                /** @description 권한 범위 내 필터 */
+                teamId?: components["parameters"]["teamId"];
+                /** @description 권한 범위 내 필터 */
+                memberId?: components["parameters"]["memberId"];
+                /** @description 이름에 들어 있는 글자 */
+                q?: string;
+                /** @description 이 상태인 날만 */
+                state?: components["schemas"]["WorkLogState"];
+            };
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["WorkLogDaysResult"];
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            422: components["responses"]["Error422"];
             429: components["responses"]["Error429"];
             503: components["responses"]["Error503"];
         };

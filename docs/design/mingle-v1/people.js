@@ -756,6 +756,86 @@ function leaveRequest(id) {
     footer('leave', '결재 요청', 'sent'),
   )
 }
+const worklogStyles = `<style>
+.wl-find{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.wl-find>.tabs{margin:0 auto 0 0}
+.wl-find>.search{flex:0 1 200px}
+.wl{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.wl :is(th,td){height:52px;padding:6px 10px;border-bottom:1px solid var(--stroke);text-align:right;white-space:nowrap;font-weight:500}
+.wl thead th{height:38px;color:var(--muted);font-size:13px}
+.wl :is(th,td):first-child,.wl.days :is(th,td):is(:nth-child(2),:last-child){text-align:left}
+.wl .sum>*{font-weight:700}
+.wl tr:last-child>*{border-bottom:0}
+@media(max-width:700px){
+.wl-find>.tabs{flex:1 0 100%}.wl-find>.tabs>*{flex:1}.wl-find>.input{flex:1 1 0;min-width:0}.wl-find>.search{flex:1 1 100%}
+.wl thead{display:none}
+.wl tr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--stroke)}
+.wl :is(th,td){height:auto;padding:0;border:0}
+.wl tbody th{flex:1 0 100%}.wl.days tbody th{flex:0 0 auto}
+.wl td.none{display:none}
+.wl td[data-label]::before{content:attr(data-label) " ";color:var(--muted)}
+.wl.days td:last-child{margin-left:auto}
+}
+</style>`
+function worklog(id) {
+  const byDay = id === 'worklog-days'
+  const cell = (label, value) => `<td${label ? ` data-label="${label}"` : ''}${value ? '' : ' class="none"'}>${value || '-'}</td>`
+  const lines = (names, sum, rows) =>
+    `<table class="wl${byDay ? ' days' : ''}"><thead><tr>${names.map((name) => `<th scope="col">${name}</th>`).join('')}</tr></thead><tbody><tr class="sum">${sum}</tr>${rows.join('')}</tbody></table>`
+  const columns = ['근무 시간', '연장근무', '지각', '조퇴', '결근', '휴가']
+  const people = [
+    ['가온', '제품팀', 'mint', '154시간 2분', '3시간', '1회', '1회', '', '1일'],
+    ['나래', '제품팀', 'blue', '154시간 2분', '3시간', '1회', '1회', '', '1일'],
+    ['다솜', '디자인팀', 'peach', '146시간 42분', '3시간', '1회', '', '1회', '1일'],
+    ['라온', '디자인팀', 'pink', '146시간 24분', '3시간', '2회', '', '1회', '1일'],
+    ['마루', '제품팀', 'lilac', '146시간 2분', '3시간', '1회', '1회', '1회', '1일'],
+  ]
+  const days = [
+    ['1월 29일', '가온', '09:00', '18:00', '8시간', '', ''],
+    ['1월 29일', '나래', '09:18', '18:00', '7시간 42분', '', tag('지각', 'peach')],
+    ['1월 29일', '다솜', '', '', '', '', tag('결근', 'gray')],
+    ['1월 29일', '마루', '09:00', '19:30', '9시간 30분', '1시간 30분', ''],
+    ['1월 28일', '가온', '09:00', '17:20', '7시간 20분', '', tag('조퇴', 'peach')],
+    ['1월 28일', '다솜', '', '', '', '', tag('휴가', 'gray')],
+  ]
+  return (
+    worklogStyles +
+    card(
+      div(
+        'wl-find',
+        tabs(
+          [
+            ['worklog', '사람별'],
+            ['worklog-days', '날짜별'],
+          ],
+          id,
+        ) +
+          filterSelect('이번 달') +
+          filterSelect('모든 조직') +
+          filterSelect('모든 상태') +
+          search('이름 검색'),
+      ),
+      byDay
+        ? lines(
+            ['날짜', '이름', '출근', '퇴근', '근무 시간', '연장근무', '상태'],
+            `<th scope="row">합계</th>${cell()}${cell()}${cell()}${cell('근무 시간', '747시간 12분')}${cell('연장근무', '15시간')}${cell()}`.replaceAll('>-<', '><'),
+            days.map(
+              ([date, name, from, until, worked, over, mark]) =>
+                `<tr><th scope="row">${date}</th><td>${name}</td>${cell('출근', from)}${cell('퇴근', until)}${cell('근무 시간', worked)}${cell('연장근무', over)}<td>${mark}</td></tr>`,
+            ),
+          )
+        : lines(
+            ['이름', ...columns],
+            `<th scope="row">합계 ${tag('5명')}</th>` +
+              ['747시간 12분', '15시간', '6회', '3회', '3회', '5일'].map((value, j) => cell(columns[j], value)).join(''),
+            people.map(
+              ([name, team, color, ...values]) =>
+                `<tr><th scope="row">${go('worklog-days', person(name, team, color))}</th>${values.map((value, j) => cell(columns[j], value)).join('')}</tr>`,
+            ),
+          ),
+    )
+  )
+}
 function hr(id, empty = false) {
   const who = empty ? person('한가람', '제품팀 · 팀원', 'blue') : person('김하늘', '제품팀 · 대표')
   const list = card(
@@ -837,13 +917,16 @@ function hr(id, empty = false) {
       tabs(
         [
           ['hr', '구성원'],
+          ['worklog', '근무 조회'],
           ['correction', '근태 정정'],
         ],
-        reviewing ? 'correction' : 'hr',
+        reviewing ? 'correction' : id.startsWith('worklog') ? 'worklog' : 'hr',
       ) +
       (reviewing
         ? corrections
-        : div('split hrgrid', list + card(empty ? row(who, tag('인사 정보 미등록', 'peach')) : who, tabsHr, mainHr))),
+        : id.startsWith('worklog')
+          ? worklog(id)
+          : div('split hrgrid', list + card(empty ? row(who, tag('인사 정보 미등록', 'peach')) : who, tabsHr, mainHr))),
     'hr',
   )
 }
@@ -1075,7 +1158,7 @@ function people(id) {
   if (id === 'delegation') return delegationList()
   if (id === 'today' || id.startsWith('today-')) return today(id)
   if (['attendance', 'on-duty', 'on-duty-blocked', 'attendance-done', 'attendance-late', 'attendance-late-waiting', 'attendance-marks', 'leave', 'leave-changing', 'attendance-blocked', 'attendance-waiting', 'attendance-missed', 'attendance-auto', 'attendance-absent', 'attendance-leave'].includes(id)) return attendance(id)
-  if (['hr', 'contracts', 'ledger', 'correction', 'correction-blocked'].includes(id)) return hr(id)
+  if (['hr', 'contracts', 'ledger', 'worklog', 'worklog-days', 'correction', 'correction-blocked'].includes(id)) return hr(id)
   if (id === 'hr-empty') return hr('hr', true)
   if (id === 'contracts-empty') return hr('contracts', true)
   switch (id) {

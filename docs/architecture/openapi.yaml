@@ -8810,6 +8810,108 @@ paths:
             schema:
               $ref: '#/components/schemas/ResolveShiftGap'
       x-release: mvp
+  /hr/attendance:
+    get:
+      tags:
+      - 근태 정정
+      operationId: getWorkLog
+      summary: 담당 범위의 사람별 근무 합계
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/WorkLogResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: hr
+      description: 근태 권한이 있는 인사 담당자가 담당 범위 안에서만 본다. 기간은 92일까지이며 넘으면 INVALID_INPUT이다. 합계는 고른 조건에 맞는 날만 더한다. 상태를 고르지 않으면 기록이 없는 재직자도 포함한다.
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      - $ref: '#/components/parameters/teamId'
+      - $ref: '#/components/parameters/memberId'
+      - name: q
+        in: query
+        description: 이름에 들어 있는 글자
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 100
+        required: false
+      - name: state
+        in: query
+        description: 이 상태인 날만
+        schema:
+          $ref: '#/components/schemas/WorkLogState'
+        required: false
+      x-release: mvp
+  /hr/attendance/days:
+    get:
+      tags:
+      - 근태 정정
+      operationId: listWorkLogDays
+      summary: 담당 범위의 날짜별 근무 기록
+      security:
+      - Session: []
+      responses:
+        '200':
+          $ref: '#/components/responses/WorkLogDaysResult'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: hr
+      description: 최근 날짜부터 근무 기록 한 건이 한 줄이다. 휴가나 결근만 있는 날도 한 줄이다. 권한, 기간과 합계의 기준은 getWorkLog와 같다.
+      parameters:
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/From'
+      - $ref: '#/components/parameters/To'
+      - $ref: '#/components/parameters/teamId'
+      - $ref: '#/components/parameters/memberId'
+      - name: q
+        in: query
+        description: 이름에 들어 있는 글자
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 100
+        required: false
+      - name: state
+        in: query
+        description: 이 상태인 날만
+        schema:
+          $ref: '#/components/schemas/WorkLogState'
+        required: false
+      x-release: mvp
   /hr/shift-corrections:
     get:
       tags:
@@ -17420,6 +17522,181 @@ components:
       - through
       - people
       - items
+    WorkLogState:
+      type: string
+      enum:
+      - late
+      - leftEarly
+      - absent
+      - overtime
+      - leave
+    WorkLogTotals:
+      type: object
+      additionalProperties: false
+      properties:
+        workedMinutes:
+          type: integer
+          minimum: 0
+          description: 퇴근 기록이 있는 근무에서 근무표의 휴게를 뺀 시간(분). 근무 기록과 따로 승인된 연장근무는 포함하지 않는다.
+        overtimeMinutes:
+          type: integer
+          minimum: 0
+          description: 승인된 연장근무(분)
+        late:
+          type: integer
+          minimum: 0
+          description: 지각 횟수
+        leftEarly:
+          type: integer
+          minimum: 0
+          description: 조퇴 횟수
+        absent:
+          type: integer
+          minimum: 0
+          description: 인사 담당자가 결근으로 처리한 날 수
+        leaveMinutes:
+          type: integer
+          minimum: 0
+          description: 승인된 휴가(분)
+        dailyMinutes:
+          type: integer
+          minimum: 1
+          maximum: 1440
+          description: 오늘 적용되는 근무 정책의 하루 근무 시간(분). 휴가를 일 단위로 읽는 기준이며 근무 정책이 없거나 서로 다르면 없음
+      required:
+      - workedMinutes
+      - overtimeMinutes
+      - late
+      - leftEarly
+      - absent
+      - leaveMinutes
+    WorkLogPerson:
+      type: object
+      additionalProperties: false
+      properties:
+        memberId:
+          $ref: '#/components/schemas/Id'
+        displayName:
+          type: string
+        teamName:
+          type: string
+          description: 주 소속 조직
+        workedMinutes:
+          type: integer
+          minimum: 0
+          description: 퇴근 기록이 있는 근무에서 근무표의 휴게를 뺀 시간(분). 근무 기록과 따로 승인된 연장근무는 포함하지 않는다.
+        overtimeMinutes:
+          type: integer
+          minimum: 0
+          description: 승인된 연장근무(분)
+        late:
+          type: integer
+          minimum: 0
+          description: 지각 횟수
+        leftEarly:
+          type: integer
+          minimum: 0
+          description: 조퇴 횟수
+        absent:
+          type: integer
+          minimum: 0
+          description: 인사 담당자가 결근으로 처리한 날 수
+        leaveMinutes:
+          type: integer
+          minimum: 0
+          description: 승인된 휴가(분)
+        dailyMinutes:
+          type: integer
+          minimum: 1
+          maximum: 1440
+          description: 오늘 적용되는 근무 정책의 하루 근무 시간(분). 휴가를 일 단위로 읽는 기준이며 근무 정책이 없거나 서로 다르면 없음
+      required:
+      - memberId
+      - displayName
+      - workedMinutes
+      - overtimeMinutes
+      - late
+      - leftEarly
+      - absent
+      - leaveMinutes
+    WorkLog:
+      type: object
+      additionalProperties: false
+      properties:
+        total:
+          $ref: '#/components/schemas/WorkLogTotals'
+        people:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkLogPerson'
+      required:
+      - total
+      - people
+    WorkLogDay:
+      type: object
+      additionalProperties: false
+      properties:
+        memberId:
+          $ref: '#/components/schemas/Id'
+        displayName:
+          type: string
+        date:
+          type: string
+          format: date
+          description: 출근한 회사 현지 날짜. 기록이 없으면 휴가나 결근한 근무일
+        startedAt:
+          type: string
+          format: date-time
+          description: 정정을 반영한 출근 시각. 기록이 없는 날에는 없음
+        endedAt:
+          type: string
+          format: date-time
+          description: 정정을 반영한 퇴근 시각. 근무 중이거나 퇴근 기록이 없으면 없음
+        workedMinutes:
+          type: integer
+          minimum: 0
+          description: 퇴근 시각이 있을 때만 있다. 휴게를 뺀 시간(분)
+        overtimeMinutes:
+          type: integer
+          minimum: 0
+          description: 승인된 연장근무(분)
+        late:
+          type: boolean
+        leftEarly:
+          type: boolean
+        absent:
+          type: boolean
+        leave:
+          type: boolean
+          description: 승인된 휴가가 하루나 일부라도 있는 날. 그날의 첫 기록에만 표시한다. 휴가 종류와 사유는 제공하지 않는다.
+      required:
+      - memberId
+      - displayName
+      - date
+      - overtimeMinutes
+      - late
+      - leftEarly
+      - absent
+      - leave
+    WorkLogDays:
+      type: object
+      additionalProperties: false
+      properties:
+        total:
+          $ref: '#/components/schemas/WorkLogTotals'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkLogDay'
+        nextCursor:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+      required:
+      - total
+      - items
+      - nextCursor
     ShiftGapReminder:
       type: object
       additionalProperties: false
@@ -18590,6 +18867,18 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/ShiftGaps'
+    WorkLogResult:
+      description: 조회 또는 처리 결과
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/WorkLog'
+    WorkLogDaysResult:
+      description: 조회 또는 처리 결과
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/WorkLogDays'
     ShiftGapReminderResult:
       description: 조회 또는 처리 결과
       content:

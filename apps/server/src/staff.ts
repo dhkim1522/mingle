@@ -1,6 +1,7 @@
 import { type Access, fail, tag, type Reply } from './core'
 import { gapOperations, gaps, replayGaps } from './shift-gaps'
 import { corrections, hours, replayHours, requests, shiftList } from './staff-hours'
+import { worklog, worklogOperations } from './staff-worklog'
 import { history, personnel, records, replayPersonnel, versions } from './staff-records'
 export { contractFile } from './staff-records'
 
@@ -26,6 +27,7 @@ const hourOperations = new Set([
 
 export async function staff(ctx: Access): Promise<Reply> {
   if (gapOperations.has(ctx.op)) return gaps(ctx)
+  if (worklogOperations.has(ctx.op)) return worklog(ctx)
   return hourOperations.has(ctx.op) ? hours(ctx) : personnel(ctx)
 }
 export async function replayStaff(ctx: Access, id: string): Promise<Reply> {

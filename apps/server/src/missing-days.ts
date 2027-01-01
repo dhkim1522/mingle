@@ -161,10 +161,11 @@ export type MissingDay = {
  * A day settled as an absence stays in the list, because the member may still ask to correct it.
  * Where the clock-out is recorded by itself, leave for part of the day answers only that part: nobody can clock
  * in for the rest once it is over.
+ * `absentOf` narrows the list to what HR settled as an absence of these members.
  */
 export async function missingDays(
   ctx: Company,
-  where: { memberId?: string; id?: string; from?: string; to?: string },
+  where: { memberId?: string; id?: string; from?: string; to?: string; absentOf?: string[] },
 ): Promise<MissingDay[]> {
   const { rows: found } = await ctx.db.query<
     MissingDay & { onLeave: boolean; rules: Schema['WorkRules']; schedule: Schema['Schedule']; zone: string }
@@ -190,13 +191,14 @@ export async function missingDays(
         ELSE d.ends_at<=now() END AND d.result IS DISTINCT FROM 'worked'
       AND ($2::text IS NULL OR d.member_id=$2) AND ($3::text IS NULL OR d.id=$3)
       AND ($4::date IS NULL OR d.work_date>=$4) AND ($5::date IS NULL OR d.work_date<$5)
+      AND ($6::text[] IS NULL OR (d.member_id=ANY($6) AND d.result='absent'))
       AND NOT EXISTS (SELECT 1 FROM staff_shifts s WHERE s.tenant_id=d.tenant_id AND s.member_id=d.member_id
         AND CASE WHEN ${onlyOvertime('s')}
           THEN s.correction_id IS NOT NULL AND tstzrange(s.effective_start,s.effective_end,'[)') && tstzrange(d.starts_at,d.ends_at,'[)')
           ELSE ${clockedInFor('s', 'd.work_date', 'd')} OR tstzrange(s.effective_start,coalesce(s.effective_end,s.effective_start),'[]')
             && tstzrange(d.starts_at,d.ends_at,'[)') END)
     ORDER BY d.work_date DESC,d.id`,
-    [ctx.tenant, where.memberId, where.id, where.from, where.to],
+    [ctx.tenant, where.memberId, where.id, where.from, where.to, where.absentOf],
   )
   const rows: MissingDay[] = []
   for (const { onLeave, rules, schedule, zone, ...day } of found) {

@@ -127,7 +127,7 @@ export async function run(ctx: Access, req: Request) {
       'cancelManagedLeave',
     ].includes(ctx.op)
       ? 'leave'
-      : ['listCorrections', 'decideCorrection'].includes(ctx.op)
+      : ['listCorrections', 'decideCorrection', 'getWorkLog', 'listWorkLogDays'].includes(ctx.op)
         ? 'attendance'
         : 'records'
     if (ctx.roles.hrPermissions && !ctx.roles.hrPermissions.includes(feature)) fail(403, 'FORBIDDEN')

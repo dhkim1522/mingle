@@ -157,6 +157,7 @@
 | 출퇴근 | `GET·POST /me/shifts`, `GET /me/shifts/current`, `GET /me/shifts/{id}`, `POST /me/shifts/{id}/end`. 서버 시각을 쓰고 자정 이후에도 같은 근무를 종료한다. |
 | 휴가 | `GET /me/leave-balances`, `POST /me/leave-preview`, `GET·POST /me/leaves`, `GET /me/leaves/{id}`. 규칙은 [휴가 신청과 날짜 변경](#휴가-신청과-날짜-변경)을 따른다. |
 | 인사 기록 | `GET·POST /hr/records`, `GET·PATCH /hr/records/{memberId}`, `GET /hr/records/{memberId}/history`. 담당 범위에서만 열고 변경 사유와 이전 버전을 남긴다. |
+| 근무 조회 | `GET /hr/attendance`, `GET /hr/attendance/days`. 담당 범위의 사람별 합계와 날짜별 기록을 읽는다. `from` 이상 `to` 미만으로 92일까지이며 벗어나면 422 `INVALID_INPUT`이다. `total`은 페이지와 관계없이 조건에 맞는 전체의 합이다. 회사 잠금 없이 읽고 열람을 감사에 남긴다. |
 | 계약 | `GET·POST /hr/records/{memberId}/contracts`, `PATCH /hr/contracts/{id}`, `GET·POST /hr/contracts/{id}/versions`. 계약은 파일을 올리기 전에만 고친다. |
 | 알림 | `GET /notifications`, `PUT /notifications/{id}/read`. 권한이 회수된 항목은 목록과 건수에서 제거한다. 이어 받기와 기기 설정은 [알림과 기기](#알림과-기기)를 따른다. |
 
