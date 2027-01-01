@@ -1,6 +1,6 @@
 import { toast } from '@mingle/ui'
 import { Paperclip } from 'lucide-react'
-import { type ClipboardEvent, type DragEvent, useEffect, useEffectEvent, useState } from 'react'
+import { type ClipboardEvent, type DragEvent, useEffect, useEffectEvent, useRef, useState } from 'react'
 
 const holdsFiles = (data: DataTransfer) => data.types.includes('Files')
 /** Pictures copied from a screen all arrive as image.png. */
@@ -8,9 +8,16 @@ const named = (file: File) => {
   const kind = /^image\.(\w+)$/i.exec(file.name)
   return kind ? new File([file], `붙여넣은 이미지.${kind[1]}`, { type: file.type }) : file
 }
-/** Copied cells and paragraphs bring a picture of themselves along. The text is what was meant. */
-const pasted = (data: DataTransfer | null) =>
-  !data || data.types.includes('text/plain') ? [] : Array.from(data.files, named)
+/**
+ * Copied cells and paragraphs bring a picture of themselves along. The text is what was meant.
+ * A file copied in a file manager brings its name along instead, and the file is what was meant.
+ */
+function pasted(data: DataTransfer | null) {
+  const files = Array.from(data?.files ?? [])
+  const text = data?.getData('text/plain').trim()
+  const picture = files.length === 1 && /^image\.\w+$/i.test(files[0].name) && text !== files[0].name
+  return text && picture ? [] : files.map(named)
+}
 
 /**
  * Files dropped anywhere on a screen, or pasted into it, go where its attach button would put them.
@@ -22,6 +29,24 @@ export function useFileDrop(
   { pasteAnywhere = false } = {},
 ) {
   const [over, setOver] = useState(false)
+  // A picture dragged from the page itself is offered as a file as well. Nobody means to attach it again.
+  const ours = useRef(false)
+  useEffect(() => {
+    const begin = () => {
+      ours.current = true
+    }
+    // The end is not told when what was dragged has gone. The pointer moves again only after a drag.
+    const end = () => {
+      ours.current = false
+    }
+    document.addEventListener('dragstart', begin)
+    for (const name of ['dragend', 'pointermove', 'pointerdown']) document.addEventListener(name, end)
+    return () => {
+      document.removeEventListener('dragstart', begin)
+      for (const name of ['dragend', 'pointermove', 'pointerdown']) document.removeEventListener(name, end)
+    }
+  }, [])
+  const brings = (event: DragEvent) => !ours.current && holdsFiles(event.dataTransfer) && inside(event)
   // Windows opened from the screen are its children in React, but not on the page.
   const inside = (event: DragEvent | ClipboardEvent) =>
     event.target instanceof Node && event.currentTarget.contains(event.target)
@@ -45,7 +70,7 @@ export function useFileDrop(
     over: over && !!take,
     area: {
       onDragOver(event: DragEvent) {
-        if (!holdsFiles(event.dataTransfer) || !inside(event)) return
+        if (!brings(event)) return
         event.preventDefault()
         event.dataTransfer.dropEffect = take ? 'copy' : 'none'
         if (take) setOver(true)
@@ -55,7 +80,7 @@ export function useFileDrop(
         if (!(to instanceof Node && area.contains(to))) setOver(false)
       },
       onDrop(event: DragEvent) {
-        if (!holdsFiles(event.dataTransfer) || !inside(event)) return
+        if (!brings(event)) return
         event.preventDefault()
         setOver(false)
         if (!take) return

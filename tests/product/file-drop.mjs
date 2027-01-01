@@ -122,6 +122,7 @@ async function chat(page, name) {
   const room = page.locator('main.msw-conversation')
   const write = page.getByLabel('메시지 보내기')
   await expect(write).toBeEnabled()
+  await centred(page, '메시지가 없어요', room.locator('.msw-history'))
   await write.fill('쓰던 글')
   await bring(write, 'dragover', [note('a.txt')])
   await covers(page, room.locator('.msw-thread'))
@@ -132,7 +133,46 @@ async function chat(page, name) {
   // Copied cells bring a picture of themselves. Only the text is meant.
   await bring(write, 'paste', [['image.png', 'x', 'image/png']], '표의 글')
   await expect(page.getByRole('button', { name: /제거$/ })).toHaveCount(2)
+  // A file copied in a file manager brings its name as text. The file is meant.
+  await bring(write, 'paste', [note('복사한 글.txt')], '복사한 글.txt')
+  await expect(button(page, '복사한 글.txt 제거')).toBeVisible()
+  // A picture dragged from the page itself is not a new file.
+  const list = room.locator('.msw-thread')
+  await bring(list, 'dragstart', [['사진.png', 'x', 'image/png']])
+  await bring(list, 'dragover', [['사진.png', 'x', 'image/png']])
+  await expect(page.getByText(sign)).toHaveCount(0)
+  await bring(list, 'drop', [['사진.png', 'x', 'image/png']])
+  await bring(list, 'dragend', [])
+  await expect(page.getByRole('button', { name: /제거$/ })).toHaveCount(3)
   await expect(write).toHaveValue(/쓰던 글/)
+}
+
+/** The address book keeps its two columns when the one on the right has nobody to show. */
+async function address(page) {
+  await button(page, '주소록').click()
+  const columns = page.locator('.msw-address')
+  const places = () =>
+    columns.evaluate((node) => [...node.children].map((part) => Math.round(part.getBoundingClientRect().x)))
+  await expect(columns.getByRole('searchbox').first()).toBeVisible()
+  const before = await places()
+  assert.equal(new Set(before).size, 2)
+  await columns.getByRole('searchbox').first().fill('없는 사람')
+  await expect(columns.getByText('검색 결과가 없어요')).toBeVisible()
+  assert.deepEqual(await places(), before)
+}
+
+/** Projects and tasks are read apart. When both fail there is still one message and one press. */
+async function board(page) {
+  const read = /\/v1\/teams\/[^/]+\/(projects|tasks)/
+  const stop = (route) =>
+    route.fulfill({ status: 503, contentType: 'application/json', body: '{"code":"UNAVAILABLE"}' })
+  await page.route(read, stop)
+  await button(page, '업무').click()
+  await centred(page, '불러오지 못했어요', page.locator('.msw-panel-empty'))
+  await page.unroute(read, stop)
+  await button(page, '다시 시도').click()
+  await expect(page.getByText('업무가 없어요')).toBeVisible()
+  await expect(page.getByLabel('프로젝트 필터')).toBeEnabled()
 }
 
 /** One message in the middle, and one press reads everything again. */
@@ -173,13 +213,13 @@ export async function fileDrop(browser, origin, keys) {
   const name = '파일 놓기 확인'
   await leader.post('/rooms', { kind: 'group', name, otherMemberIds: people.map((one) => one.id) })
   const errors = []
-  const look = async (job) => {
+  const look = async (job, who = leader) => {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ko-KR' })
     try {
       const page = await context.newPage()
       page.setDefaultTimeout(10000)
       page.on('pageerror', (error) => errors.push(error.message))
-      await loginPage(page, origin, { [leader.email]: leader.password }, leader.email)
+      await loginPage(page, origin, { [who.email]: who.password }, who.email)
       await job(page)
     } finally {
       await context.close()
@@ -187,6 +227,8 @@ export async function fileDrop(browser, origin, keys) {
   }
   await Promise.all([
     look(drive),
+    look(address),
+    look(board, people[0]),
     look(mail),
     look((page) => chat(page, name)),
     look((page) => failures(page, origin)),
