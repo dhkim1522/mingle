@@ -9370,6 +9370,7 @@ components:
           type: string
         team:
           type: string
+          description: 소속 조직 이름. 플랫폼 운영자가 받는 최고관리자 계정에는 넣지 않는다.
         role:
           type: string
         temporaryPassword:
@@ -9381,10 +9382,12 @@ components:
       required:
       - id
       - email
+      - displayName
+      - role
       - expiresAt
       oneOf:
       - required: [temporaryPassword]
-      - required: [maskedEmail, displayName, team, role]
+      - required: [maskedEmail, team]
       additionalProperties: false
     IssuedBatch:
       type: object

@@ -250,7 +250,7 @@ export function summary(row: Row, zone: string): [string, ...(string | undefined
         '만료 ' + when(row.value.expiresAt),
       ]
     case 'settings':
-      return [themes[row.value.theme].name, row.value.timeZone]
+      return ['회사 설정', themes[row.value.theme].name, row.value.timeZone]
     case 'rooms':
       return [
         row.value.name,

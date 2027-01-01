@@ -409,7 +409,7 @@ async function platform(world) {
   await page.getByRole('button', { name: /회사 자료 열람/ }).click()
   await dialog.locator('[name=reason]').fill('자료 확인')
   await dialog.locator('[name=password]').fill(world.keys.owner)
-  await button(dialog, '접근 시작').click()
+  await button(dialog, '열람 시작').click()
   await expect(dialog).toHaveCount(0)
   await button(page, '수정').first().click()
   const field = page.getByRole('dialog', { name: /수정$/ }).getByRole('textbox').first()

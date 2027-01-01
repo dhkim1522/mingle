@@ -310,7 +310,7 @@ export function ManagementLayout({
   const owner = variant === 'platform'
   const title = '관리자 시스템'
   const role = owner ? '플랫폼 운영' : companyRole
-  const user = profile || role
+  const user = profile || (owner ? '플랫폼 운영자' : role)
   const close = () => {
     if (open) (open === 'profile' ? avatar : toggle).current?.focus()
     setOpen(undefined)
@@ -385,7 +385,7 @@ export function ManagementLayout({
         <button
           className="mg-profile"
           type="button"
-          aria-label={user + ' ' + (owner ? '플랫폼 운영자' : role) + ' 내 프로필'}
+          aria-label={user + (owner ? '' : ' ' + role) + ' 내 프로필'}
           aria-expanded={open === 'profile'}
           aria-controls={menuId}
           ref={avatar}
@@ -398,7 +398,7 @@ export function ManagementLayout({
             aria-hidden
           />
           <span>
-            {user} <small>{owner ? '플랫폼 운영자' : role}</small>
+            {user} {!owner && <small>{role}</small>}
           </span>
           <ChevronUp size={17} />
         </button>

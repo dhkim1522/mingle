@@ -1,6 +1,6 @@
 function companies() {
   const rows = [
-    ['달빛정원', 'moon', 'mint'],
+    ['달빛정원', 'moon', 'lilac'],
     ['모래상자', 'sand', 'lilac'],
   ]
   return opsPage(
@@ -136,22 +136,21 @@ function issued(ops) {
     target,
     '고객사 등록 완료',
     stack(
-      flex(box('circle-check', 'mint'), copy('모아컴퍼니 · 김지우', '최고관리자')),
+      flex(box('circle-check', 'mint'), copy('김지우 · 모아컴퍼니', '최고관리자')),
       div(
         'panel',
-        facts([
-          ['아이디', 'jiwoo@moa.mingle.test'],
-          ['임시 비밀번호', '•••• •••• ••••'],
-          ['유효 기간', '발급 후 72시간'],
-        ]),
+        facts([['아이디', 'jiwoo@moa.mingle.test']]) +
+          '<style>.handed{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px;margin-block:12px}</style>' +
+          div('handed', password('임시 비밀번호') + btn('복사', null, 'copy')) +
+          small('유효 기간 · 12월 5일 09:00까지'),
       ),
       note(
-        '이 창을 닫으면 임시 비밀번호를 다시 볼 수 없어요. 본인에게 안전하게 전달해 주세요.',
+        '닫으면 임시 비밀번호를 다시 볼 수 없어요. 본인 확인 후 개별 전달해 주세요.',
         'peach',
         'lock-keyhole',
       ),
     ),
-    div('actions', btn('정보 복사', null, 'copy', 'soft') + main('완료', target)),
+    div('actions single-action', main('완료', target)),
     '',
     false,
     'narrow',
@@ -372,7 +371,7 @@ function members(id = 'members') {
           sorting
             ? div('orgfoot end', btn('취소', 'org', '', 'soft') + main('완료', 'org'))
             : org
-              ? div('orgfoot', btn('조직 편집', 'team-edit') + btn('순서 바꾸기', 'org-order'))
+              ? div('orgfoot', btn('조직 편집', 'team-edit') + btn('순서 변경', 'org-order'))
               : '',
         ),
         cardList(),
@@ -563,7 +562,6 @@ const settingTabs = [
     ['approval-policy', '결재선'],
     ['approval-forms', '결재 양식'],
   ],
-  [['changes', '변경 이력']],
 ]
 const settingBar = (id) =>
   tabs(settingTabs.find((group) => group.some(([tab]) => tab === id)), id).replace(
@@ -708,11 +706,8 @@ function policy(id, open = false) {
         'policy',
         card('<small>2026년 3월 2일부터 적용</small>' + body) +
           card(
-            approval ? title('building-2', '적용 범위') : title('list-checks', '정책 발행'),
-            facts([
-              ...(approval ? [['대상', '회사 전체']] : []),
-              ['적용일', '2026년 12월 1일'],
-            ]),
+            title('list-checks', '정책 발행'),
+            facts([['적용일', '2026년 12월 1일']]),
             note('발행 전에는 구성원에게 기존 기준이 적용돼요.'),
             main('변경 내용 검토', 'publish', 'list-checks'),
           ),
@@ -778,7 +773,7 @@ function policyReview() {
         ],
         5,
       ),
-    footer('rules', '정책 발행', 'rules', '편집으로'),
+    footer('rules', '정책 발행', 'rules', '이전'),
   )
 }
 const operated = () =>
@@ -821,18 +816,18 @@ function admin(id) {
       return modal(
         company('company'),
         'company',
-        '회사 자료 접근',
+        '회사 자료 열람',
         stack(
           operated(),
           note(
-            '1:1 대화와 인사 기록을 포함한 회사 자료를 고객사 승인 없이 열람할 수 있어요. 사유와 모든 접근·변경을 기록해요.',
+            '1:1 대화와 인사 기록을 포함한 회사 자료를 고객사 승인 없이 열람할 수 있어요. 사유와 모든 열람·변경을 기록해요.',
             'peach',
             'shield-alert',
           ),
-          inp('접근 사유', '업무 화면 오류 문의 확인'),
+          inp('열람 사유', '업무 화면 오류 문의 확인'),
           password('플랫폼 운영자 비밀번호 재확인'),
         ),
-        footer('company', '접근 시작', 'data'),
+        footer('company', '열람 시작', 'data'),
       )
     case 'data-edit':
       return modal(
@@ -855,8 +850,8 @@ function admin(id) {
         stack(
           operated(),
           inp('고객사 이름', '모래상자'),
-          sel('기준 시간대', 'Asia/Seoul'),
-          sel('테마', '라일락'),
+          sel('시간대', 'Asia/Seoul'),
+          sel('회사 테마', '라일락'),
           inp('변경 사유', '고객사명 표기 정정'),
           password('플랫폼 운영자 비밀번호 재확인'),
         ),
@@ -919,7 +914,7 @@ function admin(id) {
               shortcut('key-round', '비밀번호 설정 링크 재발송', '기존 비밀번호와 로그인 세션이 만료돼요.', 'issued') +
               shortcut(
                 'circle-pause',
-                '계정 정지',
+                '이용 정지',
                 '활성 세션을 종료하고 로그인을 차단해요.',
                 'members',
                 'peach',
@@ -967,7 +962,6 @@ function admin(id) {
     case 'changes':
       return adm(
         header('보안') +
-          settingBar('changes') +
           card(row(filterSelect('전체'), btn('12월 1일 ~ 12월 15일', null, 'calendar-days')), records()),
         'changes',
       )

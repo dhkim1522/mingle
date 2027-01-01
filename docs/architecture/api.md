@@ -227,7 +227,7 @@
 | `POST /admin/members/{id}/temporary-password` | 구성원 버전과 관리자 비밀번호를 확인하고 설정 링크를 다시 보내거나 임시 비밀번호를 재발급한다. 관리·기능 담당자에게는 최고관리자만 재발급할 수 있다. |
 | `POST /admin/members/{id}/transfer` | 최고관리자의 비밀번호와 후임 버전을 확인하고 첫 로그인을 마친 다른 활성 관리자에게 권한을 이관한다. 양쪽 세션을 종료한다. |
 | `POST /admin/domain`, `POST /admin/domain/verify` | 최고관리자가 회사의 보유 도메인 확인 값을 발급받고 DNS TXT 등록을 검증한다. 성공하면 신규 발급부터 해당 도메인을 쓴다. |
-| `GET·POST /admin/teams`, `PATCH /admin/teams/{id}` | 상위 조직의 회사 일치와 순환을 검사한다. |
+| `GET·POST /admin/teams`, `PATCH /admin/teams/{id}` | 상위 조직의 회사 일치와 순환을 검사한다. 같은 상위 조직에 같은 이름이 있으면 409 `TEAM_EXISTS`다. |
 | `PUT /admin/teams/order` | 같은 상위 조직 안의 순서를 한 번에 저장한다. 변경 이력에는 조직 변경 한 건을 남긴다. |
 | `GET /admin/members`, `GET·PATCH /admin/members/{id}` | 역할·팀·상태를 관리한다. 관리자는 자신이나 다른 관리자·기능 담당자의 역할을 바꿀 수 없다. 최고관리자의 본인 소속·기능 담당 범위 설정은 허용한다. `departed`와 `handoverId`로 퇴사와 미완료 업무 인계를 함께 처리한다. |
 | `GET·PATCH /admin/settings` | 테마는 lilac, forest, ocean, terracotta 중 하나다. 회사 이름(`name`)은 최고관리자만 바꾸며 다른 관리자는 403 `OWNER_REQUIRED`다. |
@@ -258,7 +258,7 @@
 1. [근무](../design/mingle-v1/index.html#rules)·[휴가](../design/mingle-v1/index.html#leave-policy)·[결재](../design/mingle-v1/index.html#approval-policy)별 GET으로 최신 발행 기준을 읽는다. 미설정이면 버전 0, 초기 ETag, `rules: null`이다. [OpenAPI 예시](openapi.yaml)의 값은 가상값이며 회사의 기본값으로 채우지 않는다.
 2. [검토 화면](../design/mingle-v1/index.html#publish)에서 변경 전후와 적용 대상·시작일·사유를 비교한다. 변경이 없거나 취소하면 요청하지 않는다. 바뀐 내용 없이 발행하면 409 `NO_CHANGES`다.
 3. 한 종류는 해당 PUT과 `If-Match`로, 여러 종류는 `POST /admin/policies/publish` 한 건에 각 종류의 `expectedTag`와 `policy`를 담아 보낸다. 제출하지 않은 종류는 바뀌지 않는다.
-4. 서버는 각 기준 버전을 다시 확인한다. 버전 충돌은 412, 적용일·범위 충돌은 409, 잘못된 규칙은 422다. 하나라도 실패하면 새 버전과 이력을 모두 남기지 않는다. 최신 기준과 보존한 입력을 비교해 사용자가 확인한 값만 새 키로 보낸다.
+4. 서버는 각 기준 버전을 다시 확인한다. 버전 충돌은 412, 잘못된 규칙은 422다. 적용일이 지난 날짜면 409 `POLICY_DATE_PAST`, 겸직자에게 같은 종류의 조직별 정책이 둘 이상 걸리면 409 `POLICY_CONFLICT`다. 하나라도 실패하면 새 버전과 이력을 모두 남기지 않는다. 최신 기준과 보존한 입력을 비교해 사용자가 확인한 값만 새 키로 보낸다.
 5. 성공하면 한 발행 ID에 종류별 버전과 변경 이력을 함께 남긴다. 적용일은 회사 시간대 기준이다.
 
 **적용 대상**
@@ -371,12 +371,12 @@
 | --- | --- |
 | 로그인 | `POST /auth/login`에서 [비밀번호와 인증 앱](#로그인-순서)을 확인한다. `POST /platform/sessions`는 기존 클라이언트 호환용이다. |
 | 회사 등록 | `GET·POST /platform/tenants`. 등록하면 회사·기본 도메인·설정과 최고관리자 계정을 함께 만들고 `issued`에 최초 접속 정보를 한 번만 반환한다. 업무 정책은 회사에서 입력할 때까지 미설정이다. |
-| 회사 자료 열기 | `POST /platform/tenant-sessions`에 회사 ID, 본인 비밀번호, 접근 사유를 보낸다. 회사의 별도 승인은 받지 않는다. 받은 `scopeId`를 이후 `X-Tenant-Session`으로 보내며 10분 뒤 만료된다. 회사별 DB 접근 정책을 똑같이 적용한다. |
+| 회사 자료 열기 | `POST /platform/tenant-sessions`에 회사 ID, 본인 비밀번호, 열람 사유를 보낸다. 회사의 별도 승인은 받지 않는다. 받은 `scopeId`를 이후 `X-Tenant-Session`으로 보내며 10분 뒤 만료된다. 회사별 DB 접근 정책을 똑같이 적용한다. |
 | 자료 읽기 | `GET /platform/data/{collection}`과 하위 `GET /{id}`. 1:1 메시지, 인사 기록, 계약 버전, 비공개 결재와 첨부도 포함하고 메일과 드라이브는 없다. 파일은 `GET /platform/attachments/{id}/content`로 연다. |
 | [자료 정정](../design/mingle-v1/index.html#data-edit) | `PATCH /platform/data/{collection}/{id}`는 인사 기록, 계약, 업무, 팀 일정, 팀, 구성원만 바꾸며 운영자 본인과 사유를 남긴다. 타인 명의의 발신·출근·결재·서명과 감사 변경은 제공하지 않는다. |
 | 자료 닫기 | `DELETE /platform/tenant-sessions/current`로 회사 원문·전체 감사·첨부 접근을 즉시 폐기한다. 이전 선택으로 새 회사 자료를 받거나 이전 선택을 다시 열 수 없다. |
 | [회사 정지와 재개](../design/mingle-v1/index.html#status) | `PATCH /platform/tenants/{id}`. 해당 회사 세션·소켓을 회수하고 대기 작업을 보류한다. 정지 중에는 재개만 허용하며, 재개해도 만료된 세션은 복구하지 않는다. |
-| 회사 설정과 복구 | 활성 회사의 이름·시간대·테마는 `PATCH /platform/tenants/{id}/settings`로 바꾼다. `POST /platform/tenants/{id}/recover`는 현재 최고관리자의 임시 비밀번호를 재발급한다. |
+| 회사 설정과 복구 | 활성 회사의 이름·시간대·테마는 `PATCH /platform/tenants/{id}/settings`로 바꾼다. `POST /platform/tenants/{id}/recover`는 현재 최고관리자의 임시 비밀번호를 재발급한다. 회사 등록과 복구의 응답에는 최고관리자의 이름과 아이디만 담고 소속 조직은 넣지 않는다. |
 | 회사 전체 감사 | 회사 선택 중에 `GET /platform/data/audit`로 읽는다. |
 | [운영 기록](../design/mingle-v1/index.html#events) | `GET /platform/audit?from=…&to=…`로 본인이 한 처리를 최신순으로 받는다. 기간은 Asia/Seoul 날짜로 센다. `scopeId`는 호환용으로 받기만 한다. |
 

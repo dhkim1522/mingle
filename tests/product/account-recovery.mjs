@@ -306,7 +306,10 @@ async function topAdministrator(origin, keys) {
   await anonymous.post(links + 'check', { token: waiting.token }, 404)
   await unanswered(email)
   const latest = randomUUID()
-  const [{ temporaryPassword: replaced }] = recovered.accounts
+  const [{ temporaryPassword: replaced, ...person }] = recovered.accounts
+  // The platform has not opened the company's material, so the administrator's teams stay out of the answer.
+  assert.deepEqual(Object.keys(person).sort(), ['displayName', 'email', 'expiresAt', 'id', 'role'])
+  assert.equal(person.role, '최고관리자')
   const back = api(origin)
   await back.post('/auth/login', { email, password: replaced, newPassword: latest }, 200)
   await back.post('/auth/sessions', { membershipId: id })
@@ -429,7 +432,7 @@ async function screens(browser, origin, keys) {
       )
       await manage.locator('input[name=password]').fill(keys.min)
       await manage.getByRole('button', { name: '비밀번호 설정 링크 재발송', exact: true }).click()
-      await expect(admin.locator('.mg-toast')).toContainText('임시 비밀번호를 재발급했어요.')
+      await expect(manage).toHaveAccessibleName('비밀번호 재발급 완료')
       await expect(manage.locator('[name=temporaryPassword]')).toBeVisible()
     } finally {
       await admin.close()

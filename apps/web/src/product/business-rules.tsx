@@ -66,7 +66,7 @@ const leaveParts: Record<string, string> = {
   carryValidDays: 'carryDays',
 }
 
-/** What a company starts from before its first policy. The usual office week is filled in to be adjusted. */
+/** What a company starts from before its first policy: the usual choices, to be adjusted. Amounts of leave are not. */
 export const initial: Rules = {
   work: {
     workdays: [1, 2, 3, 4, 5],
@@ -83,8 +83,25 @@ export const initial: Rules = {
     ],
     targetTeamIds: [],
   },
-  leave: { enabledUnits: [], allowOverlap: false, leaveTypes: [], targetTeamIds: [] },
-  approval: { enabledModes: [], parallelRule: 'all', amountRoutes: [] },
+  leave: {
+    enabledUnits: ['day'],
+    allowOverlap: false,
+    leaveTypes: [
+      {
+        name: '연차',
+        code: crypto.randomUUID(),
+        periodBasis: 'fiscalYear',
+        fiscalStartMonth: 1,
+        fiscalStartDay: 1,
+        usesBalance: true,
+        paid: true,
+        grantMode: 'manual',
+        carryLimitMinutes: 0,
+      },
+    ],
+    targetTeamIds: [],
+  },
+  approval: { enabledModes: ['sequential'], parallelRule: 'all', amountRoutes: [] },
 }
 
 /** The same field without its error, for the times beside the one to correct. */

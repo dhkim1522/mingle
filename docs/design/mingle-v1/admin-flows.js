@@ -75,7 +75,7 @@ function adminFlow(id) {
       div(
         'split group-layout',
         card(
-          row(flex(b('그룹'), tag('3개')), btn('새 그룹', 'group-edit', 'plus')),
+          row(flex(b('그룹'), tag('3개')), btn('새 그룹', 'group-edit', 'plus', 'link')),
           search('그룹 검색'),
           div(
             '',

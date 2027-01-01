@@ -3663,9 +3663,10 @@ export interface components {
             /** Format: email */
             email: string;
             maskedEmail?: string;
-            displayName?: string;
+            displayName: string;
+            /** @description 소속 조직 이름. 플랫폼 운영자가 받는 최고관리자 계정에는 넣지 않는다. */
             team?: string;
-            role?: string;
+            role: string;
             temporaryPassword?: string;
             /** Format: date-time */
             expiresAt: string;

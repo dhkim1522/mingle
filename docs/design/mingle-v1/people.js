@@ -253,7 +253,7 @@ function preferences(id) {
     modes,
     b('개인 강조색'),
     palette(),
-    togg('본문 글자 크게', '대화와 업무 본문을 크게 표시해요.'),
+    togg('본문 글자 크게', ops ? '' : '대화와 업무 본문을 크게 표시해요.'),
     togg('화면 효과 줄이기', '전환할 때 움직임을 줄여요.'),
   )
   const workForm = stack(

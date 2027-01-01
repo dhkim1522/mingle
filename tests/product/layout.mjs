@@ -46,7 +46,6 @@ const stableTabs = new Map([
   ['회사 설정 메뉴', { theme: '회사 정보', holidays: '휴일' }],
   ['근태 설정 메뉴', { rules: '근무 시간', 'leave-policy': '휴가', 'attendance-check': '출퇴근 제한' }],
   ['결재 설정 메뉴', { 'approval-policy': '결재선', 'approval-forms': '결재 양식' }],
-  ['보안 메뉴', { changes: '변경 이력' }],
   ['인사 관리 메뉴', { hr: '구성원', worklog: '근무 조회', correction: '근태 정정' }],
   ['구성원별 인사 메뉴', { hr: '인사 정보', contracts: '계약 문서', ledger: '휴가 원장' }],
   [
@@ -519,12 +518,12 @@ async function review(owner, large) {
     await item('company-recover', /최고관리자 복구/, true)
     await item('company-stop', /운영 정지/, true)
     await click(/회사 자료 열람/)
-    await click('접근 시작', dialog)
+    await click('열람 시작', dialog)
     await expect(dialog.locator('[name=reason]')).toHaveAttribute('aria-invalid', 'true')
     await inspect('company-access')
     await dialog.locator('[name=reason]').fill('화면 배치 확인')
     await dialog.locator('[name=password]').fill(keys.owner)
-    await click('접근 시작', dialog)
+    await click('열람 시작', dialog)
     await expect(dialog).toHaveCount(0)
     const first = page.locator('.mx-list > div').first()
     await expect(first).toBeVisible()
@@ -563,11 +562,13 @@ async function review(owner, large) {
     const box = (name) => page.getByRole('checkbox', { name, exact: true })
     const open = async () => {
       await page.getByLabel('적용 시작일').fill('2027-03-02')
-      await page.getByLabel('변경 사유').fill('근무 기준 정리')
+      // The first release has nothing to give a reason for.
+      const reason = page.getByLabel('변경 사유')
+      if (await reason.count()) await reason.fill('근무 기준 정리')
       await click('변경 검토')
       await expect(dialog).toHaveAccessibleName('발행 전 확인')
     }
-    const back = () => click('편집으로', dialog)
+    const back = () => click('이전', dialog)
     const leave = async () => {
       await click('회사 설정')
       await click('나가기', dialog)
@@ -731,7 +732,7 @@ async function review(owner, large) {
     await leave()
     const none = () => ({ rules: null })
     await answer({ work: none, leave: none, approval: none })
-    await expect(page.getByText('정책을 발행해야 구성원이 신청할 수 있어요.')).toBeVisible()
+    await expect(page.getByText('정책을 발행해야 구성원이 출퇴근을 기록할 수 있어요.')).toBeVisible()
     // The usual office week is already filled in.
     await expect(page.getByLabel('휴게 1 종료', { exact: true })).toHaveValue('13:00')
     await box('토요일').click()
@@ -3277,7 +3278,7 @@ async function review(owner, large) {
         .getByRole('button', { name: /제품팀/ })
         .click()
       await item('team-edit', '조직 편집', true)
-      await item('org-order', '순서 바꾸기')
+      await item('org-order', '순서 변경')
       await click('취소')
       await click('전체 구성원')
       // The list above was opened from 이용 정지 and is empty. This one has people in it.
@@ -3448,6 +3449,8 @@ async function review(owner, large) {
       await approvalFormEditor({ page, inspect, width, large, origin, keys })
       await formOwnerLayout({ page, inspect, click, origin })
       await item('changes', '보안')
+      // A single screen has no tab to choose.
+      await expect(page.getByRole('group', { name: '보안 메뉴', exact: true })).toHaveCount(0)
       if (!visual) {
         await click('근태 설정')
         for (const tab of ['근무 시간', '휴가']) {

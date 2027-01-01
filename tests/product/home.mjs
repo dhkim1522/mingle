@@ -376,7 +376,7 @@ async function operatorRecords({ origin, browser, operator, password, admin, mem
     const dialog = page.getByRole('dialog')
     await dialog.locator('[name=reason]').fill('정정한 근무 확인')
     await dialog.locator('[name=password]').fill(password)
-    await dialog.getByRole('button', { name: '접근 시작', exact: true }).click()
+    await dialog.getByRole('button', { name: '열람 시작', exact: true }).click()
     await expect(dialog).toHaveCount(0)
     await page.getByRole('button', { name: '근태', exact: true }).click()
     const rows = page.locator('.ma-records > div').filter({ hasText: member.actor.displayName })

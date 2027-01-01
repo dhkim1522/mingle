@@ -2,7 +2,7 @@ import { passwordLinksEnabled } from './config'
 import type { Schema } from '@mingle/contracts'
 import { Resolver } from 'node:dns/promises'
 import { domainToASCII } from 'node:url'
-import { mailReceipt } from './password-links'
+import { issuedTo, mailReceipt } from './password-links'
 import { verify } from './auth'
 import { validateMembership } from './business'
 import { CompanyCatalog } from './company-catalog'
@@ -123,6 +123,13 @@ export async function updateDomain(ctx: Access) {
   await change(ctx, 'organization', 'updated', (await tenant(ctx)).version, ctx.tenant)
 }
 
+/** The platform issues this one and has not opened the company's material, so its teams stay out. */
+const topAdmin = (id: string, email: string, displayName: string) => ({
+  id,
+  email,
+  displayName,
+  role: '최고관리자',
+})
 export async function issueAccounts(
   ctx: Access,
   inputs: Schema['StaffAccount'][],
@@ -213,8 +220,7 @@ export async function issueAccounts(
       continue
     }
     batch.accounts.push({
-      id,
-      email,
+      ...(bootstrap ? topAdmin(id, email, display) : await issuedTo(ctx, id, email, display, roles)),
       temporaryPassword: temporary?.password,
       expiresAt: row.temporary_until.toISOString(),
     })
@@ -260,8 +266,9 @@ export async function reissue(ctx: Access, member: Member): Promise<Batch> {
   return {
     accounts: [
       {
-        id: member.id,
-        email: member.email,
+        ...(member.owner
+          ? topAdmin(member.id, member.email, member.displayName)
+          : await issuedTo(ctx, member.id, member.email, member.displayName, member.roles)),
         temporaryPassword: temporary?.password,
         expiresAt: row.temporary_until.toISOString(),
       },

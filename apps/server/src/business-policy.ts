@@ -286,7 +286,7 @@ async function publishOne(
   const reason = clean(policy.reason, 500)
   if (!expectedTag) fail(428, 'PRECONDITION_REQUIRED')
   const localDate = await today(ctx)
-  if (effectiveFrom < localDate) fail(409, 'POLICY_CONFLICT')
+  if (effectiveFrom < localDate) fail(409, 'POLICY_DATE_PAST')
   for (const target of targets.length ? targets : [undefined]) {
     const current = await latest(ctx, kind, target)
     if (expectedTag !== current.etag) fail(412, 'VERSION_CONFLICT')

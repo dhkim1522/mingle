@@ -169,9 +169,9 @@ export async function teamOrder(browser, origin, keys) {
   try {
     await loginPage(page, origin, { [leader.email]: newPassword }, leader.email, '/admin')
     await button('조직 관리').click()
-    await expect(button('순서 바꾸기')).toHaveCount(0)
+    await expect(button('순서 변경')).toHaveCount(0)
     await button('조직').click()
-    await button('순서 바꾸기').click()
+    await button('순서 변경').click()
     await expect(names).toHaveText(list)
 
     // The row moves while it is held, stays under its parent, and Escape puts it back.
@@ -196,7 +196,7 @@ export async function teamOrder(browser, origin, keys) {
     assert.deepEqual(await order(), ['hq', extra.id, 'pay', 'crew', 'art', 'plan', lab])
 
     // Keyboard: focus stays on the moved grip, and the ends do nothing.
-    await button('순서 바꾸기').click()
+    await button('순서 변경').click()
     await grip('경영지원본부').press('ArrowUp')
     await grip('경영지원본부').press('ArrowDown')
     await expect(grip('경영지원본부')).toBeFocused()
@@ -253,7 +253,7 @@ export async function teamOrder(browser, origin, keys) {
     const tap = (name) => page.getByRole('button', { name, exact: true }).click()
     await tap('조직 관리')
     await tap('조직')
-    await tap('순서 바꾸기')
+    await tap('순서 변경')
     const at = async (name) => {
       const handle = page.getByRole('button', { name: name + ' 끌어서 옮기기' })
       await handle.scrollIntoViewIfNeeded()

@@ -54,6 +54,7 @@ import {
   Metrics,
   read,
   SettingsFields,
+  ZoneSelect,
   Starting,
   submitted,
   Toasts,
@@ -75,7 +76,7 @@ type Props = { onLeave: () => void; announce: () => void }
 type Dialog = 'new' | 'scope' | 'edit' | 'state' | 'reissue' | 'logout'
 const titles = {
   new: '고객사 등록',
-  scope: '회사 자료 접근',
+  scope: '회사 자료 열람',
   edit: '고객사 수정',
   state: '운영 정지',
   reissue: '최고관리자 복구',
@@ -101,7 +102,7 @@ const menu = [
 ]
 
 const version = (tenant: Tenant) => Number(tenant.etag.replace(/\D/g, ''))
-const reasons = { scope: '접근 사유', edit: '변경 사유', state: '처리 사유', reissue: '처리 사유' }
+const reasons = { scope: '열람 사유', edit: '변경 사유', state: '처리 사유', reissue: '처리 사유' }
 
 export function Platform({ onLeave, announce }: Props) {
   const client = useMemo(() => createClient('platform', undefined, onLeave), [onLeave])
@@ -231,6 +232,8 @@ function Console({
   const [query, search] = useState('')
   const [state, filter] = useState<Tenant['state']>()
   const { run, busy, error, setError } = useAction()
+  // The ten minutes ran out as planned, which is not a failure.
+  const [ended, endNote] = useState(false)
   const {
     data: loaded,
     error: problem,
@@ -259,6 +262,7 @@ function Console({
     setSlug('')
     keepCode(false)
     setUsername('')
+    endNote(false)
     aim(tenant)
     show(dialog)
     setError('')
@@ -274,7 +278,8 @@ function Console({
     activate(undefined)
     setReasonDraft('')
     show(undefined)
-    setError('열람 시간이 끝났어요. 필요하면 다시 열람해 주세요.')
+    setError('')
+    endNote(true)
     reload()
   }, [reload, setError])
   useEffect(() => {
@@ -296,6 +301,7 @@ function Console({
     if (id === accountTab.id) return showSecurity(true)
     if (id === preferencesTab.id) return openPreferences()
     if (busy || (id === section && !tenant)) return
+    endNote(false)
     choose(undefined)
     navigate(id)
     filter(undefined)
@@ -332,7 +338,6 @@ function Console({
             slug: !slug && '회사 코드를 입력해 주세요.',
             displayName: !ownerName.trim() && '최고관리자 이름을 입력해 주세요.',
             username: !username && '아이디를 입력해 주세요.',
-            timeZone: !read(values, 'timeZone') && '시간대를 입력해 주세요.',
           })
         : fields.check({
             name: panel === 'edit' && !read(values, 'name') && '고객사 이름을 입력해 주세요.',
@@ -372,8 +377,10 @@ function Console({
           share(registered.issued)
           close()
           go('list')
-          if (!registered.issued) reload()
-          toast.success('고객사를 등록하고 계정을 발급했어요.')
+          if (!registered.issued) {
+            reload()
+            toast.success('고객사를 등록했어요.')
+          }
         } else if (target) {
           const path = '/platform/tenants/' + target.id
           const change = <T,>(url: string, method: 'PATCH' | 'POST', body: object) =>
@@ -417,7 +424,6 @@ function Console({
             toast.success(nextState === 'active' ? '회사를 다시 열었어요.' : '회사 이용을 정지했어요.')
           } else if (panel === 'reissue') {
             share(await change<Schema['IssuedBatch']>(path + '/recover', 'POST', { reason, password }))
-            toast.success('최고관리자 계정의 임시 비밀번호를 발급했어요.')
           }
           close()
           reload()
@@ -435,7 +441,6 @@ function Console({
     <ManagementLayout
       bodyElement="main"
       variant="platform"
-      profile="운영자"
       items={
         access
           ? [{ id: 'company', label: '고객사 상세', icon: <ShieldCheck size={20} /> }]
@@ -465,6 +470,7 @@ function Console({
             variant="secondary"
             onClick={() => {
               choose(undefined)
+              endNote(false)
               setError('')
             }}
           >
@@ -490,6 +496,7 @@ function Console({
         }
       >
         {!panel && alertFor(error)}
+        {!panel && !error && ended && <Notice>열람 시간이 끝났어요. 필요하면 다시 열람해 주세요.</Notice>}
         {tenant && access ? (
           <>
             <Notice tone="warning">
@@ -631,11 +638,9 @@ function Console({
               </div>
               {matches?.length ? (
                 <div className="ma-shortcuts ma-tenants">
-                  {matches.map((t, index) => (
+                  {matches.map((t) => (
                     <button type="button" key={t.id} onClick={() => choose(t.id)}>
-                      <span className="ma-mark" data-mint={index % 2 === 0}>
-                        {Array.from(t.name)[0]}
-                      </span>
+                      <span className="ma-mark">{Array.from(t.name)[0]}</span>
                       <span className="mx-grow">
                         <strong>{t.name}</strong>
                         <small>{t.domain}</small>
@@ -694,7 +699,7 @@ function Console({
             {panel === 'scope' && (
               <Notice tone="warning">
                 1:1 대화와 인사 기록을 포함한 회사 자료를 고객사 승인 없이 열람할 수 있어요. 사유와 모든
-                접근·변경을 기록해요.
+                열람·변경을 기록해요.
               </Notice>
             )}
             {panel === 'edit' && target && (
@@ -710,25 +715,12 @@ function Console({
                   {fields.message('name')}
                 </label>
                 <label htmlFor="mx-zone">
-                  기준 시간대
-                  <Select
-                    id="mx-zone"
-                    name="timeZone"
-                    defaultValue={target.timeZone}
-                    {...fields.field('timeZone')}
-                  >
-                    {[...new Set([target.timeZone, ...Intl.supportedValuesOf('timeZone')])]
-                      .sort()
-                      .map((key) => (
-                        <option key={key} value={key}>
-                          {key}
-                        </option>
-                      ))}
-                  </Select>
+                  시간대
+                  <ZoneSelect defaultValue={target.timeZone} {...fields.field('timeZone')} />
                   {fields.message('timeZone')}
                 </label>
                 <label htmlFor="mx-theme">
-                  테마
+                  회사 테마
                   <Select id="mx-theme" name="theme" defaultValue={target.theme}>
                     {Object.entries(themes).map(([key, { name }]) => (
                       <option key={key} value={key}>
@@ -861,7 +853,7 @@ function Console({
                             pick(value)
                           }}
                           zone={zone}
-                          field={fields.field('timeZone', { limit: 80 })}
+                          field={fields.field('timeZone')}
                           error={fields.message('timeZone')}
                         />
                       </div>
@@ -934,7 +926,7 @@ function Console({
                     ? '등록'
                     : '다음'
                   : panel === 'scope'
-                    ? '접근 시작'
+                    ? '열람 시작'
                     : panel === 'state'
                       ? nextState === 'active'
                         ? '운영 재개'
@@ -952,7 +944,8 @@ function Console({
       {issued && (
         <IssuedAccounts
           batch={issued}
-          registration={!target}
+          title={target ? '최고관리자 복구 완료' : '고객사 등록 완료'}
+          company={target?.name ?? company.trim()}
           close={() => {
             share(undefined)
             reload()

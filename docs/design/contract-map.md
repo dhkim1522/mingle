@@ -146,7 +146,7 @@
 | [구성원 관리](mingle-v1/index.html#manage) | `DELETE /admin/members/{id}/photo` · `POST /admin/members/{id}/transfer` | 사진 삭제와 최고관리자 이관 |
 | [계정 발급](mingle-v1/index.html#issue) · [계정 발급 결과](mingle-v1/index.html#issued) · [일괄 발급](mingle-v1/index.html#import) | `POST /admin/accounts` | 계정 발급. 일괄 발급도 같다. |
 | [재설정 링크 재발송 완료](mingle-v1/index.html#resent) · [최초 설정 완료](mingle-v1/index.html#created-password) | `POST /admin/members/{id}/temporary-password` | 설정 링크 재발송, 임시 비밀번호 재발급 |
-| [조직 조회](mingle-v1/index.html#org) · [새 조직](mingle-v1/index.html#team) · [조직 편집](mingle-v1/index.html#team-edit) · [조직 순서 바꾸기](mingle-v1/index.html#org-order) | `GET /admin/teams` · `POST /admin/teams` · `PATCH /admin/teams/{id}` · `PUT /admin/teams/order` | 조직 조회·생성·편집·순서 |
+| [조직 조회](mingle-v1/index.html#org) · [새 조직](mingle-v1/index.html#team) · [조직 편집](mingle-v1/index.html#team-edit) · [조직 순서 변경](mingle-v1/index.html#org-order) | `GET /admin/teams` · `POST /admin/teams` · `PATCH /admin/teams/{id}` · `PUT /admin/teams/order` | 조직 조회·생성·편집·순서 |
 | [그룹](mingle-v1/index.html#groups) · [새 그룹·편집](mingle-v1/index.html#group-edit) · [그룹 삭제](mingle-v1/index.html#group-delete) | `GET /admin/groups` · `POST /admin/groups` · `PATCH /admin/groups/{id}` · `DELETE /admin/groups/{id}` | 그룹 조회·생성·편집·삭제 |
 | [직책·직급·유형](mingle-v1/index.html#catalog) · [목록 변경](mingle-v1/index.html#catalog-edit) | `PATCH /admin/catalog` | 직책·직급 목록 변경 |
 | [회사 설정](mingle-v1/index.html#theme) · [테마·시간대 변경](mingle-v1/index.html#edit-theme) · [회사 이름 변경](mingle-v1/index.html#company-name) | `GET /admin/settings` · `PATCH /admin/settings` | 회사 이름·테마·시간대 |
@@ -172,7 +172,7 @@
 | [고객사 수정](mingle-v1/index.html#company-edit) | `PATCH /platform/tenants/{id}/settings` | 이름·시간대·테마 수정 |
 | [운영 정지](mingle-v1/index.html#status) | `PATCH /platform/tenants/{id}` | 운영 정지와 재개 |
 | [최고관리자 복구](mingle-v1/index.html#recover) | `POST /platform/tenants/{id}/recover` | 최고관리자 복구 |
-| [회사 자료 접근](mingle-v1/index.html#access) | `POST /platform/tenant-sessions` · `DELETE /platform/tenant-sessions/current` | 회사 자료 접근 시작과 종료 |
+| [회사 자료 열람](mingle-v1/index.html#access) | `POST /platform/tenant-sessions` · `DELETE /platform/tenant-sessions/current` | 회사 자료 열람 시작과 종료 |
 | [회사 자료](mingle-v1/index.html#data) | `GET /platform/data/{collection}` · `GET /platform/data/{collection}/{id}` · `GET /platform/attachments/{id}/content` | 자료 조회와 첨부 내려받기 |
 | [일정 수정](mingle-v1/index.html#data-edit) | `PATCH /platform/data/{collection}/{id}` | 허용한 항목 정정 |
 | [운영 기록](mingle-v1/index.html#events) | `GET /platform/audit` | 본인의 운영 기록 |

@@ -881,6 +881,9 @@
   border-radius: var(--panel-radius);
   overflow-wrap: anywhere;
 }
+.mx-idcard .mx-muted {
+  color: var(--ink);
+}
 .mx-idcard strong {
   font-size: var(--font-group);
 }

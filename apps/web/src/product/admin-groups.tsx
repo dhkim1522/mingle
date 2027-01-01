@@ -70,7 +70,7 @@ export function GroupsPanel({
           <h2>
             그룹 <Badge>{groups.length}개</Badge>
           </h2>
-          <Button size="sm" onClick={onCreate}>
+          <Button size="sm" variant="ghost" onClick={onCreate}>
             <Plus size={16} />새 그룹
           </Button>
         </div>
@@ -129,7 +129,7 @@ export function GroupsPanel({
                     <MemberAvatar memberId={m.id} name={m.displayName} size={39} />
                     <div className="mx-grow">
                       <b>{m.displayName}</b> {m.id === current.leaderId && <Badge>그룹장</Badge>}
-                      {m.status === 'suspended' && <StatusBadge name="정지" />}
+                      {m.status === 'suspended' && <StatusBadge name="이용 정지" />}
                       <small>{teamNames(m, names)}</small>
                     </div>
                   </div>

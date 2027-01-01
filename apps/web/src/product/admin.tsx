@@ -286,7 +286,7 @@ function CompanyAdmin({
     setReviewing(false)
     setEdit(next)
   }
-  const [issued, share] = useState<{ batch: Schema['IssuedBatch']; again?: AdminEdit }>()
+  const [issued, share] = useState<{ batch: Schema['IssuedBatch']; again?: AdminEdit; reissued: boolean }>()
   const { run, busy, error, setError } = useAction()
   const selected = sections.find((item) => item.id === section)
   const go = (id: string, kind?: PolicyKind) => {
@@ -377,10 +377,12 @@ function CompanyAdmin({
   const save = <T,>(job: () => Promise<T>, message: string | ((result: T) => string), again?: AdminEdit) =>
     void run(async () => {
       const result = await job()
+      const edited = edit?.kind
       close()
+      // The result window says it already, and a toast would cover what it warns about.
       if (result && typeof result === 'object' && 'accounts' in result)
-        share({ batch: result as unknown as Schema['IssuedBatch'], again })
-      toast.success(typeof message === 'function' ? message(result) : message)
+        share({ batch: result as unknown as Schema['IssuedBatch'], again, reissued: edited === 'access' })
+      else toast.success(typeof message === 'function' ? message(result) : message)
       reload()
     })
   const name = session.membership.tenantName
@@ -683,7 +685,7 @@ function CompanyAdmin({
                                   )}
                                   {sortable && (
                                     <Button variant="secondary" onClick={() => setOrdering(true)}>
-                                      순서 바꾸기
+                                      순서 변경
                                     </Button>
                                   )}
                                 </div>
@@ -855,12 +857,7 @@ function CompanyAdmin({
                   </div>
                 )}
                 {section === 'security' && (
-                  <>
-                    <div className="ma-setting-tabs">
-                      <Tabs label="보안 메뉴" items={['변경 이력']} active="변경 이력" onChange={() => {}} />
-                    </div>
-                    <ChangeHistory client={client} zone={session.timeZone} revision={historyRevision} />
-                  </>
+                  <ChangeHistory client={client} zone={session.timeZone} revision={historyRevision} />
                 )}
               </>
             )}
@@ -869,6 +866,7 @@ function CompanyAdmin({
         {issued && (
           <IssuedAccounts
             batch={issued.batch}
+            title={issued.reissued ? '비밀번호 재발급 완료' : undefined}
             close={() => share(undefined)}
             again={
               issued.again &&

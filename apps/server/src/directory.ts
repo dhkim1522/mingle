@@ -62,17 +62,22 @@ async function editTeam(ctx: Access) {
     const team = list.find((t) => t.id === ancestor) ?? fail(422, 'INVALID_TEAM')
     ancestor = team.parentId
   }
-  const {
-    rows: [{ id, version }],
-  } = old
-    ? await ctx.db.query(
+  const saved = old
+    ? ctx.db.query(
         'UPDATE teams SET name=$2,parent_id=$3,organization_type=$4,version=version+1 WHERE tenant_id=$1 AND id=$5 RETURNING id,version',
         [ctx.tenant, value, parent, organizationType, old.id],
       )
-    : await ctx.db.query(
+    : ctx.db.query(
         'INSERT INTO teams(tenant_id,name,parent_id,organization_type) VALUES($1,$2,$3,$4) RETURNING id,version',
         [ctx.tenant, value, parent, organizationType],
       )
+  const {
+    rows: [{ id, version }],
+  } = await saved.catch((error: unknown) => {
+    const failure = error as { code?: string; constraint?: string }
+    if (failure.code === '23505' && failure.constraint === 'team_names') fail(409, 'TEAM_EXISTS')
+    throw error
+  })
   if (!old || old.parentId !== parent) await placeLast(ctx, list, parent, id)
   await change(ctx, 'organization', old ? 'updated' : 'created', version, id)
   // A move can also revoke access to an open event under the previous parent.

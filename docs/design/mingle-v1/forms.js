@@ -11,7 +11,7 @@ const formRows = [
 const formOwner = (name, menu) =>
   div(
     'fo stack' + (menu ? '' : ' fo-shut'),
-    '<style>.fo{gap:6px;padding:12px 14px;border-radius:12px;background:#f7f8fc}.fo-shut .pk-field>.field .input>svg{transform:none}</style>' +
+    '<style>.fo{gap:6px}.fo-shut .pk-field>.field .input>svg{transform:none}</style>' +
       pickField('양식 담당자', name, menu) +
       small('담당자만 양식을 만들고 고칠 수 있어요.'),
   )
@@ -39,11 +39,6 @@ function formList(state = '') {
           list,
         ) +
           card(
-            title('info', '양식 안내'),
-            facts([
-              ['사용 중', '0개'],
-              ['사용 안 함', '7개'],
-            ]),
             go(
               state === 'owner' ? null : 'approval-form-owner',
               formOwner(view ? '박솔' : '김하늘 (최고관리자)', state === 'owner' ? formOwnerMenu : ''),
