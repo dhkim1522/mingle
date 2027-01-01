@@ -101,6 +101,16 @@ async function exercise() {
     await client.request('PUT', '/notifications/read', { kind: 'message' })
     await run()
     assert.equal(sent.length, 3)
+    // In quiet hours the notice is only listed. It is not sent late either, when they are over.
+    const always = { quiet: true, start: '00:00', end: '23:59', days: [1, 2, 3, 4, 5, 6, 7] }
+    await client.request('PUT', device, { options: { ...options, ...always }, subscription })
+    await send()
+    await run()
+    assert.equal(sent.length, 3)
+    await configure('full')
+    await run()
+    assert.equal(sent.length, 3)
+    await client.request('PUT', '/notifications/read', { kind: 'message' })
     await send()
     await run(async () => {
       throw Object.assign(Error('expired'), { statusCode: 410 })

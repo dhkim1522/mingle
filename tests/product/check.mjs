@@ -59,6 +59,7 @@ import { missedShiftsTest } from './missed-shifts.mjs'
 import { myProfile } from './my-profile.mjs'
 import { navigation } from './navigation.mjs'
 import { notificationDelivery } from './notification-delivery.mjs'
+import { noticePerformance } from './notice-performance.mjs'
 import { notificationPreferences, notifications } from './notifications.mjs'
 import { office } from './office.mjs'
 import { onboarding } from './onboarding.mjs'
@@ -430,6 +431,10 @@ try {
         JSON.parse(readFileSync(localDirectory('test') + '/accounts.json', 'utf8')),
       )
       await schedulePerformance(
+        origin,
+        JSON.parse(readFileSync(localDirectory('test') + '/accounts.json', 'utf8')),
+      )
+      await noticePerformance(
         origin,
         JSON.parse(readFileSync(localDirectory('test') + '/accounts.json', 'utf8')),
       )
