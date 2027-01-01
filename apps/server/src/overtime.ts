@@ -148,13 +148,17 @@ const beside = ({ start, end, originalStart, originalEnd }: OvertimeRequest) =>
   originalEnd !== null &&
   (start >= originalEnd || (end !== null && end <= originalStart))
 
-/** What a record says beside its times. `records` are all of the same member's around it. */
+/**
+ * What a record says beside its times. `records` are all of the same member's around it. A list of everybody's
+ * records does not offer overtime to ask for, and goes without the work it takes.
+ */
 export function shiftMarks(
   record: WorkRecord,
   records: WorkRecord[],
   closed: Set<string>,
   leaves: WorkLeave[],
   requests: OvertimeRequest[],
+  offers = true,
 ): Marks {
   const { schedule } = record
   if (!schedule) return {}
@@ -165,8 +169,8 @@ export function shiftMarks(
   const marks: Marks = {}
 
   // Only the first record of the day can begin it late. Flexible hours begin with the clock-in itself.
-  const first = !records.some((other) => other.start < record.start && dayOf(other) === hours.date)
-  if (working && first && start - startsAt > arriveLimit * minute) {
+  const first = () => !records.some((other) => other.start < record.start && dayOf(other) === hours.date)
+  if (working && start - startsAt > arriveLimit * minute && first()) {
     const from = startAfterLeave(hours, { startsAt, endsAt }, schedule, leaves)
     const { until } = endAfterLeave(hours, { startsAt, endsAt }, schedule, leaves)
     if (start < until && start - from > arriveLimit * minute) marks.late = true
@@ -175,8 +179,8 @@ export function shiftMarks(
   const end = floor(record.end)
 
   // Only the last record of the day can end it early.
-  const last = !records.some((other) => other.start > record.start && dayOf(other) === hours.date)
-  if (working && last && end > startsAt && endsAt - end > earlyLimit * minute) {
+  const last = () => !records.some((other) => other.start > record.start && dayOf(other) === hours.date)
+  if (working && end > startsAt && endsAt - end > earlyLimit * minute && last()) {
     const { until, leave } = endAfterLeave(hours, { startsAt, endsAt }, schedule, leaves)
     if (until - end > earlyLimit * minute) marks.leftEarly = true
     else if (leave) marks.leave = { unit: leave.unit, leaveTypeName: leave.name }
@@ -204,6 +208,7 @@ export function shiftMarks(
       endsAt: iso(Math.max(...counted.map(({ until }) => until))),
       minutes: counted.reduce((sum, { from, until }) => sum + (until - from) / minute, 0),
     }
+  if (!offers) return marks
   const from = working ? Math.max(start, endsAt) : start
   // A record corrected to run longer may now hold time that was approved beside it.
   const counts = accepted.some(
@@ -310,21 +315,48 @@ const hoursSql = (schedule: string, date: string, zone: string) => `jsonb_build_
     'startsAt',extract(epoch FROM ${scheduledStart(schedule, date, zone)})*1000,
     'endsAt',extract(epoch FROM ${scheduledEnd(schedule, date, zone)})*1000)`
 
+const epoch = (value: string) => `floor(extract(epoch FROM ${value})*1000)::float8`
+
+/** Reads each different text once. Thousands of records share a few schedules. */
+function readOnce<T>() {
+  const known = new Map<string, T>()
+  return (text: string) => {
+    const value = known.get(text) ?? (JSON.parse(text) as T)
+    known.set(text, value)
+    return value
+  }
+}
+
 /**
  * Everything the members of the listed shifts recorded around them, from the day before each one's first to the
- * day after the last. `listed` is a condition on staff_shifts, with its parameters from $2 on.
+ * day after the last. `listed` is a condition on staff_shifts, with its parameters from $2 on. The rows are plain
+ * text and numbers: the driver reads a long list in one go, and everybody else waits for as long as that takes.
  */
 export async function recordsAround(ctx: Company, listed: string, params: unknown[]) {
-  const { rows } = await ctx.db.query<
-    Omit<WorkRecord, 'start' | 'end'> & { memberId: string; startsOn: string; start: Date; end: Date | null }
-  >(
-    `SELECT s.id,s.member_id AS "memberId",s.work_date::text AS date,
-      (s.effective_start AT TIME ZONE s.time_zone)::date::text AS "startsOn",s.effective_start AS start,
+  const { rows } = await ctx.db.query<{
+    id: string
+    memberId: string
+    date: string
+    dateBefore: string
+    startsOn: string
+    start: number
+    end: number | null
+    workdays: string
+    schedule: string | null
+    from: number
+    until: number
+    fromBefore: number
+    untilBefore: number
+  }>(
+    `SELECT s.id,s.member_id AS "memberId",s.work_date::text AS date,(s.work_date-1)::text AS "dateBefore",
+      (s.effective_start AT TIME ZONE s.time_zone)::date::text AS "startsOn",${epoch('s.effective_start')} AS start,
       -- A recorded end that has come counts even before somebody writes it down.
-      coalesce(s.effective_end,CASE WHEN s.auto_end<=now() THEN s.auto_end END) AS "end",
-      coalesce(s.policy#>'{rules,workdays}','[]') AS workdays,plan.value AS schedule,
-      ${hoursSql('plan.value', 's.work_date', 's.time_zone')} AS own,
-      ${hoursSql('plan.value', '(s.work_date-1)', 's.time_zone')} AS before
+      ${epoch('coalesce(s.effective_end,CASE WHEN s.auto_end<=now() THEN s.auto_end END)')} AS "end",
+      coalesce(s.policy#>>'{rules,workdays}','[]') AS workdays,plan.value::text AS schedule,
+      ${epoch(scheduledStart('plan.value', 's.work_date', 's.time_zone'))} AS "from",
+      ${epoch(scheduledEnd('plan.value', 's.work_date', 's.time_zone'))} AS until,
+      ${epoch(scheduledStart('plan.value', '(s.work_date-1)', 's.time_zone'))} AS "fromBefore",
+      ${epoch(scheduledEnd('plan.value', '(s.work_date-1)', 's.time_zone'))} AS "untilBefore"
     FROM (SELECT member_id,min(work_date)-1 AS first,max(work_date)+1 AS last FROM staff_shifts
       WHERE tenant_id=$1 AND ${listed} GROUP BY member_id) around
     JOIN staff_shifts s ON s.tenant_id=$1 AND s.member_id=around.member_id
@@ -334,7 +366,20 @@ export async function recordsAround(ctx: Company, listed: string, params: unknow
     ORDER BY s.work_date,s.effective_start,s.id`,
     [ctx.tenant, ...params],
   )
-  return rows.map((row) => ({ ...row, start: +row.start, end: row.end && +row.end }))
+  const workdays = readOnce<number[]>()
+  const schedules = readOnce<Schema['Schedule']>()
+  return rows.map((row): WorkRecord & { memberId: string; startsOn: string } => ({
+    id: row.id,
+    memberId: row.memberId,
+    date: row.date,
+    startsOn: row.startsOn,
+    start: row.start,
+    end: row.end,
+    workdays: workdays(row.workdays),
+    schedule: row.schedule === null ? null : schedules(row.schedule),
+    own: { date: row.date, startsAt: row.from, endsAt: row.until },
+    before: { date: row.dateBefore, startsAt: row.fromBefore, endsAt: row.untilBefore },
+  }))
 }
 
 /** The members' approved leave that may touch the work days from `from` to `through`. */
