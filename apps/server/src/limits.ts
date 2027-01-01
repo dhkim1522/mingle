@@ -2,11 +2,13 @@ import type { Schema } from '@mingle/contracts'
 
 // What the server enforces and the web says before sending. Loads nothing, so both can read it.
 
+/** The same limit is a CHECK on attachments.bytes. */
 export const maxFileBytes = 20 * 1024 * 1024
-/** All files of one mail together. */
+/** All files of one mail together, as Gmail and NAVER WORKS allow. */
 export const maxMailFilesBytes = 25 * 1024 * 1024
 
-const minute = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
+/** An empty time is no number. Number('') alone would read it as midnight. */
+const minute = (time: string) => (time ? Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)) : NaN)
 
 /**
  * A schedule in minutes from the midnight it starts after. Nothing when its times do not fit together.

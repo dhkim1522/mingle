@@ -17,7 +17,6 @@ const kinds = ['to', 'cc', 'bcc'] as const
 const maxRecipients = 100
 const maxFiles = 20
 const maxOriginal = 500_000
-/** All files of one mail together, as Gmail and NAVER WORKS allow. */
 
 /** Only a mail that is still in the drafts can be changed. One already sent or deleted is not found. */
 const find = (ctx: Access) =>

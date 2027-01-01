@@ -15,7 +15,6 @@ export type Upload = {
   file: Buffer
   digest: string
 }
-/** The same limit is a CHECK on attachments.bytes. */
 export const digest = (buf: Buffer) => createHash('sha256').update(buf).digest('hex')
 // The multipart envelope adds a little to the file itself.
 const maxUploadBytes = maxFileBytes + 184320

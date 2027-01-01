@@ -9,7 +9,6 @@ import { publish } from './home.mjs'
 const url = '/admin/approval-forms'
 const match = (item) => ({ 'If-Match': item.etag })
 const seq = (...people) => people.map(({ id }) => ({ mode: 'sequential', approverIds: [id] }))
-const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date())
 
 async function setRules(admin, rules) {
   await publish(admin, 'approval', {

@@ -23,7 +23,6 @@ export async function formerNames(browser, origin, keys) {
   const held = await admin.colleague('ra', '라온', [team.id])
   const seq = (id) => ({ mode: 'sequential', approverIds: [id] })
   const match = (row) => ({ 'If-Match': row.etag })
-  const today = new Intl.DateTimeFormat('sv-SE', { timeZone }).format(new Date())
 
   // What both of them leave behind.
   await gone.post(`/teams/${team.id}/tasks`, { title: '견적 정리', assigneeId: held.id })
