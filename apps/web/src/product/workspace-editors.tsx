@@ -2,7 +2,7 @@ import type { Schema } from '@mingle/contracts'
 import { Badge, Button, Input, Modal, Notice, Select, Textarea, UpdateInfo } from '@mingle/ui'
 import { type TaskStatus, taskLabels } from '@mingle/ui/patterns/work'
 import { CalendarDays, ChevronDown, ChevronUp, MessageSquareText } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ApiError } from './api'
 import { alertFor, Loading, read, stamp, submitted, useAction, useCommand, useDiscardGuard } from './controls'
 import { useEditConflict } from './edit-conflict'
@@ -83,8 +83,6 @@ export function TaskEditor({
   const action = useAction()
   const [start, setStart] = useState(task?.startOn ?? '')
   const [due, setDue] = useState(task?.dueOn ?? '')
-  const [titled, setTitled] = useState(false)
-  const titleInput = useRef<HTMLInputElement>(null)
   const conflict = useEditConflict(task, {
     parts: taskParts,
     reload: () => client.request<Task>(`/tasks/${task?.id}`),
@@ -175,11 +173,9 @@ export function TaskEditor({
     <label htmlFor="msw-title">
       업무 제목
       <Input
-        ref={titleInput}
         id="msw-title"
         name="title"
-        defaultValue={values?.title}
-        onChange={(e) => setTitled(!!e.target.value.trim())}
+        defaultValue={values?.title ?? sourceLine}
         {...fields.field('title')}
       />
       {fields.message('title')}
@@ -321,23 +317,6 @@ export function TaskEditor({
           ) : (
             <>
               {titleField}
-              {sourceLine && !titled && (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  className="msw-first-line"
-                  onClick={() => {
-                    if (!titleInput.current) return
-                    titleInput.current.value = sourceLine
-                    titleInput.current.focus()
-                    setTitled(true)
-                    fields.clear('title')
-                    guard.markEdited()
-                  }}
-                >
-                  <span>메시지 첫 줄 사용 · {sourceLine}</span>
-                </Button>
-              )}
               <div className="msw-pair">
                 {assigneeField}
                 {dueField}

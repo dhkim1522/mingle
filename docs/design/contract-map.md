@@ -92,7 +92,7 @@
 | [파일 올리기](mingle-v1/index.html#drive-upload) · [드라이브 비어 있음](mingle-v1/index.html#drive-empty) | `POST /drive/files` · `POST /drive/folders` | 파일 올리기와 새 폴더 |
 | [파일 이름 검색](mingle-v1/index.html#drive-search) | `POST /drive/search` | 이름으로 검색 |
 | [휴지통](mingle-v1/index.html#drive-trash) | `GET /drive/trash` · `POST /drive/items/{id}/restore` · `DELETE /drive/trash` | 삭제 항목 조회·복원·비우기 |
-| [공유 폴더](mingle-v1/index.html#drive-shared) · [공유 폴더 만들기](mingle-v1/index.html#drive-share-new) · [공유 폴더의 함께 쓰는 사람](mingle-v1/index.html#drive-share-edit) | `GET /drive/shares` · `POST /drive/shares` · `PUT /drive/shares/{id}` | 공유 폴더 조회·만들기, 함께 쓰는 사람 변경 |
+| [공유 폴더](mingle-v1/index.html#drive-shared) · [공유 폴더 만들기](mingle-v1/index.html#drive-share-new) · [공유 폴더의 함께 쓰는 사람](mingle-v1/index.html#drive-share-edit) | `GET /drive/shares` · `POST /drive/shares` · `PUT /drive/shares/{id}` · `POST /drive/items/{id}/share` | 공유 폴더 조회·만들기, 내 폴더 공유, 함께 쓰는 사람 변경 |
 
 ## 결재
 

@@ -336,7 +336,7 @@ export function CopyButton({ label, object, value }: { label: string; object: st
   async function copy() {
     try {
       await navigator.clipboard.writeText(value)
-      toast.success(`${object} 복사했어요`)
+      toast.success(`${object} 복사했어요.`)
     } catch {
       toast.error(`${object} 선택해 직접 복사해 주세요.`)
     }
@@ -435,7 +435,7 @@ export function Toasts() {
           offer,
         )
       const offer = () =>
-        toast.info('새 버전이 있어요', { keep: true, action: { label: '업데이트', onClick: start } })
+        toast.info('새 버전이 있어요.', { keep: true, action: { label: '업데이트', onClick: start } })
       offer()
     }
     void look()

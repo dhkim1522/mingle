@@ -1,9 +1,9 @@
-import { Button, IconButton, IconTile } from '@mingle/ui'
+import { Button, fileSize, IconButton, IconTile } from '@mingle/ui'
 import { Ellipsis, type LucideIcon, Undo2 } from 'lucide-react'
 import { Dialog, DropdownMenu } from 'radix-ui'
 import { type ReactNode, useRef, useState } from 'react'
 import type { Client } from './api'
-import { dayText, type DriveItem, itemLook, sizeText } from './drive-data'
+import { dayText, type DriveItem, itemLook } from './drive-data'
 import { useImage } from './photos'
 import { useNarrow } from './workspace-room-menu'
 
@@ -139,7 +139,7 @@ export function DriveList({ items, timeZone, middle, open, actions, restore }: L
               {middle && <span className="drive-cell">{between}</span>}
               <span className="drive-cell">{day}</span>
               <span className="drive-cell drive-size">
-                {item.sizeBytes === null ? '—' : sizeText(item.sizeBytes)}
+                {item.sizeBytes === null ? '—' : fileSize(item.sizeBytes)}
               </span>
               {restore ? (
                 <IconButton label={`${item.name} 복원`} className="drive-more" onClick={() => restore(item)}>
@@ -196,7 +196,7 @@ export function DriveCards({ client, items, timeZone, middle, open, actions }: L
             card(
               item,
               <Picture client={client} item={item} />,
-              `${dayText(item.updatedAt, timeZone)} · ${sizeText(item.sizeBytes ?? 0)}`,
+              `${dayText(item.updatedAt, timeZone)} · ${fileSize(item.sizeBytes ?? 0)}`,
             ),
           )}
         </ul>

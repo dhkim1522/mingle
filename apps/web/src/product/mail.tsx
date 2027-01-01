@@ -336,7 +336,7 @@ export function Mail({
           sent={(mail) => {
             deliveries.wait(mail)
             refresh('mail.changed')
-            toast.success('메일을 전송했어요', {
+            toast.success('메일을 전송했어요.', {
               action: { label: '전송 취소', onClick: () => void takeBack(mail) },
             })
           }}
@@ -535,7 +535,7 @@ export function Mail({
           done={() => {
             confirmEmpty(false)
             refresh('mail.changed')
-            toast.success('휴지통을 비웠어요')
+            toast.success('휴지통을 비웠어요.')
           }}
         />
       )}

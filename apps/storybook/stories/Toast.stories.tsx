@@ -36,11 +36,11 @@ type Story = StoryObj<typeof meta>
 export const Dismissible: Story = { name: '닫고 다시 보기' }
 export const Undo: Story = {
   name: '되돌리기',
-  args: { children: '대화를 숨겼어요', action: { label: '되돌리기', onClick: fn() } },
+  args: { children: '대화를 숨겼어요.', action: { label: '되돌리기', onClick: fn() } },
 }
 export const Info: Story = {
   name: '안내',
-  args: { tone: 'info', children: '참여 이전 메시지라 이동할 수 없어요' },
+  args: { tone: 'info', children: '참여 이전 메시지라 이동할 수 없어요.' },
 }
 export const Warning: Story = {
   name: '경고',
@@ -60,13 +60,13 @@ export const Region: Story = {
   render: () => (
     <>
       <Button onClick={() => toast.success('저장했어요')}>완료</Button>
-      <Button onClick={() => toast.warning('일부를 저장하지 못했어요')}>경고</Button>
+      <Button onClick={() => toast.warning('일부를 저장하지 못했어요.')}>경고</Button>
       <Button onClick={() => toast.error('첫 번째 실패')}>실패 1</Button>
       <Button onClick={() => toast.error('두 번째 실패')}>실패 2</Button>
       <Button onClick={() => toast.error('세 번째 실패')}>실패 3</Button>
       <Button
         onClick={() =>
-          toast.info('새 버전이 있어요', { keep: true, action: { label: '업데이트', onClick: fn() } })
+          toast.info('새 버전이 있어요.', { keep: true, action: { label: '업데이트', onClick: fn() } })
         }
       >
         새 버전
@@ -82,7 +82,7 @@ export const AboveComposer: Story = {
   render: () => (
     <main style={{ minHeight: '100vh' }}>
       <SearchField label="대화 검색" />
-      <Button onClick={() => toast.error('저장하지 못했어요')}>실패</Button>
+      <Button onClick={() => toast.error('저장하지 못했어요.')}>실패</Button>
       <footer style={{ position: 'fixed', insetInline: 0, bottom: 0 }}>
         <Composer placeholder="메시지 보내기" onSend={() => {}} />
       </footer>

@@ -302,6 +302,9 @@ button.msw-counterpart:hover {
     opacity: 1;
   }
 }
+.mg-bubble[data-mine] .mg-bubble-body .msw-link {
+  color: inherit;
+}
 .msw-conversation footer {
   padding: 0 28px 24px;
   gap: 10px;
@@ -407,11 +410,12 @@ button.msw-counterpart:hover {
   background: var(--accent-soft);
   color: var(--accent-ink);
 }
-.msw-thread [data-mine="true"] > .mf-files {
-  justify-content: flex-end;
+.msw-thread .mf-files {
+  max-width: 100%;
+  padding: 0;
 }
-.msw-thread [data-mine="false"] > .mf-files {
-  padding-left: min(12%, 49px);
+.msw-thread .mg-bubble[data-mine] .mf-files {
+  justify-content: flex-end;
 }
 .msw-thread .mf-files:empty {
   display: none;
@@ -419,19 +423,19 @@ button.msw-counterpart:hover {
 .msw-images {
   max-width: 100%;
 }
-/* A message sent as images alone has no bubble, so the images carry its marks. */
-.msw-history [data-editing="true"] .mg-images {
+/* A message sent without text has no bubble, so its images and files carry the marks. */
+.msw-history [data-editing="true"] :is(.mg-images, .mf-files > span) {
   box-shadow:
     0 0 0 2px var(--surface),
     0 0 0 4px var(--accent);
 }
-.msw-history [data-source="true"] .mg-images {
+.msw-history [data-source="true"] :is(.mg-images, .mf-files > span) {
   box-shadow: 0 0 0 2px var(--peach);
 }
-.msw-outgoing[data-state] .mg-images {
+.msw-outgoing[data-state] :is(.mg-images, .mf-files) {
   opacity: 0.55;
 }
-.msw-outgoing[data-state="failed"] .mg-images {
+.msw-outgoing[data-state="failed"] :is(.mg-images, .mf-files > span) {
   box-shadow: 0 0 0 1px var(--rose);
 }
 .msw-thread .mf-files > span {
@@ -452,8 +456,7 @@ button.msw-counterpart:hover {
 .msw-conversation .mg-composer-bar {
   flex-wrap: wrap;
 }
-.msw-conversation .msw-attach,
-.msw-attach .mf-files {
+.msw-conversation .msw-attach {
   display: contents;
 }
 .msw-attach .mg-file-picker {

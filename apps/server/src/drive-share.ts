@@ -1,6 +1,19 @@
 import type { Schema } from '@mingle/contracts'
 import { type Access, audit, check, fail, one } from './core'
-import { cleanName, item, lockSpaces, type Row, select, shown, type Space, spaces, view } from './drive'
+import {
+  cleanName,
+  item,
+  lockSpaces,
+  mine,
+  type Row,
+  select,
+  shown,
+  type Space,
+  spaces,
+  transfer,
+  view,
+  within,
+} from './drive'
 
 /**
  * The shared folders the caller may open now, worked out from their teams at this moment. Leaving a team,
@@ -78,6 +91,28 @@ export async function createShare(ctx: Access) {
   await save(ctx, id, input.sharedWith)
   await audit(ctx, 'created', 'driveShare', id)
   return shown(ctx, id)
+}
+/** Makes a folder of my drive, with everything in it, a shared folder that I manage. */
+export async function shareFolder(ctx: Access) {
+  await lockSpaces(ctx, ctx.params.id)
+  const row = await item(ctx, ctx.params.id, true, 'folder')
+  // Inside a shared folder the people of that folder already see it.
+  if (row.space !== mine(ctx)) fail(403, 'FORBIDDEN')
+  check(ctx, row.version)
+  await transfer(ctx, row, await within(ctx, row.id), {
+    space: 'share:' + row.id,
+    parent: null,
+    name: row.name,
+  })
+  // A folder brought out of a shared one may have been made by someone else, who must not manage this one.
+  await ctx.db.query('UPDATE drive_items SET created_by=$3 WHERE tenant_id=$1 AND id=$2', [
+    ctx.tenant,
+    row.id,
+    ctx.member,
+  ])
+  await save(ctx, row.id, (ctx.body as Schema['DriveShareUpdate']).sharedWith)
+  await audit(ctx, 'created', 'driveShare', row.id)
+  return shown(ctx, row.id)
 }
 export async function updateShare(ctx: Access) {
   await lockSpaces(ctx, ctx.params.id)

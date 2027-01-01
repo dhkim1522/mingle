@@ -156,7 +156,7 @@ function Viewer({
   )
 }
 
-/** 첨부가 있을 수 있는 메시지. 이미지는 그림으로, 다른 파일은 지금처럼 파일로 보여 준다. */
+/** 첨부가 있을 수 있는 메시지. 이미지는 그림으로, 다른 파일은 파일로 말풍선 아래에 보여 준다. */
 export function AttachedMessage({
   client,
   ids = [],
@@ -192,7 +192,7 @@ export function AttachedMessage({
   const rest = ids.filter((id) => !images.some((file) => file.id === id))
   // 파일 종류를 알기 전에는 글 없이 보낸 메시지만 그림 자리를 먼저 잡아 둔다.
   const waiting = automatic ? rest.filter((id) => !store.files.has(id) && !unknown.has(id)) : []
-  const silent = automatic && images.length + waiting.length > 0
+  const silent = automatic
   const pictured = images.length + waiting.length > 0
 
   const onFile = useCallback(
@@ -273,26 +273,29 @@ export function AttachedMessage({
       <MessageBubble
         {...bubble}
         media={
-          pictured && (
-            <div ref={media} className="msw-images">
-              <MessageImages
-                images={[
-                  ...images.map(({ id, name }) => ({
-                    id,
-                    name,
-                    ...pictureOf(id),
-                    failed: failed.has(id),
-                  })),
-                  ...waiting.map((id) => ({ id, name: '첨부파일' })),
-                ]}
-                onOpen={setOpen}
-                onRetry={(id) => {
-                  const file = store.files.get(id)
-                  if (file) load(file)
-                }}
-              />
-            </div>
-          )
+          <>
+            {pictured && (
+              <div ref={media} className="msw-images">
+                <MessageImages
+                  images={[
+                    ...images.map(({ id, name }) => ({
+                      id,
+                      name,
+                      ...pictureOf(id),
+                      failed: failed.has(id),
+                    })),
+                    ...waiting.map((id) => ({ id, name: '첨부파일' })),
+                  ]}
+                  onOpen={setOpen}
+                  onRetry={(id) => {
+                    const file = store.files.get(id)
+                    if (file) load(file)
+                  }}
+                />
+              </div>
+            )}
+            {rest.length > 0 && <Files client={client} ids={rest} onFile={onFile} />}
+          </>
         }
       >
         {silent ? (
@@ -304,7 +307,6 @@ export function AttachedMessage({
           </>
         )}
       </MessageBubble>
-      {rest.length ? <Files client={client} ids={rest} onFile={onFile} /> : null}
       {open && images.length ? (
         <Viewer client={client} files={images} start={open} close={() => setOpen(undefined)} />
       ) : null}

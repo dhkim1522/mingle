@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { AttachmentRow, FilePicker } from '@mingle/ui'
+import { AttachmentRow, FilePicker, fileSize } from '@mingle/ui'
 import { Download, FileText, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { findProgram } from '../../../server/src/executable'
@@ -82,11 +82,8 @@ type Props = {
   onUploaded?: (file: FileItem) => void
   onRemove?: (id: string) => void
   onBusy?: (active: boolean) => void
-  /** 첨부하지 못한 파일을 다른 곳에 보여 줄 때 쓴다. 없으면 이 목록에 보여 준다. */
-  onRefused?: (files: RefusedFile[]) => void
   /** 파일 정보를 알게 되면 부른다. 불러오지 못하면 file 없이 부른다. */
   onFile?: (id: string, file?: FileItem) => void
-  compact?: boolean
   block?: boolean
 }
 export async function downloadFile(client: Client, file: FileItem, scope?: string) {
@@ -114,13 +111,6 @@ export async function uploadAttachment(
   } catch (e) {
     return { error: errorMessage(e) }
   }
-}
-export function fileSize(bytes: number) {
-  return bytes < 1024
-    ? bytes + ' B'
-    : bytes < 1048576
-      ? Math.ceil(bytes / 1024) + ' KB'
-      : (bytes / 1048576).toFixed(1) + ' MB'
 }
 function Attachment({
   client,
@@ -209,10 +199,8 @@ export function Files({
   onUploaded,
   onRemove,
   onBusy,
-  onRefused,
   onFile,
-  compact,
-  block = !!upload && !compact,
+  block = !!upload,
 }: Props) {
   const [active, setActive] = useState(false)
   const [error, report] = useState('')
@@ -225,8 +213,7 @@ export function Files({
     try {
       const picked = await sortPicked([file])
       if (picked.refused.length) {
-        if (onRefused) onRefused(picked.refused)
-        else setRefused((old) => [...old, ...picked.refused])
+        setRefused((old) => [...old, ...picked.refused])
         return
       }
       const result = await uploadAttachment(client, upload, file)
@@ -244,7 +231,6 @@ export function Files({
         <FilePicker
           hint={attachmentHint}
           busy={active}
-          compact={compact}
           onFiles={([file]) => {
             if (file) void send(file)
           }}

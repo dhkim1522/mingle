@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { LinkedText } from './linked-text'
+import { splitAddresses } from './web-address'
 
 // Only what shows a letter. Everything that could run, load or move the frame is taken out here, and the
 // frame's sandbox and policy refuse the same things again if something is missed.
@@ -54,10 +56,32 @@ export function quoteOf({ body, html, quote }: { body: string; html?: string; qu
   return `${styles}<blockquote style="margin:0;padding-left:14px;border-left:2px solid lightgray">${text}${page.body.innerHTML}</blockquote>`
 }
 
+/** Addresses written as text open like the letter's own links. */
+function linkAddresses(page: Document) {
+  const walker = page.createTreeWalker(page.body, NodeFilter.SHOW_TEXT)
+  const texts: Text[] = []
+  while (walker.nextNode()) texts.push(walker.currentNode as Text)
+  for (const text of texts) {
+    if (text.parentElement?.closest('a,style')) continue
+    const parts = splitAddresses(text.data)
+    if (parts.length === 1) continue
+    text.replaceWith(
+      ...parts.map((part, index) => {
+        if (index % 2 === 0) return part
+        const link = page.createElement('a')
+        Object.assign(link, { href: part, target: '_blank', rel: 'noopener noreferrer', dir: 'ltr' })
+        link.textContent = part
+        return link
+      }),
+    )
+  }
+}
+
 /** A page of its own that holds the letter. */
 function letterPage(html: string) {
   const page = letterOf(html)
   if (!page) return
+  linkAddresses(page)
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="viewport" content="width=device-width"><style>html{color-scheme:light}body{margin:0;overflow-wrap:anywhere;font:15px/1.8 "Noto Sans KR Variable","Malgun Gothic",sans-serif}img,table{max-width:100%}img{height:auto}</style>${page.head.innerHTML}<style>html,body{height:auto!important;min-height:0!important}</style></head>${page.body.outerHTML}</html>`
 }
 
@@ -65,7 +89,11 @@ function letterPage(html: string) {
 export function MailHtml({ html, text = '', title }: { html: string; text?: string; title?: string }) {
   const page = useMemo(() => letterPage(html), [html])
   if (page) return <Letter page={page} title={title} />
-  return text ? <div className="msw-mail-text">{text}</div> : null
+  return text ? (
+    <div className="msw-mail-text">
+      <LinkedText text={text} />
+    </div>
+  ) : null
 }
 function Letter({ page, title = '메일 본문' }: { page: string; title?: string }) {
   const frame = useRef<HTMLIFrameElement>(null)

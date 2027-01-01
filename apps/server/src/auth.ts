@@ -247,6 +247,7 @@ const besides = [
   'renameDriveItem',
   'trashDriveItem',
   'moveDriveItem',
+  'shareDriveFolder',
   'restoreDriveItem',
   'createDriveShare',
   'updateDriveShare',

@@ -247,7 +247,7 @@ function chats(id) {
   // 공통 완료 토스트: 옅은 초록 바탕, 체크, 되돌리기와 닫기.
   const hidToast = div(
     'hidrow',
-    i('circle-check', 18) + '<span>대화를 숨겼어요</span>' + go('direct', b('되돌리기')) + i('x', 16),
+    i('circle-check', 18) + '<span>대화를 숨겼어요.</span>' + go('direct', b('되돌리기')) + i('x', 16),
   )
   const roomMenu = (picking || called ? `<style>${MENTION_CSS}</style>` : '') + mentionAlert + (menu || pinned || renamed || directMenu || hid ? roomStyle : '') + (directMenu || hid ? `<style>${DIRECT_HIDE_CSS}</style>` : '') + (menu
     ? div('pc roommenu', menuBody) +
@@ -1345,8 +1345,7 @@ function work(id) {
         '새 업무',
         div(
           'stack task-fields',
-          inp('업무 제목', src ? '' : '모바일 체험 신청 흐름 점검'),
-          src ? div('quickpick', QUICK_CSS + btn('메시지 첫 줄 사용 · 모바일 체험 신청 흐름 점검', null, '', 'soft')) : '',
+          inp('업무 제목', '모바일 체험 신청 흐름 점검'),
           div('two task-pair', sel('담당자', '이윤서'), date('마감일', '2026. 12. 28.')),
           src ? sel('공개할 팀', '제품팀') : '',
           small('제품팀 구성원 2명에게 공개'),
@@ -1540,7 +1539,7 @@ function mails(id) {
             ) +
             div(
               'mail-files',
-              card('file-text', '의견 정리.pdf', '320 KB'),
+              card('file-text', '의견 정리.pdf', '320KB'),
               refused ? card('file-text', '설치도구.exe', '실행 파일은 첨부할 수 없어요', 'refused') : '',
             )) +
         div(
@@ -1585,7 +1584,7 @@ function mails(id) {
           'mail-letter',
           '<p>안녕하세요, 김하늘 님.</p><p>12월 시안 검수를 마쳐 결과를 보내드립니다. 첫 화면 문구 두 곳과 신청 버튼 위치를 고쳤습니다.</p><p>첨부한 파일을 확인하시고 28일까지 의견 주시면 최종본에 반영하겠습니다.</p><p>감사합니다.<br>오세진 드림</p>',
         ),
-        div('mail-files', file('file-text', '검수 결과.pdf', '1.2 MB'), file('file-image', '첫 화면 시안.png', '840 KB')),
+        div('mail-files', file('file-text', '검수 결과.pdf', '1.2MB'), file('file-image', '첫 화면 시안.png', '840KB')),
         answers(btn('전체 답장', 'mail-write', 'reply-all')),
       ),
       'alone',
@@ -1615,7 +1614,7 @@ function mails(id) {
   if (none) return page(bar, div('mail-none', box('inbox', 'lilac', 22) + b('받은 메일이 없어요')) + write)
   const sent =
     id === 'mail-sent'
-      ? div('mail-toast', i('circle-check', 18), '<span>메일을 전송했어요</span>', go('mail-write', '<b>전송 취소</b>'))
+      ? div('mail-toast', i('circle-check', 18), '<span>메일을 전송했어요.</span>', go('mail-write', '<b>전송 취소</b>'))
       : trash
         ? ''
         : write

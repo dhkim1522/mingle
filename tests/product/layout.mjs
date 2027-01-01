@@ -88,7 +88,7 @@ async function updateNotice(context) {
     [390, 844],
   ]) {
     await page.setViewportSize({ width, height })
-    await expect(shown).toHaveText('새 버전이 있어요업데이트')
+    await expect(shown).toHaveText('새 버전이 있어요.업데이트')
     await expect(shown).toBeInViewport()
   }
   // Longer than a notice with a button normally stays.
@@ -3590,7 +3590,7 @@ async function review(owner, large) {
       await inspect('chat-joined')
       await preview.click()
       const notice = page.locator('.mg-toast')
-      await expect(notice).toHaveText('참여 이전 메시지라 이동할 수 없어요')
+      await expect(notice).toHaveText('참여 이전 메시지라 이동할 수 없어요.')
       const [toastBox, composerBox] = await Promise.all([
         notice.boundingBox(),
         page.locator('.msw-conversation footer').boundingBox(),
@@ -3646,7 +3646,7 @@ async function review(owner, large) {
         await expect(page.getByRole('menuitem', { name: '대화방 나가기' })).toHaveCount(0)
         await hideItem.click()
         await expect(dialog).toHaveCount(0)
-        await expect(hidToast).toHaveText('대화를 숨겼어요되돌리기')
+        await expect(hidToast).toHaveText('대화를 숨겼어요.되돌리기')
         await expect(directRow).toHaveCount(0)
         await expect(hidToast).toBeInViewport()
         // PC keeps the open room and shows the toast above the composer; phones above the menu.

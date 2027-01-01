@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Button, IconButton, Notice } from '@mingle/ui'
+import { Button, fileSize, IconButton, Notice } from '@mingle/ui'
 import {
   ArrowLeft,
   ChevronDown,
@@ -18,7 +18,7 @@ import {
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { alertFor, errorMessage, Loading, stamp, useAction, useLoad } from './controls'
 import { saveFile } from './device'
-import { fileSize } from './files'
+import { LinkedText } from './linked-text'
 import { MailHtml } from './mail-html'
 import type { Compose } from './mail-compose'
 import { MoveMenu } from './mail-move'
@@ -134,7 +134,9 @@ export function MailReader({
             </h1>
             <People mail={mail} zone={session.timeZone} />
             {mail.html === undefined ? (
-              <div className="msw-mail-text">{mail.body}</div>
+              <div className="msw-mail-text">
+                <LinkedText text={mail.body} />
+              </div>
             ) : (
               <MailHtml html={mail.html} text={mail.body} />
             )}

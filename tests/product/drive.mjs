@@ -92,6 +92,10 @@ export function driveCalls(client) {
     share: (name, sharedWith, status = 201) => client.post('/drive/shares', { name, sharedWith }, status),
     people: (item, sharedWith, status = 200) =>
       client.request('PUT', '/drive/shares/' + item.id, { sharedWith }, status, { 'If-Match': item.etag }),
+    shareOwn: (item, sharedWith, status = 200) =>
+      client.request('POST', `/drive/items/${item.id}/share`, { sharedWith }, status, {
+        'If-Match': item.etag,
+      }),
     shares: async () => (await each('/drive/shares')).items,
     content: (item, status) => client.get(`/drive/files/${item.id}/content`, status),
   }
@@ -279,6 +283,82 @@ export async function driveTest(origin, keys) {
 }
 const team = (id, role = 'view') => ({ kind: 'team', id, role })
 const member = (id, role = 'view') => ({ kind: 'member', id, role })
+/** A folder of my drive becomes a shared one: only mine, only whole, and only for the people I chose. */
+async function shareOwnTest(origin, keys, outsider) {
+  const { leader, people } = await driveCompany(origin, keys, [
+    ['ga', '박솔', true],
+    ['na', '이윤서', true],
+    ['da', '정다은', false],
+  ])
+  const [ga, na, da] = people
+  const view = member(na.id)
+  const top = await ga.folder('상위')
+  const folder = await ga.folder('자료', top.id)
+  const deep = await ga.folder('안쪽', folder.id)
+  const file = await ga.upload('내용.txt', text('내용'), deep.id)
+  const thrown = await ga.upload('버린 파일.txt', text(), folder.id)
+  await ga.trash(thrown)
+
+  // Nobody else can share it, not even the administrator or someone of another company.
+  for (const other of [na, leader, outsider]) await other.shareOwn(folder, [member(other.id)], 404)
+  await ga.shareOwn(file, [view], 404)
+  // It takes someone to share with, each once and of this company, and the version the person saw.
+  for (const wrong of [[], [view, view], [member(outsider.id)], [member(randomUUID())]])
+    await ga.shareOwn(folder, wrong, 422)
+  assert.equal(await ga.shareOwn({ ...folder, etag: '"99"' }, [view], 412), 'VERSION_CONFLICT')
+  await na.content(file, 404)
+  assert.deepEqual(await ga.names(top.id), ['자료'])
+
+  // Not from the trash.
+  await ga.trash(folder)
+  await ga.shareOwn(folder, [view], 404)
+  const back = await ga.restore(folder)
+
+  // Two windows at once: it is shared once.
+  const both = await Promise.all([1, 2].map(() => ga.shareOwn(back, [view], [200, 403, 412])))
+  const done = both.filter((one) => one?.id)
+  assert.equal(done.length, 1)
+  const [shared] = done
+  assert.deepEqual(
+    [shared.id, shared.access, shared.shared, shared.parentId, shared.createdById, shared.sharedWith],
+    [folder.id, 'manage', true, null, ga.id, [view]],
+  )
+  assert.deepEqual(await ga.names(top.id), [])
+  assert.deepEqual(await na.content(file), text('내용'))
+  await na.rename(file, '바꿈.txt', 403)
+  for (const other of [da, leader, outsider]) {
+    await other.content(file, 404)
+    await other.get('/drive/folders/' + deep.id, 404)
+    assert.deepEqual(await other.shares(), [])
+  }
+  // What was thrown away before stays mine.
+  assert.deepEqual(await na.trashed(), [])
+  const own = await ga.restore(thrown)
+  assert.deepEqual([own.shared, own.parentId], [false, null])
+  await na.content(own, 404)
+
+  // Inside a shared folder nothing is shared further, by those who may edit or by the one who manages it.
+  const open = await ga.people(shared, [member(na.id, 'edit')])
+  const inner = (await na.get('/drive/items?folderId=' + folder.id)).items.find((one) => one.id === deep.id)
+  for (const who of [ga, na]) {
+    await who.shareOwn(inner, [member(da.id)], 403)
+    await who.shareOwn(open, [member(da.id)], 403)
+  }
+  assert.deepEqual(await da.shares(), [])
+
+  // Made by someone else and moved out to my drive: whoever shares it manages it, its maker does not.
+  const lent = await na.folder('남이 만든 폴더', folder.id)
+  const moved = await ga.move(lent, null)
+  assert.equal(moved.createdById, na.id)
+  await na.shareOwn(moved, [member(da.id)], 404)
+  const theirs = await ga.shareOwn(moved, [view])
+  assert.deepEqual([theirs.createdById, theirs.access], [ga.id, 'manage'])
+  assert.equal((await na.shares()).find((one) => one.id === theirs.id).access, 'view')
+  await na.people(theirs, [], 403)
+  // Taking everyone off closes it at once.
+  await ga.people(theirs, [])
+  await na.get('/drive/items?folderId=' + theirs.id, 404)
+}
 export async function driveShareTest(origin, keys) {
   const {
     leader,
@@ -563,6 +643,8 @@ export async function driveShareTest(origin, keys) {
   assert.ok(!stored(draft.id) && stored(form.id) && stored(deep.id))
   assert.deepEqual(await da.trashed(), [])
 
+  await shareOwnTest(origin, keys, outsider)
+
   // For the recovery rehearsal.
   const min = api(origin)
   await min.login('min', keys.min, 'sand')
@@ -646,6 +728,8 @@ export async function driveShareScreens(browser, origin, keys) {
     // Taking someone off.
     await button('공유 폴더', places).click()
     await expect(row('디자인 자료')).toContainText('박솔')
+    await expect(await menuOf('디자인 자료')).toHaveText(['이름 변경', '함께 쓰는 사람', '삭제'])
+    await page.keyboard.press('Escape')
     await (await menuOf('디자인 자료')).filter({ hasText: '함께 쓰는 사람' }).click()
     await expect(dialog).toHaveAccessibleName('디자인 자료 공유')
     await button('박솔 권한 보기', dialog).click()
@@ -655,6 +739,27 @@ export async function driveShareScreens(browser, origin, keys) {
     assert.deepEqual(await sol.shares(), [])
     const [open] = await me.shares()
     assert.notEqual(open.etag, now.etag)
+
+    // A folder of my drive is shared from its own menu, with someone chosen first, and opens right away.
+    const plan = await me.folder('행사 준비')
+    await me.upload('일정표.txt', text(), plan.id)
+    await button('내 드라이브', places).click()
+    await (await menuOf('행사 준비')).filter({ hasText: /^공유$/ }).click()
+    await expect(dialog).toHaveAccessibleName('행사 준비 공유')
+    await expect(button('공유', dialog)).toBeDisabled()
+    await button(/^함께 쓰는 사람/, dialog).click()
+    await list.getByRole('checkbox', { name: /박솔/ }).check()
+    await page.keyboard.press('Escape')
+    await expect(button('박솔 권한 보기', dialog)).toBeVisible()
+    await button('공유', dialog).click()
+    await expect(page.locator('.mg-toast').last()).toHaveText('폴더를 공유했어요.')
+    await expect(main.getByRole('heading', { level: 1 })).toContainText('행사 준비')
+    await expect(row('일정표.txt')).toBeVisible()
+    assert.deepEqual(
+      (await sol.shares()).map((one) => [one.id, one.access]),
+      [[plan.id, 'view']],
+    )
+    await me.trash((await me.shares()).find((one) => one.id === plan.id))
 
     // The one who may only look gets nothing to change with.
     await me.people(open, [member(yun.id)])
@@ -815,6 +920,34 @@ export async function driveScreens(browser, origin, keys) {
     await expect(row('결정.pdf')).toContainText('자료')
     await page.keyboard.press('Escape')
     await expect(row('영상.mp4')).toBeVisible()
+
+    // Back returns through the folders, then to the menu before. Up does not add a step.
+    const title = (name) =>
+      expect(main.locator('.drive-bar h1 > span').last()).toHaveText(name, { timeout: 10000 })
+    const shelf = (await me.get('/drive/items?limit=100')).items.find((one) => one.name === '자료')
+    const below = await me.folder('하위', shelf.id)
+    await me.folder('더 하위', below.id)
+    await button('홈').click()
+    await button('드라이브').click()
+    await title('내 드라이브')
+    for (const name of ['자료', '하위', '더 하위']) {
+      await button(name, main).click()
+      await title(name)
+    }
+    await page.goBack()
+    await title('하위')
+    await page.goBack()
+    await title('자료')
+    await page.goForward()
+    await title('하위')
+    await button('자료', main).click()
+    await title('자료')
+    await page.goBack()
+    await title('내 드라이브')
+    await page.goBack()
+    await expect(main).toHaveCount(0)
+    await page.goForward()
+    await title('내 드라이브')
 
     // The chosen view is remembered on this device.
     await button('카드', main).click()

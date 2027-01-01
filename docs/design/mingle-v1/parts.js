@@ -153,7 +153,7 @@ function fileAttachment(name, refused) {
       '<small class="file-attachment-mobile">눌러서 파일을 선택해 주세요.</small>')
   }</div>`
   const row = name
-    ? div('file-attachment-row', i('file-text', 16) + fileName(name, '1 KB') + i('x', 16))
+    ? div('file-attachment-row', i('file-text', 16) + fileName(name, '1KB') + i('x', 16))
     : ''
   // 첨부할 수 없는 파일은 크기 자리에 이유를 적는다.
   const blocked = refused

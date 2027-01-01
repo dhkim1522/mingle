@@ -15,7 +15,7 @@ import {
   tag,
   takeTurns,
 } from './core'
-import { createShare, listShares, shares, updateShare } from './drive-share'
+import { createShare, listShares, shareFolder, shares, updateShare } from './drive-share'
 import { emptyTrash, restore, trash, trashList } from './drive-trash'
 import { findProgram, hasMacro } from './executable'
 import { isUnsafe, storedFile } from './files'
@@ -334,6 +334,33 @@ async function rename(ctx: Access) {
   await audit(ctx, 'renamed', 'drive', row.id)
   return ok(await shown(ctx, row.id))
 }
+/** Moves the item with everything in it. `ids` are all of them. */
+export async function transfer(
+  ctx: Access,
+  row: Row,
+  ids: string[],
+  to: { space: string; parent: string | null; name: string },
+) {
+  // What was deleted from inside stays where it was deleted, out of sight of the new place.
+  if (to.space !== row.space)
+    await ctx.db.query(
+      `UPDATE drive_items SET parent_id=$3
+       WHERE tenant_id=$1 AND trash_id=id AND parent_id=ANY($2::text[])`,
+      [ctx.tenant, ids, topOf(row.space)],
+    )
+  // One statement for the whole folder: no part of it can stay behind in the old space.
+  await ctx.db.query(
+    `UPDATE drive_items SET space=$3,owner_id=$4,version=version+1,
+       parent_id=CASE WHEN id=$5 THEN $6 ELSE parent_id END,name=CASE WHEN id=$5 THEN $7 ELSE name END
+     WHERE tenant_id=$1 AND id=ANY($2::text[])`,
+    [ctx.tenant, ids, to.space, ownerOf(to.space), row.id, to.parent, to.name],
+  )
+}
+/** The item and everything below it that is not in the trash. */
+export async function within(ctx: Access, id: string) {
+  const { rows } = await ctx.db.query<{ id: string }>(`${tree} SELECT id FROM tree`, [ctx.tenant, id])
+  return rows.map((one) => one.id)
+}
 async function move(ctx: Access) {
   const input = ctx.body as Schema['DriveMoveInput']
   await lockSpaces(ctx, ctx.params.id, input.folderId)
@@ -347,25 +374,11 @@ async function move(ctx: Access) {
   if (top && at.space !== row.space && input.shareEtag !== tag((await item(ctx, top)).version))
     fail(409, 'DRIVE_SHARE_CHANGED')
   if (at.space === row.space && at.parent === row.parent_id) return ok(await shown(ctx, row.id))
-  const { rows } = await ctx.db.query<{ id: string }>(`${tree} SELECT id FROM tree`, [ctx.tenant, row.id])
-  const ids = rows.map((one) => one.id)
+  const ids = await within(ctx, row.id)
   if (at.parent && ids.includes(at.parent)) fail(422, 'DRIVE_LOOP')
   if (!(await fits(ctx, at.parent, row))) fail(422, 'DRIVE_DEPTH')
   const name = await freeName(ctx, at, row.name, row.kind === 'file')
-  // What was deleted from inside stays where it was deleted, out of sight of the new place.
-  if (at.space !== row.space)
-    await ctx.db.query(
-      `UPDATE drive_items SET parent_id=$3
-       WHERE tenant_id=$1 AND trash_id=id AND parent_id=ANY($2::text[])`,
-      [ctx.tenant, ids, topOf(row.space)],
-    )
-  // One statement for the whole folder: no part of it can stay behind in the old space.
-  await ctx.db.query(
-    `UPDATE drive_items SET space=$3,owner_id=$4,version=version+1,
-       parent_id=CASE WHEN id=$5 THEN $6 ELSE parent_id END,name=CASE WHEN id=$5 THEN $7 ELSE name END
-     WHERE tenant_id=$1 AND id=ANY($2::text[])`,
-    [ctx.tenant, ids, at.space, ownerOf(at.space), row.id, at.parent, name],
-  )
+  await transfer(ctx, row, ids, { ...at, name })
   await audit(ctx, 'moved', 'drive', row.id)
   return ok(await shown(ctx, row.id))
 }
@@ -451,6 +464,8 @@ export async function drive(ctx: Access): Promise<Reply> {
       return rename(ctx)
     case 'moveDriveItem':
       return move(ctx)
+    case 'shareDriveFolder':
+      return ok(await shareFolder(ctx))
     case 'trashDriveItem':
       await trash(ctx)
       return empty

@@ -44,7 +44,7 @@ import {
   useDiscardGuard,
 } from './controls'
 import { openWindow } from './device'
-import { Drive } from './drive'
+import { Drive, type DriveView, myDrive } from './drive'
 import { useDriveUploads } from './drive-upload'
 import { useFieldErrors } from './field-errors'
 import { Home } from './home'
@@ -111,9 +111,11 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
   const roomSteps = useRef(new Map<number, string>())
   // Which mail folder, search or mail each step showed, so Back returns through them.
   const mailSteps = useRef(new Map<number, MailView>())
+  // The same for the folders of the drive.
+  const driveSteps = useRef(new Map<number, DriveView>())
   const pushStep = useCallback(
     (next: Area, room = false) => {
-      for (const steps of [roomSteps.current, mailSteps.current])
+      for (const steps of [roomSteps.current, mailSteps.current, driveSteps.current])
         for (const index of steps.keys()) {
           if (index > step.current) steps.delete(index)
         }
@@ -136,11 +138,23 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
   }
   // A search or a mail always follows the list it was opened from.
   const leaveMail = () => history.back()
+  const [driveView, setDriveView] = useState(myDrive)
+  function showDrive(view: DriveView, up = false) {
+    const same = (one?: DriveView) => one?.place === view.place && one.folderId === view.folderId
+    if (same(driveView)) return
+    // Leaving a folder for the one it was opened from goes back instead of adding another step.
+    if (up && same(driveSteps.current.get(step.current - 1))) return history.back()
+    pushStep('drive')
+    driveSteps.current.set(step.current, view)
+    setDriveView(view)
+  }
   function setArea(next: Area) {
     inbox.close()
     if (next !== area) {
       pushStep(next)
       setMailView(inboxView)
+      setDriveView(myDrive)
+      if (next === 'drive') driveSteps.current.set(step.current, myDrive)
     }
     displayArea(next)
   }
@@ -243,6 +257,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
       const fromRoom = roomSteps.current.has(step.current)
       step.current = known ? state.step : 0
       setMailView((known && mailSteps.current.get(step.current)) || inboxView)
+      setDriveView((known && driveSteps.current.get(step.current)) || myDrive)
       const room = known && state.room ? roomSteps.current.get(step.current) : undefined
       if (next === 'chat' && (room || fromRoom || window.matchMedia('(max-width: 700px)').matches)) {
         setRoomId(room ?? '')
@@ -758,7 +773,9 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
                   back={leaveMail}
                 />
               )}
-              {area === 'drive' && <Drive directory={directory} uploads={uploads} />}
+              {area === 'drive' && (
+                <Drive directory={directory} uploads={uploads} view={driveView} show={showDrive} />
+              )}
               {area === 'directory' && (
                 <AddressBook
                   directory={directory}

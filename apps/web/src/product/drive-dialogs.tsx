@@ -54,7 +54,7 @@ export function NameDialog({
                 MACRO_FILE: ['name', '매크로 문서의 확장자는 쓸 수 없어요.'],
               },
             )
-            toast.success(item ? '이름을 바꿨어요' : '폴더를 만들었어요')
+            toast.success(item ? '이름을 변경했어요.' : '폴더를 만들었어요.')
             done()
             close()
           })
@@ -215,7 +215,7 @@ export function MoveDialog({
                   if (error instanceof ApiError && error.code === 'DRIVE_SHARE_CHANGED') targets.reload()
                   throw error
                 }
-                toast.success('옮겼어요')
+                toast.success('옮겼어요.')
                 done()
                 close()
               })
@@ -246,7 +246,7 @@ export function EmptyTrashDialog({ client, close, done }: DialogProps) {
           onClick={() =>
             action.run(async () => {
               await client.request('/drive/trash', { method: 'DELETE', key: command('/drive/trash', null) })
-              toast.success('휴지통을 비웠어요')
+              toast.success('휴지통을 비웠어요.')
               done()
               close()
             })

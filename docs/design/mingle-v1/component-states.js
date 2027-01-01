@@ -19,7 +19,7 @@ function controlSample(kind, state, title) {
         <small class="mg-file-picker-mobile">눌러서 파일을 선택해 주세요.</small></span>
         <input type="file" multiple aria-label="파일 첨부" ${props}>
       </label>
-      ${state === 'filled' ? `<div class="mg-attachment-row"><span class="mg-attachment-file">${icon('file-text')}<b>영수증.txt</b><small>1 KB</small></span></div>` : ''}
+      ${state === 'filled' ? `<div class="mg-attachment-row"><span class="mg-attachment-file">${icon('file-text')}<b>영수증.txt</b><small>1KB</small></span></div>` : ''}
     </div>`
   if (kind === 'input' || kind === 'search') {
     const search = kind === 'search'

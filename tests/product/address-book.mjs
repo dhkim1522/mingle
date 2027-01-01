@@ -167,7 +167,7 @@ export async function addressBook(browser, origin, keys) {
     await expect(dialog.locator('.msw-presence')).toHaveText('바쁨 · 견적 검토')
     await expect(dialog.locator('.msw-presence')).toHaveAttribute('title', '바쁨 · 견적 검토')
     await button(dialog, '이메일 복사').click()
-    await expect(page.locator('.mg-toast')).toHaveText('이메일을 복사했어요')
+    await expect(page.locator('.mg-toast')).toHaveText('이메일을 복사했어요.')
     assert.equal(await page.evaluate(() => window.copied), workEmail)
     await page.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)

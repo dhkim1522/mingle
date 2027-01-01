@@ -70,7 +70,8 @@ export async function workspace(browser, origin, keys) {
     await expect(member.getByRole('menuitem', { name: '메시지 수정' })).toHaveCount(0)
     expect(await bubble.boundingBox()).toEqual(position)
     await member.getByRole('menuitem', { name: '업무 만들기' }).click()
-    await expect(dialog.getByLabel('업무 제목')).toHaveValue('')
+    // The first line of the message is already the title, and leaving it as it is loses nothing.
+    await expect(dialog.getByLabel('업무 제목')).toHaveValue(message)
     await member.keyboard.press('Escape')
     await expect(messageMenu).toBeFocused()
     await messageMenu.click()
@@ -89,10 +90,6 @@ export async function workspace(browser, origin, keys) {
     await expect(dialog.getByLabel('설명')).toBeFocused()
     await expect(dialog.getByLabel('설명')).toHaveValue('')
     for (const id of ['project', 'status', 'start']) await expect(details.locator('#msw-' + id)).toBeVisible()
-    // The message goes into the shared title only when its button is pressed.
-    await button(dialog, '메시지 첫 줄 사용 · ' + message).click()
-    await expect(dialog.getByLabel('업무 제목')).toHaveValue(message)
-    await expect(dialog.getByLabel('업무 제목')).toBeFocused()
     // With one team there is nothing to pick. The note still names it.
     await expect(dialog.getByLabel('공개할 팀')).toHaveCount(0)
     await expect(dialog.getByText(/^제품팀 구성원 \d+명에게 공개$/)).toBeVisible()
@@ -734,7 +731,8 @@ export async function workspace(browser, origin, keys) {
     await expect(lead.getByText('첨부파일 1을 불러오지 못했어요.')).toBeVisible()
     await button(lead, '다시 시도').click()
     await expect(lead.getByText(attachment, { exact: true })).toBeVisible()
-    await expect(lead.getByRole('article').filter({ hasText: '첨부파일 1개' })).toHaveCount(1)
+    await expect(lead.getByRole('article').filter({ hasText: attachment })).toHaveCount(1)
+    await expect(lead.locator('.msw-history').getByText('첨부파일 1개')).toHaveCount(0)
     // Lose the acknowledgement after the server has committed. No
     // duplicate or stale error should survive the ID-based check.
     const endpoint = origin + '/v1/rooms/*/messages'

@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { LinkedText } from './linked-text'
 import { MemberAvatar } from './photos'
 import { type Directory, groupsOf, memberLabel } from './workspace-data'
 import './workspace-mention.css'
@@ -307,18 +308,18 @@ export function MentionText({
   const names = [
     ...new Set([...(ids ?? []).map((id) => memberLabel(directory, id)), ...(all ? [EVERYONE] : [])]),
   ]
-  if (!names.length) return <>{body}</>
+  if (!names.length) return <LinkedText text={body} />
   names.sort((a, b) => b.length - a.length)
   const parts: ReactNode[] = []
   let from = 0
   for (let at = body.indexOf('@'); at >= 0; at = body.indexOf('@', at + 1)) {
     const name = names.find((candidate) => body.startsWith(candidate, at + 1))
     if (!name) continue
-    parts.push(body.slice(from, at), <Mention key={at} name={name} />)
+    parts.push(<LinkedText key={from} text={body.slice(from, at)} />, <Mention key={'@' + at} name={name} />)
     from = at + 1 + name.length
     at = from - 1
   }
-  parts.push(body.slice(from))
+  parts.push(<LinkedText key={from} text={body.slice(from)} />)
   return <>{parts}</>
 }
 

@@ -48,7 +48,7 @@ export function MailCompose({
   const draft = useDraft(client, compose, revision, {
     created,
     lost: (left) =>
-      toast.error('메일을 저장하지 못했어요', {
+      toast.error('메일을 저장하지 못했어요.', {
         action: { label: '다시 열기', onClick: () => write({ start: left }) },
       }),
   })
@@ -155,7 +155,7 @@ export function MailCompose({
       }
       const all = [...everyone, ...left.flatMap((kind) => readRecipients(typed[kind], people))]
       if (!all.length || !all.every((p) => isAddress(p.address))) {
-        setProblem(all.length ? '메일 주소를 확인해 주세요' : '받는 사람을 입력해 주세요')
+        setProblem(all.length ? '메일 주소를 확인해 주세요.' : '받는 사람을 입력해 주세요.')
         first.current?.focus()
         return
       }
