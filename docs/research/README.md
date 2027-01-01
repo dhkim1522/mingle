@@ -36,6 +36,7 @@
 - [근태와 휴가](topics/attendance.md)
 - [휴가 기간 기준을 바꿀 때](topics/leave-basis.md)
 - [퇴근 자동 기록의 상황별 처리](topics/clock-records.md)
+- [사용자와 자료가 늘 때의 동작](topics/growth.md)
 - [상태 라벨의 색](topics/status-colors.md)
 - [개인화와 메뉴 배치](topics/personalization.md)
 - [설명 문구 최소화](topics/ux-explanation.md)

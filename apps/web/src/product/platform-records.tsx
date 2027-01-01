@@ -1,9 +1,9 @@
 import type { Schema } from '@mingle/contracts'
 import { themes } from '@mingle/themes'
-import { unitLabels, workLabels } from './business-labels'
+import { minutes as duration, unitLabels, workLabels } from './business-labels'
 import { roleLabel, stamp } from './controls'
 import { policyItems } from './policy-changes'
-import { dates, duration } from './staff-common'
+import { dates } from './staff-common'
 import { dayLabel } from './workspace-data'
 
 type Row = Schema['OwnerRecord']

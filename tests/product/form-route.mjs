@@ -4,29 +4,19 @@ import { api } from './access.mjs'
 import { freshCompany } from './fresh-company.mjs'
 import { fixture, loginPage } from './managed-login.mjs'
 import { choosePeople, draftStep, peopleField } from './people.mjs'
+import { publish } from './home.mjs'
 
 const url = '/admin/approval-forms'
 const match = (item) => ({ 'If-Match': item.etag })
 const seq = (...people) => people.map(({ id }) => ({ mode: 'sequential', approverIds: [id] }))
-const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date())
 
 async function setRules(admin, rules) {
-  await admin.request(
-    'PUT',
-    '/admin/policies/approval',
-    {
-      effectiveFrom: today(),
-      reason: '조직장 자동 지정',
-      rules: {
-        enabledModes: ['sequential', 'reference', 'delegation'],
-        parallelRule: 'all',
-        amountRoutes: [],
-        ...rules,
-      },
-    },
-    200,
-    match(await admin.get('/admin/policies/approval')),
-  )
+  await publish(admin, 'approval', {
+    enabledModes: ['sequential', 'reference', 'delegation'],
+    parallelRule: 'all',
+    amountRoutes: [],
+    ...rules,
+  })
 }
 
 /** A form can leave the approval to the leads above its author. The server decides who they are. */

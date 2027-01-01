@@ -2,7 +2,7 @@ import type { Schema } from '@mingle/contracts'
 import { Button, IconTile, Input, Modal, Notice, Textarea } from '@mingle/ui'
 import { FileText } from 'lucide-react'
 import { type RefObject, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
-import { ApiError, type Client } from './api'
+import { ApiError, type Client, isTransient } from './api'
 import { type Approval, type BusinessProps, problem, useBusinessData, useWrite } from './business-common'
 import {
   carryValues,
@@ -172,7 +172,7 @@ function DraftEditor({
           setStatus('saved')
         }
       } catch (e) {
-        if (e instanceof ApiError && e.status < 500 && ![408, 429].includes(e.status)) {
+        if (e instanceof ApiError && !isTransient(e)) {
           uncertain.current = undefined
           if (e.status === 412 || e.status === 404 || e.code === 'DRAFT_RECOVERY_CHANGED') {
             changed.current = true

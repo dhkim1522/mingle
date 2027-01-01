@@ -4,6 +4,7 @@ import type { Schema } from '@mingle/contracts'
 import { type Access, audit, clean, fail, notify, ok, tag } from './core'
 import { colleague } from './groups'
 import { dayAfter, daysOff } from './holidays'
+import { scheduleMinutes } from './limits'
 
 export const kinds = ['work', 'leave', 'approval'] as const
 type Kind = (typeof kinds)[number]
@@ -165,38 +166,14 @@ export async function validateMembership(ctx: Access, memberId?: string) {
   if (result.rowCount) fail(409, 'POLICY_CONFLICT')
 }
 
-const minute = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
-
-// Break times after midnight are relative to the shift start date, not a second shift.
-export function scheduleMinutes(schedule: Schedule) {
-  const start = minute(schedule.window.start)
-  const end = minute(schedule.window.end) + (schedule.window.endsNextDay ? 1440 : 0)
-  if (end <= start || end - start > 1440) fail(422, 'INVALID_SCHEDULE')
-  const breaks = schedule.breaks
-    .map((interval) => {
-      const offset = minute(interval.start) < start ? 1440 : 0
-      return {
-        start: minute(interval.start) + offset,
-        end: minute(interval.end) + offset + (interval.endsNextDay ? 1440 : 0),
-      }
-    })
-    .sort((a, b) => a.start - b.start)
-  let last = start
-  let duration = end - start
-  for (const pause of breaks) {
-    if (pause.start < last || pause.end <= pause.start || pause.end > end) fail(422, 'INVALID_SCHEDULE')
-    duration -= pause.end - pause.start
-    last = pause.end
-  }
-  if (duration <= 0) fail(422, 'INVALID_SCHEDULE')
-  return { start, end, breaks, duration }
-}
+/** A schedule that has to fit, as every published one does. */
+export const scheduled = (schedule: Schedule) => scheduleMinutes(schedule) ?? fail(422, 'INVALID_SCHEDULE')
 
 export const overlap = (a: number, b: number, x: number, y: number) =>
   Math.max(0, Math.min(b, y) - Math.max(a, x))
 
 /** How much of a period is planned work: inside the schedule and without its breaks. Leave is counted by this. */
-export function scheduledWithin(shift: ReturnType<typeof scheduleMinutes>, from: number, to: number) {
+export function scheduledWithin(shift: ReturnType<typeof scheduled>, from: number, to: number) {
   let minutes = overlap(from, to, shift.start, shift.end)
   for (const pause of shift.breaks) minutes -= overlap(from, to, pause.start, pause.end)
   return minutes
@@ -218,7 +195,7 @@ function validateWork(rules: Schema['WorkRules']) {
     // Hours that end the next day would take a morning clock-in for the coming night's.
     if (schedule.autoClockOut && (schedule.mode !== 'fixed' || schedule.window.endsNextDay))
       fail(422, 'INVALID_SCHEDULE')
-    const normalized = scheduleMinutes(schedule)
+    const normalized = scheduled(schedule)
     if (schedule.mode === 'fixed' && normalized.duration !== rules.dailyMinutes) fail(422, 'INVALID_SCHEDULE')
   }
 }

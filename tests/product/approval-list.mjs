@@ -3,6 +3,7 @@ import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { freshCompany } from './fresh-company.mjs'
 import { loginPage } from './managed-login.mjs'
+import { publish } from './home.mjs'
 
 /** Which boxes, documents and statuses of 결재 each person sees. */
 export async function approvalList(browser, origin, keys) {
@@ -15,21 +16,11 @@ export async function approvalList(browser, origin, keys) {
   const second = await admin.colleague('ra', '라온', [team.id])
   const reader = await admin.colleague('da', '다온', [team.id])
   const match = (row) => ({ 'If-Match': row.etag })
-  await admin.request(
-    'PUT',
-    '/admin/policies/approval',
-    {
-      effectiveFrom: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date()),
-      reason: '결재 목록',
-      rules: {
-        enabledModes: ['sequential', 'reference', 'delegation'],
-        parallelRule: 'all',
-        amountRoutes: [],
-      },
-    },
-    200,
-    match(await admin.get('/admin/policies/approval')),
-  )
+  await publish(admin, 'approval', {
+    enabledModes: ['sequential', 'reference', 'delegation'],
+    parallelRule: 'all',
+    amountRoutes: [],
+  })
   const { version } = (await author.get('/me/policies')).approval
   const submit = async (client, title, approvers, referenceIds = []) => {
     const draft = await client.post('/approvals', { title, body: title, amountKrw: 86000 })

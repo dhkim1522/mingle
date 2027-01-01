@@ -73,7 +73,7 @@ import { MemberAvatar, PhotoProvider } from './photos'
 import { usePreferences } from './preferences'
 import { HR } from './staff-hr'
 import { orderable, TeamOrder } from './team-order'
-import { avatarTone, dayLabel } from './workspace-data'
+import { avatarTone, dayAt, dayLabel } from './workspace-data'
 import { statusTile } from './status-tones'
 
 const preferencesTab = { id: 'preferences', utility: true, label: '개인 설정', icon: <Settings size={20} /> }
@@ -1102,9 +1102,7 @@ function ChangeHistory({ client, zone, revision }: { client: Client; zone: strin
           if (category) next.set('category', category)
           if (from) next.set('from', from)
           if (last) {
-            const until = new Date(last + 'T00:00:00Z')
-            until.setUTCDate(until.getUTCDate() + 1)
-            next.set('to', until.toISOString().slice(0, 10))
+            next.set('to', dayAt(last, 1))
           }
           apply(next.toString())
           // An open end can reach another year.

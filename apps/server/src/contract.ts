@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import Ajv from 'ajv/dist/2020'
 import addFormats from 'ajv-formats'
+import type { Schema } from '@mingle/contracts'
 import type { Request } from 'express'
 import { root } from './config'
 import { fail, type Reply } from './core'
@@ -17,11 +18,12 @@ interface Parameter extends Definition {
   schema: Definition
 }
 interface Payload extends Definition {
-  content?: { 'application/json'?: { schema: Definition } }
+  content?: { 'application/json'?: { schema: Definition }; 'multipart/form-data'?: unknown }
 }
 interface Operation {
   operationId: string
   'x-access': string
+  'x-hr-permission'?: NonNullable<Schema['Roles']['hrPermissions']>[number]
   parameters?: Parameter[]
   requestBody?: Payload
   responses: Record<string, Payload>
@@ -65,6 +67,13 @@ const routes = Object.entries(spec.paths).flatMap(([pattern, methods]) =>
     }
   }),
 )
+const operations = routes.map(({ def }) => def)
+/** What an officer with only some of the HR work needs for an operation. */
+export const hrPermissions = new Map(operations.map((def) => [def.operationId, def['x-hr-permission']]))
+/** Their body carries a file, read and checked before the contract sees the request. */
+export const fileOperations = new Set(
+  operations.filter((def) => def.requestBody?.content?.['multipart/form-data']).map((def) => def.operationId),
+)
 export function route(req: Request) {
   const found =
     routes.find((r) => r.method === req.method && r.pattern.test(req.path)) ?? fail(404, 'NOT_FOUND')
@@ -90,9 +99,7 @@ export function route(req: Request) {
     if (!p.validate(p.schema.type === 'integer' ? Number(value) : value)) fail(400, 'BAD_REQUEST')
   }
   const validate = payload(def.requestBody)
-  if (
-    !['upload', 'uploadDriveFile', 'attachMailFile', 'uploadLogo', 'setMyPhoto'].includes(def.operationId)
-  ) {
+  if (!fileOperations.has(def.operationId)) {
     if (def.requestBody && !req.is('application/json')) fail(415, 'UNSUPPORTED_MEDIA')
     if (validate ? !validate(req.body) : def.requestBody || req.body !== undefined) fail(422, 'INVALID_INPUT')
   }
