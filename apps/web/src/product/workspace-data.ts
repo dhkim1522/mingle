@@ -76,11 +76,13 @@ export function useRows<T>(
   background?: {
     scope: number
     onTransientError: (item: T) => T
+    /** Reads less than the whole list when it knows what changed, and returns how to put it in. */
+    read?: (signal: AbortSignal) => Promise<T[] | ((shown: T[]) => T[])>
   },
 ) {
   // `scope` drops reads begun before access changed. Rows already shown stay through a failure of the server
   // or the connection: taking them away would close whatever is being written over them.
-  const { scope, onTransientError } = background ?? {}
+  const { scope, onTransientError, read } = background ?? {}
   const [state, setState] = useState<{
     client: Client
     path: string
@@ -104,10 +106,15 @@ export function useRows<T>(
     let current = true
     let again: number | undefined
     void enqueue((signal) =>
-      client
-        .list<T>(path, { signal })
-        .then((rows) => {
-          if (!signal.aborted) setState({ client, path, rows, revision })
+      (read ? read(signal) : client.list<T>(path, { signal }))
+        .then((found) => {
+          if (signal.aborted) return
+          setState((previous) => ({
+            client,
+            path,
+            rows: typeof found === 'function' ? found(previous?.rows ?? []) : found,
+            revision,
+          }))
         })
         .catch((e) => {
           if (signal.aborted) return
@@ -141,6 +148,7 @@ export function useRows<T>(
     liveGeneration,
     scope,
     onTransientError,
+    read,
     enqueue,
     reload,
   ])

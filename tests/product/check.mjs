@@ -72,7 +72,7 @@ import { phoneApp, windowsApp } from './phone-app.mjs'
 import { localParticipants, parallelLogin } from './pilot-concurrency.mjs'
 import { measurePilot } from './pilot-performance.mjs'
 import { preferences } from './preferences.mjs'
-import { presence } from './presence.mjs'
+import { presence, statusReads } from './presence.mjs'
 import { quietUpdate } from './quiet-update.mjs'
 import { readsGoOn } from './reads-go-on.mjs'
 import { realtime } from './realtime.mjs'
@@ -287,6 +287,7 @@ async function product() {
   await messageForwards(origin, keys)
   console.log('PASS · same-company forwarding, system lines and pre-join messages refused')
   await presence(origin, keys)
+  await statusReads(browser, origin, keys)
   console.log('PASS · member status, automatic attendance and leave, expiry and company isolation')
   await invitations(origin, keys)
   console.log('PASS · invitations across companies, join point, quotes, search, files and direct rooms')

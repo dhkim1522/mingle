@@ -22,6 +22,7 @@ import {
   ok,
   one,
   page,
+  pageFrom,
   tag,
   tenant,
 } from './core'
@@ -122,10 +123,27 @@ async function confirm(ctx: Access, input: { password?: string; reason: string }
   ctx.reason = clean(input.reason, 500)
   await bind(ctx, params.id)
 }
-async function records(ctx: Access): Promise<Array<{ id: string; etag: string; value: unknown }>> {
+async function openCompany(ctx: Access) {
+  const company = await tenant(ctx)
+  return company.state === 'active' ? company : fail(403, 'FORBIDDEN')
+}
+type Row = { id: string; etag: string; value: unknown }
+async function auditRows(ctx: Access, limit: number | null = null, offset = 0): Promise<Row[]> {
+  const { rows } = await ctx.db.query(
+    `SELECT id,tenant_id AS "tenantId",actor_type AS "actorType",actor_id AS "actorId",scope_id AS "scopeId",
+     action,target_type AS "targetType",target_id AS "targetId",reason,result,request_id AS "requestId",at FROM audit
+     WHERE tenant_id=$1 AND ($2::text IS NULL OR id=$2) ORDER BY at DESC,id LIMIT $3 OFFSET $4`,
+    [ctx.tenant, ctx.params.id, limit, offset],
+  )
+  return rows.map((r) => ({
+    id: r.id,
+    etag: tag(1),
+    value: Object.fromEntries(Object.entries(r).filter(([, v]) => v !== null)),
+  }))
+}
+async function records(ctx: Access): Promise<Row[]> {
   const { collection, id } = ctx.params
-  const org = await tenant(ctx)
-  if (org.state !== 'active') fail(403, 'FORBIDDEN')
+  const org = await openCompany(ctx)
   switch (collection) {
     case 'teams':
       return (await teams(ctx)).map((value) => ({ id: value.id, etag: value.etag, value }))
@@ -159,19 +177,8 @@ async function records(ctx: Access): Promise<Array<{ id: string; etag: string; v
     case 'leavePolicies':
     case 'approvalPolicies':
       return businessRows(ctx, collection, id)
-    case 'audit': {
-      const { rows } = await ctx.db.query(
-        `SELECT id,tenant_id AS "tenantId",actor_type AS "actorType",actor_id AS "actorId",scope_id AS "scopeId",
-     action,target_type AS "targetType",target_id AS "targetId",reason,result,request_id AS "requestId",at FROM audit
-     WHERE tenant_id=$1 AND ($2::text IS NULL OR id=$2) ORDER BY at DESC,id`,
-        [ctx.tenant, id],
-      )
-      return rows.map((r) => ({
-        id: r.id,
-        etag: tag(1),
-        value: Object.fromEntries(Object.entries(r).filter(([, v]) => v !== null)),
-      }))
-    }
+    case 'audit':
+      return auditRows(ctx)
     default:
       return ownerRows(ctx, collection, id)
   }
@@ -357,8 +364,13 @@ export async function platform(ctx: Access) {
     case 'getTenantData':
     case 'listTenantData': {
       const { id, collection } = params
-      const rows = (await records(ctx)).map((r) => ({ ...r, collection }) as Schema['OwnerRecord'])
-      const data = id ? (rows.find((r) => r.id === id) ?? fail(404, 'NOT_FOUND')) : page(ctx, rows)
+      const named = (rows: Row[]) => rows.map((r) => ({ ...r, collection }) as Schema['OwnerRecord'])
+      if (collection === 'audit') await openCompany(ctx)
+      const data = id
+        ? (named(await records(ctx)).find((r) => r.id === id) ?? fail(404, 'NOT_FOUND'))
+        : collection === 'audit'
+          ? await pageFrom(ctx, async (limit, offset) => named(await auditRows(ctx, limit, offset)))
+          : page(ctx, named(await records(ctx)))
       await labelRecords(ctx, 'items' in data ? data.items : [data])
       await audit(ctx, id ? 'viewed' : 'listed', collection, id)
       await record(ctx, 'viewed', { collection })

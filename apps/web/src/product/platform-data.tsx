@@ -178,7 +178,11 @@ export function ScopedData({ client, scope, zone, expired }: RecordsProps) {
             '/platform/data/' + collection + (roomId ? '?roomId=' + encodeURIComponent(roomId) : ''),
             { scope, signal },
           )
-          return rows.filter((row) => row.collection === collection)
+          // Looking at the audit adds to it, so the next page can begin with a row already listed.
+          const seen = new Set<string>()
+          return rows.filter(
+            (row) => row.collection === collection && !seen.has(row.id) && Boolean(seen.add(row.id)),
+          )
         } catch (e) {
           if (!signal.aborted && e instanceof ApiError && e.code === 'SCOPE_EXPIRED') expired()
           throw e
