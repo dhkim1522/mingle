@@ -19,6 +19,7 @@ import {
   alertFor,
   errorMessage,
   Loading,
+  Missing,
   StatusBadge,
   useAction,
   useLoad,
@@ -74,7 +75,8 @@ function Nothing({ icon, tone, children }: { icon: LucideIcon; tone: 'lilac' | '
   )
 }
 
-function Punch({ clock, zone, now }: { clock: Clock; zone: string; now: string }) {
+function Punch({ clock, session, now }: { clock: Clock; session: Schema['Session']; now: string }) {
+  const zone = session.timeZone
   const { action, checked } = clock
   if (!clock.data)
     return (
@@ -168,7 +170,9 @@ function Punch({ clock, zone, now }: { clock: Clock; zone: string; now: string }
         </Notice>
       )}
       {!work && !leaving && !waiting && !finished && (
-        <Notice tone="warning">적용할 근무 정책이 없어요. 관리자에게 설정을 요청해 주세요.</Notice>
+        <Missing session={session} section="attendance">
+          적용할 근무 정책이 없어요.
+        </Missing>
       )}
       {action.error && alertFor('근무 기록을 저장하지 못했어요. ' + action.error)}
       {refused && pressable && !uncertain && <OutsideNote key={refused.press} leaving={leaving} />}
@@ -338,7 +342,7 @@ export function Home({
         <Loading />
       ) : (
         <>
-          <Punch clock={clock} zone={zone} now={now} />
+          <Punch clock={clock} session={session} now={now} />
           {!data || !rows ? (
             <Loading error={error} reload={reload} />
           ) : (

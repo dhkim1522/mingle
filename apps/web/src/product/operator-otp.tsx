@@ -223,6 +223,7 @@ export function OperatorOtp({ step, answer, back }: Props) {
       >
         {enroll ? (typed ? 'QR 코드로 등록' : '설정 키 직접 입력') : '기기 분실'}
       </Button>
+      {home}
     </Gate>
   )
 }

@@ -20,6 +20,7 @@ import '@fontsource-variable/noto-sans-kr'
 import '@mingle/ui/styles.css'
 
 import { AccountSecurity } from './account-security'
+import { type AdminSection, linkedSection } from './admin-link'
 import { ApiError, createClient, serverNow } from './api'
 import { alertFor, Gate, Starting, Toasts, useAction } from './controls'
 import { SetPassword, type Link } from './password-links'
@@ -85,12 +86,14 @@ type Page = 'loading' | 'workspace' | 'problem'
 function MemberApp({
   admin,
   correctionId,
+  section,
   initialId,
   initialSession,
   onLeave,
 }: {
   admin: boolean
   correctionId?: string
+  section?: AdminSection
   initialId?: string
   initialSession?: Session
   onLeave: (message?: string) => void
@@ -265,6 +268,7 @@ function MemberApp({
               <Admin
                 key={key}
                 correctionId={correctionId}
+                start={section}
                 session={session}
                 client={client}
                 onExit={backToMingle}
@@ -409,6 +413,7 @@ function Root() {
   }, [])
   const [admin] = useState(wantsAdmin)
   const [correctionId, setCorrection] = useState(linkedCorrection)
+  const [section, setSection] = useState(linkedSection)
   const [destination, setDestination] = useState<Destination>('checking')
   const [message, setMessage] = useState('')
   const [initialId, setInitialId] = useState<string>()
@@ -424,6 +429,7 @@ function Root() {
       setInitialId(undefined)
       setInitialSession(undefined)
       setCorrection(undefined)
+      setSection(undefined)
       setMessage(note)
       setDestination('login')
     },
@@ -542,6 +548,7 @@ function Root() {
   return (
     <MemberApp
       correctionId={correctionId}
+      section={section}
       onLeave={leave}
       initialId={initialId}
       initialSession={initialSession}

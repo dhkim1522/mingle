@@ -1,5 +1,5 @@
 .msw-side.msw-teams {
-  flex-basis: 211px;
+  flex-basis: var(--menu-panel);
   gap: 13px;
 }
 .msw-teams > h3 {
@@ -33,6 +33,10 @@
   --edge: 28px;
   padding-block: var(--page-spacing);
   gap: var(--section-gap);
+}
+/* Beside the team list the title sits at the height of the list's own. The calendar has no such list. */
+.msw-teams ~ .msw-team-panel {
+  padding-top: var(--panel-top);
 }
 .msw-team-panel > :not(.msw-scroll) {
   flex-shrink: 0;

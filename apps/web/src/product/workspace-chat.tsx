@@ -881,10 +881,7 @@ const calendarDay = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'full', timeZo
 // Mirrors the server's EDIT_WINDOW_HOURS for both edit and delete. The server remains the authority.
 const EDIT_WINDOW = 24 * 60 * 60 * 1000
 
-function timeLabel(local: string) {
-  const hour = Number(local.slice(11, 13))
-  return (hour < 12 ? '오전 ' : '오후 ') + (hour % 12 || 12) + local.slice(13)
-}
+const timeLabel = (local: string) => local.slice(11)
 
 // An unsent message stays where it was written. A failed one opens its
 // choices from the icon beside it; later ones wait behind it.

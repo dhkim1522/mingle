@@ -230,7 +230,7 @@ export function TaskEditor({
   )
   const startField = (
     <label htmlFor="msw-start">
-      시작일
+      {task ? '시작일 (선택)' : '시작일'}
       <Input
         type="date"
         id="msw-start"
@@ -247,7 +247,7 @@ export function TaskEditor({
   )
   const dueField = (
     <label htmlFor="msw-due">
-      마감일
+      마감일 (선택)
       <Input
         type="date"
         id="msw-due"

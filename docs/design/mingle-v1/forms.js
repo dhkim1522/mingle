@@ -289,9 +289,9 @@ function formEditor(state = 'edit') {
   const bar = bad
     ? div('fe-bar stop', i('circle-alert', 18) + copy('저장하지 못했어요.', '고칠 곳 2개를 빨간색으로 표시했어요.') + btn('첫 번째로 이동', 'approval-form-invalid'))
     : state === 'draft'
-      ? div('fe-bar keep', i('rotate-ccw', 18) + copy('저장하지 않은 수정이 있어요.', '오후 2:18') + btn('버리기', 'approval-form-edit') + main('이어 쓰기', 'approval-form-edit'))
+      ? div('fe-bar keep', i('rotate-ccw', 18) + copy('저장하지 않은 수정이 있어요.', '14:18') + btn('버리기', 'approval-form-edit') + main('이어 쓰기', 'approval-form-edit'))
       : ''
-  const status = fresh ? '' : state === 'item' ? '이 기기에 임시 보관됨 · 오후 2:18' : bad ? '이 기기에 임시 보관됨 · 오후 2:18' : '모든 변경 저장됨'
+  const status = fresh ? '' : state === 'item' ? '이 기기에 임시 보관됨 · 14:18' : bad ? '이 기기에 임시 보관됨 · 14:18' : '모든 변경 저장됨'
   const canvas = fresh
     ? div('fe-empty', '<div>자주 쓰는 항목부터 넣어 볼까요?</div>' + quick)
     : fieldRows(fields, cell)

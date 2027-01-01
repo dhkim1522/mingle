@@ -16,6 +16,7 @@
 }
 .home h2 {
   margin: 0;
+  white-space: nowrap;
 }
 .home-columns {
   display: grid;
@@ -55,7 +56,6 @@
   align-items: center;
   gap: 8px;
   font-size: 17px;
-  white-space: nowrap;
 }
 .home-meter {
   display: grid;
@@ -83,6 +83,7 @@
 }
 .home-meter small {
   font-size: 12px;
+  white-space: nowrap;
 }
 .home-meter strong {
   font-size: 13px;
@@ -173,23 +174,30 @@
   font-size: 15px;
   font-weight: 600;
 }
+/* A 1440px window enlarged to 200% is 720px wide and still has the rail. */
+@media (max-width: 900px) {
+  .home-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .home-punch {
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  .home-meter {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
 @media (max-width: 700px) {
   .home.msw-page,
   .home-columns {
     gap: 14px;
-  }
-  .home-columns {
-    grid-template-columns: minmax(0, 1fr);
   }
   .home > .msw-top {
     gap: 0;
   }
   .home > .msw-top time {
     font-size: 13px;
-  }
-  .home-punch {
-    flex-wrap: wrap;
-    gap: 16px;
   }
   .home-punch > .mg-btn {
     min-width: 0;
@@ -204,10 +212,6 @@
   }
   .home-shift h2 {
     font-size: 16px;
-  }
-  .home-meter {
-    order: 1;
-    flex-basis: 100%;
   }
   .home-nothing {
     min-height: 132px;

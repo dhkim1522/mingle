@@ -221,7 +221,7 @@ function memberFlow(key) {
       : key === 'status-off'
         ? '퇴근'
         : chosen
-          ? dotStatus(busy ? 'busy' : 'away', ' · 오후 3시까지 · 견적 검토 중')
+          ? dotStatus(busy ? 'busy' : 'away', ' · 15:00까지 · 견적 검토 중')
           : dotStatus('working')
     const choice = (to, icon, label, desc, selected) =>
       go(to, flex(icon, copy(label, desc)) + div('radio' + (selected ? ' on' : '')), 'listrow')
@@ -250,9 +250,9 @@ function memberFlow(key) {
         choose,
         inp(
           '상태 메시지',
-          chosen ? '견적 검토 중' : '<span class="weak">예) 오후 3시까지 외근</span>',
+          chosen ? '견적 검토 중' : '<span class="weak">예) 15:00까지 외근</span>',
         ),
-        chosen ? sel('유지 시간', '그대로 · 오후 3시까지') : '',
+        chosen ? sel('유지 시간', '그대로 · 15:00까지') : '',
       ),
       footer('contacts', '적용', 'contacts'),
       '',

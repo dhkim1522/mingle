@@ -106,3 +106,25 @@ test('화면에 버전 번호를 보이지 않는다', () => {
     [],
   )
 })
+
+test('시각을 24시간제로 적는다', () => {
+  // docs/design/design-system.md: 16:48, never 오후 4:48. Names such as 오전 반차 stay.
+  const wrong = (source) =>
+    [
+      ...(source.match(/오[전후] \d{1,2}:\d{2}(?! ~)/g) ?? []),
+      // Without an hour cycle the browser writes 오전 and 오후 for Korean.
+      ...(source.match(/\{[^{}]*(?:hour: '(?:numeric|2-digit)|timeStyle)[^{}]*\}/g) ?? []).filter(
+        (options) => !options.includes("hourCycle: 'h23'"),
+      ),
+    ].map((found) => found.replace(/\s+/g, ' '))
+  assert.equal(wrong('오후 4:48').length, 1)
+  assert.equal(wrong("at.toLocaleString('ko-KR', { hour: 'numeric', minute: '2-digit' })").length, 1)
+  assert.deepEqual(wrong("[['오전 09:00 ~ 14:00'], '오전 반차']"), [])
+  assert.deepEqual(
+    files
+      // The first review screens are kept as they were.
+      .filter((f) => /\.(?:tsx?|js)$/.test(f) && !f.startsWith('apps/web/src/previews/'))
+      .flatMap((f) => wrong(readFileSync(f, 'utf8')).map((found) => `${f}: ${found}`)),
+    [],
+  )
+})

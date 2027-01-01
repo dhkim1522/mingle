@@ -332,13 +332,42 @@ async function screen({ origin, browser, admin, team }) {
   }
 }
 
+// Without a policy an administrator opens its settings from here. Everyone else is told whom to ask.
+async function unset({ origin, browser, admin, member }) {
+  const open = async (user) => {
+    const context = await browser.newContext({ locale: 'ko-KR' })
+    const page = await context.newPage()
+    await loginPage(page, origin, { [user.email]: user.password }, user.email)
+    const work = page.getByRole('region', { name: '오늘의 근무' })
+    await expect(work).toContainText('적용할 근무 정책이 없어요.')
+    return { context, page, work, settings: work.getByRole('button', { name: '설정하기', exact: true }) }
+  }
+  const owner = await open(admin)
+  try {
+    await expect(owner.work).not.toContainText('요청해 주세요')
+    const opened = owner.page.waitForEvent('popup')
+    await owner.settings.click()
+    const settings = await opened
+    await expect(settings.getByRole('heading', { name: '근태 설정', exact: true })).toBeVisible()
+  } finally {
+    await owner.context.close()
+  }
+  const other = await open(member)
+  try {
+    await expect(other.work).toContainText('관리자에게 설정을 요청해 주세요.')
+    await expect(other.settings).toHaveCount(0)
+  } finally {
+    await other.context.close()
+  }
+}
+
 // An approved correction fills in the missing clock-out in the operator's records too.
 async function operatorRecords({ origin, browser, operator, password, admin, member }) {
   const { name } = (await operator.get('/platform/tenants')).items.find((item) => item.id === admin.tenantId)
   const period = new URLSearchParams({ from: seoulDay(-7), to: seoulDay(1) })
   const { items } = await member.get('/me/shifts?' + period)
   const { effectiveEndedAt } = items.find((item) => item.correctionId)
-  const ended = new Intl.DateTimeFormat('ko-KR', { timeZone: zone, hour: 'numeric', minute: '2-digit' })
+  const ended = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit' })
   const page = await browser.newPage()
   try {
     await loginPage(page, origin, { owner: password }, 'owner', '/admin')
@@ -530,6 +559,7 @@ export async function homeTest(origin, keys, browser) {
   const member = await admin.colleague('ga', '가람', [team.id])
   const peer = await admin.colleague('na', '나래', [team.id], { leadTeamIds: [team.id] })
   const hr = await admin.colleague('hr', '인사', [otherTeam.id], { hrAll: true, leadTeamIds: [otherTeam.id] })
+  await unset({ origin, browser, admin, member })
   await publish(admin, 'work', workRules)
   await publish(admin, 'approval', {
     enabledModes: ['sequential', 'delegation', 'reference'],

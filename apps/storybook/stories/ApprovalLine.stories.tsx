@@ -7,7 +7,7 @@ const meta = {
   tags: ['autodocs'],
   args: {
     steps: [
-      { name: '윤하린', role: '기안자', status: 'submitted', time: '오전 9:12' },
+      { name: '윤하린', role: '기안자', status: 'submitted', time: '09:12' },
       { name: '김하늘', role: '팀장', status: 'pending' },
       { name: '한서윤', role: '최종 결재자', status: 'waiting' },
     ],
@@ -26,13 +26,13 @@ export const Approved: Story = {
   name: '승인 완료',
   args: {
     steps: [
-      { name: '김하늘', role: '팀장', status: 'approved', time: '오전 9:40' },
-      { name: '한서윤', role: '최종 결재자', status: 'approved', time: '오전 10:20' },
+      { name: '김하늘', role: '팀장', status: 'approved', time: '09:40' },
+      { name: '한서윤', role: '최종 결재자', status: 'approved', time: '10:20' },
     ],
   },
 }
 export const Rejected: Story = {
   name: '반려',
-  args: { steps: [{ name: '김하늘', role: '팀장', status: 'rejected', time: '오전 9:45' }] },
+  args: { steps: [{ name: '김하늘', role: '팀장', status: 'rejected', time: '09:45' }] },
 }
 export const Empty: Story = { name: '결재자 미지정', args: { steps: [] } }

@@ -2,7 +2,7 @@
 .mg-modal:has(.mp[data-alerts]) {
   display: flex;
   flex-direction: column;
-  max-height: calc(var(--view-height) - 60px);
+  max-height: calc(var(--view-height) - 40px);
 }
 .mg-modal:has(.mp[data-alerts]) > .mg-modal-title {
   flex: none;
@@ -19,7 +19,8 @@
 }
 .mp[data-alerts] .mp-content {
   display: block;
-  min-height: 0;
+  /* As tall as the other tabs, which have wider gaps, unless the window is too short for that. */
+  min-height: min(418px, calc(var(--view-height) - 338px));
   margin: 17px -6px 0;
   padding: 1px 6px 0;
   overflow: auto;
@@ -178,10 +179,8 @@
   font-weight: 700;
 }
 @media (max-width: 700px) {
-  .mg-modal:has(.mp[data-alerts]) {
-    max-height: calc(var(--view-height) - 40px);
-  }
   .mp[data-alerts] .mp-content {
+    min-height: min(487px, calc(var(--view-height) - 337px));
     margin-top: 14px;
   }
   .mn-options strong {

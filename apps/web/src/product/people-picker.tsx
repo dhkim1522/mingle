@@ -229,10 +229,16 @@ export function Floating({
           onWheel={(e) => e.stopPropagation()}
           onTouchMove={(e) => e.stopPropagation()}
           onOpenAutoFocus={(e) => {
+            const list = e.currentTarget as HTMLElement
             // On a touch screen the keyboard would cover the names right away.
-            if (!matchMedia('(pointer: coarse)').matches) return
+            const touch = matchMedia('(pointer: coarse)').matches
+            // A list without a search box starts on what is chosen now.
+            const chosen = list.querySelector('[type="search"]')
+              ? null
+              : list.querySelector<HTMLInputElement>('input:checked')
+            if (!touch && !chosen) return
             e.preventDefault()
-            ;(e.currentTarget as HTMLElement).focus()
+            ;(touch ? list : chosen)?.focus()
           }}
         >
           {children}

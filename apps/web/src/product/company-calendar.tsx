@@ -950,7 +950,7 @@ function CompanyEventEditor({
               </div>
             )}
             <label htmlFor="msw-company-location">
-              장소
+              장소 (선택)
               <Input
                 id="msw-company-location"
                 name="location"

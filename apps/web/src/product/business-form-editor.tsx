@@ -34,6 +34,7 @@ import { type ApprovalForm, type FormField, type FormKind, formKinds } from './b
 import { FormPreview } from './business-form-preview'
 import { FormSettings, ItemSettings } from './business-form-settings'
 import { alertFor, stamp, useAction } from './controls'
+import { wallClock } from './workspace-data'
 import './business-form-editor.css'
 
 const MAX_FIELDS = 30
@@ -199,10 +200,7 @@ export function FormEditor({
 
   let status = ''
   if (kept.keptAt) {
-    const time = new Date(kept.keptAt).toLocaleTimeString('ko-KR', {
-      timeStyle: 'short',
-      timeZone: session.timeZone,
-    })
+    const time = wallClock(kept.keptAt, session.timeZone).slice(11)
     status = `이 기기에 임시 보관됨 · ${time}`
   } else if (form && !kept.changed && !kept.found) status = '모든 변경 저장됨'
 

@@ -56,6 +56,7 @@ import { evidenceMissing, LeaveForm } from './business-request'
 import {
   alertFor,
   Loading,
+  Missing,
   read,
   StatusBadge,
   stamp,
@@ -651,9 +652,9 @@ function SubmitRoute({
   const [routeIssue, setRouteIssue] = useState<StageIssue>()
   if (!policy)
     return (
-      <Notice tone="warning">
-        결재 정책이 없어 결재를 요청할 수 없어요. 관리자에게 설정을 요청해 주세요.
-      </Notice>
+      <Missing session={session} section="approval">
+        결재 정책이 없어 결재를 요청할 수 없어요.
+      </Missing>
     )
   // Who approves depends on the form, so nothing is chosen or sent before it is known.
   if (item.form && !activeForms) return <Loading {...formsState} />

@@ -60,8 +60,7 @@ const changeLimit = 100
 export function mailTime(iso: string, zone: string) {
   const today = todayIn(zone)
   const day = wallClock(iso, zone).slice(0, 10)
-  if (day === today)
-    return new Date(iso).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit', timeZone: zone })
+  if (day === today) return wallClock(iso, zone).slice(11)
   return day === dayAt(today, -1) ? '어제' : dayLabel(day)
 }
 

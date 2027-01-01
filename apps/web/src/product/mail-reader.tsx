@@ -210,9 +210,7 @@ function People({ mail, zone }: { mail: Schema['Mail']; zone: string }) {
   const { from, to, cc, bcc = [] } = mail
   const visible = to.length ? to : cc
   const today = wallClock(mail.at, zone).slice(0, 10) === todayIn(zone)
-  const time = today
-    ? new Date(mail.at).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit', timeZone: zone })
-    : stamp(mail.at, zone)
+  const time = today ? wallClock(mail.at, zone).slice(11) : stamp(mail.at, zone)
   const rows: [string, Person[]][] = [
     ['보낸 사람', [from]],
     ['받는 사람', to],

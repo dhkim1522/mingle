@@ -423,6 +423,12 @@ button svg {
   line-height: 1.65;
   font-weight: 500;
 }
+.mg-notice > .mg-btn {
+  align-self: center;
+  margin-block: -5px;
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
 .mg-notice > svg {
   margin-top: 2px;
   --icon-size: 17px;
@@ -479,6 +485,9 @@ button svg {
     opacity: 0;
   }
   select.mg-field:where([data-compact]) {
+    /* As high as the search box beside it. */
+    min-height: var(--control-height);
+    padding-block: 6px;
     /* Reserve four Korean characters and a space, even at fractional font widths. */
     min-inline-size: calc(4.5em + 41px);
     --select-inset: 6px;

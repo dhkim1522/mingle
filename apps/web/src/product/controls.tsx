@@ -14,7 +14,7 @@ import {
   Toaster,
   toast,
 } from '@mingle/ui'
-import { ChevronRight, CircleAlert, Copy, Pencil, ShieldCheck } from 'lucide-react'
+import { ChevronRight, CircleAlert, Copy, ExternalLink, Pencil, ShieldCheck } from 'lucide-react'
 import {
   type ComponentProps,
   type FormEvent,
@@ -25,8 +25,9 @@ import {
   useRef,
   useState,
 } from 'react'
+import { adminPath, type AdminSection } from './admin-link'
 import { ApiError } from './api'
-import { findUpdate, hasUnsaved, onAppLeave } from './device'
+import { findUpdate, hasUnsaved, onAppLeave, openWindow } from './device'
 import { FieldRejected } from './field-errors'
 import { type StatusName, statusTone } from './status-tones'
 
@@ -256,6 +257,46 @@ export function Gate({
   )
 }
 
+/** Opens the settings where someone with the right can fix what is missing. */
+function SettingsButton({ section }: { section: AdminSection }) {
+  const guard = useDiscardGuard()
+  return (
+    <>
+      <Button size="sm" variant="secondary" onClick={() => openWindow(adminPath(section), guard.request)}>
+        <ExternalLink size={16} aria-hidden />
+        설정하기
+      </Button>
+      {guard.dialog}
+    </>
+  )
+}
+type MissingProps = { session: Schema['Session']; section: AdminSection }
+/** Nothing works until a policy is set: an administrator goes to set it, everyone else has to ask. */
+export function Missing({ session, section, children }: MissingProps & { children: ReactNode }) {
+  const admin = session.menus.includes('admin')
+  return (
+    <Notice tone="warning">
+      <span>
+        {children}
+        {!admin && ' 관리자에게 설정을 요청해 주세요.'}
+      </span>
+      {admin && <SettingsButton section={section} />}
+    </Notice>
+  )
+}
+export function MissingTeam({ session, icon }: { session: Schema['Session']; icon: typeof ShieldCheck }) {
+  const admin = session.menus.includes('admin')
+  return (
+    <EmptyState
+      icon={icon}
+      title="소속 팀이 없어요"
+      description={admin ? undefined : '관리자에게 팀 배정을 요청해 주세요.'}
+    >
+      {admin && <SettingsButton section="home" />}
+    </EmptyState>
+  )
+}
+
 export function alertFor(message: string) {
   return message && <Notice tone="danger">{message}</Notice>
 }
@@ -268,7 +309,7 @@ export function submitted(handler: (values: FormData) => void) {
     handler(new FormData(event.currentTarget))
   }
 }
-// "12월 14일 오전 3:00". Another year adds the year.
+// "12월 14일 03:00". Another year adds the year.
 export function stamp(iso: string, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone) {
   const at = new Date(iso)
   const year = (date: Date) => date.toLocaleDateString('en', { year: 'numeric', timeZone })
@@ -276,8 +317,9 @@ export function stamp(iso: string, timeZone = Intl.DateTimeFormat().resolvedOpti
     year: year(at) === year(new Date()) ? undefined : 'numeric',
     month: 'long',
     day: 'numeric',
-    hour: 'numeric',
+    hour: '2-digit',
     minute: '2-digit',
+    hourCycle: 'h23',
     timeZone,
   })
 }
