@@ -94,7 +94,7 @@ export async function migrateLegacy(origin) {
         }
         const apply = async () => {
           // An owner that row level security holds back must change the same rows as a superuser.
-          const owned = ['055', '058'].includes(version)
+          const owned = ['055', '058', '060'].includes(version)
           if (owned) await db.query('SET LOCAL ROLE rehearsal_owner')
           for (const name of upgrades[version]) await db.query(readFileSync(folder + name, 'utf8'))
           if (owned) await db.query('RESET ROLE')
@@ -194,6 +194,13 @@ export async function migrateLegacy(origin) {
             INSERT INTO leave_entries(tenant_id,id,member_id,leave_type,from_date,until_date,kind,minutes,actor_id,reversal_of)
               SELECT tenant_id,'refund',member_id,'annual','2027-01-01','2028-01-01','adjustment',480,member_id,'debit'
                 FROM leave_requests WHERE tenant_id='sand'`)
+        }
+        if (version === '060') {
+          await db.query(`UPDATE accounts SET personal_email=id||'@example.com',personal_email_self=false
+              WHERE surface='app' AND NOT archived;
+            UPDATE accounts SET personal_email_self=true WHERE id='wrote';
+            UPDATE members SET roles='{"hrTeamIds":["app"]}' WHERE id='unused';
+            UPDATE members SET roles='{"admin":true}' WHERE id='wrote'`)
         }
         const snapshot = async () =>
           (await db.query('SELECT md5(jsonb_agg(a ORDER BY id)::text) AS digest FROM accounts a')).rows[0]
@@ -884,6 +891,20 @@ export async function migrateLegacy(origin) {
           assert.deepEqual(await used(), expected)
           await db.query("UPDATE accounts SET temporary_until=NULL WHERE id='unused'")
           assert.deepEqual(await used(), { ...expected, unused: true })
+        }
+        if (version === '060') {
+          // Only an address its member registered stays with administrator or HR rights.
+          const { rows } = await db.query(`SELECT m.id,a.personal_email IS NOT NULL AS kept,
+              a.personal_email_self OR NOT (coalesce((m.roles->>'admin')::boolean,false) OR coalesce((m.roles->>'hrAll')::boolean,false)
+                OR coalesce(jsonb_array_length(m.roles->'hrTeamIds'),0)>0) AS expected
+            FROM accounts a JOIN members m ON m.account_id=a.id WHERE NOT a.archived`)
+          assert.ok(rows.every(({ kept, expected }) => kept === expected))
+          const kept = Object.fromEntries(rows.map((row) => [row.id, row.kept]))
+          assert.deepEqual([kept.unused, kept.staff3, kept.wrote, kept.staff2], [false, false, true, true])
+          const { rows: forced } = await db.query(
+            "SELECT relforcerowsecurity AS forced FROM pg_class WHERE oid='members'::regclass",
+          )
+          assert.ok(forced[0].forced)
         }
         if (version === '059') {
           const { rows } = await db.query(

@@ -4,6 +4,7 @@ import { isEmail } from './contract'
 import { type Access, audit, check, empty, fail, ok, one, prepare, tag } from './core'
 import { findProgram, hasMacro } from './executable'
 import { isUnsafe } from './files'
+import { cleanOriginal } from './mail-clean'
 import { colleagues, mailChanged, undoTime } from './mail-delivery'
 import { discard, lockFiles, openMailbox } from './mail-trash'
 import { storeObject } from './objects'
@@ -14,6 +15,7 @@ const kinds = ['to', 'cc', 'bcc'] as const
 /** The same limit covers to, cc and bcc together. */
 const maxRecipients = 100
 const maxFiles = 20
+const maxOriginal = 500_000
 /** All files of one mail together, as Gmail and NAVER WORKS allow. */
 const maxFilesBytes = 25 * 1024 * 1024
 
@@ -104,11 +106,14 @@ async function create(ctx: Access) {
   const { quote, filesFrom, ...input } = ctx.body as Schema['MailDraftStart']
   const message = randomUUID()
   const entry = randomUUID()
+  const original = quote && (cleanOriginal(quote) || null)
+  // Escaping can make a long one longer than what is kept.
+  if (original && original.length > maxOriginal) fail(422, 'INVALID_INPUT')
   await ctx.db.query(
     `INSERT INTO mail_messages(tenant_id,id,sender_id,from_name,from_address,subject,body,quote,state)
      SELECT m.tenant_id,$3,m.id,m.display_name,a.email,$4,$5,$6,'draft'
      FROM members m JOIN accounts a ON a.id=m.account_id WHERE m.tenant_id=$1 AND m.id=$2`,
-    [ctx.tenant, ctx.member, message, input.subject, input.body, quote],
+    [ctx.tenant, ctx.member, message, input.subject, input.body, original],
   )
   await ctx.db.query(
     `INSERT INTO mail_entries(tenant_id,id,member_id,message_id,origin,folder,read_at)

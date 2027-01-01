@@ -673,4 +673,4 @@ export async function leaveLedgerTest(
   await operator.login('owner', keys.owner)
   for (const part of parts) await part(origin, operator, keys, browser)
 }
-export { ahead, basis, dates, hireDate, releases }
+export { ahead, basis, company, dates, hireDate, releases }

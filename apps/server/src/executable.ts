@@ -3,7 +3,9 @@
 type Read = (start: number, end: number) => Uint8Array | Promise<Uint8Array>
 
 const programs =
-  /\.(?:exe|com|scr|pif|cpl|dll|sys|msi|msp|msix|appx|bat|cmd|ps1|vbs|vbe|jse|wsf|wsh|hta|lnk|jar|apk|dmg|pkg)[. ]*$/i
+  /\.(?:exe|com|scr|pif|cpl|dll|sys|msi|msp|msc|msix|msixbundle|appx|appxbundle|application|appref-ms|bat|cmd|ps1|vbs|vbe|jse|wsf|wsh|wsc|sct|hta|chm|reg|lnk|scf|jar|apk|dmg|pkg|deb|rpm|iso|img|vhd|vhdx)[. ]*$/i
+// These run or open something when opened alone. Inside a ZIP they are ordinary parts of HWPX files and sources.
+const alone = /\.(?:js|mjs|url|webloc|command)[. ]*$/i
 // Reading the start of every file in a huge archive would hold up the server. The names are all checked.
 const openedEntries = 1000
 const headBytes = 4096
@@ -160,7 +162,7 @@ export async function findProgram(
   size: number,
   read: Read,
 ): Promise<'file' | 'zip' | undefined> {
-  if (programs.test(name)) return 'file'
+  if (programs.test(name) || alone.test(name)) return 'file'
   const head = await read(0, Math.min(size, headBytes))
   if ((await programHead(head, size, read)) || (await installer(head, size, read))) return 'file'
   if (head.length >= 4 && view(head).getUint32(0) === 0x504b0304 && (await programInZip(size, read)))

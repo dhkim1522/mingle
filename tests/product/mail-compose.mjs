@@ -68,6 +68,13 @@ async function drafts({ min, yun, jin }) {
   assert.equal((await min.get(own)).quote, '<p>원문</p>')
   const light = await min.get(own + '?quote=false')
   assert.ok(!('quote' in light) && light.body === '둘째 줄')
+  // The server cleans the original itself, whatever sent it.
+  const raw = '<p onclick="a()">원문</p><script>a()</script><img src="https://out.example/a.png">'
+  const cleaned = await min.request('POST', '/mail/drafts', { ...blank, quote: raw }, 201)
+  assert.equal(cleaned.quote, '<p>원문</p>')
+  const empty = await min.request('POST', '/mail/drafts', { ...blank, quote: '<script>a()</script>' }, 201)
+  assert.ok(!('quote' in empty))
+  await min.request('POST', '/mail/changes', { ids: [cleaned.id, empty.id], action: 'trash' }, 204)
   await min.request('POST', '/mail/changes', { ids: [answer.id], action: 'trash' }, 204)
   // A lost answer can be asked for again, but not once another tab has saved.
   assert.equal((await min.request('PUT', path, text, 200, key)).etag, second.etag)

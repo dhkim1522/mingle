@@ -22,6 +22,7 @@ export async function executables() {
     ['설치.EXE', text],
     ['설치.exe. ', text],
     ['바로 가기.lnk', text],
+    ...['msc', 'reg', 'iso', 'chm', 'js', 'JS. ', 'url', 'command'].map((kind) => ['자료.' + kind, text]),
     ['보고서.pdf', program()],
     ['보고서.txt', elf],
     ['여러 기기용.pdf', Buffer.from('cafebabe00000002', 'hex')],
@@ -30,6 +31,7 @@ export async function executables() {
   ])
   await expect('zip', [
     ['이름.zip', zip([['자료/설치.exe', text]])],
+    ['설정.zip', zip([['자료/설정.reg', text]])],
     ['잠긴 이름.zip', zip([['설치.exe', text]], { locked: true })],
     [
       '바꾼 이름.zip',
