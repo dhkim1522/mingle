@@ -42,22 +42,22 @@ export async function windowsDevice({ origin, line, title, closing }) {
   let app
   let browser
   let page
-  async function stop() {
-    await browser?.close().catch(() => {})
-    browser = undefined
-    if (!app || app.exitCode !== null || app.signalCode) return
+  const running = () => app && app.exitCode === null && !app.signalCode
+  /** Ends the app as the menu of its icon does. Closing the window would only hide it while notifications are on. */
+  async function quit() {
+    if (!running()) return
     const ended = once(app, 'exit')
-    // Asks the window to close, as a person does.
-    spawnSync('taskkill', ['/pid', String(app.pid)])
-    await Promise.race([ended, pause(5000)])
-    // With notifications on, the app goes on without its window.
-    if (app.exitCode === null && !app.signalCode) {
-      spawnSync('taskkill', ['/f', '/t', '/pid', String(app.pid)])
-      await Promise.race([ended, pause(5000)])
-    }
+    await page
+      .evaluate(() => void globalThis.__TAURI_INTERNALS__.invoke('leave', { quit: true }))
+      // The page is gone before it can answer.
+      .catch(() => {})
+    await Promise.race([ended, pause(15_000)])
+    if (running()) throw Error('앱이 종료되지 않았습니다.')
+    await browser.close().catch(() => {})
+    browser = undefined
   }
   async function start() {
-    await stop()
+    await quit()
     app = spawn(executable, { stdio: 'inherit' })
     let refused
     for (const started = performance.now(); ; await pause(300)) {
@@ -75,7 +75,10 @@ export async function windowsDevice({ origin, line, title, closing }) {
         throw Error(`앱이 시험 서버의 화면을 열지 않았습니다. ${refused ?? ''}`)
     }
   }
-  closing.push(stop)
+  closing.push(async () => {
+    await browser?.close().catch(() => {})
+    if (running()) spawnSync('taskkill', ['/f', '/t', '/pid', String(app.pid)])
+  })
   await start()
   return {
     ...pageDevice(() => page),
