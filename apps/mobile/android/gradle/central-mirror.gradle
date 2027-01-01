@@ -1,0 +1,7 @@
+// For CI only. Maven Central refuses (429) machines that share an address with many others, as GitHub's do.
+// Google's copy of it is asked first. What it does not have still comes from the repositories of the app.
+def copy = 'https://maven-central.storage-download.googleapis.com/maven2/'
+allprojects {
+    buildscript.repositories.maven { url = copy }
+    repositories.maven { url = copy }
+}

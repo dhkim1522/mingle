@@ -40,4 +40,4 @@ jobs:
       # The runner image has the SDK and JDK 21. Gradle adds the platform version the app asks for.
       - name: Build the app and check what opens a push
         working-directory: apps/mobile/android
-        run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon testDebugUnitTest assembleDebug
+        run: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew --no-daemon -I gradle/central-mirror.gradle testDebugUnitTest assembleDebug
