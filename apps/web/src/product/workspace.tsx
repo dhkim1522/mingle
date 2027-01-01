@@ -207,8 +207,32 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
   })
   // Gone with this component, which is keyed by the membership and the version of its rights.
   const [kept] = useState<Kept>(() => new Map())
+  const me = session.membership.membershipId
+  // Whose name card is to be read again. Everyone's, unless only the status of a few has changed.
+  const outdated = useRef<Set<string> | 'all'>('all')
+  const statusTimer = useRef<number>(undefined)
+  const statusShown = useRef(false)
+  useEffect(() => () => window.clearTimeout(statusTimer.current), [])
   const refresh = useCallback(
-    (type: string) => {
+    (type: string, event?: Schema['PresenceEvent']) => {
+      if (type === 'presence.changed' && event && event.resourceId !== me) {
+        // A morning brings one of these for every arrival, to everyone. Where no status is on screen they wait,
+        // and opening such a screen reads them at once.
+        if (outdated.current !== 'all') outdated.current.add(event.resourceId)
+        statusTimer.current ??= window.setTimeout(
+          () => {
+            statusTimer.current = undefined
+            update((v) => ({ ...v, presence: v.presence + 1 }))
+          },
+          statusShown.current ? 1000 : 30_000,
+        )
+        return
+      }
+      if (!['mail.changed', 'room.changed', 'task.changed', 'approval.changed'].includes(type)) {
+        outdated.current = 'all'
+        window.clearTimeout(statusTimer.current)
+        statusTimer.current = undefined
+      }
       // What may be seen can have changed, also while the connection was away.
       if (['ready', 'permissions.changed', 'settings.changed', 'organization.changed'].includes(type))
         kept.clear()
@@ -241,7 +265,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
         work: v.work + Number(all || ['task.changed', 'calendar.changed', 'leave.changed'].includes(type)),
       }))
     },
-    [kept],
+    [kept, me],
   )
   const deliveries = useDeliveries(client, version.mail, (id) =>
     showMail({ folder: 'sent', searching: false, id }),
@@ -355,7 +379,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
           } else {
             if (type === 'room.changed' && event)
               for (const signal of roomSignals.current) signal(event.resourceId)
-            refresh(type)
+            refresh(type, event)
           }
         },
         onRevoked,
@@ -366,6 +390,31 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
     // Working without notifications is better than an error nobody asked about. The next start tries again.
     void startAppPush(client).catch(() => undefined)
   }, [client])
+  const readMembers = useCallback(
+    async (signal: AbortSignal) => {
+      const ids = outdated.current
+      outdated.current = new Set()
+      try {
+        // Someone who just left has no card any more, and then only the whole list is right.
+        const read =
+          ids !== 'all' && ids.size <= 5
+            ? await Promise.all(
+                [...ids].map((id) => client.request<Member>('/members/' + id, { signal })),
+              ).catch(() => undefined)
+            : undefined
+        if (!read) return await client.list<Member>('/members?limit=100', { signal })
+        const fresh = new Map(read.map((member) => [member.id, member]))
+        return (shown: Member[]) => [
+          ...shown.map((member) => fresh.get(member.id) ?? member),
+          ...read.filter(({ id }) => !shown.some((member) => member.id === id)),
+        ]
+      } catch (error) {
+        outdated.current = 'all'
+        throw error
+      }
+    },
+    [client],
+  )
   const members = useRows<Member>(
     client,
     '/members?limit=100',
@@ -374,6 +423,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
     {
       scope: version.directory + version.groups,
       onTransientError: withoutPresence,
+      read: readMembers,
     },
   )
   // A failed read only costs the names of those who left, so it never holds the workspace back.
@@ -383,12 +433,14 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
     version.directory + version.groups,
     version.directory + version.groups,
   )
-  const me = session.membership.membershipId
   const [statusOpen, openStatus] = useState(false)
   // Meetings, absences and the local workday can change without any write.
   // Refresh only while a surface showing presence is visible. My own choice
   // also has an exact deadline, which may be before the next minute boundary.
-  const showPresence = more || statusOpen || area === 'directory' || area === 'chat'
+  const showPresence = Boolean(more) || statusOpen || area === 'directory' || area === 'chat'
+  useEffect(() => {
+    statusShown.current = showPresence
+  }, [showPresence])
   useEffect(() => {
     if (!showPresence) return
     let timer: number
@@ -709,7 +761,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
             close={() => openStatus(false)}
             saved={() => {
               openStatus(false)
-              update((v) => ({ ...v, presence: v.presence + 1 }))
+              refresh('presence.changed')
             }}
           />
         )}

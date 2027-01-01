@@ -416,7 +416,7 @@ export async function overtimeLayout({ page, origin, inspect }) {
       ),
       reviewer: { role: 'lead', name: '서지안' },
     }),
-    '/me/shift-corrections': list([
+    '/me/shift-corrections?*': list([
       { ...request, id: 'waiting', shiftId: '2026-12-15' },
       {
         ...request,
