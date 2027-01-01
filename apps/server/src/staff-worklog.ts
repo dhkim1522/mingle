@@ -1,3 +1,4 @@
+import { setImmediate } from 'node:timers/promises'
 import type { Schema } from '@mingle/contracts'
 import { type Access, audit, fail, ok, page, type Reply } from './core'
 import { dayAfter, daysOff } from './holidays'
@@ -10,6 +11,8 @@ export const worklogOperations = new Set(['getWorkLog', 'listWorkLogDays'])
 // Three months at most, so that one look stays small whatever the company's history.
 const longest = 92
 const dayMs = 86_400_000
+// A few milliseconds of work. Everybody shares one server, so a long list lets other requests in between.
+const atOnce = 200
 
 type Person = { id: string; name: string; teamName?: string; active: boolean; dailyMinutes?: number }
 type Day = Omit<Schema['WorkLogDay'], 'displayName' | 'leave'> & { leaveMinutes: number }
@@ -81,7 +84,9 @@ async function days(ctx: Access, members: string[], from: string, to: string): P
   )
   const around = group(records, byMember)
   const taken = group(leaves, byMember)
-  const rows = listed.map((record): Day => {
+  const rows: Day[] = []
+  for (const [index, record] of listed.entries()) {
+    if (index % atOnce === atOnce - 1) await setImmediate()
     const own = around.get(record.memberId) ?? []
     const { late, leftEarly, overtime } = shiftMarks(
       record,
@@ -91,7 +96,7 @@ async function days(ctx: Access, members: string[], from: string, to: string): P
       approved.get(record.id) ?? [],
     )
     const worked = workedMinutes(record)
-    return {
+    rows.push({
       memberId: record.memberId,
       date: record.startsOn,
       startedAt: new Date(record.start).toISOString(),
@@ -102,8 +107,8 @@ async function days(ctx: Access, members: string[], from: string, to: string): P
       leftEarly: !!leftEarly,
       absent: false,
       leaveMinutes: 0,
-    }
-  })
+    })
+  }
   // Leave and absences belong to the day, so the first record of the day carries them.
   const byDay = new Map<string, Day>()
   for (const row of rows) {
