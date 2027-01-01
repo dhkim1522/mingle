@@ -221,11 +221,14 @@ class ApiController {
     }
     if ((req.destroyed && !req.complete) || res.destroyed) return
     const cookie = sessionCookie(req)
-    const company = ['login', 'loginOwner', 'checkPasswordLink', 'completePasswordLink'].includes(
-      definition.op,
-    )
-      ? await companyOfAccount(definition.body ?? {})
-      : cookie && (await companyOf(seal('session', cookie)))
+    // A request that runs again after its preparation does not ask once more.
+    if (res.locals.company === undefined)
+      res.locals.company = ['login', 'loginOwner', 'checkPasswordLink', 'completePasswordLink'].includes(
+        definition.op,
+      )
+        ? await companyOfAccount(definition.body ?? {})
+        : cookie && (await companyOf(seal('session', cookie)))
+    const company: string | undefined = res.locals.company
     const db = await connectDb(pool, company || '')
     const ctx: Access = {
       ...definition,
