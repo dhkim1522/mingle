@@ -1,7 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import { type Access, audit, fail, ok, page, type Reply } from './core'
 import { dayAfter, daysOff } from './holidays'
-import { asMissingDay, missingDays } from './missing-days'
+import { missingDays } from './missing-days'
 import { approvedLeaves, overtimeRequests, recordsAround, shiftMarks, workedMinutes } from './overtime'
 import { visibleIds } from './staff-scope'
 
@@ -58,7 +58,8 @@ async function days(ctx: Access, members: string[], from: string, to: string): P
   if (!members.length) return []
   const records = await recordsAround(
     ctx,
-    // The index knows work days only. A corrected clock-in may have left its own, though never by a month.
+    // The index knows work days only. A corrected clock-in may have left its own,
+    // and one moved by more than a month is not found.
     `member_id=ANY($2::text[]) AND work_date BETWEEN $3::date-31 AND $4::date+31
       AND (effective_start AT TIME ZONE time_zone)::date>=$3 AND (effective_start AT TIME ZONE time_zone)::date<$4`,
     [members, from, to],
@@ -130,8 +131,9 @@ async function days(ctx: Access, members: string[], from: string, to: string): P
   for (const { memberId, dates, minutes } of leaves)
     for (const [index, date] of dates.entries())
       if (date >= from && date < to) on(memberId, date).leaveMinutes += minutes[index]
+  // It stays an absence while the member's request to correct it waits for an answer.
   for (const day of await missingDays(ctx, { from, to, absentOf: members }))
-    if (asMissingDay(day).state === 'absent') on(day.memberId, day.date).absent = true
+    on(day.memberId, day.date).absent = true
   return rows
 }
 
