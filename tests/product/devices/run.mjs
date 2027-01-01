@@ -1,0 +1,162 @@
+// 기기마다 다른 직원으로 로그인해 대화·결재·권한 변경이 서로 이어지는지 확인한다.
+// 사용법: pnpm run test:devices [--only 2,5] [--show]
+import { execFileSync, spawn } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
+import { once } from 'node:events'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { setTimeout as pause } from 'node:timers/promises'
+import { parseArgs } from 'node:util'
+
+// Its own port, so an ordinary product check can run next to it. Read before the server's settings load.
+process.env.MINGLE_TEST_PORT ??= '52900'
+process.env.MINGLE_TEST_RUN = randomBytes(16).toString('hex')
+const { acquireTestLock } = await import('../../../scripts/local-runtime.mjs')
+const { localDirectory, testPort, testSite: origin } = await import('../managed-login.mjs')
+const { browserDevice } = await import('./browser.mjs')
+const { cast } = await import('./company.mjs')
+const { relay } = await import('./relay.mjs')
+const { scenarios, seat } = await import('./scenarios.mjs')
+
+const { values } = parseArgs({ options: { only: { type: 'string' }, show: { type: 'boolean' } } })
+// Always in order: the last scenario moves a person to another team.
+const numbers = values.only
+  ? [...new Set(values.only.split(',').map(Number))].sort((a, b) => a - b)
+  : scenarios.map((_, at) => at + 1)
+if (!numbers.length || numbers.some((number) => !scenarios[number - 1]))
+  throw Error(`--only에는 1~${scenarios.length} 사이 번호를 쉼표로 적으세요.`)
+
+const evidence = resolve(import.meta.dirname, '../../../test-results/devices')
+const env = { ...process.env, MINGLE_INSTANCE: 'test', MINGLE_PASSWORD_LINKS_ENABLED: 'true' }
+const local = (action) =>
+  execFileSync(process.execPath, ['apps/server/dist/local.js', action], { env, stdio: 'inherit' })
+const seats = [
+  { key: 'mac', title: '맥북', role: 'admin', viewport: { width: 1440, height: 900 } },
+  { key: 'windows', title: '윈도우', role: 'lead', viewport: { width: 1280, height: 800 } },
+  { key: 'iphone', title: '아이폰', role: 'member', viewport: { width: 390, height: 844 }, app: 'ios' },
+  {
+    key: 'android',
+    title: '안드로이드',
+    role: 'designer',
+    viewport: { width: 412, height: 915 },
+    app: 'android',
+  },
+]
+
+const lock = await acquireTestLock(testPort + 3, true)
+const closing = []
+let stopping
+const stop = () => {
+  stopping ??= (async () => {
+    for (const close of closing.reverse())
+      await Promise.resolve()
+        .then(close)
+        .catch((error) => {
+          console.error('정리 실패 ·', error.message)
+          process.exitCode = 1
+        })
+    lock.close()
+  })()
+  return stopping
+}
+for (const [signal, code] of [
+  ['SIGINT', 130],
+  ['SIGTERM', 143],
+])
+  process.once(signal, () => stop().then(() => process.exit(code)))
+
+async function serve() {
+  closing.push(() => local('down'))
+  local('up')
+  const server = spawn(process.execPath, ['apps/server/dist/main.js'], { env, stdio: 'inherit' })
+  closing.push(async () => {
+    if (server.exitCode !== null || server.signalCode) return
+    const ended = once(server, 'exit')
+    server.kill()
+    await ended
+  })
+  for (let attempt = 0; attempt < 100 && server.exitCode === null; attempt++) {
+    await pause(150)
+    const reply = await fetch(origin + '/login', { signal: AbortSignal.timeout(750) }).catch(() => null)
+    if (reply?.ok) return
+  }
+  throw Error('시험 서버가 시작되지 않았습니다.')
+}
+
+const results = []
+try {
+  await rm(evidence, { recursive: true, force: true })
+  await mkdir(evidence, { recursive: true })
+  await serve()
+  const company = await cast(origin, JSON.parse(readFileSync(localDirectory('test') + '/accounts.json')))
+  const devices = {}
+  for (const { key, ...one } of seats) {
+    const line = await relay(testPort)
+    closing.push(() => line.close())
+    const device = await browserDevice({ ...one, origin, line, show: values.show && key === 'mac' })
+    closing.push(() => device.close())
+    devices[key] = Object.assign(device, { key, origin })
+  }
+  const all = Object.values(devices)
+  for (const number of numbers) {
+    const { title, run } = scenarios[number - 1]
+    const result = { number, title, state: '통과', steps: [], arrivals: [] }
+    results.push(result)
+    const shots = async (name) => {
+      for (const device of all)
+        await device
+          .shot(join(evidence, `${String(number).padStart(2, '0')}-${name}-${device.key}.png`))
+          .catch(
+            // A screen that cannot be captured must not hide the result of the scenario.
+            (error) => result.steps.push({ name: `${device.title} 화면 저장 실패`, error: error.message }),
+          )
+    }
+    let current = '준비'
+    try {
+      await Promise.all(seats.map(({ key, role }) => seat(devices[key], origin, company[role])))
+      await run({
+        ...devices,
+        all,
+        origin,
+        company,
+        async step(name, act) {
+          current = name
+          const started = performance.now()
+          await act()
+          result.steps.push({ name, ms: Math.round(performance.now() - started) })
+          await shots(result.steps.length)
+        },
+        arrival(device) {
+          const started = performance.now()
+          return () =>
+            result.arrivals.push({ device: device.title, ms: Math.round(performance.now() - started) })
+        },
+      })
+    } catch (error) {
+      result.state = '실패'
+      result.failed = { step: current, error: error.message }
+      process.exitCode = 1
+      await shots('failed')
+    } finally {
+      for (const device of all) await device.offline(false)
+    }
+    const times = result.arrivals.map(({ device, ms }) => `${device} ${ms}ms`).join(', ')
+    console.log(`${result.state} · ${number}. ${title}${times ? ` · 도착 ${times}` : ''}`)
+    if (result.failed) console.error(`  ${result.failed.step}\n  ${result.failed.error}`)
+  }
+} catch (error) {
+  console.error(error)
+  process.exitCode = 1
+} finally {
+  await writeFile(
+    join(evidence, 'result.json'),
+    JSON.stringify(
+      { devices: seats.map(({ title }) => ({ title, ran: '맥북 브라우저' })), scenarios: results },
+      null,
+      2,
+    ),
+  )
+  await stop()
+  console.log('결과 · test-results/devices')
+}
