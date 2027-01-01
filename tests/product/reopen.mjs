@@ -33,6 +33,38 @@ async function hold(page, pattern) {
   }
 }
 
+// Home is asked for together with the names. What changes until the names are here must not be missing from it.
+async function changedMeanwhile(browser, origin, member, team) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'ko-KR' })
+  page.setDefaultTimeout(10_000)
+  try {
+    const names = await hold(page, /\/v1\/members(\?|$)/)
+    const early = page.waitForResponse((response) => response.url().endsWith('/v1/me/home'))
+    const live = new Promise((done) =>
+      page.on('websocket', (socket) =>
+        socket.on('framereceived', ({ payload }) => {
+          if (String(payload).includes('"ready"')) done()
+        }),
+      ),
+    )
+    await loginPage(page, origin, { [member.email]: member.password }, member.email)
+    await early
+    await live
+    // From another device of theirs.
+    await member.post(`/teams/${team.id}/tasks`, {
+      title: '방금 만든 업무',
+      assigneeId: member.id,
+      dueOn: seoulDay(),
+    })
+    // Long enough for the page to hear of it, and short of the time an early answer is good for.
+    await page.waitForTimeout(800)
+    await names.release()
+    await expect(page.getByText('방금 만든 업무').first()).toBeVisible({ timeout: 3000 })
+  } finally {
+    await page.close()
+  }
+}
+
 // Home and the calendar open again with what they showed last while the new answer is on its way, and what
 // they kept never outlives the sign-in, the company or the rights it was read with.
 export async function reopen(origin, keys, browser) {
@@ -59,6 +91,8 @@ export async function reopen(origin, keys, browser) {
     attendeeIds: [],
     audienceTeamIds: [team.id],
   })
+
+  await changedMeanwhile(browser, origin, member, team)
 
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'ko-KR' })
   page.setDefaultTimeout(10_000)
