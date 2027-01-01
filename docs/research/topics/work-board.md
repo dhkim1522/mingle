@@ -29,7 +29,7 @@
 - **GitHub Projects** 표, 보드, 로드맵으로 본다. 보관한 항목은 보기에서 빠지고 ‘Archived items’에서 복원한다. — [보기 바꾸기](https://docs.github.com/en/issues/planning-and-tracking-with-projects/customizing-views-in-your-project/changing-the-layout-of-a-view), [보관](https://docs.github.com/en/issues/planning-and-tracking-with-projects/managing-items-in-your-project/archiving-items-from-your-project)
 - **Trello** 보관한 카드는 보드 메뉴의 ‘Archived items’에서 찾는다. — [보관](https://support.atlassian.com/trello/docs/archiving-and-deleting-cards/)
 
-제안(확정 전): 업무에 ‘목록’ 보기를 더하고, 보드의 완료 칸에서 목록으로 이어 준다. 백로그는 두지 않는다.
+확정(2027-01-01): 업무에 ‘목록’ 보기를 더하고, 완료한 지 14일이 지난 업무는 보드에서 빼 목록으로 이어 준다. 백로그와 대시보드는 두지 않는다. [#335](https://github.com/dhkim1522/mingle/issues/335)
 
 ### 보드 카드에서 라벨의 위치
 

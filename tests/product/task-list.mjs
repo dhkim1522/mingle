@@ -109,6 +109,64 @@ export async function taskList(browser, origin, keys) {
   await screens(browser, origin, lead, { path, old, team, operator })
 }
 
+// A change is read while the next page is asked for, in either order, and one of them fails.
+async function overlapping(page, lead, old, rows) {
+  const lists = /\/tasks\?view=list/
+  const isNext = (url) => url.includes('cursor=')
+  const rename = async (title) => {
+    const { etag } = await lead.get('/tasks/' + old.id)
+    await lead.patch('/tasks/' + old.id, { title }, etag)
+  }
+  const reopen = async () => {
+    await button(page, '보드').click()
+    await button(page, '목록').click()
+    await expect(rows).toHaveCount(100)
+  }
+  const bottom = () => rows.last().scrollIntoViewIfNeeded()
+
+  // The reading again hangs while the end is reached. The next page waits for it and nothing goes back.
+  await reopen()
+  let open
+  let gate = new Promise((done) => (open = done))
+  let held = 0
+  await page.route(lists, async (route) => {
+    held++
+    await gate
+    await route.continue()
+  })
+  await rename('겹친 제목')
+  await expect.poll(() => held).toBe(1)
+  await bottom()
+  await expect(page.getByText('불러오는 중…')).toBeVisible()
+  open()
+  await expect.poll(() => rows.count()).toBeGreaterThan(100)
+  await expect(rows.filter({ hasText: '겹친 제목' })).toHaveCount(1)
+  await page.unroute(lists)
+
+  // The next page hangs, and the reading again that overtakes it fails. The end must not wait for ever.
+  await reopen()
+  gate = new Promise((done) => (open = done))
+  let refused = 0
+  await page.route(lists, async (route) => {
+    if (isNext(route.request().url()) && !refused) {
+      await gate
+      return route.continue().catch(() => undefined)
+    }
+    if (!refused++) return route.fulfill({ status: 503, json: { code: 'SERVER_ERROR' } })
+    return route.continue()
+  })
+  await bottom()
+  await expect(page.getByText('불러오는 중…')).toBeVisible()
+  await rename('뒤에 바뀐 제목')
+  await expect.poll(() => refused).toBeGreaterThan(0)
+  await expect.poll(() => rows.count()).toBeGreaterThan(100)
+  open()
+  await page.unroute(lists)
+  await button(page, '보드').click()
+  await button(page, '목록').click()
+  await expect(rows.filter({ hasText: '뒤에 바뀐 제목' })).toHaveCount(1)
+}
+
 async function screens(browser, origin, lead, { old }) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ko-KR' })
   const page = await context.newPage()
@@ -184,6 +242,8 @@ async function screens(browser, origin, lead, { old }) {
     await lead.patch('/tasks/' + old.id, { title: '바뀐 제목' }, changed.etag)
     await expect(rows.filter({ hasText: '바뀐 제목' })).toHaveCount(1)
     assert.ok((await rows.count()) >= seen, 'the list went back to its first page')
+
+    await overlapping(page, lead, old, rows)
 
     await page.setViewportSize({ width: 390, height: 844 })
     await expect(rows.first()).toBeVisible()

@@ -12,13 +12,17 @@ import './workspace-task-list.css'
 type Page = { items: Task[]; nextCursor: string | null }
 type Read = { path: string; items: Task[]; cursor: string | null; error?: string; more?: 'busy' | 'failed' }
 
-/** As many pages as were on screen are read again after a change, so the place in the list is kept. */
+/**
+ * As many pages as were on screen are read again after a change, so the place in the list is kept. Only one of
+ * the two runs at a time: a change drops the next page under way, and that page is asked for again after it.
+ */
 function useTaskPages({ client }: Directory, path: string, revision: number) {
   const [read, set] = useState<Read>()
   const [retry, setRetry] = useState(0)
   const shown = read?.path === path ? read : undefined
   const length = useRef(0)
   const round = useRef(0)
+  const refreshing = useRef(false)
   useEffect(() => {
     length.current = shown?.items.length ?? 0
   }, [shown])
@@ -32,6 +36,8 @@ function useTaskPages({ client }: Directory, path: string, revision: number) {
     const stop = new AbortController()
     const now = ++round.current
     const wanted = length.current
+    let again: number | undefined
+    refreshing.current = true
     void (async () => {
       try {
         const items: Task[] = []
@@ -41,25 +47,35 @@ function useTaskPages({ client }: Directory, path: string, revision: number) {
           items.push(...next.items)
           cursor = next.nextCursor
         } while (cursor && items.length < wanted)
-        if (round.current === now) set({ path, items, cursor })
+        if (round.current !== now) return
+        refreshing.current = false
+        set({ path, items, cursor })
       } catch (e) {
         if (stop.signal.aborted || round.current !== now) return
-        // What is on screen stays through a failure that passes by itself.
+        refreshing.current = false
+        // What is on screen stays through a failure that passes by itself, and is read again soon.
+        const passing = isTransient(e)
+        if (passing) again = window.setTimeout(() => setRetry((n) => n + 1), 15_000)
         set((old) =>
-          old?.path === path && old.items.length && isTransient(e)
-            ? old
+          old?.path === path && old.items.length && passing
+            ? { ...old, more: undefined }
             : { path, items: [], cursor: null, error: errorMessage(e) },
         )
       }
     })()
-    return () => stop.abort()
+    return () => {
+      stop.abort()
+      window.clearTimeout(again)
+    }
   }, [page, path, revision, retry])
   async function more() {
     if (!shown?.cursor || shown.more === 'busy') return
     const now = round.current
     const put = (next: Partial<Read>) =>
-      set((old) => (old && round.current === now ? { ...old, ...next } : old))
+      set((old) => (old?.path === path && round.current === now ? { ...old, ...next } : old))
     put({ more: 'busy' })
+    // The end of the list asks once more when the reading again is over.
+    if (refreshing.current) return
     try {
       const next = await page(shown.cursor)
       put({ items: [...shown.items, ...next.items], cursor: next.nextCursor, more: undefined })

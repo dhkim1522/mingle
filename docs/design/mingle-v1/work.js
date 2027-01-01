@@ -540,7 +540,7 @@ const taskRows = [
   ['고객 설문 결과 정리', '김하늘', 'lilac', 2, '11월 20일', '11월 20일'],
   ['제품 소개서 2판 인쇄', '이윤서', 'blue', 2, '11월 13일', '11월 12일'],
 ]
-const TASK_LIST_CSS = `.trow{display:grid;grid-template-columns:minmax(0,1fr) 130px 84px 104px 104px;align-items:center;gap:12px;min-height:53px;padding-inline:12px;border-top:1px solid var(--stroke);width:100%;text-align:left}.trow>b{font-size:15px}.trow>small{font-size:13px;color:var(--muted)}.trow.thead{min-height:43px;border:0;color:var(--muted);font-size:12px}.trow .who{display:flex;align-items:center;gap:8px;font-size:13px}.trow .tag{justify-self:start}.trow .avatar{width:30px;height:30px;font-size:11px}@media(max-width:700px){.trow.thead{display:none}.trow{grid-template-columns:auto minmax(0,1fr) auto;gap:2px 10px;padding:9px 2px 11px}.trow>b{grid-column:1/3;font-size:14px;padding-block:4px}.trow .who{grid-area:1/3/3/4}.trow .who span{display:none}.trow .tag,.trow>small{grid-row:2}.trow.isdone>small:nth-of-type(1),.trow:not(.isdone)>small:nth-of-type(2){display:none}.trow.thead + .trow{border-top:0}.boardview .workarea .tabs svg{display:none}.listpicks{display:grid;grid-template-columns:1fr 1fr;gap:10px}.listpicks .input{width:100%}}`
+const TASK_LIST_CSS = `.trow{display:grid;grid-template-columns:minmax(0,1fr) 130px 84px 104px 104px;align-items:center;gap:12px;min-height:53px;padding-inline:12px;border-top:1px solid var(--stroke);width:100%;text-align:left}.trow>b{font-size:15px}.trow>small{font-size:13px;color:var(--muted)}.trow.thead{min-height:43px;border:0;color:var(--muted);font-size:12px}.trow .who{display:flex;align-items:center;gap:8px;font-size:13px}.trow .tag{justify-self:start}.trow .avatar{width:30px;height:30px;font-size:11px}@media(max-width:700px){.trow.thead{display:none}.trow{grid-template-columns:auto minmax(0,1fr) auto;gap:2px 10px;padding:9px 2px 11px}.trow>b{grid-column:1/3;font-size:14px;padding-block:4px}.trow .who{grid-area:1/3/3/4}.trow .who span{display:none}.trow .tag,.trow>small{grid-row:2}.trow.isdone>small:nth-of-type(1),.trow:not(.isdone)>small:nth-of-type(2){display:none}.trow.thead + .trow{border-top:0}.listpicks{display:grid;grid-template-columns:1fr 1fr;gap:10px}.listpicks .input{width:100%}}`
 function taskTable(id) {
   const rows = taskRows.filter((row) => id === 'task-list' || row[3] === 2)
   return (
@@ -647,6 +647,7 @@ function boards(id = 'board') {
     side +
       div(
         'workarea',
+        `<style>@media(max-width:700px){.boardview .workarea .tabs svg{display:none}}</style>` +
         div(
           'phone',
           row(btn('팀·프로젝트', 'teammenu', 'folder'), btn('새 프로젝트', 'project', 'plus', 'link')),

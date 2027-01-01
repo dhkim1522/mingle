@@ -252,6 +252,7 @@ function TeamPanel({
   const filtered = !!project || !!assignee || !!term || (list && !!state)
   function clear() {
     search('')
+    seek('')
     filterProject('')
     filterAssignee('')
     filterStatus('')
