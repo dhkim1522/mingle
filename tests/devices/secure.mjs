@@ -26,7 +26,7 @@ function certificate() {
 
 /**
  * HTTPS in front of a device's line, because a phone keeps the login cookie only there. The server accepts
- * one origin, its own, so that of this address is put in its place. Any other origin goes on as it is.
+ * one address, its own, so that is put in the place of this one. Any other origin goes on as it is.
  * `port` is the one the device uses, when that is not the port opened here.
  */
 export async function secure(line, origin, port) {
@@ -38,7 +38,11 @@ export async function secure(line, origin, port) {
       port: line.port,
       method: req.method,
       path: req.url,
-      headers: { ...req.headers, ...(req.headers.origin === own ? { origin } : {}) },
+      headers: {
+        ...req.headers,
+        host: new URL(origin).host,
+        ...(req.headers.origin === own ? { origin } : {}),
+      },
     })
   const open = new Set()
   const server = createServer(pair, (req, res) => {
