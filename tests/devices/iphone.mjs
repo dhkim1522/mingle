@@ -96,7 +96,14 @@ function inPage({ target, label, within, ask, arg }) {
     const found = scopes.flatMap((one) =>
       queryAllByRole(one, role, pattern === undefined ? {} : { name: pattern }),
     )
-    return [...new Set(found)].filter((one) => shown(one) && (!has || one.textContent.includes(has)))
+    return [...new Set(found)].filter(
+      (one) =>
+        shown(one) &&
+        (!has ||
+          (has.source === undefined
+            ? one.textContent.includes(has)
+            : new RegExp(has.source, has.flags).test(one.textContent))),
+    )
   }
   const scope = within ? find(document.body, within)[0] : document.body
   const found = target
@@ -118,11 +125,8 @@ function inPage({ target, label, within, ask, arg }) {
     if (element.disabled || element.readOnly) return { missing: true }
     element.focus()
     set(arg)
-  }
-  if (ask === 'choose') {
-    const option = [...element.options].find((one) => one.label.trim() === arg)
-    if (!option || element.disabled) return { missing: true }
-    set(option.value)
+    // While a calendar is open, iOS spends the next touch on closing it.
+    if (['date', 'time', 'datetime-local', 'month'].includes(element.type)) element.blur()
   }
   if (ask === 'attach') {
     const bytes = Uint8Array.from(atob(arg.data), (letter) => letter.charCodeAt(0))
@@ -139,6 +143,15 @@ function inPage({ target, label, within, ask, arg }) {
     const hit = document.elementFromPoint(x, y)
     // Something else lies on top, such as a closing dialog. A finger would touch that instead.
     if (!hit || !(element.contains(hit) || hit.contains(element))) return { missing: true }
+    // Notes where the finger lands, so that a touch that missed is not taken for a button that does nothing.
+    globalThis.mingleTouch = 'none'
+    globalThis.addEventListener(
+      'pointerdown',
+      ({ target: touched }) => {
+        globalThis.mingleTouch = element.contains(touched) ? 'hit' : touched.outerHTML.slice(0, 120)
+      },
+      { capture: true, once: true },
+    )
     const view = globalThis.visualViewport
     return { value: { x: x - view.offsetLeft, y: y - view.offsetTop } }
   }
@@ -150,20 +163,23 @@ export async function iphoneDevice({ origin, line, title, show, closing }) {
   if (!existsSync(join(tools, 'node_modules/appium')))
     throw Error('아이폰 조작 도구가 없습니다. tests/devices/README.md의 iPhone 항목을 따라 설치하세요.')
   const simctl = async (...args) => (await run('xcrun', ['simctl', ...args])).stdout.trim()
-  const { devices } = JSON.parse(await simctl('list', 'devices', 'available', '--json'))
-  const own = Object.values(devices)
-    .flat()
-    .find((one) => one.name === simulator)
+  const find = async () =>
+    Object.values(JSON.parse(await simctl('list', 'devices', 'available', '--json')).devices)
+      .flat()
+      .find((one) => one.name === simulator)
+  let own = await find()
   if (!own) throw Error(`${simulator} 시뮬레이터가 없습니다. tests/devices/README.md를 따라 만드세요.`)
+  // One that is still closing after an earlier run would never finish starting.
+  for (let attempt = 0; own.state === 'Shutting Down' && attempt < 60; attempt++) {
+    await pause(1000)
+    own = await find()
+  }
   const { udid } = own
   const https = await secure(line, origin)
   closing.push(() => https.close())
   const path = build(https.origin)
-  if (own.state !== 'Booted') {
-    await simctl('boot', udid)
-    closing.push(() => simctl('shutdown', udid))
-  }
-  await simctl('bootstatus', udid)
+  if (own.state !== 'Booted') closing.push(() => simctl('shutdown', udid))
+  await simctl('bootstatus', udid, '-b')
   const cert = join(tools, `${randomUUID()}.pem`)
   mkdirSync(tools, { recursive: true })
   writeFileSync(cert, https.cert)
@@ -200,6 +216,8 @@ export async function iphoneDevice({ origin, line, title, show, closing }) {
           'appium:derivedDataPath': join(tools, 'driver'),
           'appium:wdaLaunchTimeout': 300_000,
           'appium:newCommandTimeout': 0,
+          // An app without a signature goes by the name of its process.
+          'appium:additionalWebviewBundleIds': ['process-App'],
         },
       },
     },
@@ -223,9 +241,11 @@ export async function iphoneDevice({ origin, line, title, show, closing }) {
       if (performance.now() - started > 60_000) throw Error('앱이 시험 서버의 화면을 열지 않았습니다.')
     }
   }
-  const plain = ({ name, within, ...rest }) => ({
+  const pattern = (text) => (text instanceof RegExp ? { source: text.source, flags: text.flags } : text)
+  const plain = ({ name, has, within, ...rest }) => ({
     ...rest,
-    ...(name instanceof RegExp ? { name: { source: name.source, flags: name.flags } } : { name }),
+    name: pattern(name),
+    has: pattern(has),
     ...(within ? { within: plain(within) } : {}),
   })
   async function ask(what) {
@@ -251,15 +271,54 @@ export async function iphoneDevice({ origin, line, title, show, closing }) {
     }
   }
   const act = async (what) => (await until(what, (answer) => !answer.missing)).value
+  async function tap(what) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      // A screen that is still moving would put something else under the finger.
+      let point = await act({ ...what, ask: 'point' })
+      for (let moves = 0; moves < 50; moves++) {
+        await pause(100)
+        const next = await act({ ...what, ask: 'point' })
+        const still = next.x === point.x && next.y === point.y
+        point = next
+        if (still) break
+      }
+      await execute('mobile: tap', point)
+      for (let wait = 0; wait < 10; wait++) {
+        // A page that was replaced no longer has the note, which also means that the touch arrived.
+        const touch = await execute('return globalThis.mingleTouch ?? "hit"').catch(() => 'hit')
+        if (touch === 'hit') return
+        if (touch !== 'none')
+          throw Error(`${JSON.stringify(what.target ?? what.label)} 대신 다른 곳이 눌림: ${touch}`)
+        await pause(100)
+      }
+    }
+    throw Error(`${JSON.stringify(what.target ?? what.label)} 누르기가 화면에 전달되지 않음`)
+  }
+  /** Opens the list of iOS and touches the option there, as a person does. */
+  async function choose(label, option, within) {
+    const context = await session('GET', '/context')
+    await tap({ label, within })
+    await session('POST', '/context', { name: 'NATIVE_APP' })
+    try {
+      const value = `type == "XCUIElementTypeButton" AND label == "${option}"`
+      for (const started = performance.now(); ; await pause(200)) {
+        const [found] = await session('POST', '/elements', { using: '-ios predicate string', value })
+        if (found) {
+          await session('POST', `/element/${Object.values(found)[0]}/click`, {})
+          break
+        }
+        if (performance.now() - started > wait) throw Error(`${label}의 목록에 ${option}이(가) 없음`)
+      }
+    } finally {
+      await session('POST', '/context', { name: context })
+    }
+  }
   await enter()
   return {
     title,
     origin: https.origin,
     kind: 'iPhone 앱, 시뮬레이터',
-    async tap(target) {
-      const point = await act({ target, ask: 'point' })
-      await execute('mobile: tap', point)
-    },
+    tap: (target) => tap({ target }),
     see: (target, ms) => until({ target, ask: 'count' }, (count) => count > 0, ms),
     gone: (target, ms) => until({ target, ask: 'count' }, (count) => count === 0, ms),
     visible: async (target) => (await ask({ target, ask: 'count' })) > 0,
@@ -267,7 +326,7 @@ export async function iphoneDevice({ origin, line, title, show, closing }) {
     describe: (target) => act({ target, ask: 'describe' }),
     fill: (label, value, within) => act({ label, within, ask: 'fill', arg: value }),
     value: (label, within) => act({ label, within, ask: 'value' }),
-    choose: (label, option, within) => act({ label, within, ask: 'choose', arg: option }),
+    choose,
     attach: (label, { name, mimeType, buffer }) =>
       act({ label, ask: 'attach', arg: { name, mimeType, data: buffer.toString('base64') } }),
     async run(code, arg) {
