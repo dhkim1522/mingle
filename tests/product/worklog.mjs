@@ -219,6 +219,21 @@ export async function worklogTest(origin, keys, browser) {
     [other.id, hr.id].sort(),
   )
 
+  // A settled absence goes on counting while the member's request to correct it waits for an answer.
+  const absence = (await namesake.get(`/me/shift-days?${range}`)).items.find(({ id }) => id === gap.id)
+  assert.equal(absence.state, 'absent')
+  await namesake.post(
+    `/me/shift-days/${gap.id}/correction-requests`,
+    {
+      requestedStart: seoul(mon, '09:00'),
+      requestedEnd: seoul(mon, '18:00'),
+      reason: '출근 기록을 남기지 못함',
+    },
+    201,
+    match(absence),
+  )
+  assert.deepEqual(sums(row(await log(hr), namesake)), [0, 0, 0, 0, 1, 0])
+
   // At most 92 days at once, and never backwards.
   const span = (from, to, expected) => hr.get(`/hr/attendance?from=${from}&to=${to}`, expected)
   await span('2026-01-01', '2026-04-03', 200)
