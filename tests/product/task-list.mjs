@@ -140,6 +140,7 @@ async function screens(browser, origin, lead, { old }) {
 
     await button(done, '완료 업무 모두 보기').click()
     await expect(button(page, '목록')).toHaveAttribute('aria-pressed', 'true')
+    await expect(button(page, '새 업무')).toBeVisible()
     const state = page.getByLabel('상태 필터')
     await expect(state).toHaveValue('done')
     await expect(rows).toHaveCount(3)

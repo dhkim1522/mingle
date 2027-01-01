@@ -1,4 +1,4 @@
-import { EmptyState } from '@mingle/ui'
+import { Button, EmptyState } from '@mingle/ui'
 import { type TaskStatus, taskLabels } from '@mingle/ui/patterns/work'
 import { List, Search } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
@@ -132,9 +132,9 @@ export function TaskList({
           )
           return (
             <li key={task.id} className="msw-task-row" data-done={task.status === 'done' || undefined}>
-              <button type="button" className="msw-task-open" onClick={() => edit(task)}>
+              <Button variant="ghost" className="msw-task-open" onClick={() => edit(task)}>
                 {task.title}
-              </button>
+              </Button>
               <span className="msw-task-who">
                 {task.assigneeId && assignee && (
                   <>

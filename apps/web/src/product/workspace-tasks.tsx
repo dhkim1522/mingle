@@ -379,7 +379,7 @@ function TeamPanel({
         <header className="msw-top">
           <h1 title={team.name}>{team.name}</h1>
           <div className="msw-row">
-            {board ? (
+            {!calendar ? (
               <Button onClick={() => add()}>
                 <Plus size={18} />새 업무
               </Button>
@@ -398,18 +398,18 @@ function TeamPanel({
           data-list={list || undefined}
         >
           <fieldset className="mg-tabs" aria-label="업무 보기">
-            <button type="button" aria-pressed={board} onClick={() => show('보드')}>
-              <Columns3 size={16} />
-              보드
-            </button>
-            <button type="button" aria-pressed={list} onClick={() => show('목록')}>
-              <List size={16} />
-              목록
-            </button>
-            <button type="button" aria-pressed={calendar} onClick={() => show('캘린더')}>
-              <CalendarDays size={16} />
-              캘린더
-            </button>
+            {(
+              [
+                ['보드', Columns3],
+                ['목록', List],
+                ['캘린더', CalendarDays],
+              ] as const
+            ).map(([name, Icon]) => (
+              <button type="button" key={name} aria-pressed={view === name} onClick={() => show(name)}>
+                <Icon size={16} />
+                {name}
+              </button>
+            ))}
           </fieldset>
           <IconButton
             ref={searchToggle}
