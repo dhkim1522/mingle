@@ -17,3 +17,16 @@
 - **Jira** 보드 카드에 마감일을 켜면 지난 날짜에 붉은 배지가 붙는다. 완료한 업무에도 남는다는 불편이 있다. — [Atlassian 커뮤니티](https://community.atlassian.com/forums/discussion/3316307/no-colored-overdue-due-date)
 
 확정(2026-12-27): 보드 카드에 홈과 같은 ‘N일 지남’ 라벨을 붙이고 완료한 업무에는 붙이지 않는다.
+
+## 보드에서 빠진 완료 업무와 목록 보기
+
+2027-01-01 조사. 관련 이슈: [#293](https://github.com/dhkim1522/mingle/issues/293)
+
+- **네이버웍스** 프로젝트 업무를 목록, 보드, 타임라인으로 본다. ‘내 업무’에서는 미완료 업무만 거를 수 있다(도움말 요약으로 확인). — [뷰 유형](https://help.worksmobile.com/ko/?p=396889), [내 업무 뷰](https://help.worksmobile.com/ko/?p=397229)
+- **Linear** 거의 모든 화면을 목록과 보드로 바꿔 본다. 팀의 전체 이슈 화면에는 완료한 이슈도 나오고, 오래된 것은 보관함으로 간다. 백로그는 아직 시작하지 않은 새 이슈의 기본 상태다. — [보드](https://linear.app/docs/board-layout), [팀 화면](https://linear.app/docs/default-team-pages)
+- **Jira** 완료 칸에서 빠진 업무는 그 칸의 ‘완료 업무 모두 보기’로 연다(도움말 요약으로 확인). — [팀 관리형 시작하기](https://support.atlassian.com/jira-software-cloud/docs/get-started-with-team-managed-projects/)
+- **Asana** 보드를 미완료, 완료, 전체로 거른다(2017년 글). — [보드 필터](https://asana.com/inside-asana/filter-tasks-asana-boards.md)
+- **GitHub Projects** 표, 보드, 로드맵으로 본다. 보관한 항목은 보기에서 빠지고 ‘Archived items’에서 복원한다. — [보기 바꾸기](https://docs.github.com/en/issues/planning-and-tracking-with-projects/customizing-views-in-your-project/changing-the-layout-of-a-view), [보관](https://docs.github.com/en/issues/planning-and-tracking-with-projects/managing-items-in-your-project/archiving-items-from-your-project)
+- **Trello** 보관한 카드는 보드 메뉴의 ‘Archived items’에서 찾는다. — [보관](https://support.atlassian.com/trello/docs/archiving-and-deleting-cards/)
+
+제안(확정 전): 업무에 ‘목록’ 보기를 더하고, 보드의 완료 칸에서 목록으로 이어 준다. 백로그는 두지 않는다.
