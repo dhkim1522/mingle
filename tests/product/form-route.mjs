@@ -375,10 +375,11 @@ async function screens({ browser, origin, admin, author, lead, boss, spare, form
     await setLeads(spare, team)
     await draft('직접 고르는 화면')
     await show('직접 고르는 화면')
-    await expect(route.getByText('결재자를 지정해 주세요.', { exact: true })).toBeVisible()
+    // Nothing to sum up, so the field is open from the start.
+    await expect(peopleField(route, '결재자')).toHaveText('결재자를 선택해 주세요')
     await expect(route.getByText('조직장 자동 지정')).toHaveCount(0)
     await shot(page, 'route-lead-none')
-    await button(route, '결재선 수정').click()
+    await expect(button(route, '결재선 수정')).toHaveCount(0)
     await choosePeople(peopleField(route, '결재자'), '라온')
     // Now a lead can be settled, so the server refuses the choice and the fixed route takes its place.
     await setLeads(spare)

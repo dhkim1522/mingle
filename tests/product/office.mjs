@@ -8,7 +8,7 @@ import {
   leaveForm,
   peopleField,
   peopleList,
-  routeSteps,
+  expectRoute,
 } from './people.mjs'
 
 const button = (scope, name) => scope.getByRole('button', { name, exact: true })
@@ -16,8 +16,9 @@ const dialog = (page) => page.getByRole('dialog')
 
 async function submitAndWithdraw(page, label) {
   const panel = dialog(page)
-  if (!(await routeSteps(panel).count())) await choosePeople(peopleField(panel, '결재자'), '김하늘')
-  await expect(routeSteps(panel)).toHaveText([/김하늘/])
+  await expectRoute(panel)
+  await choosePeople(peopleField(panel, '결재자'), '김하늘')
+  await expectRoute(panel, '김하늘')
   await button(panel, '다음').click()
   await button(panel, '결재 요청').click()
   await withdraw(page, label)
@@ -62,9 +63,10 @@ async function rewrite(page) {
   await expect(panel.getByLabel('금액')).toHaveValue('1,500')
   await panel.getByLabel('본문').fill('재기안한 문서')
   await button(panel, '다음').click()
-  await expect(panel.getByText('재기안한 문서', { exact: true })).toBeVisible()
-  await expect(peopleField(panel, '결재자')).toBeVisible()
-  await expect(routeSteps(panel)).toHaveCount(0)
+  await expect(panel.getByText(title, { exact: true })).toBeVisible()
+  await expectRoute(panel)
+  await button(panel, '이전').click()
+  await expect(panel.getByLabel('본문')).toHaveValue('재기안한 문서')
   await button(panel, '닫기').click()
   await button(page, '내 기안').click()
   const search = page.getByLabel('제목 검색')
@@ -93,7 +95,11 @@ async function delegationDraft(page) {
   // Nothing is delegated yet, so the form opens at once.
   await button(page, '위임 관리').click()
   await chooseOne(panel, '대결자', '박솔')
-  await panel.getByLabel('위임 범위').selectOption('leave')
+  // Every document is covered at the start, so that leave does not wait for someone who is away.
+  const scope = panel.getByLabel('위임 범위')
+  await expect(scope).toHaveValue('all')
+  await expect(scope.locator('option')).toHaveText(['전체 문서', '휴가', '휴가 외 문서'])
+  await scope.selectOption('leave')
   await page.keyboard.press('Escape')
   await button(page, '계속 작성').click()
   await expect(panel.getByLabel('위임 범위')).toHaveValue('leave')
@@ -178,8 +184,19 @@ async function nightShift(page) {
   await button(page, '더보기').click()
   await button(page, '근태').click()
   await button(page, '내 휴가').click()
-  await button(page, '휴가 신청').click()
   const panel = dialog(page)
+  // The first tab has the same button. It moves to the leave tab and opens the form once.
+  await button(page, '내 근무').click()
+  await button(page, '휴가 신청').click()
+  await expect(panel).toHaveAccessibleName('휴가 신청')
+  await page.keyboard.press('Escape')
+  await expect(panel).toHaveCount(0)
+  await expect(button(page, '내 휴가')).toHaveAttribute('aria-pressed', 'true')
+  await button(page, '내 근무').click()
+  await button(page, '내 휴가').click()
+  await expect(page.getByRole('heading', { name: /^신청 내역/ })).toBeVisible()
+  await expect(panel).toHaveCount(0)
+  await button(page, '휴가 신청').click()
   const form = leaveForm(panel)
   const first = panel.getByLabel('시작일', { exact: true })
   const last = panel.getByLabel('마지막 날')
@@ -246,13 +263,13 @@ async function nightShift(page) {
   await form.unit('반반차').click()
   const fourth = await counted(page, () => form.time(quarter).click())
   expect(fourth.json.scheduledMinutes).toBe(105)
-  await expect(routeSteps(panel)).toHaveText([/김하늘/])
+  await expectRoute(panel, '김하늘')
   await form.request.click()
   await withdraw(page, dayText(next))
   await button(panel, '휴가 재신청').click()
   await expect(form.unit('반반차')).toHaveAttribute('aria-pressed', 'true')
   await expect(form.time(quarter)).toHaveAttribute('aria-pressed', 'true')
-  await expect(routeSteps(panel)).toHaveText([/김하늘/])
+  await expectRoute(panel, '김하늘')
   await button(panel, '취소').click()
   await button(panel, '닫기').click()
   await retiredChoices(page, next)

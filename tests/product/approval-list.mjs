@@ -177,6 +177,23 @@ export async function approvalList(browser, origin, keys) {
     await reading.page.close()
 
     const asked = await open(first)
+    // Until the boxes are known their place is kept empty, and the list does not move when they come.
+    const roles = (url) => url.pathname === '/v1/approvals' && url.searchParams.get('limit') === '1'
+    const bar = asked.page.locator('.biz-tabs')
+    let answer
+    const held = new Promise((resolve) => (answer = resolve))
+    await asked.page.route(roles, async (route) => {
+      await held
+      await route.continue()
+    })
+    await asked.page.reload()
+    await asked.page.locator('nav').getByRole('button', { name: '결재', exact: true }).first().click()
+    await expect(bar).toBeHidden()
+    const { height: kept } = await bar.boundingBox()
+    answer()
+    await expect(asked.tabs).toHaveCount(4)
+    assert.equal(kept, (await bar.boundingBox()).height)
+    await asked.page.unroute(roles)
     await expect(asked.tabs).toHaveText(['결재 대기', '내 기안', '처리 내역', '참조'])
     await expect(asked.rows).toHaveText([`기다리는 문서가람 · ${day}`])
     await expect(asked.state).toHaveCount(0)

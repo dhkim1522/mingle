@@ -94,6 +94,7 @@
 
 | 버전 | 확정일 | 변경 내용 | 관련 PR |
 | --- | --- | --- | --- |
+| v1.109 | 2027-01-01 | [결재선](design/mingle-v1/index.html#route)은 고른 사람을 칸 아래에 순서대로 보여 주고, [내 휴가](design/mingle-v1/index.html#leave)의 신청 내역은 전체, 진행 중, 완료 탭으로 나눕니다. [내 근무](design/mingle-v1/index.html#attendance)에서 휴가 신청으로 바로 가고, 근무 기록의 줄을 누르면 정정 창이 열립니다. 위임은 처음부터 전체 문서를 고르고 ‘휴가 외 문서’도 고를 수 있습니다. | [#317](https://github.com/dhkim1522/mingle/pull/317) |
 | v1.108 | 2027-01-01 | 인사 관리에 [근무 조회](design/mingle-v1/index.html#worklog)를 추가합니다. 근태를 맡은 인사 담당자가 담당 범위의 근무 시간, 연장근무, 지각, 조퇴, 결근, 휴가를 사람별이나 [날짜별](design/mingle-v1/index.html#worklog-days)로 봅니다. 기간, 조직, 상태, 이름으로 거르면 합계도 바뀌고, 한 번에 3개월까지 봅니다. | [#316](https://github.com/dhkim1522/mingle/pull/316) |
 | v1.107 | 2027-01-01 | 내 드라이브의 폴더를 [메뉴의 ‘공유’](design/mingle-v1/index.html#drive-menu)로 바로 공유하고, 뒤로 가면 앞에 보던 폴더로 돌아갑니다. 글 없이 보낸 파일은 [카드만](design/mingle-v1/index.html#chat) 보여 주고 긴 이름은 PC 두 줄, 모바일 세 줄까지 보여 줍니다. 대화, 공지, 메일 본문의 http·https 주소는 새 창에서 엽니다. [대화에서 만든 업무](design/mingle-v1/index.html#from-chat)는 메시지 첫 줄이 제목에 들어갑니다. 완료 알림은 마침표로 끝내고 용량은 ‘84KB’처럼 붙여 씁니다. | [#315](https://github.com/dhkim1522/mingle/pull/315) |
 | v1.106 | 2026-12-31 | 하루 휴가는 [홈](design/mingle-v1/index.html#today), 결재 일괄 처리, 휴가 취소와 휴가 원장에서도 날짜만 보여 줍니다. [금액별 결재선](design/mingle-v1/index.html#route-form)에서는 기안자 본인을 빼고, 남는 사람이 없으면 직접 고릅니다. 바로 다음 기간의 휴가를 미리 신청할 수 있고, 입사일을 고치면 쓴 휴가도 새 기간으로 옮깁니다. 0시 무렵 시작하는 근무는 시작 2시간 전 출근부터 그날 근무로 남깁니다. | [#311](https://github.com/dhkim1522/mingle/pull/311) |

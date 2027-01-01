@@ -2,9 +2,10 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { api } from './access.mjs'
+import { driveCompany } from './drive.mjs'
 import { program, zip } from './program-files.mjs'
 import { fieldsHold } from './field-alignment.mjs'
-import { fixture } from './managed-login.mjs'
+import { fixture, loginPage } from './managed-login.mjs'
 import { chooseOne, choosePeople, draftStep, fillWhen, peopleField, peopleList } from './people.mjs'
 
 const url = '/admin/approval-forms'
@@ -647,6 +648,37 @@ async function departmentless({ origin, admin, employee, yunId, adminId, token, 
   await admin.request('PUT', `${url}/${form.id}`, { ...input, active: false }, 200, match(form))
 }
 
+/** A company that has not set its approvals up yet still writes, reads and changes drafts. */
+export async function draftWithoutPolicy(origin, keys, browser) {
+  const { leader } = await driveCompany(origin, keys, [])
+  for (const width of [1440, 390]) {
+    const context = await browser.newContext({ viewport: { width, height: 900 }, locale: 'ko-KR' })
+    try {
+      const page = await context.newPage()
+      page.setDefaultTimeout(10000)
+      await loginPage(page, origin, { [leader.email]: leader.password }, leader.email)
+      const title = `정책 전 기안 ${width}`
+      await leader.post('/approvals', { title, body: '처음 내용' }, 201)
+      const button = (name, root = page) => root.getByRole('button', { name, exact: true })
+      await button('결재').click()
+      await button('내 기안').click()
+      await page.getByRole('button', { name: new RegExp(title) }).click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByText('결재 정책이 없어 결재를 요청할 수 없어요.')).toBeVisible()
+      await expect(dialog.getByText(title, { exact: true })).toBeVisible()
+      await dialog
+        .locator('input[type=file]')
+        .setInputFiles({ name: '견적.txt', mimeType: 'text/plain', buffer: Buffer.from('가상 견적') })
+      await expect(dialog.getByText('견적.txt')).toBeVisible()
+      await button('이전', dialog).click()
+      await expect(dialog.getByLabel('문서 제목')).toHaveValue(title)
+      await expect(dialog.getByText('처음 내용')).toBeVisible()
+    } finally {
+      await context.close()
+    }
+  }
+}
+
 // Run after other layout captures because this fixture publishes an amount-based policy.
 export async function approvalFormLayout(page, origin, keys, inspect, large = false) {
   const admin = api(origin)
@@ -928,6 +960,13 @@ async function stepButtons({ page, admin, button, writer, large }) {
         .click()
       await expect(button(action, dialog)).toBeVisible()
       await page.setViewportSize({ width, height })
+      if (action === '반려') {
+        // The button stands out from the box it is in.
+        const shades = await button(action, dialog).evaluate((node) =>
+          [node, node.closest('.biz-inset')].map((part) => getComputedStyle(part).backgroundColor),
+        )
+        assert.notEqual(shades[0], shades[1], '반려 버튼이 상자와 같은 색입니다')
+      }
       // Someone who read to the end presses the button there.
       await dialog.evaluate((node) => node.scrollTo(0, node.scrollHeight))
       await button(action, dialog).click()
@@ -1071,6 +1110,8 @@ async function newDefaultsLayout({ page, admin, button, draft, route, inspect, l
     await draft.getByText(name, { exact: true }).click()
     await button('다음', draft).click()
     await draft.getByLabel('문서 제목').fill(title)
+    // The department fills itself in. Until then the draft does not go on.
+    await expect(draft.getByLabel('부서', { exact: true })).not.toHaveValue('불러오는 중…')
     await fill()
     await button(`표 합계 ${total} 넣기`, draft).click()
     await inspect(scene)
@@ -1091,7 +1132,12 @@ async function newDefaultsLayout({ page, admin, button, draft, route, inspect, l
       await draft.getByLabel('지급 방법').selectOption('개인 카드·현금')
       await draft.getByLabel('지출일(지급 희망일)').fill('2026-12-12')
       await draft.getByLabel('증빙 종류').selectOption('카드 영수증')
-      await button('행 추가', draft).click()
+      // The ready row left empty is not saved, and the optional table does not hold the document back.
+      await draft.getByLabel('합계 금액(VAT 포함)').fill('1')
+      await button('다음', draft).click()
+      await button('이전', route).click()
+      await expect(draft.locator('tbody tr')).toHaveCount(1)
+      await expect(button('1행 삭제', draft)).toBeDisabled()
       await cell('1행 항목').fill('대관비')
       await cell('1행 금액').fill('350000')
     },
@@ -1104,7 +1150,6 @@ async function newDefaultsLayout({ page, admin, button, draft, route, inspect, l
     async () => {
       await draft.getByLabel('구매 목적').fill('새 자리 준비')
       await draft.getByLabel('필요한 날').fill('2026-12-28')
-      await button('행 추가', draft).click()
       await cell('1행 품명').fill('모니터 받침대')
       await cell('1행 수량').fill('5')
       await cell('1행 금액').fill('150000')
@@ -1401,8 +1446,11 @@ async function newKindsLayout({ page, admin, button, draft, route, inspect, larg
   await page.keyboard.press('Escape')
   await expect(list).toHaveCount(0)
   await draft.getByLabel('명함').check()
-  await button('행 추가', draft).click()
+  // One row is ready to type in, and there is nothing to take away yet.
+  await expect(draft.locator('tbody tr')).toHaveCount(1)
+  await expect(button('1행 삭제', draft)).toBeDisabled()
   await draft.getByLabel('1행 구분').selectOption('교통')
+  await expect(button('1행 삭제', draft)).toBeEnabled()
   // An amount that can never be right is marked as it is typed, and the total says it cannot add up.
   const cost = draft.getByLabel('1행 금액')
   const issue = draft.getByText('0 이상의 원 단위 숫자로 입력해 주세요.', { exact: true })

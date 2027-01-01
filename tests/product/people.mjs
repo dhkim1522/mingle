@@ -41,6 +41,14 @@ export const draftStep = (page, ...steps) =>
 /** The chosen approval steps, one line each. */
 export const routeSteps = (scope) => scope.locator('.mg-pick-lines > li')
 
+/** One approver shows in the field itself. From two on, each has a line under it. */
+export async function expectRoute(scope, ...names) {
+  const shown = names.length > 1 ? '결재자 추가' : (names[0] ?? '결재자를 선택해 주세요')
+  await expect(peopleField(scope, '결재자')).toContainText(shown)
+  const lines = names.length > 1 ? names.map((name) => new RegExp(name)) : []
+  await expect(routeSteps(scope)).toHaveText(lines)
+}
+
 /** Picks one name out of a short list, such as the type of leave. The list closes by itself. */
 export async function chooseFrom(field, name) {
   await field.click()

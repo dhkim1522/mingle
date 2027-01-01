@@ -47,7 +47,7 @@
 
 ## 5. 휴가와 일반 기안을 결재받는다
 
-1. 구성원은 [내 휴가](../design/mingle-v1/index.html#leave)에서 잔액을 확인하고 [휴가 신청](../design/mingle-v1/index.html#request)에서 차감 예정량과 결재자를 확인해 결재를 요청한다.
+1. 구성원은 근태에서 바로 휴가 신청을 누르거나 [내 휴가](../design/mingle-v1/index.html#leave)에서 잔액을 확인하고 [휴가 신청](../design/mingle-v1/index.html#request)에서 차감 예정량과 결재자를 확인해 결재를 요청한다.
 2. 일반 기안은 결재 메뉴에서 [양식을 고르고](../design/mingle-v1/index.html#compose-pick) 내용을 쓴 뒤 [결재선을 확인](../design/mingle-v1/index.html#route)하고 결재를 요청한다. 결재 요청 전에는 작성자만 초안을 본다.
 3. 결재자는 [결재 대기](../design/mingle-v1/index.html#approvals)에서 [문서를 검토](../design/mingle-v1/index.html#document)하고 승인하거나 사유와 함께 반려한다.
 

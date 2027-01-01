@@ -313,7 +313,7 @@ async function screens({ origin, browser, admin, team, week: [mon, tue, wed, thu
       '반려 사유를 남기고 연장근무 신청을 다시 받아 주세요.',
     )
     await expect(review).not.toContainText('정정')
-    await review.getByLabel('처리 의견').fill('기록 변경')
+    await review.getByLabel('처리 의견 (선택)').fill('기록 변경')
     await btn('반려', review).click()
     await expect(review).toHaveCount(0)
     await page.getByRole('button', { name: /^알림/ }).first().click()

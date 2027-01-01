@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, EmptyState, IconTile, Notice, Select, Tabs, toast } from '@mingle/ui'
+import { Badge, Button, EmptyState, IconTile, Notice, Tabs, toast } from '@mingle/ui'
 import { CalendarDays, CalendarCheck, Plus, ChevronRight, Search } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { useCallback, useState } from 'react'
@@ -20,10 +20,8 @@ import { statusTile } from './status-tones'
 import { dayAt, dayLabel, wallClock } from './workspace-data'
 
 const leaveGroups = ['전체', '진행 중', '완료'] as const
-function groupFor(status: string) {
-  if (!status) return '전체'
-  return ['draft', 'pending', '진행 중'].includes(status) ? '진행 중' : '완료'
-}
+const groupOf = (item: Schema['Leave']) =>
+  !item.cancelledAt && ['draft', 'pending'].includes(item.state) ? '진행 중' : '완료'
 
 /** What happened to this leave, over how its document stands. */
 function leaveStatus(item: Schema['Leave']) {
@@ -31,7 +29,8 @@ function leaveStatus(item: Schema['Leave']) {
   return item.change ? '변경 요청 중' : stateLabels[item.state]
 }
 
-export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
+/** `applying` opens the request form right away. */
+export function Leave(props: BusinessProps & { toolbar: HTMLElement | null; applying?: boolean }) {
   const { client, session } = props
   const readers = useReaders(client)
   const ledger = useBusinessData(
@@ -46,17 +45,14 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
       [client],
     ),
   )
-  const [apply, start] = useState<true | { item: Schema['Leave']; change: boolean }>()
+  const [apply, start] = useState<true | { item: Schema['Leave']; change: boolean } | undefined>(
+    props.applying || undefined,
+  )
   const [cancellation, selectCancellation] = useState<Schema['Leave']>()
   const [approvalId, show] = useState('')
-  const [status, filter] = useState('')
+  const [group, filter] = useState('전체')
   const history = ledger.data?.leaves ?? []
-  const group = groupFor(status)
-  const detail = status === group ? '' : status
-  const matches = history.filter((item) => {
-    const state = item.cancelledAt ? 'cancelled' : item.state
-    return detail ? state === detail : !status || groupFor(state) === group
-  })
+  const matches = history.filter((item) => group === '전체' || groupOf(item) === group)
   const reload = () => {
     readers.reload()
     ledger.reload()
@@ -85,7 +81,7 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
       toast.success('휴가를 신청했어요.', {
         description: '최종 승인 후 캘린더에 부재로 표시돼요.',
       })
-    filter('')
+    filter('전체')
     reload()
   }
   /** What the person can do with the leave whose document is open. */
@@ -222,38 +218,15 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
               <h2 className="biz-heading">
                 신청 내역 {!!matches.length && <Badge tone="neutral">{matches.length}건</Badge>}
               </h2>
-              <div className="biz-filters">
-                <Tabs
-                  label="휴가 신청 분류"
-                  items={leaveGroups}
-                  active={group}
-                  onChange={(value) => filter(value === '전체' ? '' : value)}
-                />
-                {(history.length > 0 || detail) && (
-                  <Select
-                    compact
-                    aria-label="휴가 신청 상태"
-                    value={detail}
-                    onChange={(e) => filter(e.target.value)}
-                  >
-                    <option value="">상세 상태</option>
-                    <option value="cancelled">휴가 취소</option>
-                    {Object.entries(stateLabels).map(([id, name]) => (
-                      <option key={id} value={id}>
-                        {name}
-                      </option>
-                    ))}
-                  </Select>
-                )}
-              </div>
+              <Tabs label="휴가 신청 분류" items={leaveGroups} active={group} onChange={filter} />
             </div>
             {!matches.length ? (
               <EmptyState
-                icon={status ? Search : CalendarDays}
-                title={status ? '검색 결과가 없어요' : '신청한 휴가가 없어요'}
+                icon={history.length ? Search : CalendarDays}
+                title={history.length ? '검색 결과가 없어요' : '신청한 휴가가 없어요'}
               >
-                {status && (
-                  <Button variant="secondary" onClick={() => filter('')}>
+                {!!history.length && (
+                  <Button variant="secondary" onClick={() => filter('전체')}>
                     전체 내역 보기
                   </Button>
                 )}
@@ -300,7 +273,7 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null }) {
           done={() => {
             selectCancellation(undefined)
             toast.success('승인된 휴가를 취소했어요.')
-            filter('')
+            filter('전체')
             reload()
           }}
         />

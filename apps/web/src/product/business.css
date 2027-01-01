@@ -160,6 +160,14 @@
 .biz-inset .biz-inset {
   background: var(--surface);
 }
+/* The usual pale button would disappear on the pale box. */
+.mg-modal .biz-inset > .mx-actions > .mg-btn[data-variant="secondary"]:first-child {
+  border-color: var(--button-line);
+  background: var(--surface);
+}
+.mg-modal .biz-inset > .mx-actions > .mg-btn[data-variant="secondary"]:first-child:hover:enabled {
+  background: var(--soft);
+}
 .biz-cards,
 .biz-columns {
   display: grid;
@@ -228,6 +236,11 @@
   width: fit-content;
   flex-wrap: wrap;
 }
+/* Keeps the place of the tabs until it is known which ones there are. */
+.biz-tabs:empty {
+  visibility: hidden;
+  min-height: calc(var(--tab-height) + 8px);
+}
 .biz-policy-tabs button {
   position: relative;
 }
@@ -246,17 +259,6 @@
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-}
-.biz-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  min-width: 0;
-}
-.biz-history-filter select {
-  width: auto;
-  max-width: 100%;
 }
 .biz-total,
 .biz-list small {
@@ -446,7 +448,7 @@
     width: 100%;
     justify-content: flex-start;
   }
-  .biz-filters .mg-tabs > button {
+  .biz-history-filter .mg-tabs > button {
     padding-inline: 10px;
   }
   .biz-approvals .biz-tabs > button {

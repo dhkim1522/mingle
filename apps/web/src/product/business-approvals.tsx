@@ -17,7 +17,7 @@ import {
   type Approval,
   type BusinessProps,
   type Delegation,
-  kindLabels,
+  scopeLabels,
   nameOf,
   period,
   problem,
@@ -506,7 +506,7 @@ function Delegations({
                         <StatusBadge name={state} />
                       </span>
                       <small>
-                        {own ? '내가 지정한 대결자' : '내게 위임한 결재자'} · {kindLabels[d.scope]}
+                        {own ? '내가 지정한 대결자' : '내게 위임한 결재자'} · {scopeLabels[d.scope]}
                       </small>
                       <small>{period(d.fromTime, d.toTime, session.timeZone)}</small>
                     </div>
@@ -556,7 +556,7 @@ function Delegations({
               <label htmlFor="biz-scope">
                 위임 범위
                 <Select id="biz-scope" name="scope">
-                  {Object.entries(kindLabels).map(([id, label]) => (
+                  {Object.entries(scopeLabels).map(([id, label]) => (
                     <option value={id} key={id}>
                       {label}
                     </option>
@@ -586,7 +586,7 @@ function Delegations({
             </>
           ) : (
             <p>
-              {nameOf(names, current.delegateId)}님의 {kindLabels[current.scope]} 대결 권한이 즉시 종료돼요.
+              {nameOf(names, current.delegateId)}님의 {scopeLabels[current.scope]} 대결 권한이 즉시 종료돼요.
               이미 처리한 결재는 유지돼요.
             </p>
           )}
