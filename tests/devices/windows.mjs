@@ -1,0 +1,89 @@
+import assert from 'node:assert/strict'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
+import { once } from 'node:events'
+import { writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { setTimeout as pause } from 'node:timers/promises'
+import { chromium } from '@playwright/test'
+import { pageDevice } from './browser.mjs'
+
+const root = resolve(import.meta.dirname, '../..')
+const policy = 'HKLM\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments'
+const name = 'mingle.exe'
+
+function build(origin) {
+  // No updates here: the app would otherwise ask the real release page for one.
+  const config = join(root, 'test-results/devices/windows.json')
+  const updater = { endpoints: [origin + '/latest.json'], dangerousInsecureTransportProtocol: true }
+  writeFileSync(config, JSON.stringify({ plugins: { updater } }))
+  execFileSync(
+    'pnpm',
+    ['--filter', '@mingle/desktop', 'tauri', 'build', '--no-bundle', '--config', config, '--', '--locked'],
+    { cwd: root, env: { ...process.env, MINGLE_SERVER: origin }, stdio: 'inherit', shell: true },
+  )
+  return join(root, 'apps/desktop/src-tauri/target/release', name)
+}
+
+/** The Windows app. It opens windows and writes to the registry, so it runs on GitHub's machines only. */
+export async function windowsDevice({ origin, line, title, closing }) {
+  assert.ok(
+    process.platform === 'win32' && process.env.CI,
+    'Windows 앱은 GitHub Actions의 Windows 러너에서만 실행합니다.',
+  )
+  const executable = build(origin)
+  const port = new URL(origin).port
+  const debugging = Number(port) + 5
+  const reg = (...args) => assert.equal(spawnSync('reg', args).status, 0, '레지스트리 설정')
+  // The app keeps the server's own address, while its traffic goes through this device's line.
+  const rules = `--remote-debugging-port=${debugging} --host-resolver-rules="MAP 127.0.0.1:${port} 127.0.0.1:${line.port}"`
+  reg('add', policy, '/v', name, '/t', 'REG_SZ', '/d', rules, '/f')
+  closing.push(() => reg('delete', policy, '/v', name, '/f'))
+
+  let app
+  let browser
+  let page
+  async function stop() {
+    await browser?.close().catch(() => {})
+    browser = undefined
+    if (!app || app.exitCode !== null || app.signalCode) return
+    const ended = once(app, 'exit')
+    // Asks the window to close, as a person does.
+    spawnSync('taskkill', ['/pid', String(app.pid)])
+    await Promise.race([ended, pause(5000)])
+    // With notifications on, the app goes on without its window.
+    if (app.exitCode === null && !app.signalCode) {
+      spawnSync('taskkill', ['/f', '/t', '/pid', String(app.pid)])
+      await Promise.race([ended, pause(5000)])
+    }
+  }
+  async function start() {
+    await stop()
+    app = spawn(executable, { stdio: 'inherit' })
+    let refused
+    for (const started = performance.now(); ; await pause(300)) {
+      browser ??= await chromium
+        .connectOverCDP(`http://127.0.0.1:${debugging}`, { timeout: 10_000, noDefaults: true })
+        .catch((error) => {
+          refused = error.message
+        })
+      page = browser
+        ?.contexts()
+        .flatMap((context) => context.pages())
+        .find((one) => one.url().startsWith(origin + '/'))
+      if (page) return
+      if (performance.now() - started > 60_000)
+        throw Error(`앱이 시험 서버의 화면을 열지 않았습니다. ${refused ?? ''}`)
+    }
+  }
+  closing.push(stop)
+  await start()
+  return {
+    ...pageDevice(() => page),
+    title,
+    origin,
+    kind: 'Windows 앱',
+    offline: (value) => line.offline(value),
+    restart: start,
+    close: () => {},
+  }
+}

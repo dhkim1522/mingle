@@ -20,12 +20,13 @@ const { cast } = await import('./company.mjs')
 const { iphoneDevice } = await import('./iphone.mjs')
 const { relay } = await import('./relay.mjs')
 const { scenarios, seat } = await import('./scenarios.mjs')
+const { windowsDevice } = await import('./windows.mjs')
 
 const { values } = parseArgs({
   options: { apps: { type: 'string' }, only: { type: 'string' }, show: { type: 'boolean' } },
 })
 // A device without its app is played by a browser of the same size, and the result says so.
-const connect = { iphone: iphoneDevice, android: androidDevice }
+const connect = { windows: windowsDevice, iphone: iphoneDevice, android: androidDevice }
 const apps = values.apps?.split(',') ?? []
 if (apps.some((key) => !Object.hasOwn(connect, key)))
   throw Error(`--apps에는 ${Object.keys(connect).join(', ')}만 적을 수 있습니다.`)
