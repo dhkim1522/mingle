@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from './api'
 import { useWrite } from './business-common'
 import { type Kept, stamp, useAction, useLoad } from './controls'
+import { holdPage } from './quiet-update'
 import { clockMoved } from './shift-times'
 import { problem, type Shift, type StaffProps } from './staff-common'
 import { wallClock } from './workspace-data'
@@ -53,6 +54,8 @@ export function useShiftClock({
   const action = useAction()
   const write = useWrite(client)
   const [uncertain, hold] = useState<Command>()
+  // Only this page knows that a press may not have been saved.
+  useEffect(() => (uncertain ? holdPage() : undefined), [uncertain])
   const [checked, verify] = useState(false)
   // The shift this screen just clocked in to. A second press of the same button would land on 퇴근하기.
   const [fresh, greet] = useState<string>()

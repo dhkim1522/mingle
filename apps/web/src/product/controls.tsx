@@ -28,6 +28,7 @@ import {
 import { adminPath, type AdminSection } from './admin-link'
 import { ApiError, isTransient } from './api'
 import { findUpdate, hasUnsaved, onAppLeave, openWindow } from './device'
+import { watchForUpdate } from './quiet-update'
 import { FieldRejected } from './field-errors'
 import { type StatusName, statusTone } from './status-tones'
 
@@ -490,6 +491,7 @@ export function Toasts() {
   const guard = useDiscardGuard()
   const ask = useEffectEvent(guard.request)
   useEffect(() => onAppLeave((leave) => ask(leave, true)), [])
+  useEffect(watchForUpdate, [])
   useEffect(() => {
     let offered = false
     const look = async () => {

@@ -78,6 +78,7 @@ import './board.css'
 import './inbox.css'
 import { usePreferences } from './preferences'
 import { showAppPush, startAppPush } from './push-client'
+import { areaBefore, forgetArea } from './quiet-update'
 
 type WorkspaceProps = {
   workViews: WorkViews
@@ -106,7 +107,12 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
   const order = menusFor(session, phone ? 'phone' : 'pc')
   const extras: Area[] = menusFor(session, 'phone').slice(barMenus)
   const active: Area[] = [...(session.menus.includes('home') ? (['home'] as const) : []), ...order]
-  const [area, displayArea] = useState(active[0])
+  const [opened] = useState(() => {
+    const before = areaBefore()
+    return active.find((one) => one === before) ?? active[0]
+  })
+  const [area, displayArea] = useState(opened)
+  useEffect(forgetArea, [])
   const [visit] = useState(() => crypto.randomUUID())
   const step = useRef(0)
   const roomSteps = useRef(new Map<number, string>())
@@ -248,7 +254,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
   // People records live in the management app too, so an HR manager needs its entrance as well.
   const canManage = session.menus.includes('admin') || session.menus.includes('hr')
   useLayoutEffect(() => {
-    const initial = active[0]
+    const initial = opened
     const allowed = new Set(active)
     history.replaceState({ visit, area: initial, step: 0 }, '', '/app')
     const restore = ({ state }: PopStateEvent) => {
@@ -285,7 +291,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
     }
     window.addEventListener('popstate', restore)
     return () => window.removeEventListener('popstate', restore)
-  }, [visit, inbox.close])
+  }, [visit, opened, inbox.close])
 
   const adminGuard = useDiscardGuard()
   function openAdmin(correctionId?: string) {

@@ -380,6 +380,8 @@ async function start() {
     res.locals.startedAt = performance.now()
     res.set({
       'Cache-Control': 'no-store',
+      // A page that came from another version replaces itself once nobody is using it.
+      'X-Mingle-Release': revision,
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'no-referrer',
       'Content-Security-Policy': `default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ${origin.replace(/^http/, 'ws')}; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`,
@@ -461,7 +463,10 @@ async function start() {
   server.use(express.static(landing, { index: false, redirect: false }))
   const watch = process.env.MINGLE_INSTANCE === 'watch'
   const product = watch ? '' : readFileSync(resolve(web, 'product.html'), 'utf8')
-  const page = passwordLinksEnabled ? product.replace('<html ', '<html data-password-links="true" ') : product
+  const page = product.replace(
+    '<html ',
+    `<html data-release="${revision}" ${passwordLinksEnabled ? 'data-password-links="true" ' : ''}`,
+  )
   server.get(['/login', '/app', '/admin', '/platform'], (_req: Request, res: Response) =>
     res.type('html').send(page),
   )

@@ -42,6 +42,7 @@ import { leaveLedgerTest } from './leave-ledger.mjs'
 import { lessInput } from './less-input.mjs'
 import { lostConnection } from './lost-connection.mjs'
 import { inboxPages } from './inbox-pages.mjs'
+import { quietUpdate } from './quiet-update.mjs'
 import { readsGoOn } from './reads-go-on.mjs'
 import { reopen } from './reopen.mjs'
 import { savesGoOn } from './saves-go-on.mjs'
@@ -233,6 +234,8 @@ async function product() {
   console.log(
     'PASS · nothing being written is lost to a reload, a reconnect, Escape, a colleague or an app update',
   )
+  await quietUpdate(browser, origin, keys)
+  console.log('PASS · a new version opens out of sight, once, and waits for anything under way')
   await overtimeTest(origin, keys, browser)
   console.log('PASS · early leave and overtime: marks, requests, decisions, corrections, leave and isolation')
   await flexClockTest(origin, keys, browser)

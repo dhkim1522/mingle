@@ -118,6 +118,14 @@ let ahead = 0
 /** The time by the server's clock, to the second. */
 export const serverNow = () => Date.now() + ahead
 
+let release: string | null = null
+/** The version of the server that answered last. */
+export const answeredBy = () => release
+
+let open = 0
+/** Something is on its way to or from the server, such as a message, an upload or a download. */
+export const working = () => open > 0
+
 type Sending = { method: string; headers: Headers; body?: BodyInit; signal: AbortSignal }
 // fetch does not tell how much of a body has left. XMLHttpRequest does, and fails the same way: a lost
 // connection is a TypeError and a cancelled one an AbortError.
@@ -159,7 +167,10 @@ export function createClient(
   const life = new AbortController()
   let csrf: Promise<string> | undefined
   function request<T>(path: string, options: Options = {}): Promise<T> {
-    const sent = send<T>(path, options)
+    open++
+    const sent = send<T>(path, options).finally(() => {
+      open--
+    })
     if (options.method && options.method !== 'GET') {
       const done = () => writes.delete(sent)
       writes.add(sent)
@@ -204,6 +215,7 @@ export function createClient(
     const res = await (options.onSent ? sendCounted(`/v1${path}`, sending, options.onSent) : direct())
     const date = Date.parse(res.headers.get('date') ?? '')
     if (date) ahead = date - Date.now()
+    release = res.headers.get('x-mingle-release') ?? release
     if (!res.ok) {
       const err: Partial<Schema['Error']> = await res.json().catch(() => ({}))
       if (err.code === 'CSRF') csrf = undefined
