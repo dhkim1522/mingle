@@ -181,7 +181,13 @@ export function Credentials({ client, message, onSuccess, find = false }: Creden
   return (
     <Gate title={title} icon={KeyRound} tone="mint">
       {message && !tried && !change && <Notice tone="warning">{message}</Notice>}
-      <form className="mx-form" key={change ? 'change' : 'login'} onSubmit={submit} noValidate>
+      <form
+        className="mx-form"
+        key={change ? 'change' : 'login'}
+        onChange={() => client.prepare()}
+        onSubmit={submit}
+        noValidate
+      >
         {change && (
           <>
             <Steps items={['임시 로그인', '새 비밀번호']} current={1} />
