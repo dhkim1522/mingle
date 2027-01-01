@@ -10,19 +10,36 @@ const attributes =
 const gone =
   'script title iframe frameset object applet portal select textarea button audio video template noscript noembed noframes xmp plaintext svg math option'
 
-/** Nothing a style can load from outside. An escape could spell one of these names another way. */
+/**
+ * Nothing a style can load from outside. A name that loads is replaced, never cut out, so what is left around it
+ * cannot form the name again. No two parts of a pattern may match the same run of spaces: the time would grow with
+ * its square, and everybody waits meanwhile.
+ */
 const style = (css: string) =>
   css
-    .replaceAll('\\', '')
-    .replace(/@import\b[^;]*;?/gi, '')
-    .replace(/(?:-webkit-)?image-set\s*\(/gi, 'none(')
-    .replace(/(?:src|url)\s*\((?!\s*["']?\s*data:image\/(?!svg))/gi, 'none(')
+    // An escape could spell one of these names another way. Those of other characters, such as a bullet, stay.
+    .replace(/\\(?:([\da-f]{1,6})\s?|[^\da-f]?)/gi, (found, code) => {
+      const char = code ? Number.parseInt(code, 16) : found.charCodeAt(1)
+      return code && char > 127
+        ? found
+        : /[\w-]/.test(String.fromCharCode(char))
+          ? String.fromCharCode(char)
+          : ''
+    })
+    .replace(/@import/gi, '@none')
+    .replace(/(?:-webkit-)?(?:image-set|cross-fade|image|src)\(/gi, 'none(')
+    .replace(/url\(\s*(?:["']\s*)?(data:image\/(?!svg))?/gi, (found, picture) => (picture ? found : 'none('))
 
 /** The original a mail answers or forwards, without what could run, load or send anything. */
 export function cleanOriginal(html: string) {
   return sanitize(html, {
     allowedTags: tags.split(' '),
-    allowedAttributes: { '*': attributes.split(' '), a: ['href', 'target', 'rel'], img: ['src'] },
+    allowedAttributes: {
+      '*': attributes.split(' '),
+      a: ['href', 'target', 'rel'],
+      img: ['src'],
+      style: ['media'],
+    },
     nonTextTags: gone.split(' '),
     // A letter's own styles stay. They are cleaned here and below.
     allowVulnerableTags: true,
@@ -37,5 +54,5 @@ export function cleanOriginal(html: string) {
     },
     exclusiveFilter: ({ tag, attribs }) =>
       tag === 'img' && !/^data:image\/(?!svg)/i.test(attribs.src?.trim() ?? ''),
-  }).replace(/(<style[^>]*>)([^<]*)(<\/style>)/gi, (_, open, css, close) => open + style(css) + close)
+  }).replace(/(<style[^>]*>)([\s\S]*?)(<\/style>)/gi, (_, open, css, close) => open + style(css) + close)
 }
