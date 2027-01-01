@@ -1,5 +1,5 @@
 // 기기마다 다른 직원으로 로그인해 대화·결재·권한 변경이 서로 이어지는지 확인한다.
-// 사용법: pnpm run test:devices [--only 2,5] [--show]
+// 사용법: pnpm run test:devices [--apps android] [--only 2,5] [--show]
 import { execFileSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
@@ -14,12 +14,20 @@ process.env.MINGLE_TEST_PORT ??= '52900'
 process.env.MINGLE_TEST_RUN = randomBytes(16).toString('hex')
 const { acquireTestLock } = await import('../../scripts/local-runtime.mjs')
 const { localDirectory, testPort, testSite: origin } = await import('../product/managed-login.mjs')
+const { androidDevice } = await import('./android.mjs')
 const { browserDevice } = await import('./browser.mjs')
 const { cast } = await import('./company.mjs')
 const { relay } = await import('./relay.mjs')
 const { scenarios, seat } = await import('./scenarios.mjs')
 
-const { values } = parseArgs({ options: { only: { type: 'string' }, show: { type: 'boolean' } } })
+const { values } = parseArgs({
+  options: { apps: { type: 'string' }, only: { type: 'string' }, show: { type: 'boolean' } },
+})
+// A device without its app is played by a browser of the same size, and the result says so.
+const connect = { android: androidDevice }
+const apps = values.apps?.split(',') ?? []
+if (apps.some((key) => !Object.hasOwn(connect, key)))
+  throw Error(`--apps에는 ${Object.keys(connect).join(', ')}만 적을 수 있습니다.`)
 // Always in order: the last scenario moves a person to another team.
 const numbers = values.only
   ? [...new Set(values.only.split(',').map(Number))].sort((a, b) => a - b)
@@ -85,6 +93,7 @@ async function serve() {
 }
 
 const results = []
+const ran = []
 try {
   await rm(evidence, { recursive: true, force: true })
   await mkdir(evidence, { recursive: true })
@@ -94,9 +103,28 @@ try {
   for (const { key, ...one } of seats) {
     const line = await relay(testPort)
     closing.push(() => line.close())
-    const device = await browserDevice({ ...one, origin, line, show: values.show && key === 'mac' })
+    const real = apps.includes(key)
+    const device = await (real ? connect[key] : browserDevice)({
+      ...one,
+      origin,
+      line,
+      closing,
+      show: values.show && (real || key === 'mac'),
+    })
     closing.push(() => device.close())
-    devices[key] = Object.assign(device, { key, origin })
+    // Four devices work at once, so a failure has to say where it happened.
+    for (const [name, act] of Object.entries(device))
+      if (typeof act === 'function')
+        device[name] = async (...args) => {
+          try {
+            return await act(...args)
+          } catch (error) {
+            throw Error(`${device.title} · ${error.message}`, { cause: error })
+          }
+        }
+    devices[key] = Object.assign(device, { key })
+    ran.push({ title: device.title, kind: device.kind })
+    console.log(`${device.title} · ${device.kind}`)
   }
   const all = Object.values(devices)
   for (const number of numbers) {
@@ -115,11 +143,10 @@ try {
     }
     let current = '준비'
     try {
-      await Promise.all(seats.map(({ key, role }) => seat(devices[key], origin, company[role])))
+      await Promise.all(seats.map(({ key, role }) => seat(devices[key], company[role])))
       await run({
         ...devices,
         all,
-        origin,
         company,
         async step(name, act) {
           current = name
@@ -152,11 +179,7 @@ try {
 } finally {
   await writeFile(
     join(evidence, 'result.json'),
-    JSON.stringify(
-      { devices: seats.map(({ title }) => ({ title, ran: '맥북 브라우저' })), scenarios: results },
-      null,
-      2,
-    ),
+    JSON.stringify({ devices: ran, scenarios: results }, null, 2),
   )
   await stop()
   console.log('결과 · test-results/devices')
