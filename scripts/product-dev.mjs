@@ -71,7 +71,7 @@ const vite = await createServer({
       deny: ['.env', '.env.*', '*.{crt,pem,key}', '**/.git/**', '**/.local/**'],
     },
     proxy: {
-      '^/(?:screens/.*|files/.*|font\\.css|wordmark\\.svg|mingle-kit\\.svg|style\\.css|view\\.js|mark\\.svg|lucide-license\\.txt)?(?:\\?|$)':
+      '^/(?:screens/.*|files/.*|font\\.css|wordmark\\.svg|mingle-kit\\.svg|share\\.png|style\\.css|view\\.js|mark\\.svg|lucide-license\\.txt)?(?:\\?|$)':
         {
           target,
           changeOrigin: false,
