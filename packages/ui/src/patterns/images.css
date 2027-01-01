@@ -98,7 +98,7 @@ button.mg-image {
 .mg-viewer {
   position: fixed;
   inset: 0;
-  z-index: 1400;
+  z-index: var(--layer-window);
   display: flex;
   flex-direction: column;
   padding: var(--inset-top, 0) var(--inset-right, 0) var(--inset-bottom, 0) var(--inset-left, 0);

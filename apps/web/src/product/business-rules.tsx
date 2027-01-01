@@ -21,6 +21,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { Fragment, useRef, useState } from 'react'
+import { scheduleMinutes } from '../../../server/src/limits'
 import {
   type FieldErrors,
   type FieldMark,
@@ -111,30 +112,7 @@ const unmarked = (mark: ReturnType<FieldErrors['field']>) => ({
   'aria-describedby': undefined,
 })
 
-function duration(schedule: Schedule) {
-  const time = (value: string) => {
-    const [hour, min] = value.split(':').map(Number)
-    return hour * 60 + min
-  }
-  const window = schedule.window
-  const start = time(window.start)
-  const end = time(window.end) + (window.endsNextDay ? 1440 : 0)
-  let amount = end - start
-  if (!valid(amount, 1, 1440)) return
-  let last = start
-  const pauses = schedule.breaks
-    .map((p) => {
-      const offset = time(p.start) < start ? 1440 : 0
-      return { start: time(p.start) + offset, end: time(p.end) + offset + (p.endsNextDay ? 1440 : 0) }
-    })
-    .sort((a, b) => a.start - b.start)
-  for (const pause of pauses) {
-    if (pause.start < last || pause.end > end || pause.start >= pause.end) return
-    amount -= pause.end - pause.start
-    last = pause.end
-  }
-  if (valid(amount, 1, 1440)) return amount
-}
+const duration = (schedule: Schedule) => scheduleMinutes(schedule)?.duration
 
 const fixedOf = (rules: Work) => rules.schedules.find((schedule) => schedule.mode === 'fixed')
 /** Fills in what the schedules already say, so nobody has to enter it twice. */

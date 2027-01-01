@@ -21,7 +21,6 @@ import { closedState, end, start, useShiftClock } from './staff-clock'
 import {
   clockedIn,
   dayName,
-  duration,
   OutsideNote,
   problem,
   Readout,
@@ -44,6 +43,7 @@ import {
   refusedOf,
 } from './staff-overtime'
 import { reviewedBy, reviewerName, useWorkTimes } from './staff-times'
+import { minutes as duration } from './business-labels'
 import type { statusTile } from './status-tones'
 import { monthAt, wallClock } from './workspace-data'
 import './staff.css'

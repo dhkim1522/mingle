@@ -532,3 +532,34 @@ export function Toasts() {
     </>
   )
 }
+
+/** Asks once before something that cannot be taken back. Stays open with the reason when it fails. */
+export function ConfirmDialog({
+  title,
+  confirm,
+  close,
+  run,
+  children,
+}: {
+  title: string
+  confirm: string
+  close: () => void
+  run: () => Promise<void>
+  children: ReactNode
+}) {
+  const action = useAction()
+  return (
+    <Modal title={title} width="narrow" open onOpenChange={() => !action.busy && close()}>
+      {children}
+      {alertFor(action.error)}
+      <div className="mx-actions">
+        <Button variant="secondary" disabled={action.busy} onClick={close}>
+          취소
+        </Button>
+        <Button variant="danger" loading={action.busy} onClick={() => void action.run(run)}>
+          {confirm}
+        </Button>
+      </div>
+    </Modal>
+  )
+}
