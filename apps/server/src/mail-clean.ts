@@ -54,5 +54,9 @@ export function cleanOriginal(html: string) {
     },
     exclusiveFilter: ({ tag, attribs }) =>
       tag === 'img' && !/^data:image\/(?!svg)/i.test(attribs.src?.trim() ?? ''),
-  }).replace(/(<style[^>]*>)([\s\S]*?)(<\/style>)/gi, (_, open, css, close) => open + style(css) + close)
+  }).replace(
+    /(<style[^>]*>)([\s\S]*?)(<\/style>)/gi,
+    // What is inside stays inside: cleaned text must not end the block early.
+    (_, open, css, close) => open + style(css).replaceAll('</', '< /') + close,
+  )
 }
