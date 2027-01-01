@@ -45,6 +45,10 @@ export async function browserDevice({ origin, line, title, viewport, app, show }
   // The page keeps the server's own address, while its traffic goes through this device's line.
   const browser = await chromium.launch({
     headless: !show,
+    // Playwright would end the process as soon as the browser closes, before the test database is removed.
+    handleSIGINT: false,
+    handleSIGTERM: false,
+    handleSIGHUP: false,
     args: [`--host-resolver-rules=MAP ${host} 127.0.0.1:${line.port}`],
   })
   const plain = await browser.newContext()

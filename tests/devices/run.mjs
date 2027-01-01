@@ -100,6 +100,7 @@ try {
   }
   const all = Object.values(devices)
   for (const number of numbers) {
+    if (stopping) break
     const { title, run } = scenarios[number - 1]
     const result = { number, title, state: '통과', steps: [], arrivals: [] }
     results.push(result)

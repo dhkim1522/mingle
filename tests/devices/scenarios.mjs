@@ -382,23 +382,40 @@ export const scenarios = [
     title: '팀과 권한 변경',
     async run({ origin, mac, iphone, company, step }) {
       const { member, dev, design } = company
-      await menu(iphone, '업무')
-      assert.equal(await status(iphone, `/teams/${dev.id}/tasks`, member.id), 200)
-      await step('맥북에서 직원의 팀을 바꾼다', async () => {
+      const edit = async (change) => {
         await mac.open(origin + '/admin')
         await mac.tap(button('조직 관리'))
         await mac.tap(button(undefined, { has: member.email }))
         await mac.tap(button(/^소속·역할/, { within: dialog() }))
-        await mac.choose('주 소속 조직', design.name, dialog())
+        await change()
         await mac.tap(button('다음', { within: dialog() }))
         await mac.tap(button('저장', { within: dialog() }))
         await mac.gone(dialog())
+      }
+      const administrator = { role: 'checkbox', name: '관리자', within: dialog() }
+      const closes = () => iphone.see(button('다시 로그인'), 20_000)
+      const reply = (path) => status(iphone, path, member.id)
+      await menu(iphone, '업무')
+      assert.equal(await reply(`/teams/${dev.id}/tasks`), 200)
+      assert.equal(await reply('/admin/overview'), 403)
+      await step('관리자 권한을 주면 다시 로그인한 뒤 관리자 자료가 열린다', async () => {
+        await edit(() => mac.tap(administrator))
+        await closes()
+        await signIn(iphone, origin, member)
+        assert.equal(await reply('/admin/overview'), 200)
       })
-      await step('열려 있던 아이폰 화면이 닫힌다', () => iphone.see(button('다시 로그인'), 20_000))
+      await step('권한을 회수하고 팀을 바꾸면 열려 있던 화면이 닫힌다', async () => {
+        await edit(async () => {
+          await mac.tap(administrator)
+          await mac.choose('주 소속 조직', design.name, dialog())
+        })
+        await closes()
+      })
       await step('다시 로그인하면 새 팀의 자료만 열린다', async () => {
         await signIn(iphone, origin, member)
-        assert.equal(await status(iphone, `/teams/${design.id}/tasks`, member.id), 200)
-        assert.ok([403, 404].includes(await status(iphone, `/teams/${dev.id}/tasks`, member.id)))
+        assert.equal(await reply('/admin/overview'), 403)
+        assert.equal(await reply(`/teams/${design.id}/tasks`), 200)
+        assert.ok([403, 404].includes(await reply(`/teams/${dev.id}/tasks`)))
       })
     },
   },
