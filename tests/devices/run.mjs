@@ -196,8 +196,9 @@ try {
       results.push(result)
       const started = performance.now()
       try {
-        await seat(device, company[check.who ?? 'member'])
-        await check.run({ device, company, me: company[check.who ?? 'member'] })
+        const who = typeof check.who === 'function' ? check.who(key) : (check.who ?? 'member')
+        await seat(device, company[who])
+        await check.run({ device, company, me: company[who] })
       } catch (error) {
         result.state = '실패'
         result.error = error.message

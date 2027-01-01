@@ -455,6 +455,9 @@ export const cases = [
       await until(async () => (await device.value('마지막 날', panel)) === date, '마지막 날이 채워진다')
       await device.tap(button(/^결재자/, { within: panel }))
       await device.tap({ role: 'checkbox', name: new RegExp(admin.name) })
+      // The open list lies over the button on a phone.
+      await device.tap(button(/^결재자/, { within: panel }))
+      await device.gone({ role: 'checkbox', name: new RegExp(admin.name) })
       await device.tap(button('결재 요청', { within: panel }))
       await device.gone(panel)
       const mine = (await me.get('/me/leaves?limit=100')).items
@@ -473,7 +476,8 @@ export const cases = [
   },
   {
     ids: ['I01', 'I03'],
-    who: 'designer',
+    // A day has one clock-in, so each device has somebody of its own.
+    who: (key) => ({ android: 'designer', windows: 'lead' })[key] ?? 'member',
     title: '연결이 끊긴 채 누른 출근과 두 화면의 같은 시각',
     async run({ device, me, company: { hr } }) {
       const count = async () =>
@@ -486,12 +490,17 @@ export const cases = [
       await until(async () => !(await device.visible(button('출근하기'))), '누른 것이 화면에 남는다')
       await device.offline(false)
       // Nothing was recorded, and the screen says so and offers to try again.
-      await until(async () => {
-        if ((await me.get('/me/shifts/current')).active) return true
-        for (const name of ['다시 기록', '다시 확인', '출근하기'])
-          if (await device.visible(button(name))) await device.tap(button(name)).catch(() => {})
-        return false
-      }, '다시 연결되면 출근이 기록된다')
+      // The screen first looks whether it was recorded after all, and then offers to try again. Once each: the
+      // button to clock out comes up in the same place.
+      const recorded = async () => Boolean((await me.get('/me/shifts/current')).active)
+      const [check, again] = [button('다시 확인'), button('다시 기록')]
+      await until(
+        async () => (await device.visible(check)) || (await device.visible(again)),
+        '다시 할 수 있다',
+      )
+      if (await device.visible(check)) await device.tap(check)
+      await device.tap(again)
+      await until(recorded, '다시 연결되면 출근이 기록된다')
       await device.see(button('퇴근하기'))
       await device.tap(button('퇴근하기'))
       await until(async () => !(await me.get('/me/shifts/current')).active, '퇴근이 기록된다')
@@ -499,8 +508,9 @@ export const cases = [
       const last = (await me.get(`/me/shifts?from=${seoulDay(-1)}&to=${seoulDay(1)}`)).items.find(
         ({ endedAt }) => endedAt,
       )
-      const day = seoulDay()
-      const seen = JSON.stringify(await hr.get(`/hr/attendance/days?from=${day}&to=${day}&limit=100`))
+      const seen = JSON.stringify(
+        await hr.get(`/hr/attendance/days?from=${seoulDay()}&to=${seoulDay(1)}&limit=100`),
+      )
       assert.ok(seen.includes(last.startedAt), '인사 담당자에게도 같은 시각이 보인다')
     },
   },
