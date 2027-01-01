@@ -1,6 +1,6 @@
 # 화면과 API 대조표
 
-[현행 화면설계서](mingle-v1/index.html#guide)의 화면이 어떤 API를 쓰는지 찾는 표다. 요청과 응답의 원본은 [OpenAPI 계약](../architecture/openapi.yaml)이고 경로 182개, 동작 228개를 정의한다. 표의 경로 앞에는 `/v1`을 붙인다.
+[현행 화면설계서](mingle-v1/index.html#guide)의 화면이 어떤 API를 쓰는지 찾는 표다. 요청과 응답의 원본은 [OpenAPI 계약](../architecture/openapi.yaml)이고 경로 183개, 동작 229개를 정의한다. 표의 경로 앞에는 `/v1`을 붙인다.
 
 화면마다 대표 동작만 적는다. 이름, 조직도, 첨부처럼 여러 화면이 함께 쓰는 API는 한 번만 적는다.
 
