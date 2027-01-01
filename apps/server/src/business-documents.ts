@@ -7,7 +7,7 @@ import { type Access, audit, check, emit, fail, notify, ok, one, page, tag } fro
 
 export type Approval = Schema['Approval']
 type Delegation = Schema['Delegation']
-type DocumentRow = { document: Omit<Approval, 'etag'>; delegated: string[] }
+type DocumentRow = { document: Omit<Approval, 'etag'> }
 
 // A delegate can see a pending document only while a delegated step is actionable.
 // A reference or author never obtains decision rights through a second relationship.
@@ -50,10 +50,24 @@ export async function visibleBusiness(ctx: Access, approvals: string[], releases
 // Documents settled before the column existed have no time of submission.
 const submittedAt = 'COALESCE(a.submitted_at,a.updated_at)'
 
+// The box of a document for the person reading, $3.
+// History: what I answered, and what ended before my turn. Documents I wrote or only read have their own box.
+const boxes = `
+  WHEN 'drafts' THEN a.author_id=$3 AND a.state='draft'
+  WHEN 'sent' THEN a.author_id=$3 AND a.state<>'draft'
+  WHEN 'reference' THEN $3=ANY(a.reference_ids)
+  WHEN 'inbox' THEN a.state='pending' AND EXISTS(SELECT 1 FROM approval_steps turn
+    WHERE turn.tenant_id=a.tenant_id AND turn.approval_id=a.id AND turn.state='active'
+      AND (turn.approver_id=$3 OR turn.id=ANY(permitted.delegated)))
+  WHEN 'history' THEN EXISTS(SELECT 1 FROM approval_steps mine
+    WHERE mine.tenant_id=a.tenant_id AND mine.approval_id=a.id
+      AND (mine.actual_actor_id=$3 OR (a.state<>'pending' AND mine.approver_id=$3)))
+`
+
 // Only pass internal=true for the scoped owner or the result of a just-authorized transition.
-async function documentRows(ctx: Access, id?: string, internal = false, memberId?: string) {
+async function documentRows(ctx: Access, id?: string, internal = false, memberId?: string, box?: string) {
   const { rows } = await ctx.db.query<DocumentRow>(
-    `SELECT permitted.delegated,jsonb_strip_nulls(jsonb_build_object(
+    `SELECT jsonb_strip_nulls(jsonb_build_object(
        'id',a.id,'title',a.title,'authorId',a.author_id,'version',a.version,'kind',a.kind,'body',a.body,
        'amountKrw',a.amount_krw,'policyVersion',a.policy_version,'referenceIds',a.reference_ids,
        'attachmentIds',a.attachment_ids,'state',a.state,'submittedAt',CASE WHEN a.state<>'draft' THEN ${submittedAt} END,'form',a.form,'values',a.form_values,
@@ -71,60 +85,30 @@ async function documentRows(ctx: Access, id?: string, internal = false, memberId
        AND ($5::text IS NULL OR a.author_id=$5 OR $5=ANY(a.reference_ids) OR EXISTS(
          SELECT 1 FROM approval_steps actor WHERE actor.tenant_id=a.tenant_id AND actor.approval_id=a.id
           AND (actor.approver_id=$5 OR actor.actual_actor_id=$5)))
+       AND ($6::text IS NULL OR CASE $6 ${boxes} ELSE false END)
       ORDER BY CASE WHEN a.state='draft' THEN a.updated_at ELSE ${submittedAt} END DESC,a.id`,
-    [ctx.tenant, internal, internal ? null : ctx.member, id, memberId],
+    [ctx.tenant, internal, internal ? null : ctx.member, id, memberId, box],
   )
-  return rows.map(({ document, delegated }) => ({
-    item: { ...document, etag: tag(document.version) },
-    delegated,
-  }))
+  return rows.map(({ document }): Approval => ({ ...document, etag: tag(document.version) }))
 }
 
 export async function getApproval(ctx: Access, id = ctx.params.id) {
-  return (await documentRows(ctx, id))[0]?.item ?? fail(404, 'NOT_FOUND')
+  return (await documentRows(ctx, id))[0] ?? fail(404, 'NOT_FOUND')
 }
 
 export async function ownerApprovals(ctx: Access, id?: string) {
   const rows = await documentRows(ctx, id, true, ctx.query.memberId)
-  return rows.map(({ item }) => ({ id: item.id, etag: item.etag, value: item }))
+  return rows.map((item) => ({ id: item.id, etag: item.etag, value: item }))
 }
 
 export async function listApprovals(ctx: Access) {
-  const rows = await documentRows(ctx)
-  const selected = rows.filter(({ item, delegated }) => {
-    const authored = item.authorId === ctx.member
-    switch (ctx.query.box) {
-      case 'drafts':
-        return authored && item.state === 'draft'
-      case 'sent':
-        return authored && item.state !== 'draft'
-      case 'reference':
-        return item.referenceIds.includes(ctx.member)
-      case 'inbox':
-        return (
-          item.state === 'pending' &&
-          item.steps.some(
-            (step) =>
-              step.state === 'active' && (step.approverId === ctx.member || delegated.includes(step.id)),
-          )
-        )
-      case 'history':
-        // What I answered, and what ended before my turn. Documents I wrote or only read have their own box.
-        return item.steps.some(
-          (step) =>
-            step.actualActorId === ctx.member || (item.state !== 'pending' && step.approverId === ctx.member),
-        )
-      default:
-        return false
-    }
-  })
+  const items = await documentRows(ctx, undefined, false, undefined, ctx.query.box ?? '')
   const { approver } = await one<{ approver: boolean }>(
     ctx.db,
     `SELECT EXISTS(SELECT 1 FROM approval_steps WHERE tenant_id=$1 AND approver_id=$2)
          OR EXISTS(SELECT 1 FROM delegations WHERE tenant_id=$1 AND delegate_id=$2) AS approver`,
     [ctx.tenant, ctx.member],
   )
-  const items = selected.map((row) => row.item)
   return ok({ ...page(ctx, items), approver })
 }
 
@@ -170,7 +154,7 @@ export async function notifyApproval(
   docId: string,
   { asked, told = [] }: { asked?: string[]; told?: string[] } = {},
 ) {
-  const doc = (await documentRows(ctx, docId, true))[0].item
+  const doc = (await documentRows(ctx, docId, true))[0]
   const { rows } = await ctx.db.query<{ step: string; delegate: string }>(
     `SELECT s.id AS step,d.delegate_id AS delegate FROM approvals a
        JOIN approval_steps s ON s.tenant_id=a.tenant_id AND s.approval_id=a.id

@@ -162,7 +162,7 @@ export function same(a: string, b: string) {
     right = Buffer.from(b)
   return left.length === right.length && timingSafeEqual(left, right)
 }
-export function page<T>(ctx: Context, items: T[]) {
+function turn(ctx: Context) {
   const { cursor, limit = '30', ...filters } = ctx.query
   const { sid, scope, auth } = ctx as Access
   const sign = (offset: number) =>
@@ -183,7 +183,17 @@ export function page<T>(ctx: Context, items: T[]) {
   if (cursor && (!Number.isSafeInteger(start) || start < 0 || cursor !== `${start}.${sign(start)}`))
     fail(400, 'INVALID_CURSOR')
   const end = start + Number(limit)
-  return { items: items.slice(start, end), nextCursor: end < items.length ? `${end}.${sign(end)}` : null }
+  return { start, end, next: `${end}.${sign(end)}` }
+}
+export function page<T>(ctx: Context, items: T[]) {
+  const { start, end, next } = turn(ctx)
+  return { items: items.slice(start, end), nextCursor: end < items.length ? next : null }
+}
+/** For lists that only grow: `read` takes its one page from the database, and one more to know of a next page. */
+export async function pageFrom<T>(ctx: Context, read: (limit: number, offset: number) => Promise<T[]>) {
+  const { start, end, next } = turn(ctx)
+  const items = await read(end - start + 1, start)
+  return { items: items.slice(0, end - start), nextCursor: items.length > end - start ? next : null }
 }
 /** `informed` hears of the same change another way and gets no second notice. */
 export async function emit(

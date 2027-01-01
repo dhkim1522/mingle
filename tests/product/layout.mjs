@@ -2450,7 +2450,7 @@ async function review(owner, large) {
       await item('board', '업무')
       if (!visual) {
         // The label for a long overdue task has to fit beside the date and the assignee.
-        const allTasks = '**/v1/teams/*/tasks'
+        const allTasks = '**/v1/teams/*/tasks?*'
         await page.route(allTasks, async (route) => {
           const response = await route.fetch()
           const list = await response.json()
@@ -3647,7 +3647,7 @@ async function review(owner, large) {
       await page.unrouteAll({ behavior: 'wait' })
       // A direct room's menu hides it at once and offers 되돌리기. The room and its
       // hidden state exist only in these responses, so the stored list stays as is.
-      const roomList = origin + '/v1/rooms'
+      const roomList = origin + '/v1/rooms?*'
       const stubId = 'visual-direct'
       let stubHidden = false
       await page.route(roomList, async (route) => {
