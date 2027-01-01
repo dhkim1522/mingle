@@ -13,6 +13,10 @@ type Options = {
 export interface Client {
   request<T>(path: string, options?: Options): Promise<T>
   list<T>(path: string, options?: Options): Promise<T[]>
+  /** Starts reads that a screen is about to ask for. The first to ask for one within moments is given its answer. */
+  begin(paths: string[]): void
+  /** Asks for the token of the first change ahead, so that pressing the button does not wait for it. */
+  prepare(): void
   close(): void
 }
 
@@ -167,7 +171,15 @@ export function createClient(
 ): Client {
   const life = new AbortController()
   let csrf: Promise<string> | undefined
+  let early: Promise<string | undefined> | undefined
+  const begun = new Map<string, { at: number; answer: Promise<unknown> }>()
   function request<T>(path: string, options: Options = {}): Promise<T> {
+    const started = begun.get(path)
+    if (started && !options.method) {
+      begun.delete(path)
+      if (Date.now() - started.at < 5000)
+        return (started.answer as Promise<T>).finally(() => options.signal?.throwIfAborted())
+    }
     open++
     const sent = send<T>(path, options).finally(() => {
       open--
@@ -179,6 +191,8 @@ export function createClient(
     }
     return sent
   }
+  const token = () =>
+    request<Schema['CsrfToken']>(`/auth/csrf?surface=${surface}`).then((result) => result.token)
   async function send<T>(path: string, options: Options): Promise<T> {
     const { method = 'GET', etag, key, body, scope } = options
     const signal = options.signal ? AbortSignal.any([life.signal, options.signal]) : life.signal
@@ -187,9 +201,10 @@ export function createClient(
     if (scope) headers.set('X-Tenant-Session', scope)
     if (etag) headers.set('If-Match', etag)
     if (body !== undefined && !(body instanceof FormData)) headers.set('Content-Type', 'application/json')
-    if (method !== 'GET') {
-      csrf ??= request<Schema['CsrfToken']>(`/auth/csrf?surface=${surface}`)
-        .then((result) => result.token)
+    const ready = method === 'GET' ? undefined : await early
+    if (method !== 'GET') early = undefined
+    if (method !== 'GET' && !ready) {
+      csrf ??= token()
         .catch((error) => {
           csrf = undefined
           throw error
@@ -200,8 +215,10 @@ export function createClient(
           if (!membership) csrf = undefined
         })
       headers.set('X-CSRF-Token', await csrf)
-      headers.set('Idempotency-Key', key ?? crypto.randomUUID())
     }
+    if (ready) headers.set('X-CSRF-Token', ready)
+    const once = key ?? crypto.randomUUID()
+    if (method !== 'GET') headers.set('Idempotency-Key', once)
     const sending = { method, headers, body: body instanceof FormData ? body : JSON.stringify(body), signal }
     const direct = () =>
       fetch(`/v1${path}`, {
@@ -219,6 +236,9 @@ export function createClient(
     release = res.headers.get('x-mingle-release') ?? release
     if (!res.ok) {
       const err: Partial<Schema['Error']> = await res.json().catch(() => ({}))
+      // Another tab signed in, or the page lay open since. Nothing was done, so it goes again with a new token.
+      if (ready && ['CSRF', 'UNAUTHENTICATED'].includes(err.code ?? ''))
+        return send<T>(path, { ...options, key: once })
       if (err.code === 'CSRF') csrf = undefined
       if (
         (membership || surface === 'platform') &&
@@ -252,8 +272,22 @@ export function createClient(
       }
       return all
     },
+    begin(paths) {
+      for (const path of paths) {
+        const answer = request(path)
+        // Whoever asks for it hears of a failure.
+        answer.catch(() => undefined)
+        begun.set(path, { at: Date.now(), answer })
+      }
+    },
+    prepare() {
+      // A failure is found out when the token is needed.
+      early ??= token().catch(() => undefined)
+    },
     close() {
       csrf = undefined
+      early = undefined
+      begun.clear()
       life.abort()
     },
   }

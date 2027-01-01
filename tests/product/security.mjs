@@ -67,6 +67,34 @@ function sharedAddress() {
   assert.ok(between[200] >= 1)
 }
 
+// The token for signing in is asked for while the name is typed, so the button has nothing to wait for. One that
+// has become stale meanwhile is replaced without a word.
+async function tokenAhead(browser, origin, keys) {
+  for (const stale of [false, true]) {
+    const context = await browser.newContext()
+    const page = await context.newPage()
+    const asked = []
+    page.on('request', (request) => {
+      const path = new URL(request.url()).pathname
+      if (/\/auth\/(csrf|login)$/.test(path)) asked.push(path.split('/').at(-1))
+    })
+    try {
+      await page.goto(origin + '/login')
+      const ready = page.waitForResponse((response) => response.url().includes('/auth/csrf'))
+      await page.locator('input[name=email]').fill('yun@sand.mingle.test')
+      await ready
+      await page.locator('input[name=password]').fill(keys.yun)
+      if (stale) await fixture(origin, (db) => db.query('DELETE FROM sessions WHERE account_id IS NULL'))
+      await page.getByRole('button', { name: '로그인', exact: true }).click()
+      await expect(page.getByRole('navigation', { name: '주 메뉴' })).toBeVisible()
+      const until = asked.lastIndexOf('login') + 1
+      assert.deepEqual(asked.slice(0, until), stale ? ['csrf', 'login', 'csrf', 'login'] : ['csrf', 'login'])
+    } finally {
+      await context.close()
+    }
+  }
+}
+
 async function remoteEvent(origin, client, member) {
   const frames = []
   const live = await openLive(origin, client, (e) => frames.push(e))
@@ -93,6 +121,7 @@ export async function securityTest(browser, origin, keys) {
   assert.equal(origin, testSite)
   independentLimit()
   sharedAddress()
+  await tokenAhead(browser, origin, keys)
   const manager = api(origin),
     client = api(origin)
   await manager.login('min', keys.min, 'sand')

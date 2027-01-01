@@ -433,6 +433,12 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
     version.directory + version.groups,
     version.directory + version.groups,
   )
+  // Home is drawn once the names are here. What it shows is asked for together with them, not after them.
+  const firstArea = useRef(area)
+  useEffect(() => {
+    if (firstArea.current === 'home')
+      client.begin(['/me/home', '/me/policies', '/me/shift-corrections?limit=100', '/me/shifts/current'])
+  }, [client])
   const [statusOpen, openStatus] = useState(false)
   // Meetings, absences and the local workday can change without any write.
   // Refresh only while a surface showing presence is visible. My own choice
