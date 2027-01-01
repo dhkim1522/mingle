@@ -65,9 +65,6 @@
     align-items: center;
   }
 }
-.ma-card .mx-empty {
-  background: none;
-}
 /* The company line belongs to the page title above it. The scroll area itself moves up, so the line is not clipped. */
 .mx-body:has(> .ma-domain) {
   margin-top: calc(12px - var(--section-gap));
@@ -105,14 +102,6 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 14px;
-}
-.ma-first-team .mg-btn {
-  margin-top: 12px;
-}
-.ma-first-team img {
-  width: 118px;
-  max-height: 119px;
-  object-fit: contain;
 }
 .ma-pair,
 .ma-fields {
@@ -943,9 +932,6 @@ section > .ma-company-name {
   .ma-card {
     border-radius: 17px;
     gap: 14px;
-  }
-  .ma-first-team img {
-    width: 72px;
   }
   .ma-card,
   .ma-profile {

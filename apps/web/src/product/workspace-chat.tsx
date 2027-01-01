@@ -58,6 +58,7 @@ import { ApiError, type Client } from './api'
 import { CaptureEditor, captureName, captureThumb, prepareCapture, snapshotScreen } from './capture'
 import { AttachedMessage } from './chat-images'
 import { alertFor, errorMessage, Loading, StatusBadge, useAction, useCommand } from './controls'
+import { useFileDrop } from './file-drop'
 import { attachmentHint, Files, type RefusedFile, RefusedFiles, sortPicked, uploadAttachment } from './files'
 import { LinkedText } from './linked-text'
 import { usePreferences } from './preferences'
@@ -1392,7 +1393,7 @@ function Conversation({
       setPreparing(false)
     }
   }
-  /** 고른 파일을 하나씩 올린다. 첨부하지 못한 파일은 이유와 함께 남긴다. */
+  /** 고르거나 놓거나 붙여넣은 파일을 하나씩 올린다. 첨부하지 못한 파일은 이유와 함께 남긴다. */
   async function attach(picked: File[]) {
     const parent = { parentType: 'messageDraft' as const, roomId: room.id, clientMessageId: draftId }
     const refuse = (file: File, problem: string) =>
@@ -1415,6 +1416,7 @@ function Conversation({
       outbox.save(room.id, draft, (current) => ({ ...current, scanning: false }))
     }
   }
+  const drop = useFileDrop(editing || composerOff ? undefined : (files) => void attach(files))
   // 올리기에 성공해야 편집 창을 닫는다. 실패하면 편집 창과 그린 표시를 그대로 두고 다시 시도한다.
   async function attachCapture(blob: Blob, cancelled: () => boolean) {
     const roomId = room.id
@@ -1601,7 +1603,7 @@ function Conversation({
     return { message, local, opensDay }
   })
   return (
-    <main className="msw-main msw-conversation">
+    <main className="msw-main msw-conversation" {...drop.area}>
       <header className="msw-top">
         <div className="msw-row">
           <IconButton className="msw-back" label="대화 목록" onClick={() => enter('')}>
@@ -1670,6 +1672,7 @@ function Conversation({
         {announcement && <span key={announcement.seq}>{announcement.text}</span>}
       </div>
       <div className="msw-thread">
+        {drop.cover}
         <div className="msw-scroll msw-history" data-pinned={!below} ref={scroll} onScroll={() => position()}>
           {dated && messages.older && (
             <div className="msw-history-control">

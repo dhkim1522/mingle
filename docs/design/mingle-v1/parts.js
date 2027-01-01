@@ -146,12 +146,13 @@ const flow = (names, at) =>
 // The size, or why the file was refused, follows the name. Only the button stays at the end.
 const fileName = (name, note) => `<b style="flex:0 1 auto">${name}</b><small style="flex:1 0 auto">${note}</small>`
 // File-upload fields reuse this block in the screen specifications.
-function fileAttachment(name, refused) {
-  const picker = `<div class="file-attachment-block" style="justify-content:flex-start">${
+const filePicker = () =>
+  `<div class="file-attachment-block" style="justify-content:flex-start">${
     i('paperclip', 17) + div('file-attachment-copy', b('파일 첨부') +
       '<small class="file-attachment-pc">파일을 끌어 놓거나 눌러서 선택해 주세요.</small>' +
       '<small class="file-attachment-mobile">눌러서 파일을 선택해 주세요.</small>')
   }</div>`
+function fileAttachment(name, refused) {
   const row = name
     ? div('file-attachment-row', i('file-text', 16) + fileName(name, '1KB') + i('x', 16))
     : ''
@@ -159,7 +160,7 @@ function fileAttachment(name, refused) {
   const blocked = refused
     ? div('file-attachment-row', i('file-text', 16) + fileName(...refused) + i('x', 16))
     : ''
-  return div('file-attachment', picker + small('파일당 최대 20MB') + row + blocked)
+  return div('file-attachment', filePicker() + small('파일당 최대 20MB') + row + blocked)
 }
 
 // 사람 고르기. 제품의 PeopleField·PeopleMenu·RouteEditor와 같은 구조로, 사람을 고르는 모든 칸이 함께 쓴다.

@@ -24,6 +24,7 @@ import { EmptyTrashDialog, MoveDialog, NameDialog } from './drive-dialogs'
 import { DriveCards, DriveList, type ItemAction } from './drive-list'
 import { ShareDialog } from './drive-share'
 import { type DriveUploads, UploadBox } from './drive-upload'
+import { useFileDrop } from './file-drop'
 import { type Directory, useRows } from './workspace-data'
 import './workspace-room-menu.css'
 import './drive.css'
@@ -177,6 +178,9 @@ export function Drive({
   const target = place === 'trash' || !folderId ? undefined : folderId
   const canAdd = place === 'mine' || !!current?.canEdit
   const share = current?.share
+  const drop = useFileDrop(canAdd && !searching ? (files) => uploads.add(files, target) : undefined, {
+    pasteAnywhere: true,
+  })
   const uploadButton = (
     <Button className="drive-upload" disabled={!!target && !canAdd} onClick={pick}>
       <Upload size={17} aria-hidden />
@@ -215,7 +219,7 @@ export function Drive({
           </div>
         )}
       </aside>
-      <main className="drive" data-searching={searching}>
+      <main className="drive" data-searching={searching} {...drop.area}>
         <Input
           ref={picker}
           type="file"
@@ -338,57 +342,53 @@ export function Drive({
             )}
           </header>
         )}
-        <div className="drive-body">
-          {!searching && (
-            <div className="drive-tabs">
-              <Tabs
-                label="드라이브"
-                items={places.map((one) => one.text)}
-                active={places.find((one) => one.id === place)?.text ?? ''}
-                onChange={(text) => go(places.find((one) => one.text === text)?.id ?? 'mine')}
+        <div className="drive-area">
+          <div className="drive-body">
+            {!searching && (
+              <div className="drive-tabs">
+                <Tabs
+                  label="드라이브"
+                  items={places.map((one) => one.text)}
+                  active={places.find((one) => one.id === place)?.text ?? ''}
+                  onChange={(text) => go(places.find((one) => one.text === text)?.id ?? 'mine')}
+                />
+              </div>
+            )}
+            {error ? (
+              <Loading error={error} reload={refresh} />
+            ) : !rows ? (
+              (!searching || term) && <Loading />
+            ) : rows.length ? (
+              <Shown
+                {...shared}
+                items={rows}
+                middle={
+                  searching || place === 'trash'
+                    ? { title: searching ? '위치' : '원래 위치', of: placeOf }
+                    : place === 'mine'
+                      ? undefined
+                      : folderId
+                        ? { title: '올린 사람', of: (item) => nameOf(item.createdById) }
+                        : {
+                            title: '함께 쓰는 사람',
+                            of: (item) =>
+                              grantNames(directory, item.sharedWith) ||
+                              (item.createdById === me ? '나' : nameOf(item.createdById)),
+                          }
+                }
+                restore={!searching && place === 'trash' ? (item) => void restore(item) : undefined}
               />
-            </div>
-          )}
-          {error ? (
-            <Loading error={error} reload={refresh} />
-          ) : !rows ? (
-            (!searching || term) && <Loading />
-          ) : rows.length ? (
-            <Shown
-              {...shared}
-              items={rows}
-              middle={
-                searching || place === 'trash'
-                  ? { title: searching ? '위치' : '원래 위치', of: placeOf }
-                  : place === 'mine'
-                    ? undefined
-                    : folderId
-                      ? { title: '올린 사람', of: (item) => nameOf(item.createdById) }
-                      : {
-                          title: '함께 쓰는 사람',
-                          of: (item) =>
-                            grantNames(directory, item.sharedWith) ||
-                            (item.createdById === me ? '나' : nameOf(item.createdById)),
-                        }
-              }
-              restore={!searching && place === 'trash' ? (item) => void restore(item) : undefined}
-            />
-          ) : searching ? (
-            <EmptyState icon={Search} title="검색 결과가 없어요" />
-          ) : place === 'trash' ? (
-            <EmptyState icon={Trash2} title="휴지통이 비어 있어요" />
-          ) : place === 'shared' && !folderId ? (
-            <EmptyState icon={UsersRound} title="공유 폴더가 없어요" />
-          ) : (
-            <EmptyState icon={HardDrive} title="파일이 없어요">
-              {canAdd && (
-                <Button className="drive-wide" onClick={pick}>
-                  <Upload size={17} aria-hidden />
-                  올리기
-                </Button>
-              )}
-            </EmptyState>
-          )}
+            ) : searching ? (
+              <EmptyState icon={Search} title="검색 결과가 없어요" />
+            ) : place === 'trash' ? (
+              <EmptyState icon={Trash2} title="휴지통이 비어 있어요" />
+            ) : place === 'shared' && !folderId ? (
+              <EmptyState icon={UsersRound} title="공유 폴더가 없어요" />
+            ) : (
+              <EmptyState icon={HardDrive} title="파일이 없어요" />
+            )}
+          </div>
+          {drop.cover}
         </div>
         {canAdd && !searching && <div className="drive-float">{uploadButton}</div>}
         <UploadBox uploads={uploads} />

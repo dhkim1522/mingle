@@ -11,6 +11,8 @@ type FilePickerProps = {
   multiple?: boolean
   compact?: boolean
   busy?: boolean
+  /** The screen around it takes the dropped files itself and says when they are over it. */
+  over?: boolean
   onFiles: (files: File[]) => void
 }
 
@@ -23,9 +25,11 @@ export function FilePicker({
   multiple,
   compact,
   busy,
+  over,
   onFiles,
 }: FilePickerProps) {
-  const [dragging, setDragging] = useState(false)
+  const [inside, setDragging] = useState(false)
+  const dragging = over ?? inside
   const hintId = useId()
   const label = busy ? '파일 확인 중…' : '파일 첨부'
   const blocked = disabled || busy
@@ -38,7 +42,7 @@ export function FilePicker({
         data-invalid={invalid || undefined}
         data-disabled={blocked || undefined}
         onDragOver={(event) => {
-          if (compact || !event.dataTransfer.types.includes('Files')) return
+          if (compact || over !== undefined || !event.dataTransfer.types.includes('Files')) return
           event.preventDefault()
           event.dataTransfer.dropEffect = blocked ? 'none' : 'copy'
           if (!blocked) setDragging(true)
@@ -48,7 +52,7 @@ export function FilePicker({
             setDragging(false)
         }}
         onDrop={(event) => {
-          if (compact || !event.dataTransfer.types.includes('Files')) return
+          if (compact || over !== undefined || !event.dataTransfer.types.includes('Files')) return
           event.preventDefault()
           setDragging(false)
           if (blocked) return

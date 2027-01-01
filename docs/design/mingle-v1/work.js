@@ -1455,11 +1455,11 @@ const MAIL_CSS = `<style>
 .mail-form{padding:4px 28px 0}.mail-field{position:relative;display:grid;grid-template-columns:76px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:54px;border-bottom:1px solid var(--stroke)}.mail-field>small{font-size:13px;font-weight:700}.mail-field em{color:var(--muted);font-size:13px;font-style:normal;font-weight:600}.mail-field.on-field{border-color:var(--violet)}
 .mail-chips{display:flex;align-items:center;gap:6px}.mail-chip{display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:0 9px;border-radius:9px;background:#f0edfa;font-size:13px;font-weight:600}
 .mail-find{position:absolute;z-index:3;top:calc(100% - 4px);left:86px;width:360px;padding:7px;border:1px solid var(--stroke);border-radius:14px;background:#fff;box-shadow:0 14px 40px #2221472b}.mail-find>div{padding:8px 10px;border-radius:10px}.mail-find>.picked{background:#ece9ff}
-.mail-body{padding:22px 28px}.mail-body+.mail-files{padding:0 28px}.mail-file.refused{border-color:#c23b57}.mail-file.refused small{color:#b7304c}
+.mail-body{padding:22px 28px}.mail-attach{display:grid;gap:10px;padding:14px 28px 0}.mail-file.refused{border-color:#c23b57}.mail-file.refused small{color:#b7304c}
 .mail-send{display:flex;align-items:center;gap:8px;margin-top:auto;padding:14px 28px;border-top:1px solid var(--stroke)}.mail-send .btn{min-width:104px}.mail-send>small{margin-left:auto}
 .mail-fail{display:flex;align-items:center;gap:10px;margin:14px 28px 0;padding:11px 14px;border-radius:13px;background:#ffebf0;color:#b7304c;font-size:13px;font-weight:500}.mail-fail>span{flex:1}.mail-fail>svg{flex:none}
 .mail-toast{position:absolute;z-index:4;right:0;bottom:24px;left:0;display:flex;align-items:center;gap:10px;width:max-content;min-height:50px;margin:auto;padding:0 14px;border:1px solid #afe3d0;border-radius:12px;background:#dff6ee;color:#08745f;font-weight:550;box-shadow:0 14px 40px #2221472b}.mail-toast b{padding:5px 9px;border-radius:8px;background:#ffffffb3}
-@media(max-width:700px){.mail-fab{position:absolute;z-index:3;right:16px;bottom:100px;display:block}.mail-form{padding:0 16px}.mail-field{grid-template-columns:62px minmax(0,1fr) auto}.mail-find{left:0;width:100%}.mail-body{padding:16px}.mail-body+.mail-files{padding:0 16px}.mail-send{padding:12px 16px}.mail-fail{flex-wrap:wrap;margin:12px 16px 0}.mail-fail>span{flex-basis:calc(100% - 28px)}.mail-fail .btn{margin-left:28px}.mail-toast{right:16px;bottom:88px;left:16px;width:auto}.mail-toast span{flex:1}
+@media(max-width:700px){.mail-fab{position:absolute;z-index:3;right:16px;bottom:100px;display:block}.mail-form{padding:0 16px}.mail-field{grid-template-columns:62px minmax(0,1fr) auto}.mail-find{left:0;width:100%}.mail-body{padding:16px}.mail-attach{padding:14px 16px 0}.mail-send{padding:12px 16px}.mail-fail{flex-wrap:wrap;margin:12px 16px 0}.mail-fail>span{flex-basis:calc(100% - 28px)}.mail-fail .btn{margin-left:28px}.mail-toast{right:16px;bottom:88px;left:16px;width:auto}.mail-toast span{flex:1}
 .mailbox .body{grid-template-columns:1fr;flex:1;align-content:start}.mail-side,.mail-bar .pc-only{display:none!important}.mail-bar{min-height:62px;padding:0 16px}.mail-bar h3{display:flex;align-items:center;gap:6px;font-size:18px}.mail-bar .phone-only{display:flex}.mail-lines{padding:4px 8px}
 .mail-line{grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-content:center;min-height:66px;padding:11px 10px}.mail-line .mail-tick{display:none}.mail-line .who{grid-area:1/1}.mail-line time{grid-area:1/2;font-size:12px}.mail-line .sub{grid-area:2/1/3/3}
 .picking .mail-line{grid-template-columns:18px minmax(0,1fr) auto}.picking .mail-tick{display:inline-flex;grid-area:1/1/3/2}.picking .who{grid-area:1/2}.picking time{grid-area:1/3}.picking .sub{grid-area:2/2/3/4}
@@ -1531,21 +1531,26 @@ function mails(id) {
         people ? field('참조', '') + field('숨은 참조', '') : '',
         field('제목', people ? '' : b(refused ? '설치 파일 전달' : '시안 확인했습니다')),
       ) +
+        div(
+          'mail-attach',
+          filePicker(),
+          people
+            ? ''
+            : div(
+                'mail-files',
+                card('file-text', '의견 정리.pdf', '320KB'),
+                refused ? card('file-text', '설치도구.exe', '실행 파일은 첨부할 수 없어요', 'refused') : '',
+              ),
+        ) +
         (people
           ? ''
           : div(
               'mail-body mail-letter',
               '<p>안녕하세요, 오세진 님.</p><p>보내주신 시안 잘 받았습니다. 첫 화면 문구는 이대로 진행하고, 신청 버튼은 조금 더 위로 올려 주세요.</p><p>김하늘 드림</p>',
-            ) +
-            div(
-              'mail-files',
-              card('file-text', '의견 정리.pdf', '320KB'),
-              refused ? card('file-text', '설치도구.exe', '실행 파일은 첨부할 수 없어요', 'refused') : '',
             )) +
         div(
           'mail-send',
           btn('전송', 'mail-sent', 'send-horizontal', 'primary'),
-          ic('paperclip', 'mail-write-files'),
           people ? '<small></small>' : small('14:10 저장됨'),
           ic('trash-2', 'mail'),
         ),

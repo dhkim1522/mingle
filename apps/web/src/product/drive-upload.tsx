@@ -26,10 +26,16 @@ export function useDriveUploads(client: Client) {
     setItems((all) => all.map((one) => (one.key === key ? { ...one, ...next } : one)))
   const busy = items.some((one) => one.state === 'waiting' || one.state === 'sending')
 
+  /** A closed box opens again: nobody would know that the file is missing. */
+  function fail(key: string, state: 'failed' | 'refused', problem: string) {
+    patch(key, { state, problem })
+    show(true)
+  }
+
   async function send({ key, file, folderId }: Upload, signal: AbortSignal) {
     const problem = await uploadProblem(file)
     if (signal.aborted) return
-    if (problem) return patch(key, { state: 'refused', problem })
+    if (problem) return fail(key, 'refused', problem)
     const body = new FormData()
     if (folderId) body.append('folderId', folderId)
     body.append('file', file)
@@ -45,15 +51,11 @@ export function useDriveUploads(client: Client) {
       const lost = error instanceof TypeError
       const again = isTransient(error) || (error instanceof ApiError && error.code === 'DRIVE_FULL')
       const gone = error instanceof ApiError && [403, 404].includes(error.status)
-      patch(key, {
-        state: again ? 'failed' : 'refused',
-        problem: lost
-          ? '연결이 끊겼어요'
-          : gone
-            ? '이 폴더에 올릴 수 없어요'
-            : errorMessage(error).replace(/\.$/, ''),
-      })
-      if (again) show(true)
+      fail(
+        key,
+        again ? 'failed' : 'refused',
+        lost ? '연결이 끊겼어요' : gone ? '이 폴더에 올릴 수 없어요' : errorMessage(error).replace(/\.$/, ''),
+      )
     }
   }
   async function run() {
