@@ -40,3 +40,7 @@ npm install --prefix ~/Library/Caches/mingle-devices appium@4.2.0 appium-xcuites
 - `mingle_test`만 쓴다. 끝나면 앱과 인증서를 지우고, 시험이 켠 시뮬레이터는 끈다.
 - Device Hub나 Simulator가 켜져 있으면 시뮬레이터 화면이 그 창에 보일 수 있다. 다른 기기를 쓰는 중일 수 있어 시험이 끄지 않는다.
 - 첫 실행은 조작 도구를 빌드하느라 몇 분 더 걸린다.
+
+## Windows
+
+창을 여러 번 열고 레지스트리에 디버깅 포트를 적으므로 GitHub Actions의 Windows 러너에서만 실행한다. 앱의 창, 알림, 설치와 업데이트는 [기존 동작 확인](../../apps/desktop/smoke.mjs)이 맡는다.
