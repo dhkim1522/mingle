@@ -649,11 +649,42 @@ function SubmitRoute({
   const send = useWrite(client)
   const fields = useFieldErrors<'route'>('biz-route')
   const [routeIssue, setRouteIssue] = useState<StageIssue>()
+  const summary = (last: boolean) =>
+    previous && (
+      <>
+        <div className="biz-inset">
+          <strong>{item.title}</strong>
+          <small>
+            {[
+              item.form?.name,
+              nameOf(names, item.authorId),
+              amount !== undefined ? `${amount.toLocaleString('ko-KR')}원` : undefined,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </small>
+        </div>
+        {!last && files
+          ? files
+          : item.attachmentIds.length > 0 && <Files client={client} ids={item.attachmentIds} block />}
+      </>
+    )
+  // The draft can still be read and changed while nobody can be asked to approve it.
   if (!policy)
     return (
-      <Notice tone="warning">
-        결재 정책이 없어 결재를 요청할 수 없어요. 관리자에게 설정을 요청해 주세요.
-      </Notice>
+      <section className="biz-stack">
+        {summary(false)}
+        <Notice tone="warning">
+          결재 정책이 없어 결재를 요청할 수 없어요. 관리자에게 설정을 요청해 주세요.
+        </Notice>
+        {previous && (
+          <div className="mx-actions">
+            <Button variant="secondary" disabled={uploading} onClick={previous}>
+              이전
+            </Button>
+          </div>
+        )}
+      </section>
     )
   // Who approves depends on the form, so nothing is chosen or sent before it is known.
   if (item.form && !activeForms) return <Loading {...formsState} />
@@ -675,6 +706,7 @@ function SubmitRoute({
   // Without a route to start from there is nothing to sum up, so the author chooses right away.
   const summed = !!previous && (fixed || !!suggestion?.stages.length)
   const collapsed = summed && !editingRoute && !preview
+  const head = summary(!!preview)
   function back() {
     flow.setError('')
     if (preview) setPreview(undefined)
@@ -696,25 +728,6 @@ function SubmitRoute({
         {preview ? '결재 요청' : '다음'}
       </Button>
     </div>
-  )
-  const head = previous && (
-    <>
-      <div className="biz-inset">
-        <strong>{item.title}</strong>
-        <small>
-          {[
-            item.form?.name,
-            nameOf(names, item.authorId),
-            amount !== undefined ? `${amount.toLocaleString('ko-KR')}원` : undefined,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </small>
-      </div>
-      {!preview && files
-        ? files
-        : item.attachmentIds.length > 0 && <Files client={client} ids={item.attachmentIds} block />}
-    </>
   )
   function blame(issue: StageIssue) {
     setRouteIssue(issue)
