@@ -40,6 +40,8 @@ export async function relay(target) {
     },
     offline(value) {
       cut = value
+      // Back online is back to normal, also after a check that failed halfway.
+      if (!value) deaf = false
       if (cut) drop()
     },
     async close() {

@@ -107,6 +107,16 @@ async function serve() {
 }
 
 const results = []
+// What went wrong around a check without failing it. Kept, so that a habit of it shows.
+const notes = []
+const note = (device, text) => {
+  notes.push({ device: device.title, text })
+  console.log(`참고 · ${device.title} · ${text}`)
+}
+async function ready(device) {
+  const mended = await device.ready?.()
+  if (mended) note(device, mended)
+}
 const cases = Object.fromEntries([...apps, 'web'].map((key) => [key, {}]))
 const ran = []
 try {
@@ -140,7 +150,7 @@ try {
             throw Error(`${device.title} · ${error.message}`, { cause: error })
           }
         }
-    devices[key] = Object.assign(device, { key, server: origin, line })
+    devices[key] = Object.assign(device, { key, server: origin, line, note: (text) => note(device, text) })
     ran.push({ title: device.title, kind: device.kind })
     console.log(`${device.title} · ${device.kind}`)
   }
@@ -159,6 +169,7 @@ try {
       const started = performance.now()
       try {
         await company.keepAwake()
+        await ready(device)
         const who = typeof check.who === 'function' ? check.who(key) : (check.who ?? 'member')
         // Without anybody, the check signs in itself.
         if (key !== 'web' && check.who !== null) await seat(device, company[who])
@@ -201,6 +212,7 @@ try {
     let current = '준비'
     try {
       await company.keepAwake()
+      for (const device of all) await ready(device)
       await Promise.all(seats.map(({ key, role }) => seat(devices[key], company[role])))
       await run({
         ...devices,
@@ -239,7 +251,7 @@ try {
   await writeFile(
     join(evidence, 'result.json'),
     // A run of a few items says nothing about the others.
-    JSON.stringify({ devices: ran, some: Boolean(only), cases, scenarios: results }, null, 2),
+    JSON.stringify({ devices: ran, some: Boolean(only), cases, notes, scenarios: results }, null, 2),
   )
   await stop()
   console.log('결과 · test-results/devices')

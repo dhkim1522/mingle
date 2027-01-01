@@ -56,6 +56,8 @@ export async function signIn(device, person) {
     await device.fill('아이디', person.email)
     await device.fill('비밀번호', person.password)
     before = await fields()
+    if (!(before.id && before.password))
+      device.note(`로그인 칸에 넣은 값이 달라짐: ${JSON.stringify(before)}`)
   }
   await device.tap(button('로그인'))
   await device.see(nav).catch(async (error) => {

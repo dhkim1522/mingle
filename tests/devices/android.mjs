@@ -125,6 +125,20 @@ export async function androidDevice({ origin, line, title, show, closing }) {
     origin: https.origin,
     kind: 'Android 앱, 에뮬레이터',
     offline: (value) => line.offline(value),
+    /** The way from the emulator to this Mac once broke in the middle of a run. Says so when it had to be laid again. */
+    async ready() {
+      const reached = async () =>
+        page.url().startsWith(https.origin) &&
+        (await page
+          .evaluate(() => fetch('/login', { cache: 'no-store' }).then(({ ok }) => ok))
+          .catch(() => false))
+      if (await reached()) return
+      const left = await adb('reverse', '--list').catch((error) => error.message)
+      await adb('reverse', port, 'tcp:' + https.port)
+      await page.goto(https.origin + '/app').catch(() => {})
+      if (!(await reached())) throw Error(`에뮬레이터가 시험 서버에 닿지 않음. 남은 통로: ${left || '없음'}`)
+      return `시험 서버로 가는 통로를 다시 이음. 끊겼을 때 남은 통로: ${left || '없음'}`
+    },
     restart: start,
     back: () => shell('input keyevent KEYCODE_BACK'),
     async away() {

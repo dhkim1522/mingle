@@ -101,6 +101,8 @@ function inPage({ target, label, within, ask, arg }) {
       if (pattern === undefined) return queryAllByRole(one, role)
       // Working out a name takes long, and a full board has hundreds of buttons. Those with the words come first.
       const likely = queryAllByRole(one, role, { hidden: true }).filter((element) => {
+        // Named by other elements, whose words are not its own.
+        if (element.hasAttribute('aria-labelledby')) return true
         const words = [element.getAttribute('aria-label'), element.title, element.textContent]
           .filter(Boolean)
           .map((text) => text.replace(/\s+/g, ' ').trim())
