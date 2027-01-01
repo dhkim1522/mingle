@@ -12,6 +12,8 @@ const policy = 'HKLM\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalB
 const name = 'mingle.exe'
 
 function build(origin) {
+  const executable = join(root, 'apps/desktop/src-tauri/target/release', name)
+  if (process.env.MINGLE_APP_BUILT === 'true') return executable
   // No updates here: the app would otherwise ask the real release page for one.
   const config = join(root, 'test-results/devices/windows.json')
   const updater = { endpoints: [origin + '/latest.json'], dangerousInsecureTransportProtocol: true }
@@ -21,7 +23,7 @@ function build(origin) {
     ['--filter', '@mingle/desktop', 'tauri', 'build', '--no-bundle', '--config', config, '--', '--locked'],
     { cwd: root, env: { ...process.env, MINGLE_SERVER: origin }, stdio: 'inherit', shell: true },
   )
-  return join(root, 'apps/desktop/src-tauri/target/release', name)
+  return executable
 }
 
 /** The Windows app. It opens windows and writes to the registry, so it runs on GitHub's machines only. */

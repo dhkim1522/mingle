@@ -66,48 +66,6 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-  iphone:
-    # The image with Xcode 27 can hang the simulator: https://github.com/actions/runner-images/issues/15553
-    runs-on: macos-26
-    timeout-minutes: 60
-    env:
-      MINGLE_DB: local
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/prepare
-        with:
-          browsers: chromium
-      - id: tools
-        name: Create the simulator and install what touches it
-        run: |
-          runtime=$(xcrun simctl list runtimes available --json | jq -r '[.runtimes[] | select(.platform == "iOS")] | sort_by(.version | split(".") | map(tonumber)) | last | .identifier')
-          echo "$runtime"
-          xcrun simctl create mingle_test com.apple.CoreSimulator.SimDeviceType.iPhone-17 "$runtime"
-          npm install --prefix ~/Library/Caches/mingle-devices --no-audit --no-fund appium@4.2.0 appium-xcuitest-driver@13.17.10 @testing-library/dom@10.4.1
-          echo "xcode=$(xcodebuild -version | tr '\n ' '--')" >> "$GITHUB_OUTPUT"
-      - id: driver
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/Library/Caches/mingle-devices/driver
-          key: driver-13.17.10-${{ steps.tools.outputs.xcode }}
-      - name: Build what touches the simulator
-        if: steps.driver.outputs.cache-hit != 'true'
-        run: |
-          project=$(find ~/Library/Caches/mingle-devices/node_modules -name WebDriverAgent.xcodeproj -maxdepth 6 | head -1)
-          xcodebuild build-for-testing -quiet -project "$project" -scheme WebDriverAgentRunner -destination 'platform=iOS Simulator,name=mingle_test' -derivedDataPath ~/Library/Caches/mingle-devices/driver CODE_SIGNING_ALLOWED=NO
-      - name: Run every scenario with the iPhone app
-        run: pnpm run test:devices --apps iphone
-      - name: Keep the result and the screens
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: mingle-devices-iphone-${{ github.run_id }}-${{ github.run_attempt }}
-          path: test-results/devices/
-          retention-days: 7
-          if-no-files-found: ignore
-
   windows:
     runs-on: windows-2025
     timeout-minutes: 60
@@ -123,10 +81,19 @@ jobs:
       - uses: ./.github/actions/prepare
         with:
           browsers: chromium
+      # New scenarios leave the app as it is, and building it takes most of the time.
+      - id: app
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/desktop/src-tauri/target/release/mingle.exe
+          key: devices-windows-${{ hashFiles('apps/desktop/**', 'packages/assets/app/**', 'tests/devices/windows.mjs', '!**/node_modules/**', '!apps/desktop/src-tauri/target/**') }}
       - name: Install the Rust version of the app
+        if: steps.app.outputs.cache-hit != 'true'
         working-directory: apps/desktop/src-tauri
         run: rustup toolchain install
       - name: Run every scenario with the Windows app
+        env:
+          MINGLE_APP_BUILT: ${{ steps.app.outputs.cache-hit }}
         run: pnpm run test:devices --apps windows
       - name: Keep the result and the screens
         if: always()
@@ -140,7 +107,7 @@ jobs:
   report:
     # A pull request from a copy of the repository may not write to the issue.
     if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    needs: [android, iphone, windows]
+    needs: [android, windows]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

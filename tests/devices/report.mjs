@@ -1,10 +1,11 @@
 // 앱별 시험 결과를 체크리스트와 맞춰 판정표를 만들고 이슈 맨 위에 적는다.
 // 사용법: node tests/devices/report.mjs <결과 폴더> [--issue 324]
 import { execFileSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import { coverage } from './coverage.mjs'
 
 const { values, positionals } = parseArgs({ options: { issue: { type: 'string' } }, allowPositionals: true })
 const root = resolve(import.meta.dirname, '../..')
@@ -42,25 +43,41 @@ function readResults(folder) {
 }
 
 const groups = readChecklist()
-const results = readResults(resolve(positionals[0]))
+const gh = (...args) => execFileSync('gh', args, { cwd: root, encoding: 'utf8' })
+const body = values.issue && gh('issue', 'view', values.issue, '--json', 'body', '--jq', '.body').trimEnd()
+// GitHub runs Android and Windows, a Mac the iPhone. Each keeps what the other found last.
+const last = JSON.parse(body?.match(/<!-- device-results (.+) -->/)?.[1] ?? '{}')
+const results = { ...last, ...readResults(resolve(positionals[0])) }
 const known = new Set(groups.flatMap(({ items }) => items.map(({ id }) => id)))
 const unknown = Object.values(results).flatMap((cases) => Object.keys(cases).filter((id) => !known.has(id)))
 if (unknown.length) throw Error(`체크리스트에 없는 항목: ${unknown.join(', ')}`)
 
-const state = ({ id, on }, app) => (on.includes(app) ? (results[app]?.[id] ?? '미실행') : undefined)
+// A check that no longer says this may have been taken away, and would then pass the item for nothing.
+for (const [id, [file, words]] of Object.entries(coverage)) {
+  const text = readFileSync(join(root, 'tests/product', file + '.mjs'), 'utf8').replace(
+    /\n\s*(\/\/|\*)?\s*/g,
+    ' ',
+  )
+  if (!known.has(id) || !text.includes(words)) throw Error(`${id}을(를) 확인하던 검사를 찾지 못함: ${file}`)
+}
+
+// An app's own result counts first. Without one, a rule that the product checks cover is settled there.
+const state = ({ id, on }, app) =>
+  on.includes(app) ? (results[app]?.[id] ?? (coverage[id] ? '검사' : '미실행')) : undefined
+const passed = (one) => one === '통과' || one === '검사'
 const count = (items, app) => {
   const all = items.map((item) => state(item, app)).filter(Boolean)
   if (!all.length) return '-'
   const failed = all.filter((one) => one === '실패').length
-  return `${all.filter((one) => one === '통과').length}/${all.length}${failed ? ` (실패 ${failed})` : ''}`
+  return `${all.filter(passed).length}/${all.length}${failed ? ` (실패 ${failed})` : ''}`
 }
-const done = (item) => item.on.every((app) => state(item, app) === '통과')
+const done = (item) => item.on.every((app) => passed(state(item, app)))
 const row = (title, items) =>
   `| ${title} | ${items.filter(done).length}/${items.length} | ${Object.keys(apps)
     .map((app) => count(items, app))
     .join(' | ')} |`
 const everything = groups.flatMap(({ items }) => items)
-const mark = { 통과: '✅', 실패: '❌', 미실행: '⬜' }
+const mark = { 통과: '✅', 검사: '☑️', 실패: '❌', 미실행: '⬜' }
 const details = groups.map(({ title, items }) => {
   const lines = items.map((item) => {
     const states = item.on.map((app) => `${apps[app]} ${mark[state(item, app)]}`)
@@ -86,7 +103,9 @@ const report = [
   ...groups.map(({ title, items }) => row(title, items)),
   row('**전체**', everything),
   '',
-  '항목별 결과: ✅ 통과 ❌ 실패 ⬜ 미실행',
+  `완료한 항목 가운데 ${everything.filter((item) => done(item) && item.on.every((app) => state(item, app) === '검사')).length}개는 제품 검사로만 확인했다.`,
+  '',
+  '항목별 결과: ✅ 앱에서 통과 ☑️ PR마다 도는 제품 검사로 확인 ❌ 실패 ⬜ 미실행',
   '',
   ...details,
 ].join('\n')
@@ -94,10 +113,8 @@ const report = [
 if (process.env.GITHUB_STEP_SUMMARY) writeFileSync(process.env.GITHUB_STEP_SUMMARY, report + '\n')
 if (!values.issue) console.log(report)
 else {
-  const gh = (...args) => execFileSync('gh', args, { cwd: root, encoding: 'utf8' })
   const [open, close] = ['<!-- device-report -->', '<!-- /device-report -->']
-  const body = gh('issue', 'view', values.issue, '--json', 'body', '--jq', '.body').trimEnd()
-  const block = `${open}\n${report}\n${close}`
+  const block = `${open}\n<!-- device-results ${JSON.stringify(results)} -->\n${report}\n${close}`
   const [from, until] = [body.indexOf(open), body.indexOf(close)]
   const next =
     from < 0
@@ -106,5 +123,4 @@ else {
   const file = join(process.env.RUNNER_TEMP ?? tmpdir(), 'mingle-device-report.md')
   writeFileSync(file, next + '\n')
   gh('issue', 'edit', values.issue, '--body-file', file)
-  if (!existsSync(file)) throw Error('이슈 본문을 쓰지 못했습니다.')
 }
