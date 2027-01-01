@@ -30,6 +30,43 @@ function independentLimit() {
   assert.equal(claim(), '429')
 }
 
+// A whole office behind one address signs in. Only wrong passwords use up what the address is allowed.
+function sharedAddress() {
+  const script = `
+    const {reserveLogin}=require('./apps/server/dist/throttle.js')
+    const office=process.argv[1]
+    let n=0
+    const attempt=(account=office+'-'+n++)=>reserveLogin(office,account).catch((e)=>e.status)
+    const signIn=async()=>{ const clear=await attempt(); if(clear===429) return 429; await clear(); return 200 }
+    const times=async(count,run)=>{
+      const seen={}
+      for(let i=0;i<count;i+=20)
+        for(const r of await Promise.all(Array.from({length:Math.min(20,count-i)},()=>run())))
+          seen[r===429?429:200]=(seen[r===429?429:200]??0)+1
+      return seen
+    }
+    ;(async()=>{
+      const signedIn=await times(320,signIn)
+      const wrong=await times(299,attempt)
+      const between=await times(20,signIn)
+      const last=await times(2,attempt)
+      const after=await times(1,signIn)
+      console.log(JSON.stringify({signedIn,wrong,between,last,after}))
+    })()`
+  const seen = execFileSync(process.execPath, ['-e', script, randomUUID()], {
+    env: { ...process.env, MINGLE_INSTANCE: 'test' },
+  })
+  const { between, ...rest } = JSON.parse(seen.toString())
+  assert.deepEqual(rest, {
+    signedIn: { 200: 320 },
+    wrong: { 200: 299 },
+    last: { 200: 1, 429: 1 },
+    after: { 429: 1 },
+  })
+  // With one attempt left they go one at a time, and whoever meets another's check is asked to try again.
+  assert.ok(between[200] >= 1)
+}
+
 async function remoteEvent(origin, client, member) {
   const frames = []
   const live = await openLive(origin, client, (e) => frames.push(e))
@@ -55,6 +92,7 @@ async function remoteEvent(origin, client, member) {
 export async function securityTest(browser, origin, keys) {
   assert.equal(origin, testSite)
   independentLimit()
+  sharedAddress()
   const manager = api(origin),
     client = api(origin)
   await manager.login('min', keys.min, 'sand')

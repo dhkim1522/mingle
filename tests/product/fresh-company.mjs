@@ -11,6 +11,22 @@ async function activate(origin, account, displayName) {
   return Object.assign(client, { id: account.id, email: account.email, password, actor })
 }
 
+/** Somebody new in the company of `admin`, signed in. */
+export async function addColleague(origin, admin, username, name, teamIds, roles = {}) {
+  const { accounts } = await admin.post('/admin/accounts', {
+    accounts: [
+      {
+        username,
+        personalEmail: username + '@example.com',
+        displayName: name,
+        teamIds,
+        roles: { admin: false, hrAll: false, hrTeamIds: [], leadTeamIds: [], ...roles },
+      },
+    ],
+  })
+  return activate(origin, accounts[0], name)
+}
+
 // A company of its own keeps a test away from the shared fixtures. Returns its first admin.
 export async function freshCompany(origin, operator, password, label) {
   const displayName = label + ' 관리자'
@@ -25,19 +41,6 @@ export async function freshCompany(origin, operator, password, label) {
     reason: label + ' 시험',
   })
   const admin = await activate(origin, issued.accounts[0], displayName)
-  async function colleague(username, name, teamIds, roles = {}) {
-    const { accounts } = await admin.post('/admin/accounts', {
-      accounts: [
-        {
-          username,
-          personalEmail: username + '@example.com',
-          displayName: name,
-          teamIds,
-          roles: { admin: false, hrAll: false, hrTeamIds: [], leadTeamIds: [], ...roles },
-        },
-      ],
-    })
-    return activate(origin, accounts[0], name)
-  }
+  const colleague = (...person) => addColleague(origin, admin, ...person)
   return Object.assign(admin, { tenantId, colleague })
 }
