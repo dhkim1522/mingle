@@ -409,10 +409,12 @@ export async function homeLayout({ page, origin, inspect }) {
     const routes = ['home', 'shifts/current'].map((path) => origin + '/v1/me/' + path)
     for (const url of routes)
       await page.route(url, async (route) => {
-        const response = await route.fetch()
-        const now = await response.json()
-        // A refresh still in flight when the route is removed is answered by the server instead.
-        await route.fulfill({ response, json: { ...now, ...change(now) } }).catch(() => {})
+        // A refresh still in flight when the page moves on or the route is removed needs no answer from here.
+        try {
+          const response = await route.fetch()
+          const now = await response.json()
+          await route.fulfill({ response, json: { ...now, ...change(now) } })
+        } catch {}
       })
     await page.goto(origin + '/app')
     await expect(page.locator('.home')).toContainText(shown)
