@@ -28,7 +28,7 @@ jobs:
     timeout-minutes: 40
     env:
       # Inside the range the prepare step keeps free of outgoing connections.
-      MINGLE_TEST_PORT: '49840'
+      MINGLE_TEST_PORT: '49850'
       IMAGE: system-images;android-36;google_apis;x86_64
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
