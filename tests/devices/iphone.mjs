@@ -215,6 +215,8 @@ export async function iphoneDevice({ origin, line, title, show, closing }) {
           'appium:isHeadless': !show && !open,
           'appium:autoAcceptAlerts': true,
           'appium:derivedDataPath': join(tools, 'driver'),
+          // Building this tool takes minutes, and only its first run needs it.
+          'appium:usePrebuiltWDA': existsSync(join(tools, 'driver/Build/Products')),
           'appium:wdaLaunchTimeout': 300_000,
           'appium:newCommandTimeout': 0,
           // An app without a signature goes by the name of its process.

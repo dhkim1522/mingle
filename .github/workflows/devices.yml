@@ -77,12 +77,24 @@ jobs:
       - uses: ./.github/actions/prepare
         with:
           browsers: chromium
-      - name: Create the simulator and install what touches it
+      - id: tools
+        name: Create the simulator and install what touches it
         run: |
           runtime=$(xcrun simctl list runtimes available --json | jq -r '[.runtimes[] | select(.platform == "iOS")] | sort_by(.version | split(".") | map(tonumber)) | last | .identifier')
           echo "$runtime"
           xcrun simctl create mingle_test com.apple.CoreSimulator.SimDeviceType.iPhone-17 "$runtime"
           npm install --prefix ~/Library/Caches/mingle-devices --no-audit --no-fund appium@4.2.0 appium-xcuitest-driver@13.17.10 @testing-library/dom@10.4.1
+          echo "xcode=$(xcodebuild -version | tr '\n ' '--')" >> "$GITHUB_OUTPUT"
+      - id: driver
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/Library/Caches/mingle-devices/driver
+          key: driver-13.17.10-${{ steps.tools.outputs.xcode }}
+      - name: Build what touches the simulator
+        if: steps.driver.outputs.cache-hit != 'true'
+        run: |
+          project=$(find ~/Library/Caches/mingle-devices/node_modules -name WebDriverAgent.xcodeproj -maxdepth 6 | head -1)
+          xcodebuild build-for-testing -quiet -project "$project" -scheme WebDriverAgentRunner -destination 'platform=iOS Simulator,name=mingle_test' -derivedDataPath ~/Library/Caches/mingle-devices/driver CODE_SIGNING_ALLOWED=NO
       - name: Run every scenario with the iPhone app
         run: pnpm run test:devices --apps iphone
       - name: Keep the result and the screens
