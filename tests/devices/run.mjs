@@ -1,5 +1,5 @@
 // 기기마다 다른 직원으로 로그인해 대화·결재·권한 변경이 서로 이어지는지 확인한다.
-// 사용법: pnpm run test:devices [--apps android] [--only 2,5] [--show]
+// 사용법: pnpm run test:devices [--apps android,iphone,windows] [--only 2,5] [--show]
 import { execFileSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
