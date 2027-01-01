@@ -16,11 +16,16 @@
 - **Gmail** 오른쪽 아래 창. — [메일 쓰기](https://support.google.com/mail/answer/9259768?hl=en)
 - **Gmail** 한 통에 수신자 500명까지(2026-12-28 확인). — [발송 한도](https://support.google.com/mail/answer/22839?hl=en)
 - **네이버웍스** 첨부 합계 상한은 관리자가 25MB 안에서 정함(요약만 봄, 2026-12-28). 수신자 한도는 확인 못 함. — [메일 설정](https://help.worksmobile.com/ko/admin-guides/manage-service/mail/mail-settings/)
+- **네이버 메일** 제목 바로 아래에 ‘파일첨부’ 줄이 있고 첨부한 파일도 그 자리에 모음. 2022년 블로그의 화면으로 확인(2027-01-01). — [블로그](https://funissu.com/naver-email-large-file-attach)
+- **네이버웍스** ‘파일첨부’에서 내 PC나 드라이브를 고름(2027-01-01 확인). 끌어 놓을 때 칠해지는 자리는 확인 못 함. — [메일 쓰기](https://help.worksmobile.com/ko/use-guides/mail/sending-email/write-mail/)
+- **다우오피스** 메일에 파일을 끌어 놓아 첨부(2018년 공지, 2027-01-01 확인). — [업데이트 안내](https://daouoffice.com/cloud_guide/upgrade/update_201811.pdf)
 - **Gmail** 5~30초 안에 보내기 취소. — [보내기 취소](https://support.google.com/mail/answer/2819488?hl=ko)
 - **다우오피스** 받은 메일에서 실패 사유 확인. — [사용자 안내서 57쪽](https://daouoffice.com/cloud_guide/etc/daouoffice_member.pdf#page=57)
 
 ## 드라이브
 
+- **네이버웍스** 올리기는 왼쪽 메뉴 맨 위 ‘새로 만들기’ 안에 있고, PC의 파일을 드라이브 화면에 끌어 놓아도 올라감(2027-01-01 확인). — [화면](https://naver.worksmobile.com/blog/share-ep6/), [올리기](https://guide.worksmobile.com/kr/drive/drive-guide/upload-download-view/upload-photo-or-file/)
+- **Google Drive** 왼쪽 위 ‘신규’에서 올림(2027-01-01 확인). — [파일 올리기](https://support.google.com/drive/answer/2424368?hl=ko)
 - **네이버웍스** 목록과 아이콘 보기를 전환. — [정렬](https://help.worksmobile.com/ko/use-guides/drive/manage-file-folder/sort/)
 - **하이웍스** 목록과 타일을 전환, 폴더 먼저 정렬. — [시작하기](https://www.hiworks.com/manual/hiworks/16366/16185), [업로드](https://www.hiworks.com/manual/hiworks/16366/16251)
 - **OneDrive** 회사 계정 첫 화면은 최근 파일. — [Home 소개](https://techcommunity.microsoft.com/blog/onedriveblog/feature-deep-dive-onedrive-home/3846546)

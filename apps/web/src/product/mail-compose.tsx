@@ -4,6 +4,7 @@ import { ArrowLeft, SendHorizontal, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { hasMacro } from '../../../server/src/executable'
 import { alertFor, errorMessage, Loading, useAction, useCommand, useLoad } from './controls'
+import { useFileDrop } from './file-drop'
 import { attachmentProblem, type RefusedFile, sortPicked } from './files'
 import { type Unsaved, useDraft } from './mail-draft'
 import { MailHtml } from './mail-html'
@@ -189,6 +190,9 @@ export function MailCompose({
     })
   const time = draft.savedAt ? wallClock(draft.savedAt, session.timeZone).slice(11) : ''
   const stopped = state === 'conflict' || state === 'gone'
+  const drop = useFileDrop(
+    stopped || action.busy || uploading.length ? undefined : (picked) => void attach(picked),
+  )
   return (
     <main className="msw-mail-pane">
       <header className="msw-mail-bar">
@@ -211,6 +215,7 @@ export function MailCompose({
         <form
           className="msw-mail-write"
           inert={action.busy}
+          {...drop.area}
           onSubmit={(event) => {
             event.preventDefault()
             send()
@@ -265,6 +270,44 @@ export function MailCompose({
                 />
               </div>
             </div>
+            <div className="msw-mail-attach">
+              <FilePicker
+                multiple
+                over={drop.over}
+                busy={uploading.length > 0}
+                disabled={stopped}
+                onFiles={(picked) => void attach(picked)}
+              />
+              {files.length + refused.length + uploading.length > 0 && (
+                <div className="msw-mail-attached">
+                  {files.map((file) => (
+                    <AttachmentRow
+                      key={file.id}
+                      name={file.name}
+                      sizeBytes={file.sizeBytes}
+                      onRemove={() => detach(file)}
+                    />
+                  ))}
+                  {uploading.map((file) => (
+                    <AttachmentRow
+                      key={file.name + file.lastModified}
+                      name={file.name}
+                      sizeBytes={file.size}
+                    />
+                  ))}
+                  {refused.map((file) => (
+                    <div key={file.key} data-refused>
+                      <AttachmentRow
+                        name={file.name}
+                        sizeBytes={file.sizeBytes}
+                        problem={file.problem}
+                        onRemove={() => refuse((old) => old.filter((f) => f !== file))}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
             <Textarea
               ref={text}
               aria-label="내용"
@@ -278,44 +321,12 @@ export function MailCompose({
                 <MailHtml html={draft.quote} title="원문" />
               </div>
             )}
-            {files.length + refused.length + uploading.length > 0 && (
-              <div className="msw-mail-attached">
-                {files.map((file) => (
-                  <AttachmentRow
-                    key={file.id}
-                    name={file.name}
-                    sizeBytes={file.sizeBytes}
-                    onRemove={() => detach(file)}
-                  />
-                ))}
-                {uploading.map((file) => (
-                  <AttachmentRow key={file.name + file.lastModified} name={file.name} sizeBytes={file.size} />
-                ))}
-                {refused.map((file) => (
-                  <div key={file.key} data-refused>
-                    <AttachmentRow
-                      name={file.name}
-                      sizeBytes={file.sizeBytes}
-                      problem={file.problem}
-                      onRemove={() => refuse((old) => old.filter((f) => f !== file))}
-                    />
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
           <footer className="msw-mail-send">
             <Button type="submit" loading={action.busy} disabled={uploading.length > 0 || stopped}>
               <SendHorizontal aria-hidden />
               전송
             </Button>
-            <FilePicker
-              compact
-              multiple
-              busy={uploading.length > 0}
-              disabled={stopped}
-              onFiles={(picked) => void attach(picked)}
-            />
             {state === 'failed' || state === 'refused' ? (
               <small role="alert">저장하지 못했어요</small>
             ) : (

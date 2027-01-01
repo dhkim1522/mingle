@@ -497,7 +497,7 @@ function today(id) {
     ? card(head('할 일'), nothing('square-check', 'lilac', '할 일이 없어요'))
     : card(head('할 일', many ? 12 : late || reviewing || extra || gaps ? 5 : 4), div('', rows.join('')), many ? btn('7건 더 보기', null, 'chevron-down') : '')
   const events = empty
-    ? card(head('오늘 일정', 0, all), nothing('calendar-days', 'blue', '오늘 일정이 없어요'))
+    ? card(head('오늘 일정', 0, all), nothing('calendar-days', 'lilac', '오늘 일정이 없어요'))
     : card(
         head('오늘 일정', 2, all),
         div('', event('주간 전체 회의', '10:00 ~ 11:00 · 3층 회의실', on || done) + event('팀 정기 회의', '14:00 ~ 15:00 · 제품팀', done)),

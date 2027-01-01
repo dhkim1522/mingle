@@ -128,21 +128,23 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null; appl
           props.toolbar,
         )}
       <RefreshNotice retry={readers.retryRefresh} />
-      {!readers.data ? (
-        <Loading {...readers} />
-      ) : (
-        !canApply && (
-          <Missing session={session} section={policy?.work && policy.leave ? 'approval' : 'attendance'}>
-            적용 중인{' '}
-            {[!policy?.work && '근무', !policy?.leave && '휴가', !policy?.approval && '결재']
-              .filter(Boolean)
-              .join('·')}{' '}
-            정책이 없어요.
-          </Missing>
-        )
+      {readers.data && !canApply && (
+        <Missing session={session} section={policy?.work && policy.leave ? 'approval' : 'attendance'}>
+          적용 중인{' '}
+          {[!policy?.work && '근무', !policy?.leave && '휴가', !policy?.approval && '결재']
+            .filter(Boolean)
+            .join('·')}{' '}
+          정책이 없어요.
+        </Missing>
       )}
-      {!ledger.data ? (
-        <Loading {...ledger} />
+      {!readers.data || !ledger.data ? (
+        <Loading
+          error={readers.error || ledger.error}
+          reload={() => {
+            if (readers.error) readers.reload()
+            if (ledger.error) ledger.reload()
+          }}
+        />
       ) : (
         <>
           <section className="biz-card">

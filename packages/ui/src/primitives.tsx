@@ -505,7 +505,7 @@ export function EmptyState({
 }) {
   return (
     <div className="mg-empty">
-      <Icon size={32} aria-hidden />
+      <IconTile icon={Icon} />
       <strong>{title}</strong>
       {description && <p>{description}</p>}
       {children}
