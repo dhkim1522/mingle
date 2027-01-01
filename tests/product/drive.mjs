@@ -812,6 +812,52 @@ export async function driveShareScreens(browser, origin, keys) {
     await context.close()
   }
 }
+/** What somebody has open goes away in every way a folder can stop being theirs. */
+export async function driveSharingEnds(browser, origin, keys) {
+  const { leader, people, team } = await driveCompany(origin, keys, [['ga', '박솔', true]])
+  const [reader] = people
+  const top = await leader.post('/admin/teams', { name: '본부' })
+  const under = (parentId) => async () => {
+    const now = (await leader.get('/teams')).items.find(({ id }) => id === team.id)
+    await leader.patch('/admin/teams/' + team.id, { parentId }, now.etag)
+  }
+  const grant = (id) => [{ kind: 'team', id, role: 'view' }]
+  const folder = await leader.share('함께 보는 폴더', grant(team.id))
+  const [moved, deleted] = [
+    await leader.upload('옮길 파일.txt', text(), folder.id),
+    await leader.upload('지울 파일.txt', text(), folder.id),
+  ]
+  await under(top.id)()
+  const above = await leader.share('본부 폴더', grant(top.id))
+  await leader.upload('본부 자료.txt', text(), above.id)
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ko-KR' })
+  try {
+    const page = await context.newPage()
+    await loginPage(page, origin, { [reader.email]: reader.password }, reader.email)
+    const button = (name) => page.getByRole('button', { name }).first()
+    const shown = (name) => page.getByText(name, { exact: true })
+    await button('드라이브').click()
+    await button('공유 폴더').click()
+    await button(/^함께 보는 폴더/).click()
+    for (const [name, end] of [
+      ['옮길 파일.txt', () => leader.move(moved, null)],
+      ['지울 파일.txt', () => leader.trash(deleted)],
+    ]) {
+      await expect(shown(name)).toBeVisible()
+      await end()
+      await expect(shown(name)).toHaveCount(0)
+    }
+    await button('공유 폴더').click()
+    await button(/^본부 폴더/).click()
+    await expect(shown('본부 자료.txt')).toBeVisible()
+    await under(null)()
+    await expect(shown('본부 자료.txt')).toHaveCount(0)
+    await expect(page.getByText('항목을 찾을 수 없거나 열람할 수 없어요.')).toBeVisible()
+  } finally {
+    await context.close()
+  }
+}
+
 export async function driveScreens(browser, origin, keys) {
   const { leader: me } = await driveCompany(origin, keys, [])
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ko-KR' })

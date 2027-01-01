@@ -74,7 +74,8 @@ export function Drive({
     follow(view)
     stopSearch()
   }
-  const revision = changes + uploads.finished + sharing
+  // Several folders taken away at once are one reading.
+  const revision = changes + uploads.finished + Number(useDelayed(String(sharing)))
 
   const term = useDelayed(query.trim())
   const path =
@@ -420,7 +421,7 @@ export function Drive({
   )
 }
 
-/** Searches after the typing pauses, not at every letter. */
+/** Follows a value once it pauses: a search after the typing, not at every letter. */
 function useDelayed(value: string) {
   const [settled, settle] = useState(value)
   useEffect(() => {

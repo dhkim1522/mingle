@@ -245,7 +245,8 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
         window.dispatchEvent(new Event('mingle:business'))
       const all = ['ready', 'permissions.changed', 'settings.changed'].includes(type)
       if (type === 'organization.changed') {
-        update((v) => ({ ...v, directory: v.directory + 1, work: v.work + 1 }))
+        // A folder shared with a team is open to the teams below it, which can have moved.
+        update((v) => ({ ...v, directory: v.directory + 1, work: v.work + 1, drive: v.drive + 1 }))
         return
       }
       if (type === 'presence.changed' || type === 'groups.changed') {
