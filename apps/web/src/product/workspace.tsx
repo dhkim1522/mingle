@@ -233,6 +233,8 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
         window.clearTimeout(statusTimer.current)
         statusTimer.current = undefined
       }
+      // Home is not there yet to hear of it, and would be drawn from before the change.
+      client.forget()
       // What may be seen can have changed, also while the connection was away.
       if (['ready', 'permissions.changed', 'settings.changed', 'organization.changed'].includes(type))
         kept.clear()
@@ -265,7 +267,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
         work: v.work + Number(all || ['task.changed', 'calendar.changed', 'leave.changed'].includes(type)),
       }))
     },
-    [kept, me],
+    [client, kept, me],
   )
   const deliveries = useDeliveries(client, version.mail, (id) =>
     showMail({ folder: 'sent', searching: false, id }),

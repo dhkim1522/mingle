@@ -15,6 +15,8 @@ export interface Client {
   list<T>(path: string, options?: Options): Promise<T[]>
   /** Starts reads that a screen is about to ask for. The first to ask for one within moments is given its answer. */
   begin(paths: string[]): void
+  /** Drops what was begun and not yet asked for, as something has changed since. */
+  forget(): void
   /** Asks for the token of the first change ahead, so that pressing the button does not wait for it. */
   prepare(): void
   close(): void
@@ -275,11 +277,14 @@ export function createClient(
     begin(paths) {
       for (const path of paths) {
         const answer = request(path)
-        // Whoever asks for it hears of a failure.
-        answer.catch(() => undefined)
         begun.set(path, { at: Date.now(), answer })
+        // One that has failed already is asked again.
+        answer.catch(() => {
+          if (begun.get(path)?.answer === answer) begun.delete(path)
+        })
       }
     },
+    forget: () => begun.clear(),
     prepare() {
       // A failure is found out when the token is needed.
       early ??= token().catch(() => undefined)
