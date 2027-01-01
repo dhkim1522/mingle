@@ -165,7 +165,20 @@ async function sampleApp() {
 
 // The run signs in more than 300 times from one address, the most the server allows in 15 minutes.
 const freeSignIns = () => fixture(origin, (db) => db.query('DELETE FROM login_attempts'))
+// CI runs the two parts side by side, each on a database of its own. Here they run one after the other, as the
+// second goes on with what the first left behind. Alone it starts from the companies and accounts of `access`.
+const part = process.env.MINGLE_PRODUCT_PART
+if (part && !['first', 'second'].includes(part)) throw Error('MINGLE_PRODUCT_PART is first or second')
+
 async function product() {
+  if (part !== 'second') await beforeAccounts()
+  const keys = await existingCompanies()
+  if (part !== 'second') await peopleAndWork(keys)
+  else await access(origin, keys)
+  if (part !== 'first') await rulesAndFiles(keys)
+}
+
+async function beforeAccounts() {
   await screening()
   await executables()
   console.log('PASS · local denylist and antivirus interface, unavailable and rejected responses')
@@ -178,6 +191,10 @@ async function product() {
   console.log('PASS · default OFF, temporary issuance and reissue, hidden recovery and disabled endpoints')
   await stopServer()
   shutdownDatabase()
+}
+
+async function existingCompanies() {
+  browser ??= await chromium.launch()
   local('up')
   await migrateLegacy(origin)
   console.log('PASS · legacy account split, conflicting signup, owner migration and author retention')
@@ -189,6 +206,10 @@ async function product() {
   const keys = JSON.parse(readFileSync(localDirectory('test') + '/accounts.json', 'utf8'))
   await legacyLogin(origin, keys)
   console.log('PASS · password-only sign-in for previously enrolled platform, admin and member accounts')
+  return keys
+}
+
+async function peopleAndWork(keys) {
   await operatorOtp(browser, origin, keys)
   console.log('PASS · operator second step: registration, single use, recovery codes, limits and screens')
   await inquiryTest(browser, origin)
@@ -260,6 +281,9 @@ async function product() {
   console.log('PASS · first policies from the usual choices and a reason for each refusal')
   await office(browser, origin, keys)
   console.log('PASS · work schedules, leave applications and document resubmission')
+}
+
+async function rulesAndFiles(keys) {
   await companyLogo(browser, origin, keys)
   console.log('PASS · company logo upload, validation, same-company display, isolation and removal')
   await businessTest(origin, keys)
