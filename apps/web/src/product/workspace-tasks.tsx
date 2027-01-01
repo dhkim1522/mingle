@@ -11,7 +11,7 @@ import {
   Select,
   toast,
 } from '@mingle/ui'
-import { ScheduleItem, type TaskStatus } from '@mingle/ui/patterns/work'
+import { ScheduleItem, type TaskStatus, taskLabels } from '@mingle/ui/patterns/work'
 import {
   CalendarDays,
   ChevronLeft,
@@ -19,6 +19,7 @@ import {
   Clock3,
   Columns3,
   Folder,
+  List,
   Plus,
   RotateCcw,
   Search,
@@ -26,7 +27,7 @@ import {
   UsersRound,
   Users,
 } from 'lucide-react'
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { useBoardMoves } from './board-moves'
 import {
   alertFor,
@@ -60,6 +61,7 @@ import {
   wallClock,
 } from './workspace-data'
 import { EventEditor, TaskEditor } from './workspace-editors'
+import { TaskList } from './workspace-task-list'
 
 const taken = '이미 사용 중인 프로젝트 이름이에요. 다른 이름을 입력해 주세요.'
 
@@ -77,6 +79,7 @@ type WorkView = {
   query: string
   project: string
   assignee: string
+  status: TaskStatus | ''
   calendarDefault: boolean
 }
 export type WorkViews = { scope: string; lastTeam?: string; teams: Map<string, WorkView> }
@@ -134,6 +137,7 @@ function TeamPanel({
         project: start.projectId ?? '',
         query: '',
         assignee: '',
+        status: '' as const,
       }
     const saved = memory.teams.get(team.id)
     const previous =
@@ -148,6 +152,7 @@ function TeamPanel({
       project: saved?.project ?? '',
       query: saved?.query ?? '',
       assignee: saved?.assignee ?? '',
+      status: saved?.status ?? '',
     }
   })
   const [view, show] = useState(snapshot.view)
@@ -162,12 +167,13 @@ function TeamPanel({
     if (searchOpen) searchBox.current?.focus()
   }, [searchOpen])
   const [chosen, filterAssignee] = useState(snapshot.assignee)
+  const [state, filterStatus] = useState<TaskStatus | ''>(snapshot.status)
   const people = directory.members.filter((m) => m.teamIds.includes(team.id))
   const assignee = chosen && people.some((p) => p.id === chosen) ? chosen : ''
   useEffect(() => {
     memory.lastTeam = team.id
-    memory.teams.set(team.id, { view, selected, project, assignee, query, calendarDefault })
-  }, [memory, team.id, view, selected, project, assignee, query, calendarDefault])
+    memory.teams.set(team.id, { view, selected, project, assignee, status: state, query, calendarDefault })
+  }, [memory, team.id, view, selected, project, assignee, state, query, calendarDefault])
   const [task, edit] = useState<Task | 'new' | undefined>(start?.task)
   const [initialStatus, setInitialStatus] = useState<TaskStatus>('todo')
   const [event, schedule] = useState<Schedule | 'new' | undefined>(start?.event)
@@ -186,18 +192,30 @@ function TeamPanel({
   const base = `/teams/${team.id}`
   const projects = useRows<Project>(client, `${base}/projects`, revision)
   const board = view === '보드'
-  const tasks = useRows<Task>(client, `${base}/tasks`, revision)
+  const list = view === '목록'
+  const calendar = !board && !list
+  // The board leaves out what was finished long ago, and says how many tasks there are with it.
+  const [whole, count] = useState<{ total?: number; older?: boolean }>({})
+  const boardPath = `${base}/tasks?view=board`
+  const readBoard = useCallback(
+    (signal: AbortSignal) =>
+      client.list<Task>(boardPath, { signal }, (page) => {
+        if (!signal.aborted) count(page as typeof whole)
+      }),
+    [client, boardPath],
+  )
+  const tasks = useRows<Task>(client, boardPath, revision, undefined, { read: readBoard })
   const changes = useBoardMoves(directory, tasks.rows, refresh)
   params.set('from', from)
   params.set('to', to)
   params.set('includeCancelled', 'true')
-  const items = useRows<Item>(client, board ? '' : `${base}/calendar?${params}`, revision)
+  const items = useRows<Item>(client, calendar ? `${base}/calendar?${params}` : '', revision)
   const openedEvent = event === 'new' ? undefined : event
   const currentEvent = items.rows?.find((item) => item.type === 'event' && item.event.id === openedEvent?.id)
   const latestEvent = useLatestEvent(client, openedEvent, {
     path: '/events',
     listed: currentEvent?.type === 'event' ? currentEvent.event : undefined,
-    read: !board && items.revision === revision && (items.rows ?? items.error),
+    read: calendar && items.revision === revision && (items.rows ?? items.error),
     close: () => schedule(undefined),
   })
   const cancelled =
@@ -211,10 +229,16 @@ function TeamPanel({
   const fields = useFieldErrors<'name'>('msw-project')
   const command = useCommand()
   const term = query.trim().toLocaleLowerCase()
+  // The list asks the server, once the typing pauses.
+  const [sought, seek] = useState(term.slice(0, 100))
+  useEffect(() => {
+    const wait = window.setTimeout(() => seek(term.slice(0, 100)), 250)
+    return () => window.clearTimeout(wait)
+  }, [term])
   const match = (task: Task) => [task.title, task.description].join(' ').toLocaleLowerCase().includes(term)
   // Projects and the view below them are read apart. When both fail, one message and one press cover both.
-  const shown = board ? tasks : items
-  const unread = !(board ? changes.rows : items.rows)
+  const shown = calendar ? items : tasks
+  const unread = !(calendar ? items.rows : changes.rows)
   const failure = {
     error: (unread && shown.error) || projects.error,
     reload() {
@@ -225,11 +249,12 @@ function TeamPanel({
   const results = changes.rows?.filter(
     (t) => (!project || t.projectId === project) && (!assignee || t.assigneeId === assignee) && match(t),
   )
-  const filtered = !!project || !!assignee || !!term
+  const filtered = !!project || !!assignee || !!term || (list && !!state)
   function clear() {
     search('')
     filterProject('')
     filterAssignee('')
+    filterStatus('')
   }
   const lead = session.leadTeamIds.includes(team.id)
   function add(status: TaskStatus = 'todo') {
@@ -326,7 +351,7 @@ function TeamPanel({
           >
             <UsersRound size={18} />
             <span>{t.name}</span>
-            {team.id === t.id && tasks.rows && <small>{tasks.rows.length}</small>}
+            {team.id === t.id && tasks.rows && <small>{whole.total ?? tasks.rows.length}</small>}
           </button>
         ))}
         {(lead || !!projects.rows?.length) && <h3>프로젝트</h3>}
@@ -370,13 +395,18 @@ function TeamPanel({
           data-expanded={expanded}
           data-query={!!query || searchOpen}
           data-project={!!project}
+          data-list={list || undefined}
         >
           <fieldset className="mg-tabs" aria-label="업무 보기">
             <button type="button" aria-pressed={board} onClick={() => show('보드')}>
               <Columns3 size={16} />
               보드
             </button>
-            <button type="button" aria-pressed={!board} onClick={() => show('캘린더')}>
+            <button type="button" aria-pressed={list} onClick={() => show('목록')}>
+              <List size={16} />
+              목록
+            </button>
+            <button type="button" aria-pressed={calendar} onClick={() => show('캘린더')}>
               <CalendarDays size={16} />
               캘린더
             </button>
@@ -423,6 +453,22 @@ function TeamPanel({
               </option>
             ))}
           </Select>
+          {list && (
+            <Select
+              compact
+              className="msw-state-filter"
+              aria-label="상태 필터"
+              value={state}
+              onChange={(e) => filterStatus(e.target.value as TaskStatus | '')}
+            >
+              <option value="">모든 상태</option>
+              {Object.entries(taskLabels).map(([value, name]) => (
+                <option key={value} value={value}>
+                  {name}
+                </option>
+              ))}
+            </Select>
+          )}
           <PeopleMenu
             name="담당자 필터"
             none="모든 담당자"
@@ -466,12 +512,26 @@ function TeamPanel({
         )}
         {!unread && projects.error && <Loading {...projects} />}
         {!creatingProject && alertFor(action.error)}
-        {board ? (
+        {list ? (
+          <TaskList
+            directory={directory}
+            teamId={team.id}
+            revision={revision}
+            filters={{ status: state, q: sought, projectId: project, assigneeId: assignee }}
+            filtered={filtered}
+            edit={edit}
+            empty={
+              <Button variant="secondary" onClick={clear}>
+                모든 업무 보기
+              </Button>
+            }
+          />
+        ) : board ? (
           !results ? (
             <div className="msw-intro msw-panel-empty">
               <Loading {...failure} />
             </div>
-          ) : (assignee || term) && !results.length ? (
+          ) : (assignee || term) && !results.length && !whole.older ? (
             <div className="msw-intro msw-panel-empty">
               <EmptyState icon={Search} title="검색 결과가 없어요">
                 <Button variant="secondary" onClick={clear}>
@@ -479,7 +539,7 @@ function TeamPanel({
                 </Button>
               </EmptyState>
             </div>
-          ) : !results.length && !project ? (
+          ) : !results.length && !project && !whole.older ? (
             <div className="msw-intro msw-panel-empty">
               <EmptyState
                 icon={Columns3}
@@ -496,6 +556,14 @@ function TeamPanel({
               changes={changes}
               create={add}
               edit={edit}
+              older={
+                whole.older
+                  ? () => {
+                      filterStatus('done')
+                      show('목록')
+                    }
+                  : undefined
+              }
             />
           )
         ) : (

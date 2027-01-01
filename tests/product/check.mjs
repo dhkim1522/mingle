@@ -89,6 +89,7 @@ import { screening } from './screening.mjs'
 import { securityTest } from './security.mjs'
 import { sessionLocks } from './session-locks.mjs'
 import { staffTest } from './staff.mjs'
+import { taskList } from './task-list.mjs'
 import { teamOrder } from './team-order.mjs'
 import { timeInput } from './time-input.mjs'
 import { visualInstant } from './visual-fixture.mjs'
@@ -238,6 +239,10 @@ async function peopleAndWork(keys) {
   console.log('PASS · images in conversation, album, viewer, retry and refused original')
   await board(browser, origin, keys)
   console.log('PASS · column creation, drag and drop, ordering, keyboard, mobile and access control')
+  await taskList(browser, origin, keys)
+  console.log(
+    'PASS · every task in the list, what was finished long ago off the board, cards without a project',
+  )
   await companyCalendar(origin, keys)
   await scheduleUI(browser, origin, keys)
   console.log('PASS · desktop and mobile schedule audience, editing and calendar filters')

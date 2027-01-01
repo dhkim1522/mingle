@@ -139,6 +139,7 @@
 | 동작 | 경로와 반환 범위 |
 | --- | --- |
 | 프로젝트와 업무 | `GET·POST /teams/{id}/projects`, `GET·POST /teams/{id}/tasks`, `GET·PATCH /tasks/{id}`. 조직장은 프로젝트를 만들고 업무를 조정한다. 팀원은 본인이 작성하거나 맡은 업무를 바꾼다. |
+| 업무 보드와 목록 | `GET /teams/{id}/tasks`의 `view`가 `board`면 완료한 지 14일이 지난 업무를 빼고 전체 수 `total`과 빠진 업무가 있는지 `older`를 함께 준다. `list`면 목록 순서로 한 쪽씩 주고 `status`, `q`로 거른다. 생략하면 이전 앱을 위해 모든 업무를 보드 순서로 준다. |
 | 보드 | 업무 생성 시 선택한 열의 `status`를 보낸다. 생략하면 `todo`다. 이동 시 `If-Match`, `status`, `beforeTaskId`를 보내며 다음 업무가 없으면 `null`이다. |
 | 팀 일정 | `GET /teams/{id}/calendar?from=…&to=…`, `POST /teams/{id}/events`, `GET·PATCH /events/{id}`. 작성자와 조직장이 편집한다. 프로젝트·담당자 필터는 업무에만 적용한다. |
 | 회사 달력 | `GET /company/calendar?from=…&to=…&teamIds=…`. `teamIds`는 직접 소속한 팀만 허용하고 그 외 팀이 있으면 요청 전체를 거부한다. 부재는 이름·기간만 반환한다. |

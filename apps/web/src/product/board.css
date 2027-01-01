@@ -93,6 +93,11 @@
   max-width: 145px;
   border-color: var(--button-line);
 }
+/* The state is only chosen in the list. */
+.msw-filters .msw-state-filter {
+  width: 132px;
+  border-color: var(--button-line);
+}
 .msw-filters .msw-reset {
   color: var(--accent-ink);
   background: var(--accent-soft);
@@ -526,6 +531,14 @@
   }
   .msw-filters[data-query="false"] .mg-search {
     display: none;
+  }
+  /* The list has one filter more, so both take the second line in halves. */
+  .msw-filters[data-list] .msw-state-filter,
+  .msw-filters[data-list] .msw-assignee {
+    order: 3;
+    flex: 1 1 40%;
+    max-width: none;
+    margin: 0;
   }
   .msw-filters .mg-search {
     order: 2;

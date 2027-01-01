@@ -362,7 +362,7 @@ async function start() {
         SELECT result FROM staff_missing_days LIMIT 0; SELECT settled_through FROM attendance_days LIMIT 0; SELECT auto_end FROM staff_shifts LIMIT 0; SELECT added_at FROM members LIMIT 0; SELECT day_id,kind FROM staff_requests LIMIT 0;
         SELECT reason,scope_id,collection FROM global_activity LIMIT 0;
         SELECT blocked_at FROM staff_blocks LIMIT 0; SELECT blocked_shift FROM staff_requests LIMIT 0;
-        SELECT updated_by,updated_version,updated_at FROM tasks LIMIT 0;
+        SELECT updated_by,updated_version,updated_at,done_at FROM tasks LIMIT 0;
         SELECT updated_by,updated_version,updated_at FROM events LIMIT 0;
         SELECT updated_by,updated_version,updated_at FROM company_events LIMIT 0;
         SELECT pending_codes FROM operator_otp LIMIT 0;

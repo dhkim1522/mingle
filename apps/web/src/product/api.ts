@@ -12,7 +12,8 @@ type Options = {
 }
 export interface Client {
   request<T>(path: string, options?: Options): Promise<T>
-  list<T>(path: string, options?: Options): Promise<T[]>
+  /** `first` is given the first page, for what it says besides its rows. */
+  list<T>(path: string, options?: Options, first?: (page: unknown) => void): Promise<T[]>
   close(): void
 }
 
@@ -240,15 +241,16 @@ export function createClient(
   }
   return {
     request,
-    async list<T>(path: string, options?: Options) {
+    async list<T>(path: string, options?: Options, first?: (page: unknown) => void) {
       const all: T[] = []
       // Every page costs the server the whole list, so as few pages as it allows.
       if (!/[?&]limit=/.test(path)) path += (path.includes('?') ? '&' : '?') + 'limit=100'
       let next = path
       while (next) {
-        const { items, nextCursor }: { items: T[]; nextCursor: string | null } = await request(next, options)
-        all.push(...items)
-        next = nextCursor ? `${path}&cursor=${encodeURIComponent(nextCursor)}` : ''
+        const page: { items: T[]; nextCursor: string | null } = await request(next, options)
+        if (!all.length) first?.(page)
+        all.push(...page.items)
+        next = page.nextCursor ? `${path}&cursor=${encodeURIComponent(page.nextCursor)}` : ''
       }
       return all
     },

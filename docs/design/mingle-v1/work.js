@@ -530,20 +530,55 @@ const tasks = [
   ['확인 메일 제목 수정', '김하늘', '15', 'lilac', 1],
   ['체험 고객 의견 정리', '이윤서', '14', 'blue', 2],
 ]
+// 오늘은 12월 15일이다. 앞의 넷은 보드에도 있고, 나머지는 완료한 지 14일이 지나 목록에만 있다. 값: [업무, 담당자, 색, 상태, 마감일, 완료일]
+const taskRows = [
+  ['모바일 체험 신청 흐름 점검', '이윤서', 'blue', 0, '12월 12일'],
+  ['확인 메일 제목 수정', '김하늘', 'lilac', 1, '12월 15일'],
+  ['자주 묻는 질문 업데이트', '김하늘', 'lilac', 0, '12월 17일'],
+  ['체험 고객 의견 정리', '이윤서', 'blue', 2, '12월 14일', '12월 14일'],
+  ['가을 소개 페이지 문구 정리', '이윤서', 'blue', 2, '11월 27일', '11월 26일'],
+  ['고객 설문 결과 정리', '김하늘', 'lilac', 2, '11월 20일', '11월 20일'],
+  ['제품 소개서 2판 인쇄', '이윤서', 'blue', 2, '11월 13일', '11월 12일'],
+]
+const TASK_LIST_CSS = `.trow{display:grid;grid-template-columns:minmax(0,1fr) 130px 84px 84px 84px;align-items:center;gap:12px;min-height:53px;padding-inline:12px;border-top:1px solid var(--stroke);width:100%;text-align:left}.trow>b{font-size:15px}.trow>small{font-size:13px;color:var(--muted)}.trow.thead{min-height:43px;border:0;color:var(--muted);font-size:12px}.trow .who{display:flex;align-items:center;gap:8px;font-size:13px}.trow .tag{justify-self:start}.trow .avatar{width:30px;height:30px;font-size:11px}@media(max-width:700px){.trow.thead{display:none}.trow{grid-template-columns:auto minmax(0,1fr) auto;gap:2px 10px;padding:9px 2px 11px}.trow>b{grid-column:1/3;font-size:14px;padding-block:4px}.trow .who{grid-area:1/3/3/4}.trow .who span{display:none}.trow .tag,.trow>small{grid-row:2}.trow.isdone>small:nth-of-type(1),.trow:not(.isdone)>small:nth-of-type(2){display:none}.trow.thead + .trow{border-top:0}.boardview .workarea .tabs svg{display:none}.listpicks{display:grid;grid-template-columns:1fr 1fr;gap:10px}.listpicks .input{width:100%}}`
+function taskTable(id) {
+  const rows = taskRows.filter((row) => id === 'task-list' || row[3] === 2)
+  return (
+    `<style>${TASK_LIST_CSS}</style>` +
+    div(
+      '',
+      div('trow thead', ['업무', '담당자', '상태', '마감일', '완료일'].map((name) => `<span>${name}</span>`).join('')) +
+        rows
+          .map(([name, who, color, state, due, done]) =>
+            go(
+              name === '자주 묻는 질문 업데이트' ? 'detail' : null,
+              b(name) +
+                div('who', av(who, color) + `<span>${who}</span>`) +
+                tag(['할 일', '진행 중', '완료'][state], ['gray', 'blue', 'mint'][state]) +
+                small(due) +
+                small(done ?? ''),
+              'trow' + (state === 2 ? ' isdone' : ''),
+            ),
+          )
+          .join(''),
+    )
+  )
+}
 function boards(id = 'board') {
   const cal = id === 'calendar',
-    empty = id === 'empty-board'
+    empty = id === 'empty-board',
+    list = ['task-list', 'task-list-done'].includes(id)
   const side = div(
     'teams',
     `<h2>업무</h2>` +
       small('내 팀') +
-      go('board', between(flex(i('users-round'), '제품팀'), tag('4')), 'treerow selected') +
+      go('board', between(flex(i('users-round'), '제품팀'), tag('7')), 'treerow selected') +
       go('empty-board', flex(i('users-round'), '디자인팀'), 'treerow') +
       small('프로젝트') +
       go('board', flex(i('folder-closed'), '홈페이지 개편'), 'treerow') +
       btn('새 프로젝트', 'project', 'plus', 'link'),
   )
-  const deck = `<style>.lane.lane1{background:color-mix(in srgb,#e7f0ff 74%,#fff)}.lane.lane1>.between>.flex{color:#255fbc}</style>` + div(
+  const deck = `<style>.lane.lane1{background:color-mix(in srgb,#e7f0ff 74%,#fff)}.lane.lane1>.between>.flex{color:#255fbc}.lane .taskcard{gap:10px}.lane .taskcard>.between:last-child{margin-top:0}.lane .taskcard h4{margin:0;padding-block:3px;color:var(--ink)}.lane .taskcard>.between:first-child{align-items:flex-start}.lane .taskcard>.between:first-child>svg{margin-top:6px}</style>` + div(
     'columns',
     ['할 일', '진행 중', '완료']
       .map((st, j) => {
@@ -562,8 +597,8 @@ function boards(id = 'board') {
               .map(([t, n, d, c]) =>
                 go(
                   d === '17' ? 'detail' : null,
-                  between(tag('홈페이지 개편', 'gray'), i('ellipsis', 17)) +
-                    `<h4>${t}</h4>` +
+                  between(`<h4>${t}</h4>`, i('ellipsis', 17)) +
+                    (c ? div('', tag('홈페이지 개편', 'gray')) : '') +
                     between(
                       // 오늘은 12월 15일이다. 끝내지 않은 지난 업무에만 홈과 같은 라벨을 붙인다.
                       flex(i('calendar-days', 15), small(`12월 ${d}일`), j < 2 && d < 15 ? tag(15 - d + '일 지남', 'pink') : ''),
@@ -572,7 +607,8 @@ function boards(id = 'board') {
                   'taskcard',
                 ),
               )
-              .join(''),
+              .join('') +
+            (j === 2 ? btn('완료 업무 모두 보기', 'task-list-done') : ''),
         )
       })
       .join(''),
@@ -583,15 +619,21 @@ function boards(id = 'board') {
       tabs(
         [
           ['board', '보드', 'columns-3'],
+          ['task-list', '목록', 'list'],
           ['calendar', '캘린더', 'calendar-days'],
         ],
-        cal ? 'calendar' : 'board',
+        cal ? 'calendar' : list ? 'task-list' : 'board',
       ),
       div('phone', ic('search')),
-      flex(div('pc', search('업무 검색')), filterSelect('모든 담당자')),
+      list
+        ? div('pc', flex(search('업무 검색'), filterSelect(id === 'task-list' ? '모든 상태' : '완료'), filterSelect('모든 담당자')))
+        : flex(div('pc', search('업무 검색')), filterSelect('모든 담당자')),
     ) +
+    (list ? div('phone', div('listpicks', filterSelect(id === 'task-list' ? '모든 상태' : '완료') + filterSelect('모든 담당자'))) : '') +
     (cal
       ? calendar()
+      : list
+        ? taskTable(id)
       : empty
         ? div(
             'welcome',
@@ -1057,7 +1099,7 @@ function work(id) {
     return chats(id)
   if (id.startsWith('mail')) return mails(id)
   if (id === 'image-view') return imageViewer(chats('chat-image'))
-  if (['board', 'empty-board', 'calendar'].includes(id)) return boards(id)
+  if (['board', 'task-list', 'task-list-done', 'empty-board', 'calendar'].includes(id)) return boards(id)
   const contacts = (group = false) =>
     desk(
       'contacts',
