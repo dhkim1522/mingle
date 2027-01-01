@@ -348,6 +348,8 @@ async function newRights(origin, keys) {
     await anonymous.post(links + 'request', { email: user.email }, 200)
     await delay(300)
     assert.equal((await user.row()).link_nonce, null)
+    // Later checks count the HR staff of this company.
+    await give(user, {})
   }
   // An address the member registered stays.
   const user = await issue(origin, manager, 'rights')
@@ -359,6 +361,7 @@ async function newRights(origin, keys) {
   await accountMail(user.account, 'recoveryChanged')
   await give(user, { hrAll: true })
   assert.equal((await user.row()).personal_email, own)
+  await give(user, {})
   await fixture(origin, (db) => db.query('DELETE FROM login_attempts'))
 }
 
