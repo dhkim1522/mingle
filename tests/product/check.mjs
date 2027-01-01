@@ -163,7 +163,7 @@ async function sampleApp() {
   return start()
 }
 
-// The run signs in more than 300 times from one address, the most the server allows in 15 minutes.
+// The whole run comes from one address. Wrong passwords of earlier steps are not to count against later ones.
 const freeSignIns = () => fixture(origin, (db) => db.query('DELETE FROM login_attempts'))
 // CI runs the two parts side by side, each on a database of its own. Here they run one after the other, as the
 // second goes on with what the first left behind. Alone it starts from the companies and accounts of `access`.
