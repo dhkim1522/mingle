@@ -2442,6 +2442,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/drive/items/{id}/share": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 내 드라이브의 폴더 공유
+         * @description 폴더를 안에 든 것까지 공유 폴더로 옮긴다. 공유한 사람이 관리한다. 함께 쓰는 사람을 한 곳 이상 정해야 한다. 이미 공유 폴더 안에 있으면 403이다.
+         */
+        post: operations["shareDriveFolder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/drive/items/{id}/restore": {
         parameters: {
             query?: never;
@@ -5509,6 +5529,9 @@ export interface components {
         };
         DriveShareInput: {
             name: string;
+            sharedWith: components["schemas"]["DriveGrant"][];
+        };
+        DriveFolderShare: {
             sharedWith: components["schemas"]["DriveGrant"][];
         };
         DriveShareUpdate: {
@@ -13329,6 +13352,51 @@ export interface operations {
         };
         responses: {
             /** @description 이동한 항목 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriveItem"];
+                };
+            };
+            400: components["responses"]["Error400"];
+            401: components["responses"]["Error401"];
+            403: components["responses"]["Error403"];
+            404: components["responses"]["Error404"];
+            409: components["responses"]["Error409"];
+            412: components["responses"]["Error412"];
+            415: components["responses"]["Error415"];
+            422: components["responses"]["Error422"];
+            428: components["responses"]["Error428"];
+            429: components["responses"]["Error429"];
+            503: components["responses"]["Error503"];
+        };
+    };
+    shareDriveFolder: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */
+                "X-Membership-Id": components["parameters"]["Context"];
+                /** @description 새 명령마다 고유하게 생성하고 재전송할 때만 같은 값을 쓴다. */
+                "Idempotency-Key": components["parameters"]["Key"];
+                /** @description 대상의 최신 강한 ETag. 결재 판단은 문서, 퇴근·정정 요청은 근무, 정정 처리는 요청, 부여·이월·조정은 도착 기간 잔액이 기준이다. */
+                "If-Match": components["parameters"]["Match"];
+            };
+            path: {
+                /** @description 선택한 범위의 id */
+                id: components["parameters"]["pathid"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriveFolderShare"];
+            };
+        };
+        responses: {
+            /** @description 공유한 폴더 */
             200: {
                 headers: {
                     [name: string]: unknown;

@@ -94,6 +94,7 @@
 
 | 버전 | 확정일 | 변경 내용 | 관련 PR |
 | --- | --- | --- | --- |
+| v1.107 | 2027-01-01 | 내 드라이브의 폴더를 [메뉴의 ‘공유’](design/mingle-v1/index.html#drive-menu)로 바로 공유하고, 뒤로 가면 앞에 보던 폴더로 돌아갑니다. 글 없이 보낸 파일은 [카드만](design/mingle-v1/index.html#chat) 보여 주고 긴 이름은 PC 두 줄, 모바일 세 줄까지 보여 줍니다. 대화, 공지, 메일 본문의 http·https 주소는 새 창에서 엽니다. [대화에서 만든 업무](design/mingle-v1/index.html#from-chat)는 메시지 첫 줄이 제목에 들어갑니다. 완료 알림은 마침표로 끝내고 용량은 ‘84KB’처럼 붙여 씁니다. | [#315](https://github.com/dhkim1522/mingle/pull/315) |
 | v1.106 | 2026-12-31 | 하루 휴가는 [홈](design/mingle-v1/index.html#today), 결재 일괄 처리, 휴가 취소와 휴가 원장에서도 날짜만 보여 줍니다. [금액별 결재선](design/mingle-v1/index.html#route-form)에서는 기안자 본인을 빼고, 남는 사람이 없으면 직접 고릅니다. 바로 다음 기간의 휴가를 미리 신청할 수 있고, 입사일을 고치면 쓴 휴가도 새 기간으로 옮깁니다. 0시 무렵 시작하는 근무는 시작 2시간 전 출근부터 그날 근무로 남깁니다. | [#311](https://github.com/dhkim1522/mingle/pull/311) |
 | v1.105 | 2026-12-31 | 쓰던 내용이 있으면 Esc, 새로고침, Windows 앱의 종료와 업데이트 전에 [한 번 확인](design/mingle-v1/index.html#compose-form-changed)합니다. 출근한 뒤 3초 동안은 같은 자리의 ‘퇴근하기’를 잠급니다. [일괄 발급](design/mingle-v1/index.html#import-check)은 틀린 행을 한 번에 모두 알려 줍니다. ‘저장하지 않고 나갈까요?’, 휴가 취소, 메시지 삭제 확인 창도 다른 창처럼 하단 버튼을 1 대 2로 두고 왼쪽에 취소, 오른쪽에 실행을 둡니다. | [#310](https://github.com/dhkim1522/mingle/pull/310) |
 | v1.104 | 2026-12-31 | 알림은 최근 30건을 먼저 보여 주고 목록 끝에 닿으면 다음 30건을 저절로 이어 받습니다. 이어 받는 동안 끝에 ‘불러오는 중…’을, [실패했을 때만](design/mingle-v1/index.html#inbox-more-error) “불러오지 못했어요.”와 다시 시도를 둡니다. 안 읽은 수, 종류 필터, 모두 읽음은 아직 받지 않은 알림까지 포함합니다. | [#306](https://github.com/dhkim1522/mingle/pull/306) |

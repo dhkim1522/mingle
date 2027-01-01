@@ -94,10 +94,17 @@ export function FilePicker({
   )
 }
 
-function fileSize(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1048576) return `${Math.ceil(bytes / 1024)} KB`
-  return `${(bytes / 1048576).toFixed(1)} MB`
+/** 88KB, 3.4MB, 38GB. One decimal while it still tells sizes apart. */
+export function fileSize(bytes: number) {
+  const units = ['KB', 'MB', 'GB', 'TB']
+  let value = bytes / 1024
+  let unit = 0
+  while (value >= 1023.95 && unit < units.length - 1) {
+    value /= 1024
+    unit++
+  }
+  const shown = unit === 0 ? Math.ceil(value) : value < 10 ? Math.round(value * 10) / 10 : Math.round(value)
+  return shown + units[unit]
 }
 
 export function AttachmentRow({

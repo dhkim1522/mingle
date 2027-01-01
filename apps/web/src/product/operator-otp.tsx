@@ -93,7 +93,7 @@ export function OperatorOtp({ step, answer, back }: Props) {
     const copy = async () => {
       try {
         await navigator.clipboard.writeText(text)
-        toast.success('복구 코드를 복사했어요')
+        toast.success('복구 코드를 복사했어요.')
       } catch {
         toast.error('복구 코드를 선택해 직접 복사해 주세요.')
       }

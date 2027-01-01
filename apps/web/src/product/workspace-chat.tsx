@@ -4,6 +4,7 @@ import {
   Badge,
   Button,
   EmptyState,
+  FilePicker,
   IconButton,
   IconTile,
   Modal,
@@ -57,7 +58,8 @@ import { ApiError, type Client } from './api'
 import { CaptureEditor, captureName, captureThumb, prepareCapture, snapshotScreen } from './capture'
 import { AttachedMessage } from './chat-images'
 import { alertFor, errorMessage, Loading, StatusBadge, useAction, useCommand } from './controls'
-import { Files, type RefusedFile, RefusedFiles, uploadAttachment } from './files'
+import { attachmentHint, Files, type RefusedFile, RefusedFiles, sortPicked, uploadAttachment } from './files'
+import { LinkedText } from './linked-text'
 import { usePreferences } from './preferences'
 import {
   autoRoomName,
@@ -355,7 +357,7 @@ export function Chat(props: ChatProps) {
   async function hide(item: Room) {
     setMenuError('')
     if (await setHidden(item, true))
-      toast.success('대화를 숨겼어요', {
+      toast.success('대화를 숨겼어요.', {
         action: { label: '되돌리기', onClick: () => void setHidden(item, false) },
       })
   }
@@ -981,12 +983,14 @@ function PendingMessage({
           )
         }
       >
-        {entry.body}
+        <LinkedText text={entry.body} />
       </AttachedMessage>
     </div>
   )
 }
 
+/** How many files one message holds. */
+const attachmentCount = 5
 const fileBody = (ids: string[] = []) => `첨부파일 ${ids.length}개`
 
 function MessageEditor({
@@ -1348,7 +1352,7 @@ function Conversation({
     outbox.save(room.id, draft, (current) => ({ ...current, ids: update(current.ids) }))
   }
   const scanning = draft.scanning ?? false
-  const canAttach = fileIds.length < 5 && !scanning
+  const canAttach = fileIds.length < attachmentCount && !scanning
   const [refused, setRefused] = useState<RefusedFile[]>([])
   // 작성창을 쓸 수 없으면(불러오기 전, 파일 확인 중, 답장 원문을 볼 수 없음) 캡처도 잠근다.
   const composerOff = !messages.rows || scanning || (!!replyToSeq && (!source || source.deleted))
@@ -1386,6 +1390,29 @@ function Conversation({
       setCaptureError('화면을 준비하지 못했어요. 다시 시도해 주세요.')
     } finally {
       setPreparing(false)
+    }
+  }
+  /** 고른 파일을 하나씩 올린다. 첨부하지 못한 파일은 이유와 함께 남긴다. */
+  async function attach(picked: File[]) {
+    const parent = { parentType: 'messageDraft' as const, roomId: room.id, clientMessageId: draftId }
+    const refuse = (file: File, problem: string) =>
+      setRefused((old) => [
+        ...old,
+        { key: crypto.randomUUID(), name: file.name, sizeBytes: file.size, problem },
+      ])
+    outbox.save(room.id, draft, (current) => ({ ...current, scanning: true }))
+    try {
+      const sorted = await sortPicked(picked)
+      setRefused((old) => [...old, ...sorted.refused])
+      const free = attachmentCount - fileIds.length
+      for (const file of sorted.valid.slice(0, free)) {
+        const { item, error } = await uploadAttachment(client, parent, file)
+        if (item) setFiles((old) => [...old, item.id])
+        else refuse(file, error.replace(/\.$/, ''))
+      }
+      for (const file of sorted.valid.slice(free)) refuse(file, `${attachmentCount}개까지 첨부할 수 있어요`)
+    } finally {
+      outbox.save(room.id, draft, (current) => ({ ...current, scanning: false }))
     }
   }
   // 올리기에 성공해야 편집 창을 닫는다. 실패하면 편집 창과 그린 표시를 그대로 두고 다시 시도한다.
@@ -1725,7 +1752,7 @@ function Conversation({
                           type="button"
                           className="msw-quote"
                           onClick={() => {
-                            if (m.replyBeforeJoin) toast.info('참여 이전 메시지라 이동할 수 없어요')
+                            if (m.replyBeforeJoin) toast.info('참여 이전 메시지라 이동할 수 없어요.')
                             else if (m.replyTo) jump(room.id, m.replyTo.seq)
                           }}
                         >
@@ -1875,7 +1902,7 @@ function Conversation({
                       author={memberLabel(directory, me)}
                       time={timeLabel(wallClock(m.createdAt, session.timeZone))}
                     >
-                      {m.body}
+                      <LinkedText text={m.body} />
                     </AttachedMessage>
                   </div>
                 ),
@@ -2063,26 +2090,22 @@ function Conversation({
               tools={
                 <>
                   <div className="msw-attach" title="파일 첨부 (최대 20MB)">
-                    {!canAttach && (
-                      <IconButton label={scanning ? '파일 확인 중' : '첨부 한도 5개'} disabled>
+                    {canAttach ? (
+                      <FilePicker
+                        hint={attachmentHint}
+                        multiple
+                        compact
+                        disabled={composerOff}
+                        onFiles={(files) => void attach(files)}
+                      />
+                    ) : (
+                      <IconButton
+                        label={scanning ? '파일 확인 중' : `첨부 한도 ${attachmentCount}개`}
+                        disabled
+                      >
                         <Paperclip size={20} />
                       </IconButton>
                     )}
-                    <Files
-                      client={client}
-                      ids={[]}
-                      compact
-                      onBusy={(active) =>
-                        outbox.save(room.id, draft, (current) => ({ ...current, scanning: active }))
-                      }
-                      upload={
-                        canAttach
-                          ? { parentType: 'messageDraft', roomId: room.id, clientMessageId: draftId }
-                          : undefined
-                      }
-                      onRefused={(items) => setRefused((old) => [...old, ...items])}
-                      onUploaded={(file) => setFiles((old) => [...old, file.id])}
-                    />
                   </div>
                   {scanning ? <small role="status">파일 확인 중…</small> : null}
                   {captureError ? (
@@ -2097,7 +2120,9 @@ function Conversation({
                   ref={captureButton}
                   className={preparing ? 'msw-capture-busy' : undefined}
                   label={preparing ? '화면 준비 중' : '영역 캡처'}
-                  aria-description={fileIds.length >= 5 ? '첨부는 5개까지 넣을 수 있어요.' : undefined}
+                  aria-description={
+                    fileIds.length >= attachmentCount ? '첨부는 5개까지 넣을 수 있어요.' : undefined
+                  }
                   aria-busy={preparing || undefined}
                   disabled={!canAttach || preparing || composerOff}
                   onPointerEnter={prepareCapture}

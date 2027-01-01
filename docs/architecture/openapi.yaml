@@ -6347,6 +6347,57 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/DriveMoveInput'
+  /drive/items/{id}/share:
+    post:
+      tags:
+      - 드라이브
+      operationId: shareDriveFolder
+      summary: 내 드라이브의 폴더 공유
+      description: 폴더를 안에 든 것까지 공유 폴더로 옮긴다. 공유한 사람이 관리한다. 함께 쓰는 사람을 한 곳 이상 정해야 한다. 이미 공유 폴더 안에 있으면 403이다.
+      security:
+      - Session: []
+        Csrf: []
+      responses:
+        '200':
+          description: 공유한 폴더
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriveItem'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
+        '403':
+          $ref: '#/components/responses/Error403'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '409':
+          $ref: '#/components/responses/Error409'
+        '412':
+          $ref: '#/components/responses/Error412'
+        '415':
+          $ref: '#/components/responses/Error415'
+        '422':
+          $ref: '#/components/responses/Error422'
+        '428':
+          $ref: '#/components/responses/Error428'
+        '429':
+          $ref: '#/components/responses/Error429'
+        '503':
+          $ref: '#/components/responses/Error503'
+      x-access: member
+      parameters:
+      - $ref: '#/components/parameters/pathid'
+      - $ref: '#/components/parameters/Context'
+      - $ref: '#/components/parameters/Key'
+      - $ref: '#/components/parameters/Match'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DriveFolderShare'
   /drive/items/{id}/restore:
     post:
       tags:
@@ -14522,6 +14573,18 @@ components:
             $ref: '#/components/schemas/DriveGrant'
       required:
       - name
+      - sharedWith
+    DriveFolderShare:
+      type: object
+      additionalProperties: false
+      properties:
+        sharedWith:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/DriveGrant'
+      required:
       - sharedWith
     DriveShareUpdate:
       type: object

@@ -171,7 +171,7 @@
 | 드라이브 변경 | `POST /drive/folders`, `POST /drive/files`(multipart, 20MB), `PATCH·DELETE /drive/items/{id}`, `POST /drive/items/{id}/move`. 같은 이름의 파일은 `이름 (1)`로 저장한다. |
 | 드라이브 거부 코드 | 실행 파일은 422 `PROGRAM_FILE`, 매크로 문서는 422 `MACRO_FILE`, 회사 용량을 넘으면 409 `DRIVE_FULL`, 폴더가 100단계를 넘으면 422 `DRIVE_DEPTH`다. |
 | 드라이브 휴지통 | `GET·DELETE /drive/trash`, `POST /drive/items/{id}/restore`. 삭제한 항목은 30일 뒤 지운다. 내가 삭제한 항목과 내가 관리하는 공유 폴더의 항목이 보인다. 공유 폴더 항목은 `access`가 `manage`일 때만 비우기로 지워진다. |
-| 공유 폴더 | `GET·POST /drive/shares`, `PUT /drive/shares/{id}`(`If-Match`)에 `everyone`·`team`·`member` 대상과 `edit`·`view` 권한을 보낸다. 만든 사람 대신 관리하는 사람이 자신의 편집 권한을 빼면 422 `DRIVE_SHARE_SELF`다. |
+| 공유 폴더 | `GET·POST /drive/shares`, `PUT /drive/shares/{id}`(`If-Match`)에 `everyone`·`team`·`member` 대상과 `edit`·`view` 권한을 보낸다. `POST /drive/items/{id}/share`(`If-Match`)는 내 드라이브의 폴더를 안에 든 항목과 함께 공유 폴더로 옮긴다. 대상은 한 곳 이상이어야 하고, 이미 공유 폴더에 있는 폴더는 403이다. 만든 사람 대신 관리하는 사람이 자신의 편집 권한을 빼면 422 `DRIVE_SHARE_SELF`다. |
 | 공유 대상이 바뀌는 이동 | 화면에서 확인한 `shareEtag`를 함께 보낸다. 그사이 대상이 바뀌면 409 `DRIVE_SHARE_CHANGED`로 옮기지 않는다. |
 
 서버가 동시에 메모리에 담는 파일 양은 다음과 같다. 진행 중인 파일이 없으면 한도보다 큰 파일도 하나는 받는다.

@@ -18,7 +18,8 @@ const same = (a: Grant[], b: Grant[]) =>
     b.some((one) => one.kind === grant.kind && one.id === grant.id && one.role === grant.role),
   )
 
-/** Makes a shared folder, or changes who uses `folder`. Those who do not manage it only see the list. */
+/** Makes a shared folder, shares a `folder` of my drive, or changes who uses a shared one. Those who do not
+ * manage it only see the list. */
 export function ShareDialog({
   directory,
   folder,
@@ -36,9 +37,11 @@ export function ShareDialog({
   const fields = useFieldErrors<'name'>('share')
   const [name, setName] = useState('')
   const [grants, setGrants] = useState<Grant[]>(folder?.sharedWith ?? [])
-  const manage = !folder || folder.access === 'manage'
-  const maker = folder?.createdById ?? me
-  const path = '/drive/shares' + (folder ? '/' + folder.id : '')
+  // A folder of my drive becomes a shared folder of its own, looked after by the one who shares it.
+  const fresh = !!folder && !folder.sharedWith
+  const manage = !folder || fresh || folder.access === 'manage'
+  const maker = folder && !fresh ? folder.createdById : me
+  const path = fresh ? `/drive/items/${folder.id}/share` : '/drive/shares' + (folder ? '/' + folder.id : '')
   const guard = useDiscardGuard('draft', { unsaved: !!name || !same(grants, folder?.sharedWith ?? []) })
   const leave = () => !action.busy && guard.request(close)
   const chosen = (kind: Grant['kind']) =>
@@ -68,17 +71,23 @@ export function ShareDialog({
             if (!folder) {
               const wrong = /[\\/]/.test(text) && '이름에 / 와 \\ 는 쓸 수 없어요.'
               if (!fields.check({ name: !text ? '폴더 이름을 입력해 주세요.' : wrong })) return
-            } else if (same(grants, folder.sharedWith ?? [])) return close()
+            } else if (!fresh && same(grants, folder.sharedWith ?? [])) return close()
             const body: Schema['DriveShareUpdate'] | Schema['DriveShareInput'] = folder
               ? { sharedWith: grants }
               : { name: text, sharedWith: grants }
             const saved = await client.request<DriveItem>(path, {
-              method: folder ? 'PUT' : 'POST',
+              method: folder && !fresh ? 'PUT' : 'POST',
               body,
               etag: folder?.etag,
               key: command(path, body, folder?.etag),
             })
-            toast.success(folder ? '함께 쓰는 사람을 바꿨어요' : '공유 폴더를 만들었어요')
+            toast.success(
+              fresh
+                ? '폴더를 공유했어요.'
+                : folder
+                  ? '함께 쓰는 사람을 변경했어요.'
+                  : '공유 폴더를 만들었어요.',
+            )
             close()
             done(saved)
           })
@@ -184,8 +193,8 @@ export function ShareDialog({
             <Button variant="secondary" disabled={action.busy} onClick={leave}>
               취소
             </Button>
-            <Button type="submit" loading={action.busy}>
-              {folder ? '저장' : '만들기'}
+            <Button type="submit" loading={action.busy} disabled={fresh && !grants.length}>
+              {fresh ? '공유' : folder ? '저장' : '만들기'}
             </Button>
           </div>
         )}

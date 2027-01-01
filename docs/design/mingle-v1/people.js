@@ -1021,7 +1021,7 @@ function appScreen(id) {
         ),
       ) + '<style>.entrycard .muted{margin-top:-6px;font-size:14px;font-weight:400;color:#5d6485}</style>'
     )
-  const toast = flex(i('info', 18), '<span>새 버전이 있어요</span>', go('app-offline', b('업데이트')), i('x', 16))
+  const toast = flex(i('info', 18), '<span>새 버전이 있어요.</span>', go('app-offline', b('업데이트')), i('x', 16))
   return attendance().replace(/<\/div>$/, div('pc apptoast at-pc', toast) + div('phone apptoast at-phone', toast) + '</div>') + `<style>${APP_UPDATE_CSS}</style>`
 }
 

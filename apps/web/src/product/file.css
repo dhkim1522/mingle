@@ -34,10 +34,21 @@
   background: var(--rail);
 }
 .mf-files b {
-  max-width: min(42vw, 240px);
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  max-width: 340px;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+@media (max-width: 700px) {
+  .mf-files b {
+    -webkit-line-clamp: 3;
+  }
+}
+.mf-files button > :is(svg, small) {
+  flex: none;
 }
 .mf-files small {
   font-size: 12px;

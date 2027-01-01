@@ -324,6 +324,7 @@ const hostile = (outside) => `<html><head><meta http-equiv="refresh" content="0;
 <img src="x" srcset="${outside}/set.png 2x" onerror="parent.hacked=1" alt=""><svg onload="parent.hacked=1"></svg>
 <iframe src="${outside}/frame"></iframe><form action="${outside}/form"><button>제출</button></form>
 <a id="bad" href="javascript:parent.hacked=1">나쁜 링크</a><a id="good" href="${outside}/page">좋은 링크</a>
+<p id="written">${outside}/written 확인 https://naver.com@evil.example</p>
 <div style="background-image:url(${outside}/inline.png);height:400px">아래</div></body></html>`
 
 // A letter without a body of its own, one that grows as it gets narrower, and one that grows with its frame.
@@ -435,6 +436,12 @@ async function desktop(page, min) {
   await expect(frame.locator('script,iframe,form,button,link,base,svg')).toHaveCount(0)
   await expect(frame.locator('#bad')).not.toHaveAttribute('href')
   await expect(frame.locator('#good')).toHaveAttribute('rel', 'noopener noreferrer')
+  // An address written as text opens the same way. One that leads elsewhere than it reads stays text.
+  const written = frame.locator('#written a')
+  await expect(written).toHaveText(['https://tracker.hanbit.example/written'])
+  await expect(written).toHaveAttribute('href', 'https://tracker.hanbit.example/written')
+  await expect(written).toHaveAttribute('target', '_blank')
+  await expect(written).toHaveAttribute('rel', 'noopener noreferrer')
   await expect(page.locator('.msw-mail-html')).not.toHaveAttribute(
     'sandbox',
     /allow-scripts|allow-forms|top-nav/,

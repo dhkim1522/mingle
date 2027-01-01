@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight, ChevronUp, History, Megaphone, Pencil, Plus 
 import { useEffect, useRef, useState } from 'react'
 import { alertFor, errorMessage, Loading, useAction, useCommand } from './controls'
 import { useFieldErrors } from './field-errors'
+import { LinkedText } from './linked-text'
 import { ListEnd } from './list-end'
 import { type Directory, memberLabel, type Room, wallClock } from './workspace-data'
 import './workspace-notice.css'
@@ -129,7 +130,9 @@ export function RoomNotices({
         <ul>
           {list.items.map((notice) => (
             <li key={notice.id}>
-              <p>{notice.body}</p>
+              <p>
+                <LinkedText text={notice.body} />
+              </p>
               <small>{meta(notice, ' 등록')}</small>
             </li>
           ))}
@@ -149,7 +152,9 @@ export function RoomNotices({
       <div className="msw-room-notice-card">
         {current ? (
           <>
-            <p>{current.body}</p>
+            <p>
+              <LinkedText text={current.body} />
+            </p>
             <small>{meta(current, current.editedAt ? ' · 수정됨' : '')}</small>
             {alertFor(ending.error)}
             <div className="msw-row">

@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Button, EmptyState, IconButton, Input, SearchField, Tabs, toast } from '@mingle/ui'
+import { Button, EmptyState, fileSize, IconButton, Input, SearchField, Tabs, toast } from '@mingle/ui'
 import {
   ArrowLeft,
   ChevronRight,
@@ -19,7 +19,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { errorMessage, Loading, useLoad, useReturnRefresh } from './controls'
 import { saveFile } from './device'
-import { type DriveItem, grantNames, peopleCount, placeOf, sizeText } from './drive-data'
+import { type DriveItem, grantNames, peopleCount, placeOf } from './drive-data'
 import { EmptyTrashDialog, MoveDialog, NameDialog } from './drive-dialogs'
 import { DriveCards, DriveList, type ItemAction } from './drive-list'
 import { ShareDialog } from './drive-share'
@@ -29,19 +29,33 @@ import './workspace-room-menu.css'
 import './drive.css'
 
 type Place = 'mine' | 'shared' | 'trash'
+export type DriveView = { place: Place; folderId?: string }
+export const myDrive: DriveView = { place: 'mine' }
 const places = [
   { id: 'mine', text: '내 드라이브', icon: FolderClosed },
   { id: 'shared', text: '공유 폴더', icon: UsersRound },
   { id: 'trash', text: '휴지통', icon: Trash2 },
 ] as const
 const storedView = 'mingle.driveView'
-type Dialog = { kind: 'folder' | 'empty' | 'share' } | { kind: 'rename' | 'move' | 'people'; item: DriveItem }
+type Dialog =
+  | { kind: 'folder' | 'empty' | 'share' }
+  | { kind: 'rename' | 'move' | 'people' | 'shareOwn'; item: DriveItem }
 
-export function Drive({ directory, uploads }: { directory: Directory; uploads: DriveUploads }) {
+export function Drive({
+  directory,
+  uploads,
+  view,
+  show,
+}: {
+  directory: Directory
+  uploads: DriveUploads
+  view: DriveView
+  /** Every folder is a step of its own, so Back returns to the one before. `up` leads out of this folder. */
+  show: (view: DriveView, up?: boolean) => void
+}) {
   const { client, session, me } = directory
   const { timeZone } = session
-  const [place, setPlace] = useState<Place>('mine')
-  const [folderId, setFolder] = useState<string>()
+  const { folderId } = view
   const [query, setQuery] = useState('')
   const [searching, search] = useState(false)
   const [cards, showCards] = useState(() => localStorage.getItem(storedView) === 'cards')
@@ -50,13 +64,19 @@ export function Drive({ directory, uploads }: { directory: Directory; uploads: D
   const picker = useRef<HTMLInputElement>(null)
   const refresh = () => changed((n) => n + 1)
   useReturnRefresh(refresh)
+  // Back may also lead here from another folder. The search was in the one just left.
+  const [shownView, follow] = useState(view)
+  if (shownView !== view) {
+    follow(view)
+    stopSearch()
+  }
   const revision = changes + uploads.finished
 
   const term = useDelayed(query.trim())
   const path =
-    place === 'trash'
+    view.place === 'trash'
       ? '/drive/trash?limit=100'
-      : place === 'shared' && !folderId
+      : view.place === 'shared' && !folderId
         ? '/drive/shares?limit=100'
         : '/drive/items?limit=100' + (folderId ? '&folderId=' + folderId : '')
   const list = useRows<DriveItem>(client, path, revision)
@@ -84,15 +104,17 @@ export function Drive({ directory, uploads }: { directory: Directory; uploads: D
     ),
     { keepOnReload: true, revision: String(revision) },
   )
+  const current = folder.data?.id === folderId ? folder.data : undefined
+  // Back may lead to a folder that was mine when it was left and has been shared since.
+  const place = view.place === 'mine' && current?.share ? 'shared' : view.place
   const usage = useLoad(
     useCallback((signal) => client.request<Schema['DriveUsage']>('/drive/usage', { signal }), [client]),
     { keepOnReload: true, keepOnError: true, revision: String(revision) },
   )
 
-  function go(next: Place, id?: string) {
-    setPlace(next)
-    setFolder(id)
+  function go(next: Place, id?: string, up?: boolean) {
     stopSearch()
+    show({ place: next, folderId: id }, up)
   }
   function stopSearch() {
     search(false)
@@ -109,12 +131,12 @@ export function Drive({ directory, uploads }: { directory: Directory; uploads: D
   const restore = (item: DriveItem) =>
     run(async () => {
       const back = await client.request<DriveItem>(`/drive/items/${item.id}/restore`, { method: 'POST' })
-      toast.success(`${placeOf(back)}에 복원했어요`)
+      toast.success(`${placeOf(back)}에 복원했어요.`)
     })
   const remove = (item: DriveItem) =>
     run(async () => {
       await client.request('/drive/items/' + item.id, { method: 'DELETE', etag: item.etag })
-      toast.success('휴지통으로 옮겼어요', {
+      toast.success('휴지통으로 옮겼어요.', {
         action: { label: '되돌리기', onClick: () => void restore(item) },
       })
     })
@@ -129,6 +151,10 @@ export function Drive({ directory, uploads }: { directory: Directory; uploads: D
     return [
       ...(item.kind === 'file' ? [{ text: '내려받기', icon: Download, run: () => void download(item) }] : []),
       ...(change ? [{ text: '이름 변경', icon: Pencil, run: () => open({ kind: 'rename', item }) }] : []),
+      // The whole folder leaves my drive. One inside a shared folder is already seen by those people.
+      ...(item.kind === 'folder' && !item.shared
+        ? [{ text: '공유', icon: UsersRound, run: () => open({ kind: 'shareOwn', item }) }]
+        : []),
       ...(item.sharedWith
         ? [{ text: '함께 쓰는 사람', icon: UsersRound, run: () => open({ kind: 'people', item }) }]
         : change
@@ -149,7 +175,6 @@ export function Drive({ directory, uploads }: { directory: Directory; uploads: D
   const pick = () => picker.current?.click()
   // The first screen of the shared folders and the trash hold no files of their own, so they go to my drive.
   const target = place === 'trash' || !folderId ? undefined : folderId
-  const current = folder.data?.id === folderId ? folder.data : undefined
   const canAdd = place === 'mine' || !!current?.canEdit
   const share = current?.share
   const uploadButton = (
@@ -184,8 +209,8 @@ export function Drive({ directory, uploads }: { directory: Directory; uploads: D
           <div className="drive-usage">
             <progress aria-label="회사 용량" value={usage.data.usedBytes} max={usage.data.limitBytes} />
             <small>
-              회사 용량 {usage.data.usedBytes ? sizeText(usage.data.usedBytes) : '0MB'} /{' '}
-              {sizeText(usage.data.limitBytes)}
+              회사 용량 {usage.data.usedBytes ? fileSize(usage.data.usedBytes) : '0MB'} /{' '}
+              {fileSize(usage.data.limitBytes)}
             </small>
           </div>
         )}
@@ -215,7 +240,12 @@ export function Drive({ directory, uploads }: { directory: Directory; uploads: D
               value={query}
               maxLength={100}
               onChange={(event) => setQuery(event.target.value)}
-              onKeyDown={(event) => event.key === 'Escape' && stopSearch()}
+              onKeyDown={(event) => {
+                if (event.key !== 'Escape') return
+                // Android's Back arrives as this key, and closing the search is all it should do.
+                event.preventDefault()
+                stopSearch()
+              }}
               clear={() => setQuery('')}
             />
             {term && found.data && (
@@ -227,14 +257,14 @@ export function Drive({ directory, uploads }: { directory: Directory; uploads: D
         ) : (
           <header className="drive-bar">
             {parent && (
-              <IconButton label="상위 폴더" className="drive-back" onClick={() => go(place, parent.id)}>
+              <IconButton label="상위 폴더" className="drive-back" onClick={() => go(place, parent.id, true)}>
                 <ArrowLeft size={20} aria-hidden />
               </IconButton>
             )}
             <h1>
               {crumbs.slice(0, -1).map((crumb) => (
                 <span key={crumb.id ?? 'top'} className="drive-crumb">
-                  <Button variant="ghost" onClick={() => go(place, crumb.id)}>
+                  <Button variant="ghost" onClick={() => go(place, crumb.id, true)}>
                     {crumb.name}
                   </Button>
                   <ChevronRight size={18} aria-hidden />
@@ -372,12 +402,12 @@ export function Drive({ directory, uploads }: { directory: Directory; uploads: D
       {dialog?.kind === 'move' && (
         <MoveDialog directory={directory} item={dialog.item} close={() => open(undefined)} done={refresh} />
       )}
-      {(dialog?.kind === 'share' || dialog?.kind === 'people') && (
+      {(dialog?.kind === 'share' || dialog?.kind === 'people' || dialog?.kind === 'shareOwn') && (
         <ShareDialog
           directory={directory}
-          folder={dialog.kind === 'people' ? dialog.item : undefined}
+          folder={'item' in dialog ? dialog.item : undefined}
           close={() => open(undefined)}
-          done={(saved) => (dialog.kind === 'share' ? go('shared', saved.id) : refresh())}
+          done={(saved) => (dialog.kind === 'people' ? refresh() : go('shared', saved.id))}
         />
       )}
       {dialog?.kind === 'empty' && (

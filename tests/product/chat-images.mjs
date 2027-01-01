@@ -181,6 +181,56 @@ export async function chatImages(browser, origin, keys) {
     ])
     assert.equal(plain.suggestedFilename(), '이름만 그림.png')
 
+    // 글 없이 보낸 파일은 말풍선 없이 카드만 보이고, 긴 이름은 PC 두 줄, 휴대폰 세 줄까지 보인다.
+    const plan = '2027년 상반기 제품 로드맵과 예산 배분 계획 검토용 최종본_v3.2.pdf'
+    await send([[plan, Buffer.from('가상 계획')]])
+    for (const [page, lines] of [
+      [pc, 2],
+      [phone, 3],
+    ]) {
+      const card = page.getByRole('article').filter({ hasText: plan })
+      const label = card.locator('.mf-files b')
+      await expect(label).toHaveText(plan)
+      await expect(card.locator('.mg-bubble-body')).toHaveCount(0)
+      await expect(card.locator('.mf-files small')).toHaveText('1KB')
+      const shown = await label.evaluate((node) => ({
+        cut: node.scrollHeight > node.clientHeight + 1,
+        lines: Math.round(node.clientHeight / Number.parseFloat(getComputedStyle(node).lineHeight)),
+      }))
+      assert.ok(!shown.cut && shown.lines > 1 && shown.lines <= lines, `파일 이름 ${JSON.stringify(shown)}`)
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    }
+
+    // 여러 파일을 한 번에 고르면 순서대로 붙고, 다섯 개를 넘긴 파일은 이유와 함께 남는다.
+    await pc.getByLabel('파일 첨부', { exact: true }).setInputFiles(
+      [1, 2, 3, 4, 5, 6].map((n) => ({
+        name: `묶음 ${n}.txt`,
+        mimeType: 'text/plain',
+        buffer: Buffer.from('가상 자료'),
+      })),
+    )
+    await expect(pc.getByText('5개까지 첨부할 수 있어요')).toHaveCount(1)
+    await expect(pc.getByRole('button', { name: '첨부 한도 5개' })).toBeDisabled()
+    for (const n of [1, 2, 3, 4, 5])
+      await expect(pc.getByRole('button', { name: `묶음 ${n}.txt 제거` })).toBeVisible()
+    await pc.getByRole('button', { name: '메시지 전송', exact: true }).click()
+    const bundle = phone.getByRole('article').filter({ hasText: '묶음 1.txt' })
+    await expect(bundle.locator('.mf-files b')).toHaveText([1, 2, 3, 4, 5].map((n) => `묶음 ${n}.txt`))
+
+    // 글에 적힌 주소는 새 창에서 열고, 다른 곳으로 가는 눈속임 주소는 글자로 둔다.
+    const address = 'https://a.example.com/' + randomUUID().slice(0, 6)
+    await pc.getByLabel('메시지 보내기').fill(address + '을 봐 주세요 https://naver.com@evil.example')
+    await pc.getByRole('button', { name: '메시지 전송', exact: true }).click()
+    for (const page of [pc, phone]) {
+      const links = page.getByRole('article').filter({ hasText: address }).getByRole('link')
+      await expect(links).toHaveText([address])
+      assert.deepEqual(await links.evaluate((link) => [link.getAttribute('href'), link.target, link.rel]), [
+        address,
+        '_blank',
+        'noopener noreferrer',
+      ])
+    }
+
     // 글 없이 보낸 이미지를 고치면 자동 문구가 아니라 빈 칸에서 글을 덧붙인다.
     const own = pc
       .getByRole('article')
@@ -191,8 +241,7 @@ export async function chatImages(browser, origin, keys) {
     await expect(pc.getByRole('menuitem', { name: '메시지 수정' })).toBeVisible()
     await expect(pc.getByRole('menuitem', { name: '공지로 등록' })).toHaveCount(0)
     await pc.getByRole('menuitem', { name: '업무 만들기' }).click()
-    await expect(pc.getByRole('dialog').getByLabel('업무 제목')).toBeVisible()
-    await expect(pc.getByRole('dialog').getByRole('button', { name: /^메시지 첫 줄 사용/ })).toHaveCount(0)
+    await expect(pc.getByRole('dialog').getByLabel('업무 제목')).toHaveValue('')
     await pc.keyboard.press('Escape')
     await expect(pc.getByRole('dialog')).toHaveCount(0)
     await own.hover()

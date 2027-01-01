@@ -11,7 +11,7 @@ export function useDeliveries(client: Client, revision: number, open: (id: strin
       const mail = await client.request<Schema['Mail']>('/mail/' + id)
       if (mail.delivering || !waiting.current.delete(id) || !mail.failures?.length) return
       const [{ address }, ...others] = mail.failures
-      toast.error(`${address}${others.length ? ` 외 ${others.length}곳` : ''}에 메일을 전달하지 못했어요`, {
+      toast.error(`${address}${others.length ? ` 외 ${others.length}곳` : ''}에 메일을 전달하지 못했어요.`, {
         action: { label: '확인', onClick: () => open(id) },
       })
     } catch (error) {

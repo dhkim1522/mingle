@@ -1,9 +1,9 @@
-import { Button, IconButton } from '@mingle/ui'
+import { Button, fileSize, IconButton } from '@mingle/ui'
 import { Check, CircleAlert, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, type Client, isTransient } from './api'
 import { errorMessage } from './controls'
-import { type DriveItem, lookOf, sizeText, uploadProblem } from './drive-data'
+import { type DriveItem, lookOf, uploadProblem } from './drive-data'
 
 type Upload = {
   key: string
@@ -140,8 +140,8 @@ export function UploadBox({ uploads }: { uploads: DriveUploads }) {
                     (state === 'done'
                       ? '올렸어요'
                       : state === 'waiting'
-                        ? sizeText(file.size)
-                        : `${sizeText(sent)} / ${sizeText(file.size)}`)}
+                        ? fileSize(file.size)
+                        : `${fileSize(sent)} / ${fileSize(file.size)}`)}
                 </small>
               </span>
               {state === 'done' ? (
@@ -165,7 +165,7 @@ export function UploadBox({ uploads }: { uploads: DriveUploads }) {
               )}
               {state === 'sending' && (
                 <progress aria-label={file.name} value={sent} max={file.size}>
-                  {sizeText(sent)}
+                  {fileSize(sent)}
                 </progress>
               )}
             </li>

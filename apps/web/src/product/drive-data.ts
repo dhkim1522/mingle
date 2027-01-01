@@ -50,18 +50,6 @@ export const lookOf = (name: string): Look =>
 export const itemLook = (item: Pick<DriveItem, 'kind' | 'name'>): Look =>
   item.kind === 'folder' ? { icon: FolderClosed, tone: 'lilac' } : lookOf(item.name)
 
-/** 88KB, 3.4MB, 38GB. One decimal while it still tells sizes apart. */
-export function sizeText(bytes: number) {
-  const units = ['KB', 'MB', 'GB', 'TB']
-  let value = bytes / 1024
-  let unit = 0
-  while (value >= 1023.95 && unit < units.length - 1) {
-    value /= 1024
-    unit++
-  }
-  const shown = unit === 0 ? Math.ceil(value) : value < 10 ? Math.round(value * 10) / 10 : Math.round(value)
-  return shown + units[unit]
-}
 /** 오늘, 어제, 12월 24일. Another year adds the year. */
 export function dayText(iso: string, timeZone: string) {
   const key = (date: Date) => date.toLocaleDateString('en-CA', { timeZone })
