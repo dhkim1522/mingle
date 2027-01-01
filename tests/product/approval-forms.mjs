@@ -648,7 +648,6 @@ async function departmentless({ origin, admin, employee, yunId, adminId, token, 
   await admin.request('PUT', `${url}/${form.id}`, { ...input, active: false }, 200, match(form))
 }
 
-// Run after other layout captures because this fixture publishes an amount-based policy.
 /** A company that has not set its approvals up yet still writes, reads and changes drafts. */
 export async function draftWithoutPolicy(origin, keys, browser) {
   const { leader } = await driveCompany(origin, keys, [])
@@ -679,6 +678,8 @@ export async function draftWithoutPolicy(origin, keys, browser) {
     }
   }
 }
+
+// Run after other layout captures because this fixture publishes an amount-based policy.
 export async function approvalFormLayout(page, origin, keys, inspect, large = false) {
   const admin = api(origin)
   const reviewer = api(origin)
