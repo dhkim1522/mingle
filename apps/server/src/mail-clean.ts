@@ -18,10 +18,10 @@ const gone =
 const style = (css: string) =>
   css
     // An escape could spell one of these names another way. Those of other characters, such as a bullet, stay.
-    .replace(/\\(?:([\da-f]{1,6})\s?|[^\da-f]?)/gi, (escape, code) => {
-      const char = code ? Number.parseInt(code, 16) : escape.charCodeAt(1)
+    .replace(/\\(?:([\da-f]{1,6})\s?|[^\da-f]?)/gi, (found, code) => {
+      const char = code ? Number.parseInt(code, 16) : found.charCodeAt(1)
       return code && char > 127
-        ? escape
+        ? found
         : /[\w-]/.test(String.fromCharCode(char))
           ? String.fromCharCode(char)
           : ''
