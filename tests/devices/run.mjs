@@ -12,8 +12,8 @@ import { parseArgs } from 'node:util'
 // Its own port, so an ordinary product check can run next to it. Read before the server's settings load.
 process.env.MINGLE_TEST_PORT ??= '52900'
 process.env.MINGLE_TEST_RUN = randomBytes(16).toString('hex')
-const { acquireTestLock } = await import('../../../scripts/local-runtime.mjs')
-const { localDirectory, testPort, testSite: origin } = await import('../managed-login.mjs')
+const { acquireTestLock } = await import('../../scripts/local-runtime.mjs')
+const { localDirectory, testPort, testSite: origin } = await import('../product/managed-login.mjs')
 const { browserDevice } = await import('./browser.mjs')
 const { cast } = await import('./company.mjs')
 const { relay } = await import('./relay.mjs')
@@ -27,7 +27,7 @@ const numbers = values.only
 if (!numbers.length || numbers.some((number) => !scenarios[number - 1]))
   throw Error(`--only에는 1~${scenarios.length} 사이 번호를 쉼표로 적으세요.`)
 
-const evidence = resolve(import.meta.dirname, '../../../test-results/devices')
+const evidence = resolve(import.meta.dirname, '../../test-results/devices')
 const env = { ...process.env, MINGLE_INSTANCE: 'test', MINGLE_PASSWORD_LINKS_ENABLED: 'true' }
 const local = (action) =>
   execFileSync(process.execPath, ['apps/server/dist/local.js', action], { env, stdio: 'inherit' })

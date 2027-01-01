@@ -9,6 +9,7 @@
       "apps/web/vite.product.ts",
       "apps/server/src/**",
       "tests/product/**",
+      "tests/devices/**",
       "apps/desktop/*.mjs",
       "apps/storybook/.storybook/**",
       "apps/storybook/stories/**",

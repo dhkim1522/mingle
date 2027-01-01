@@ -1,7 +1,7 @@
-import { api } from '../access.mjs'
-import { freshCompany } from '../fresh-company.mjs'
-import { seoulDay, workRules } from '../home.mjs'
-import { fixture } from '../managed-login.mjs'
+import { api } from '../product/access.mjs'
+import { freshCompany } from '../product/fresh-company.mjs'
+import { seoulDay, workRules } from '../product/home.mjs'
+import { fixture } from '../product/managed-login.mjs'
 
 export const leaveDay = 540
 const match = (row) => ({ 'If-Match': row.etag })
