@@ -216,7 +216,7 @@ export function GroupEditor({
         {fields.message('name')}
       </label>
       <label htmlFor="mx-group-description">
-        설명
+        설명 (선택)
         <Input
           id="mx-group-description"
           name="description"

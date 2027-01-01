@@ -347,8 +347,8 @@ function Editor({
           })
           warn(true)
           // Someone published first, so this is a change now and the reason has not been asked for yet.
+          if (first) setDate(date)
           if (first && !reason.trim()) {
-            setDate(date)
             blamed.current = ['reason', '변경 사유를 입력해 주세요.']
             setReview(false)
           }

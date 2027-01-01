@@ -73,7 +73,7 @@
 ## 7. 플랫폼 운영자가 고객사 자료를 확인하고 접근을 끝낸다
 
 1. 플랫폼 운영자는 비밀번호와 [인증 번호](../design/mingle-v1/index.html#operator-otp)로 로그인하고 [고객사 목록](../design/mingle-v1/index.html#ops)에서 회사를 눌러 [상세](../design/mingle-v1/index.html#company)를 연다. 수정·운영 정지·재개·최고관리자 복구는 여기서 사유와 비밀번호를 한 번 확인하고 끝낸다.
-2. [회사 자료](../design/mingle-v1/index.html#data)는 [접근 사유와 비밀번호](../design/mingle-v1/index.html#access)를 확인하면 고객사 승인 없이 10분 동안 연다. 열람 중에는 대상 회사와 운영자 신분을 계속 표시한다.
+2. [회사 자료](../design/mingle-v1/index.html#data)는 [열람 사유와 비밀번호](../design/mingle-v1/index.html#access)를 확인하면 고객사 승인 없이 10분 동안 연다. 열람 중에는 대상 회사와 운영자 신분을 계속 표시한다.
 3. [정정](../design/mingle-v1/index.html#data-edit)은 변경 사유와 실제 작업자를 남긴다. 다른 사람 명의로 전송·출근·결재·서명할 수 없다.
 4. [운영 기록](../design/mingle-v1/index.html#events)에서 본인이 한 처리와 사유를 확인한다. 회사 자료를 다시 열려면 사유와 비밀번호를 새로 확인한다.
 
