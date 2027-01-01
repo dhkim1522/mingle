@@ -663,7 +663,7 @@ export async function workspace(browser, origin, keys) {
     await leadDraft.fill(longDraft)
     expect(await leadDraft.evaluate((field) => field.clientHeight)).toBeGreaterThan(initialHeight * 2)
     const brokenRefresh = '갱신 실패 복구 ' + suffix
-    const roomsUrl = origin + '/v1/rooms'
+    const roomsUrl = origin + '/v1/rooms?*'
     await lead.route(roomsUrl, (route) => route.fulfill({ status: 503, json: { code: 'UNAVAILABLE' } }), {
       times: 1,
     })
@@ -899,7 +899,7 @@ export async function workspace(browser, origin, keys) {
     const release = Promise.withResolvers()
     let attempts = 0
     const countRefresh = (request) => {
-      if (request.url() === roomsUrl) attempts++
+      if (new URL(request.url()).pathname === '/v1/rooms') attempts++
     }
     const burst = '연속 수신 ' + suffix
     const line = (i) => burst + ' ' + i + ' ' + '대화방에서 신청 내역과 처리 상태를 확인해 주세요. '.repeat(6)
@@ -1015,7 +1015,7 @@ export async function workspace(browser, origin, keys) {
     }
     lead.on('request', track)
     for (const i of [1, 2, 3]) {
-      const changed = lead.waitForResponse(origin + '/v1/rooms')
+      const changed = lead.waitForResponse(origin + '/v1/rooms?*')
       await send('새 알림 ' + i + ' ' + suffix)
       await changed
     }

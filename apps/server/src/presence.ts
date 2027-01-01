@@ -138,8 +138,8 @@ export async function setPresence(ctx: Access) {
   return ok(await myPresence(ctx))
 }
 
-// Colleagues in the same company refetch the directory. The frame carries
-// only the member ID, never the state or the message.
+// Colleagues in the same company read this member again, or the directory when many changed at once.
+// The frame carries only the member ID, never the state or the message.
 export function presenceChanged(ctx: Access, memberId: string) {
   return emit(ctx, 'presence.changed', memberId, 1, { everyone: true })
 }

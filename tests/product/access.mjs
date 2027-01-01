@@ -390,6 +390,12 @@ export async function access(origin, keys) {
   const read = await owner.get('/platform/data/tasks/' + task.id, 200, headers)
   assert.equal(read.names[read.value.teamId], '제품팀')
   const audit = await owner.get('/platform/data/audit', 200, headers)
+  // One page at a time from the database. Looking adds a row at the top, so each page begins one row back.
+  const auditPage = (rest) => owner.get('/platform/data/audit?limit=2' + rest, 200, headers)
+  const newest = await auditPage('')
+  const older = await auditPage('&cursor=' + encodeURIComponent(newest.nextCursor))
+  assert.deepEqual([newest.items.length, older.items.length], [2, 2])
+  assert.equal(older.items[0].id, newest.items[1].id)
   assert.ok(
     audit.items.some(
       ({ value }) => value.scopeId === scopeId && value.result === 'denied' && value.targetType === 'teams',

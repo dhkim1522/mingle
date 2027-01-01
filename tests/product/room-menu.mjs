@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { api } from './access.mjs'
+import { addColleague } from './fresh-company.mjs'
 import { fixture } from './managed-login.mjs'
 
 // Unnamed groups, renaming with a name version, personal pin and alert settings,
@@ -130,7 +131,13 @@ export async function roomMenu(origin, keys) {
     client.request('PUT', path + '/read', { seq: (await room(client, group.id)).lastSeq }, 200)
   for (const client of [min, yun, sol]) await readAll(client)
   assert.equal(await mentioned(yun), false)
-  const stranger = people.find((m) => ![minId, yunId, solId].includes(m.id))
+  const { actor: stranger } = await addColleague(
+    origin,
+    min,
+    'outside' + randomUUID().slice(0, 8),
+    '정다온',
+    ['product'],
+  )
   const foreign = (await jin.get('/members')).items.find((m) => m.displayName !== '박솔')
   const named = await send(
     min,
@@ -143,7 +150,7 @@ export async function roomMenu(origin, keys) {
   assert.equal(await calls(yunId, named.id), 1)
   assert.equal(await notices(solId, named.id), 1)
   assert.equal(await calls(solId, named.id), 0)
-  assert.equal(await notices(stranger.id, named.id), 0)
+  assert.equal(await notices(stranger.membershipId, named.id), 0)
   assert.equal(await mentioned(yun), true)
   assert.equal(await mentioned(sol), false)
   assert.equal(await mentioned(min), false)

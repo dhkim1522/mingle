@@ -2,8 +2,10 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { setTimeout as pause } from 'node:timers/promises'
+import { expect } from '@playwright/test'
 import { api } from './access.mjs'
-import { fixture } from './managed-login.mjs'
+import { driveCompany } from './drive.mjs'
+import { fixture, loginPage } from './managed-login.mjs'
 
 const server = createRequire(new URL('../../apps/server/package.json', import.meta.url))
 const { WebSocket } = server('ws')
@@ -253,4 +255,60 @@ export async function presence(origin, keys) {
   assert.equal(leak.moon, 0)
   assert.ok(leak.sand >= 1)
   await put(sol, { choice: null, message: null, keep: 'manual' })
+}
+
+/** One arrival costs a colleague one name card where status is on screen, and nothing elsewhere. */
+export async function statusReads(browser, origin, keys) {
+  const { leader, people } = await driveCompany(origin, keys, [
+    ['yun', '이윤서', true],
+    ['sol', '박솔', true],
+  ])
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ko-KR' })
+  try {
+    const page = await context.newPage()
+    page.setDefaultTimeout(10000)
+    const reads = []
+    page.on('request', (request) => {
+      const { pathname } = new URL(request.url())
+      if (/^\/v1\/members(\/[^/]+)?$/.test(pathname)) reads.push(pathname)
+    })
+    const quiet = async () => {
+      for (let seen = -1; seen !== reads.length; ) {
+        seen = reads.length
+        await pause(1500)
+      }
+    }
+    await loginPage(page, origin, { [leader.email]: leader.password }, leader.email)
+    const button = (name) => page.getByRole('button', { name, exact: true }).filter({ visible: true }).first()
+    await expect(page.locator('.home-punch')).toBeVisible()
+    // The live connection reads once more when it opens. Home shows nobody's status after that.
+    await quiet()
+    reads.length = 0
+    await put(people[0], { choice: 'busy', message: '회의 준비', keep: 'manual' })
+    await pause(2500)
+    assert.deepEqual(reads, [])
+    // Opening a screen with statuses reads what was missed.
+    await button('주소록').click()
+    await page
+      .getByRole('button', { name: /이윤서/ })
+      .first()
+      .click()
+    const card = page.getByRole('dialog')
+    await expect(card.getByText('회의 준비')).toBeVisible()
+    await quiet()
+    // The list is read again every minute here, so one of a few tries has to go without.
+    const cards = people.map((one) => '/v1/members/' + one.id).sort()
+    for (let tries = 0; ; tries++) {
+      reads.length = 0
+      const message = '바뀐 상태 ' + tries
+      await Promise.all(people.map((one) => put(one, { choice: 'busy', message, keep: 'manual' })))
+      await expect(card.getByText(message)).toBeVisible()
+      await quiet()
+      if (!reads.includes('/v1/members')) break
+      assert.ok(tries < 3, '상태가 바뀔 때마다 명단을 모두 다시 읽습니다')
+    }
+    assert.deepEqual([...new Set(reads)].sort(), cards)
+  } finally {
+    await context.close()
+  }
 }

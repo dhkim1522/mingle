@@ -242,13 +242,13 @@ export function createClient(
     request,
     async list<T>(path: string, options?: Options) {
       const all: T[] = []
+      // Every page costs the server the whole list, so as few pages as it allows.
+      if (!/[?&]limit=/.test(path)) path += (path.includes('?') ? '&' : '?') + 'limit=100'
       let next = path
       while (next) {
         const { items, nextCursor }: { items: T[]; nextCursor: string | null } = await request(next, options)
         all.push(...items)
-        next = nextCursor
-          ? `${path}${path.includes('?') ? '&' : '?'}cursor=${encodeURIComponent(nextCursor)}`
-          : ''
+        next = nextCursor ? `${path}&cursor=${encodeURIComponent(nextCursor)}` : ''
       }
       return all
     },

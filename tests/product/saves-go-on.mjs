@@ -16,10 +16,8 @@ export async function savesGoOn(origin, keys) {
   const min = api(origin)
   const yun = api(origin)
   await min.login('min', keys.min, 'sand')
-  await yun.login('yun', keys.yun, 'sand')
-  const { items } = await min.get('/members?limit=100')
-  const other = items.find(({ email, workEmail }) => (email ?? workEmail)?.startsWith('yun')) ?? items.at(-1)
-  const room = await min.post('/rooms', { kind: 'direct', otherMemberIds: [other.id] }, [200, 201])
+  const [{ membershipId }] = await yun.login('yun', keys.yun, 'sand')
+  const room = await min.post('/rooms', { kind: 'direct', otherMemberIds: [membershipId] }, [200, 201])
   await send(min, room)
   await yun.get('/auth/csrf?surface=app')
   await fixture(origin, async (db) => {
