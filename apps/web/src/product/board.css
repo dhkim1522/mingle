@@ -93,6 +93,11 @@
   max-width: 145px;
   border-color: var(--button-line);
 }
+/* The state is only chosen in the list. */
+.msw-filters .msw-state-filter {
+  width: 132px;
+  border-color: var(--button-line);
+}
 .msw-filters .msw-reset {
   color: var(--accent-ink);
   background: var(--accent-soft);
@@ -226,7 +231,7 @@
 .msw-drag-preview {
   position: fixed;
   top: 0;
-  z-index: 1500;
+  z-index: var(--layer-above);
   pointer-events: none;
   padding: 15px 18px;
   background: var(--surface);
@@ -527,13 +532,26 @@
   .msw-filters[data-query="false"] .mg-search {
     display: none;
   }
+  /* The list has one filter more, so both take the second line in halves. */
+  .msw-filters[data-list] .msw-state-filter,
+  .msw-filters[data-list] .msw-assignee {
+    order: 3;
+    flex: 1 1 40%;
+    max-width: none;
+    margin: 0;
+    padding-inline-start: 13px;
+  }
   .msw-filters .mg-search {
     order: 2;
     max-width: none;
     flex: 1 0 100%;
   }
+  /* Three views and the filter share one line. */
   .msw-filters .mg-tabs button {
-    padding-inline: 8px;
+    padding-inline: 12px;
+  }
+  .msw-filters .mg-tabs button svg {
+    display: none;
   }
   .msw-board {
     grid-template-columns: minmax(0, 1fr);
@@ -660,11 +678,6 @@
     display: block;
     font-size: var(--font-helper);
     color: var(--muted);
-  }
-}
-@media (max-width: 380px) {
-  .msw-filters .mg-tabs button svg {
-    display: none;
   }
 }
 @media (max-height: 550px) {

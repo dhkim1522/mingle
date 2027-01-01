@@ -2465,6 +2465,40 @@ async function review(owner, large) {
         await click('대화')
         await click('업무')
         await expect(page.getByText(/^\d{3,}일 지남$/)).toHaveCount(0)
+        // Tasks left off the board, a card without a project and with a long title, and the list they are in.
+        const title = '하반기 고객 만족도 조사 결과를 부서별로 정리하고 개선안을 다음 분기 계획에 반영하기'
+        await page.route(allTasks, async (route) => {
+          const response = await route.fetch()
+          const list = await response.json()
+          const [first, ...rest] = list.items
+          const items = [
+            { ...first, title, projectId: null },
+            ...rest,
+            {
+              ...first,
+              id: 'long-done',
+              title,
+              projectId: null,
+              status: 'done',
+              doneAt: '2026-11-02T01:00:00Z',
+            },
+          ]
+          await route.fulfill({ response, json: { ...list, items, older: true } })
+        })
+        await click('대화')
+        await click('업무')
+        await expect(btn('완료 업무 모두 보기')).toBeVisible()
+        await inspect('board-older')
+        await click('완료 업무 모두 보기')
+        await expect(page.getByRole('list', { name: '업무 목록' })).toBeVisible()
+        await inspect('all-tasks-done')
+        await page.getByLabel('상태 필터').selectOption('')
+        await inspect('all-tasks')
+        await page.unrouteAll({ behavior: 'wait' })
+        await click('보드')
+        await click('대화')
+        await click('업무')
+        await expect(btn('완료 업무 모두 보기')).toHaveCount(0)
       }
       for (const [w, tall] of [
         [1440, false],

@@ -3,7 +3,7 @@ import { AtSign, Bell, BellOff, Check, EyeOff, Hash, LogOut, Pencil, Pin, PinOff
 import { ContextMenu, Dialog } from 'radix-ui'
 import { type ReactElement, useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
-import { alertFor, useAction, useCommand } from './controls'
+import { alertFor, ConfirmDialog, useAction, useCommand } from './controls'
 import { useFieldErrors } from './field-errors'
 import type { Room } from './workspace-data'
 import './workspace-room-menu.css'
@@ -361,31 +361,20 @@ function LeaveRoom({
   close: () => void
   done: () => void
 }) {
-  const action = useAction()
   const command = useCommand()
   const path = `/rooms/${room.id}/membership`
   return (
-    <Modal title="대화방을 나갈까요?" width="narrow" open onOpenChange={() => !action.busy && close()}>
+    <ConfirmDialog
+      title="대화방을 나갈까요?"
+      confirm="나가기"
+      close={close}
+      run={async () => {
+        await client.request(path, { method: 'DELETE', key: command(path, null) })
+        done()
+      }}
+    >
       <p className="msw-room-leave-copy">나가면 이 대화를 다시 볼 수 없고, 참여자에게 나갔다고 표시돼요.</p>
-      {alertFor(action.error)}
-      <div className="mx-actions">
-        <Button variant="secondary" disabled={action.busy} onClick={close}>
-          취소
-        </Button>
-        <Button
-          variant="danger"
-          loading={action.busy}
-          onClick={() =>
-            action.run(async () => {
-              await client.request(path, { method: 'DELETE', key: command(path, null) })
-              done()
-            })
-          }
-        >
-          나가기
-        </Button>
-      </div>
-    </Modal>
+    </ConfirmDialog>
   )
 }
 

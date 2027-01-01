@@ -1,5 +1,7 @@
 import 'reflect-metadata'
+import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
+import type { Server } from 'node:http'
 import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 import { All, Controller, Module, Req, Res } from '@nestjs/common'
@@ -219,11 +221,14 @@ class ApiController {
     }
     if ((req.destroyed && !req.complete) || res.destroyed) return
     const cookie = sessionCookie(req)
-    const company = ['login', 'loginOwner', 'checkPasswordLink', 'completePasswordLink'].includes(
-      definition.op,
-    )
-      ? await companyOfAccount(definition.body ?? {})
-      : cookie && (await companyOf(seal('session', cookie)))
+    // A request that runs again after its preparation does not ask once more.
+    if (res.locals.company === undefined)
+      res.locals.company = ['login', 'loginOwner', 'checkPasswordLink', 'completePasswordLink'].includes(
+        definition.op,
+      )
+        ? await companyOfAccount(definition.body ?? {})
+        : cookie && (await companyOf(seal('session', cookie)))
+    const company: string | undefined = res.locals.company
     const db = await connectDb(pool, company || '')
     const ctx: Access = {
       ...definition,
@@ -362,7 +367,7 @@ async function start() {
         SELECT result FROM staff_missing_days LIMIT 0; SELECT settled_through FROM attendance_days LIMIT 0; SELECT auto_end FROM staff_shifts LIMIT 0; SELECT added_at FROM members LIMIT 0; SELECT day_id,kind FROM staff_requests LIMIT 0;
         SELECT reason,scope_id,collection FROM global_activity LIMIT 0;
         SELECT blocked_at FROM staff_blocks LIMIT 0; SELECT blocked_shift FROM staff_requests LIMIT 0;
-        SELECT updated_by,updated_version,updated_at FROM tasks LIMIT 0;
+        SELECT updated_by,updated_version,updated_at,done_at FROM tasks LIMIT 0;
         SELECT updated_by,updated_version,updated_at FROM events LIMIT 0;
         SELECT updated_by,updated_version,updated_at FROM company_events LIMIT 0;
         SELECT pending_codes FROM operator_otp LIMIT 0;
@@ -471,11 +476,30 @@ async function start() {
     res.type('html').send(page),
   )
   server.get(['/signup', '/invite', '/reset'], (_req: Request, res: Response) => res.redirect(302, '/login'))
-  notify = connectSockets(app.getHttpServer(), pool, companyOf)
+  const http: Server = app.getHttpServer()
+  const sockets = connectSockets(http, pool, companyOf)
+  notify = sockets.notify
   deliverMail = startMailDelivery(pool, notify)
   // In watch mode Vite owns the public loopback port and forwards the original Host and Origin.
   await app.listen(watch ? port + 3 : port, host)
-  startNotificationWorker(pool)
+  const stopNotifications = startNotificationWorker(pool)
+  // A deployment or a restart asks first and kills after 30 seconds. What is under way gets to end.
+  let finishing = false
+  const finish = async () => {
+    // Ctrl+C in development sends both signals.
+    if (finishing) return
+    finishing = true
+    setTimeout(() => process.exit(1), 25000).unref()
+    const closed = once(http, 'close')
+    http.close()
+    sockets.close()
+    // A browser keeps its connection after the answer, so it is let go once nothing runs on it.
+    setInterval(() => http.closeIdleConnections(), 200).unref()
+    await Promise.all([closed, stopNotifications()])
+    await pool.end()
+    process.exit(0)
+  }
+  for (const signal of ['SIGTERM', 'SIGINT'] as const) process.once(signal, () => void finish())
   startMailCleanup(pool)
   startDriveCleanup(pool)
   startAttendanceDays(pool, (events) => notify(events))

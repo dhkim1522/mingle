@@ -16,7 +16,6 @@
     "radix-ui": "1.8.4",
     "@mingle/assets": "workspace:*",
     "@mingle/themes": "workspace:*",
-    "@mingle/icons": "workspace:*",
     "@mingle/design-tokens": "workspace:*"
   }
 }

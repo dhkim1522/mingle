@@ -109,6 +109,18 @@ export async function boundaries(origin, keys) {
     assert.deepEqual([refused.name, refused.state, refused.rejectionCode], [name, 'rejected', 'format'])
     await sender.get('/attachments/' + refused.id + '/content', 409)
   }
+  // One message takes five files.
+  const sheet = { clientMessageId: randomUUID(), body: '자료를 차례로 올려요' }
+  const { id: parentId } = await sender.post('/rooms/' + direct.id + '/messages', sheet)
+  const add = (n, status) => {
+    const form = new FormData()
+    form.append('parentType', 'message')
+    form.append('parentId', parentId)
+    form.append('file', new Blob(['자료 ' + n], { type: 'text/plain' }), `자료 ${n}.txt`)
+    return sender.post('/attachments', form, status)
+  }
+  for (let n = 1; n <= 5; n++) await add(n)
+  assert.equal(await add(6, 409), 'FILE_LIMIT')
   // 20 MB is the last size that fits.
   const largest = Buffer.alloc(20 * 1024 * 1024, 7)
   const full = await sender.post('/attachments', draft(direct.id, randomUUID(), largest, '가득 찬 자료.bin'))

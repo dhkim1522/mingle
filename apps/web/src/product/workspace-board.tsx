@@ -1,4 +1,4 @@
-import { IconButton } from '@mingle/ui'
+import { Button, IconButton } from '@mingle/ui'
 import { TaskCard, type TaskStatus, taskLabels } from '@mingle/ui/patterns/work'
 import { CircleCheck, CircleDashed, CircleDot, GripVertical, Plus, X } from 'lucide-react'
 import { type KeyboardEvent, useLayoutEffect, useRef, useState } from 'react'
@@ -19,10 +19,12 @@ type BoardProps = {
   changes: ReturnType<typeof useBoardMoves>
   create: (status: TaskStatus) => void
   edit: (item: Task) => void
+  /** Set when tasks finished too long ago for the board are left out. */
+  older?: () => void
 }
 const stages = { todo: CircleDashed, doing: CircleDot, done: CircleCheck }
 
-export function TaskBoard({ directory, today, projects, results, changes, create, edit }: BoardProps) {
+export function TaskBoard({ directory, today, projects, results, changes, create, edit, older }: BoardProps) {
   const groups = columns.map((status) => results.filter((item) => item.status === status))
   const focus = useRef<{ id: string; select: boolean }>(undefined)
   function move(item: Task, target: Target, select = false) {
@@ -50,11 +52,9 @@ export function TaskBoard({ directory, today, projects, results, changes, create
     if (!next) return
     focus.current = undefined
     const card = board.current?.querySelector<HTMLElement>(`[data-card="${CSS.escape(next.id)}"]`)
-    // iPhone takes a focused list for an open one and spends the next touch on closing it.
-    if (!next.select || !matchMedia('(pointer: coarse)').matches)
-      card
-        ?.querySelector<HTMLElement>(next.select ? '.mg-task-status select' : '.mg-task-title')
-        ?.focus({ preventScroll: true })
+    card
+      ?.querySelector<HTMLElement>(next.select ? '.mg-task-status select' : '.mg-task-title')
+      ?.focus({ preventScroll: true })
     card?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   })
   function keyboard(e: KeyboardEvent, item: Task, index: number, group: Task[]) {
@@ -168,6 +168,11 @@ export function TaskBoard({ directory, today, projects, results, changes, create
                 className="msw-column-end"
                 data-before={(destination && drag?.target?.beforeTaskId === null) || undefined}
               />
+              {status === 'done' && older && (
+                <Button variant="secondary" onClick={older}>
+                  완료 업무 모두 보기
+                </Button>
+              )}
             </section>
           )
         })}

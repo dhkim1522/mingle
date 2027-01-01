@@ -1,6 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import type { PoolClient } from 'pg'
 import { type Access, fail, type Login, ok } from './core'
+import { signsIn } from './groups'
 import { openMailbox } from './mail-trash'
 import { list } from './notification-list'
 import { quietAt } from './notification-options'
@@ -53,9 +54,9 @@ export async function delivery(db: PoolClient, tenant: string, id: string, viewe
             AND (rm.alerts='all' OR rm.alerts='mentions' AND n.mention AND (msg.mention_all OR EXISTS(
               SELECT 1 FROM message_mentions mm WHERE mm.tenant_id=msg.tenant_id AND mm.message_id=msg.id
                 AND mm.member_id=n.member_id)))))
-        AND t.state='active' AND m.status='active'
+        AND t.state='active' AND ${signsIn}
         AND l.permission_version=m.version AND l.managed AND l.surface='app' AND l.expires_at>clock_timestamp()
-        AND l.idle_until>clock_timestamp() AND a.surface='app' AND NOT a.archived AND a.temporary_until IS NULL
+        AND l.idle_until>clock_timestamp()
         AND (n.kind<>'message' OR EXISTS(SELECT 1 FROM messages msg JOIN room_members rm
           ON rm.tenant_id=msg.tenant_id AND rm.room_id=msg.room_id AND rm.member_id=n.member_id
           WHERE msg.tenant_id=n.tenant_id AND msg.id=n.target_id AND msg.seq>rm.read_seq))

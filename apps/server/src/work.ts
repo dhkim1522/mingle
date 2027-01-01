@@ -29,7 +29,7 @@ import {
   getTask,
   getTaskMessage,
   listProjects,
-  listTasks,
+  taskPage,
   ownerTeamRows,
   updateProject,
   updateTask,
@@ -82,7 +82,7 @@ export async function work(ctx: Context): Promise<{ status: number; body?: unkno
     case 'createProject':
       return { status: 201, body: await createProject(ctx) }
     case 'listTasks':
-      return { status: 200, body: page(ctx, await listTasks(ctx)) }
+      return { status: 200, body: await taskPage(ctx) }
     case 'createTask':
       return { status: 201, body: await createTask(ctx) }
     case 'getTask':

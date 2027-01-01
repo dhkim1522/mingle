@@ -242,7 +242,7 @@ const pathways = {
   'register-empty': ['ranks', 'hr-empty'],
   contracts: ['contract-edit', 'hr'],
   'from-chat': ['from-chat-more', 'chat'],
-  board: ['task', 'detail', 'calendar', 'empty-board'],
+  board: ['task', 'detail', 'task-list', 'task-list-done', 'calendar', 'empty-board'],
   approvals: ['approvals-picking', 'approvals-picked', 'compose', 'document', 'sent', 'delegation'],
   'approvals-picked': ['approvals-confirm', 'approvals-reject', 'approvals-refused'],
   'attendance-check': ['attendance-check-off', 'attendance-check-add', 'attendance-check-edit', 'attendance-check-confirm', 'changes', 'attendance-blocked', 'on-duty-blocked'],

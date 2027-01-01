@@ -193,10 +193,17 @@ export async function chatImages(browser, origin, keys) {
       await expect(label).toHaveText(plan)
       await expect(card.locator('.mg-bubble-body')).toHaveCount(0)
       await expect(card.locator('.mf-files small')).toHaveText('1KB')
-      const shown = await label.evaluate((node) => ({
-        cut: node.scrollHeight > node.clientHeight + 1,
-        lines: Math.round(node.clientHeight / Number.parseFloat(getComputedStyle(node).lineHeight)),
-      }))
+      // 보내는 중인 메시지가 보낸 메시지로 바뀌면 재던 요소가 없어진다.
+      let shown
+      await expect
+        .poll(async () => {
+          shown = await label.evaluate((node) => ({
+            cut: node.scrollHeight > node.clientHeight + 1,
+            lines: Math.round(node.clientHeight / Number.parseFloat(getComputedStyle(node).lineHeight)),
+          }))
+          return shown.lines
+        })
+        .toBeGreaterThan(0)
       assert.ok(!shown.cut && shown.lines > 1 && shown.lines <= lines, `파일 이름 ${JSON.stringify(shown)}`)
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     }
@@ -277,6 +284,9 @@ export async function chatImages(browser, origin, keys) {
           box.querySelector('[data-editing="true"]').getBoundingClientRect().bottom -
           box.getBoundingClientRect().bottom,
       )
+    // 첨부 정보를 모두 받아 그림 자리가 잡혀야 대화가 길어지고, 아래쪽 그림도 불러오기 시작한다.
+    for (const file of ['넓은 화면.png', '첫째.png', '둘째.jpg', '셋째.png'])
+      await expect(picture(pc, file)).toBeAttached()
     // 수정을 시작하면 두 프레임 뒤에 그 메시지를 한 번 화면에 맞춘다. 그다음에 위로 올린다.
     await pc.evaluate(
       () =>

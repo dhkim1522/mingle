@@ -32,6 +32,7 @@ import { executables } from './executable.mjs'
 import { fileDrop } from './file-drop.mjs'
 import { firstPolicies } from './first-policies.mjs'
 import { flexClockTest } from './flex-clock.mjs'
+import { companiesTakeTurns, gracefulStop } from './graceful-stop.mjs'
 import { formOwnerTest } from './form-owner.mjs'
 import { formRouteTest } from './form-route.mjs'
 import { formerNames } from './former-names.mjs'
@@ -58,6 +59,7 @@ import { missedShiftsTest } from './missed-shifts.mjs'
 import { myProfile } from './my-profile.mjs'
 import { navigation } from './navigation.mjs'
 import { notificationDelivery } from './notification-delivery.mjs'
+import { noticePerformance } from './notice-performance.mjs'
 import { notificationPreferences, notifications } from './notifications.mjs'
 import { office } from './office.mjs'
 import { onboarding } from './onboarding.mjs'
@@ -89,6 +91,7 @@ import { screening } from './screening.mjs'
 import { securityTest } from './security.mjs'
 import { sessionLocks } from './session-locks.mjs'
 import { staffTest } from './staff.mjs'
+import { taskList } from './task-list.mjs'
 import { teamOrder } from './team-order.mjs'
 import { timeInput } from './time-input.mjs'
 import { visualInstant } from './visual-fixture.mjs'
@@ -238,6 +241,10 @@ async function peopleAndWork(keys) {
   console.log('PASS · images in conversation, album, viewer, retry and refused original')
   await board(browser, origin, keys)
   console.log('PASS · column creation, drag and drop, ordering, keyboard, mobile and access control')
+  await taskList(browser, origin, keys)
+  console.log(
+    'PASS · every task in the list, what was finished long ago off the board, cards without a project',
+  )
   await companyCalendar(origin, keys)
   await scheduleUI(browser, origin, keys)
   console.log('PASS · desktop and mobile schedule audience, editing and calendar filters')
@@ -419,6 +426,10 @@ async function rulesAndFiles(keys) {
   )
   await teamOrder(browser, origin, keys)
   console.log('PASS · organization order: drag, touch, keyboard, stale lists, races and isolation')
+  await companiesTakeTurns()
+  await gracefulStop(origin, keys, server)
+  await start()
+  console.log('PASS · a stopping server finishes open requests, slow push services delay only their company')
   await restore(keys)
   if (process.env.MINGLE_CAPACITY === '1') await capacity(keys)
 }
@@ -453,6 +464,10 @@ try {
         JSON.parse(readFileSync(localDirectory('test') + '/accounts.json', 'utf8')),
       )
       await schedulePerformance(
+        origin,
+        JSON.parse(readFileSync(localDirectory('test') + '/accounts.json', 'utf8')),
+      )
+      await noticePerformance(
         origin,
         JSON.parse(readFileSync(localDirectory('test') + '/accounts.json', 'utf8')),
       )

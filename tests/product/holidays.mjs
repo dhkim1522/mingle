@@ -206,6 +206,10 @@ async function deductions({ origin, admin, employee, employeeId, adminId, made }
   })
   assert.deepEqual(await worth(night('2027-05-12', '2027-05-13')), [1, 420])
   await count(night('2027-05-13', '2027-05-14'), 422)
+  // So do its hours after midnight, although the day they are on is worked.
+  const early = (date) => ({ workMode: 'shiftNight', ...hours(date, '04:00', '06:00', 'hour') })
+  assert.deepEqual(await worth(early('2027-05-13')), [1, 120])
+  assert.equal(await count(early('2027-05-14'), 422), 'INVALID_LEAVE_PERIOD')
   // The company's own midnight decides, whatever offset the instants are written in.
   assert.deepEqual(
     await worth({ startsAt: '2027-02-04T15:00:00.000Z', endsAt: '2027-02-05T15:00:00.000Z' }),

@@ -3126,7 +3126,7 @@ paths:
       tags:
       - 팀 업무
       operationId: listTasks
-      summary: 업무 보드 조회
+      summary: 업무 보드와 목록 조회
       security:
       - Session: []
       responses:
@@ -3156,6 +3156,32 @@ paths:
       - $ref: '#/components/parameters/Limit'
       - $ref: '#/components/parameters/projectId'
       - $ref: '#/components/parameters/assigneeId'
+      - name: view
+        in: query
+        description: board는 완료한 지 14일이 지난 업무를 빼고 total과 older를 함께 준다. list는 끝나지 않은 업무를 마감일 순으로, 그다음 완료한 업무를 최근 순으로 준다. 생략하면 모든 업무를 보드 순서로 준다.
+        schema:
+          type: string
+          enum:
+          - board
+          - list
+        required: false
+      - name: status
+        in: query
+        description: view가 list일 때만 쓴다.
+        schema:
+          type: string
+          enum:
+          - todo
+          - doing
+          - done
+        required: false
+      - name: q
+        in: query
+        description: 제목과 설명에서 찾을 말. view가 list일 때만 쓴다.
+        schema:
+          type: string
+          maxLength: 100
+        required: false
       description: 같은 팀의 프로젝트와 활성 담당자만 허용한다. 보드 순서는 상태·rank·ID 기준이며 날짜 없는 업무를 포함한다.
     post:
       tags:
@@ -5563,6 +5589,7 @@ paths:
       tags:
       - 인사
       operationId: listRecords
+      x-hr-permission: records
       summary: 담당 범위 인사 기록
       security:
       - Session: []
@@ -5595,6 +5622,7 @@ paths:
       tags:
       - 인사
       operationId: createHRRecord
+      x-hr-permission: records
       summary: 기존 소속에 첫 인사 기록 등록
       security:
       - Session: []
@@ -5636,6 +5664,7 @@ paths:
       tags:
       - 인사
       operationId: getRecord
+      x-hr-permission: records
       summary: 비공개 기본 인사 정보
       security:
       - Session: []
@@ -5667,6 +5696,7 @@ paths:
       tags:
       - 인사
       operationId: editRecord
+      x-hr-permission: records
       summary: 발령과 재직 정보 변경, 이력 생성
       security:
       - Session: []
@@ -5714,6 +5744,7 @@ paths:
       tags:
       - 인사
       operationId: getHistory
+      x-hr-permission: records
       summary: 허용된 인사 변경 전후 값과 사유
       security:
       - Session: []
@@ -5747,6 +5778,7 @@ paths:
       tags:
       - 인사
       operationId: listContracts
+      x-hr-permission: records
       summary: 계약 목록
       security:
       - Session: []
@@ -5779,6 +5811,7 @@ paths:
       tags:
       - 인사
       operationId: addContract
+      x-hr-permission: records
       summary: 최초 계약 버전 등록
       security:
       - Session: []
@@ -5820,6 +5853,7 @@ paths:
       tags:
       - 인사
       operationId: editContract
+      x-hr-permission: records
       summary: 파일을 올리기 전 계약의 제목·기간·사유 수정
       security:
       - Session: []
@@ -5867,6 +5901,7 @@ paths:
       tags:
       - 인사
       operationId: listContractVersions
+      x-hr-permission: records
       summary: 계약의 이전 버전 확인
       security:
       - Session: []
@@ -5899,6 +5934,7 @@ paths:
       tags:
       - 인사
       operationId: versionContract
+      x-hr-permission: records
       summary: 이전 계약을 보존하고 새 버전 추가
       security:
       - Session: []
@@ -8085,6 +8121,7 @@ paths:
       tags:
       - 인사
       operationId: listManagedLeaves
+      x-hr-permission: leave
       summary: 담당 구성원의 시작 전 승인 휴가 조회
       security:
       - Session: []
@@ -8119,6 +8156,7 @@ paths:
       tags:
       - 인사
       operationId: cancelManagedLeave
+      x-hr-permission: leave
       summary: 담당 구성원의 시작 전 승인 휴가 취소
       security:
       - Session: []
@@ -8167,6 +8205,7 @@ paths:
       tags:
       - 인사
       operationId: getManagedBalances
+      x-hr-permission: leave
       summary: 인사 담당 범위의 부여·이월·잔량 확인
       security:
       - Session: []
@@ -8201,6 +8240,7 @@ paths:
       tags:
       - 인사
       operationId: listManagedLeaveEntries
+      x-hr-permission: leave
       summary: 회사와 담당 범위 안에서 원장 변경 이력 조회
       security:
       - Session: []
@@ -8236,6 +8276,7 @@ paths:
       tags:
       - 인사
       operationId: addLeaveEntry
+      x-hr-permission: leave
       summary: 담당 범위의 인사 담당자가 휴가 부여·이월·정정
       security:
       - Session: []
@@ -8815,6 +8856,7 @@ paths:
       tags:
       - 근태 정정
       operationId: getWorkLog
+      x-hr-permission: attendance
       summary: 담당 범위의 사람별 근무 합계
       security:
       - Session: []
@@ -8865,6 +8907,7 @@ paths:
       tags:
       - 근태 정정
       operationId: listWorkLogDays
+      x-hr-permission: attendance
       summary: 담당 범위의 날짜별 근무 기록
       security:
       - Session: []
@@ -8917,6 +8960,7 @@ paths:
       tags:
       - 근태 정정
       operationId: listCorrections
+      x-hr-permission: attendance
       summary: 담당 범위의 근무 정정 요청 목록
       security:
       - Session: []
@@ -8960,6 +9004,7 @@ paths:
       tags:
       - 근태 정정
       operationId: decideCorrection
+      x-hr-permission: attendance
       summary: 다른 구성원의 정정 요청을 담당자가 승인 또는 반려
       security:
       - Session: []
@@ -11587,6 +11632,10 @@ components:
           description: updatedBy가 수정한 시각. updatedBy가 없거나 시각을 기록하기 전에 수정했으면 생략한다.
           type: string
           format: date-time
+        doneAt:
+          description: 완료한 시각. 완료한 업무에만 있다. 시각을 저장하기 전에 완료한 업무는 마지막으로 수정한 시각이다.
+          type: string
+          format: date-time
       required:
       - id
       - version
@@ -12171,6 +12220,13 @@ components:
           - type: string
             minLength: 1
           - type: 'null'
+        total:
+          description: 거르기 전 팀의 전체 업무 수. view가 board일 때만 준다.
+          type: integer
+          minimum: 0
+        older:
+          description: 완료한 지 14일이 지나 보드에서 빠진 업무가 있는지. view가 board일 때만 준다.
+          type: boolean
       required:
       - items
       - nextCursor

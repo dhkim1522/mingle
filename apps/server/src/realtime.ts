@@ -214,7 +214,7 @@ export function connectSockets(
   server: Server,
   pool: Pool,
   companyOf: (session: string) => Promise<string>,
-): (events: Notice[]) => void {
+): { notify: (events: Notice[]) => void; close: () => void } {
   const ws = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false })
   const peers = new Set<Peer>()
   const running = new Set<string>()
@@ -320,12 +320,18 @@ export function connectSockets(
     for (const tenant of tenants) wake(tenant, verifyNow)
   }, 2000)
   heartbeat.unref()
-  server.once('close', () => {
-    clearInterval(heartbeat)
-    for (const client of ws.clients) client.terminate()
-    ws.close()
-  })
-  return (events) => {
-    for (const tenant of new Set(events.map((e) => e.tenant))) wake(tenant)
+  return {
+    notify(events: Notice[]) {
+      for (const tenant of new Set(events.map((e) => e.tenant))) wake(tenant)
+    },
+    /** The server is going away. Apps connect again by themselves, and read what they missed when they do. */
+    close() {
+      clearInterval(heartbeat)
+      ws.close()
+      for (const client of ws.clients) {
+        client.close(1001)
+        setTimeout(() => client.terminate(), 2000).unref()
+      }
+    },
   }
 }

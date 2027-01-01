@@ -4,6 +4,7 @@ import { WifiOff } from 'lucide-react'
 import { type ReactNode, useEffect, useRef } from 'react'
 import { ApiError, type Client } from './api'
 import { alertFor, errorMessage, StatusBadge, stamp } from './controls'
+import { minutes as duration } from './business-labels'
 import { MemberAvatar } from './photos'
 import { dayAt, dayLabel, wallClock } from './workspace-data'
 
@@ -52,15 +53,6 @@ export function OutsideNote({ leaving }: { leaving: boolean }) {
       <WifiOff size={18} aria-hidden />
       {leaving ? '허용 IP에서만 퇴근할 수 있어요.' : '허용 IP에서만 출근할 수 있어요.'}
     </div>
-  )
-}
-export function duration(value: number) {
-  const n = Math.abs(value)
-  return (
-    (value < 0 ? '−' : '') +
-    [n >= 60 ? Math.floor(n / 60).toLocaleString('ko-KR') + '시간' : '', n % 60 || !n ? (n % 60) + '분' : '']
-      .filter(Boolean)
-      .join(' ')
   )
 }
 export function dates(from: string, until: string, compact = false) {

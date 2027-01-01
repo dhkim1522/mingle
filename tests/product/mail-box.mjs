@@ -245,6 +245,8 @@ async function emptying(origin, { min, yun }) {
     await db.query("UPDATE mail_messages SET state='queued',due_at=now()+interval '1 day' WHERE id=$1", [
       waiting.message,
     ])
+    // Long enough in the trash to go, but the sending must not be cancelled silently.
+    await db.query("UPDATE mail_entries SET trashed_at=now()-interval '40 days' WHERE id=$1", [waiting.id])
     const theirs = await put(db, 'yun', { ...trash, subject: '남의 휴지통' })
     return { alone, shared: { ...shared, other: rows[0].id }, waiting, theirs }
   })
@@ -276,6 +278,7 @@ async function emptying(origin, { min, yun }) {
   await storageDown()
   assert.equal((await yun.get(`/mail/${shared.other}/files/${shared.files[0]}`)).toString(), '함께')
   assert.equal((await yun.get('/mail/' + theirs.id)).folder, 'trash')
+  assert.equal((await min.get('/mail/' + waiting.id)).folder, 'trash')
 }
 
 /** Waiting for the storage holds no connection, and a storage that does not answer is left alone soon. */

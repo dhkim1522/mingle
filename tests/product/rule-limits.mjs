@@ -46,7 +46,7 @@ async function delegation(origin, operator, keys) {
     ].map(([username, name]) => admin.colleague(username, name, [team.id])),
   )
   await publish(admin, 'approval', {
-    enabledModes: ['sequential', 'delegation'],
+    enabledModes: ['sequential', 'parallel', 'delegation'],
     parallelRule: 'all',
     amountRoutes: [],
   })
@@ -106,6 +106,24 @@ async function delegation(origin, operator, keys) {
   assert.equal(await listed(), false)
   await decide(later.id, [403, 404])
   assert.equal((await author.get('/approvals/' + doc.id)).state, 'pending')
+
+  // Whoever decided for themselves does not also decide for a colleague in the same step.
+  const now = await grant('general', 0, 500)
+  const shared = await author.post('/approvals', { title: '함께 결재', body: '검토 요청' })
+  const both = [{ mode: 'parallel', approverIds: [lead.id, stand.id] }]
+  const asked = { policyVersion: version, stages: both }
+  const sent = await author.post(`/approvals/${shared.id}/submit`, asked, 200, match(shared))
+  const approve = (from, approver, status, delegationId) =>
+    stand.post(
+      `/approvals/${shared.id}/decisions`,
+      { stepId: from.steps.find((s) => s.approverId === approver).id, decision: 'approve', delegationId },
+      status,
+      match(from),
+    )
+  const own = await approve(sent, stand.id, 200)
+  assert.equal(own.state, 'pending')
+  await approve(own, lead.id, [403, 409], now.id)
+  assert.equal((await author.get('/approvals/' + shared.id)).state, 'pending')
 }
 
 async function expiry(origin, operator, keys) {

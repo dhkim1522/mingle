@@ -114,16 +114,15 @@ export async function reserveLogin(source: string, key: string) {
   if (!result.rowCount) fail(429, 'RATE_LIMIT')
   // A concurrent later failure must survive confirmation of this attempt.
   return async () => {
-    await claimQuery('DELETE FROM login_attempts WHERE bucket=$1 AND last_at<=$2::timestamptz', [
-      bucket,
-      result.rows[0].stamp,
-    ])
     // A whole office signs in from one address. Only its wrong passwords count, and those of others stay.
-    // On its own, as an attempt holds the source while it waits for the account. The list is never empty.
+    // The list is never empty. The source comes first, in the order an attempt takes the two.
     await claimQuery(
-      `UPDATE login_attempts SET attempts=coalesce(nullif(array_remove(attempts,$2::timestamptz),'{}'),
-         ARRAY['-infinity'::timestamptz]) WHERE bucket=$1`,
-      [from, result.rows[0].attempt],
+      `WITH source AS MATERIALIZED (
+         UPDATE login_attempts SET attempts=coalesce(nullif(array_remove(attempts,$2::timestamptz),'{}'),
+           ARRAY['-infinity'::timestamptz]) WHERE bucket=$1 RETURNING 1)
+       DELETE FROM login_attempts WHERE bucket=$3 AND last_at<=$4::timestamptz
+         AND (SELECT count(*) FROM source)>=0`,
+      [from, result.rows[0].attempt, bucket, result.rows[0].stamp],
     )
   }
 }

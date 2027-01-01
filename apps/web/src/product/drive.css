@@ -475,7 +475,7 @@
   color: var(--ink);
 }
 .drive-roles.msw-message-menu {
-  z-index: 1550;
+  z-index: var(--layer-menu);
   min-width: 142px;
 }
 .drive-roles [role="menuitemradio"] {

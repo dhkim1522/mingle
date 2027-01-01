@@ -478,8 +478,11 @@ export async function overtimeLayout({ page, origin, inspect }) {
   }
   for (const [path, change] of Object.entries(routes))
     await page.route(origin + '/v1' + path, async (route) => {
-      const response = await route.fetch()
-      await route.fulfill({ response, json: change(await response.json()) }).catch(() => {})
+      // A page that moves on meanwhile drops the answer, and then there is nothing to change.
+      try {
+        const response = await route.fetch()
+        await route.fulfill({ response, json: change(await response.json()) })
+      } catch {}
     })
   const btn = (name) => page.getByRole('button', { name })
   const dialog = page.getByRole('dialog')

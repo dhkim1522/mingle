@@ -260,7 +260,13 @@ export function TaskCard({
       onDragStart={onDragStart}
     >
       <div className="mg-task-head">
-        {project && <span className="mg-task-project">{project}</span>}
+        {onOpen ? (
+          <button type="button" className="mg-task-title" onClick={onOpen}>
+            {title}
+          </button>
+        ) : (
+          <strong className="mg-task-title">{title}</strong>
+        )}
         {readOnly && (
           <span className="mg-task-locked" title="작성자, 담당자와 조직장만 수정할 수 있어요">
             읽기 전용
@@ -289,13 +295,7 @@ export function TaskCard({
           </label>
         )}
       </div>
-      {onOpen ? (
-        <button type="button" className="mg-task-title" onClick={onOpen}>
-          {title}
-        </button>
-      ) : (
-        <strong className="mg-task-title">{title}</strong>
-      )}
+      {project && <span className="mg-task-project">{project}</span>}
       <div className="mg-task-meta">
         <DateIcon size={16} aria-label={taskLabels[status]} />
         {month && day ? (

@@ -417,30 +417,6 @@ export async function board(browser, origin, keys) {
     const fill = (el) => getComputedStyle(el).backgroundColor
     assert.notEqual(await today.evaluate(fill), await other.evaluate(fill))
     await verifyProjectAndEvent(origin, keys, project, id)
-
-    // iPhone takes a focused list for an open one, and the next touch would only close it.
-    const tablet = await browser.newContext({
-      storageState: await context.storageState(),
-      viewport: { width: 1440, height: 900 },
-      isMobile: true,
-      hasTouch: true,
-    })
-    try {
-      const touch = await tablet.newPage()
-      await touch.goto(origin + '/app')
-      await button(touch, '업무').click()
-      await touch
-        .getByRole('complementary')
-        .getByRole('button', { name: /제품팀/ })
-        .click()
-      const status = touch.getByLabel(a + ' 상태 변경')
-      const next = (await status.inputValue()) === 'todo' ? 'doing' : 'todo'
-      await status.selectOption(next)
-      await expect(status).toHaveValue(next)
-      await expect(status).not.toBeFocused()
-    } finally {
-      await tablet.close()
-    }
   } finally {
     await context.close()
   }

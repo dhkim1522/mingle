@@ -601,15 +601,9 @@
   accent-color: var(--accent);
   flex: none;
 }
-.biz-pick small,
-.biz-form-name small {
+.biz-pick small {
   display: block;
   color: var(--muted);
-}
-.biz-form-name {
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 .biz-required {
   color: var(--danger);
