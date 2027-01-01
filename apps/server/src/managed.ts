@@ -234,6 +234,8 @@ export async function invalidate(ctx: Access, id: string, keepCaller = false) {
    AND (NOT $3 OR digest<>$4)`,
     [ctx.tenant, id, keepCaller, ctx.sid],
   )
+  // Wakes the stream, which then closes the screens that are still open with an ended session.
+  await emit(ctx, 'permissions.changed', ctx.tenant, 1, { memberId: id })
 }
 export async function reissue(ctx: Access, member: Member): Promise<Batch> {
   if (member.status !== 'active') fail(409, 'CONFLICT')
