@@ -321,7 +321,7 @@ function Editor({
         {record ? (
           <>
             <Reason field={fields.field('reason', { limit: 1000 })} error={fields.message('reason')} />
-            <small className="mx-muted">권한과 계정 정지는 관리자가 처리해요.</small>
+            <small className="mx-muted">권한과 이용 정지는 관리자가 처리해요.</small>
           </>
         ) : (
           <small className="mx-muted">입사일부터 적용돼요. 처리자가 인사 이력에 남아요.</small>

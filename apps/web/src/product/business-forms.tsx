@@ -1,6 +1,6 @@
 import type { Schema } from '@mingle/contracts'
 import { Badge, Button, IconTile, Notice, toast } from '@mingle/ui'
-import { ChevronRight, Info, Plus } from 'lucide-react'
+import { ChevronRight, Plus } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import type { Client } from './api'
 import type { Person, PersonLabel } from './business-common'
@@ -61,7 +61,6 @@ export function ApprovalForms({
   const { items, owner, candidates } = state.data ?? {}
   // The server refuses everyone else as well, the top administrator included.
   const editable = owner?.membershipId === session.membership.membershipId
-  const active = items?.filter((f) => f.active).length ?? 0
   return (
     <div className="ma-policy biz-forms">
       <section className="biz-card ma-policy-editor">
@@ -109,22 +108,8 @@ export function ApprovalForms({
           </div>
         )}
       </section>
-      <section className="biz-card ma-scope">
-        <h2 className="ma-title">
-          <IconTile icon={Info} size="section" />
-          양식 안내
-        </h2>
-        <dl className="mx-facts">
-          <div>
-            <dt>사용 중</dt>
-            <dd>{active}개</dd>
-          </div>
-          <div>
-            <dt>사용 안 함</dt>
-            <dd>{(items?.length ?? 0) - active}개</dd>
-          </div>
-        </dl>
-        {owner && (
+      {owner && (
+        <section className="biz-card ma-scope">
           <FormOwner
             client={client}
             owner={owner}
@@ -132,8 +117,8 @@ export function ApprovalForms({
             candidates={candidates}
             changed={state.reload}
           />
-        )}
-      </section>
+        </section>
+      )}
       {editing && editing !== 'new' && !editable && (
         <FormPreview
           draft={draftOf(editing)}

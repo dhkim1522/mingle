@@ -279,7 +279,7 @@ function MemberApp({
                 session={session}
                 client={client}
                 onExit={backToMingle}
-                onAccessChange={() => quit('계정 권한이 변경됐어요. 다시 로그인해 주세요.')}
+                onAccessChange={() => quit(changed)}
                 onSettings={(settings) =>
                   setSession({
                     ...session,
@@ -369,6 +369,7 @@ function MemberApp({
   )
 }
 const expired = '로그인 시간이 지났어요'
+const changed = '로그인 정보가 변경됐어요. 다시 로그인해 주세요.'
 type Destination = Schema['Identity']['surface'] | 'login' | 'checking' | 'error'
 
 // Race the initial Korean/Latin font ranges against a fixed budget in parallel
@@ -469,7 +470,7 @@ function Root() {
     const probe = new AbortController()
     const invalidate = () => {
       probe.abort()
-      leave('다른 탭에서 로그인 상태가 변경됐어요.')
+      leave(changed)
     }
     const restore = (event: PageTransitionEvent) => {
       if (event.persisted) location.reload()

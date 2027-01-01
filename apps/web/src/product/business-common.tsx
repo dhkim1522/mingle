@@ -99,7 +99,8 @@ export const fieldHint = {
   APPROVER_UNAVAILABLE: '결재자 또는 참조자의 소속이 바뀌었어요. 구성원을 다시 선택해 주세요.',
   INSUFFICIENT_BALANCE: '남은 휴가가 부족해요. 승인 대기 중인 휴가도 포함해 계산해요.',
   LEAVE_OVERLAP: '다른 휴가와 기간이 겹쳐요. 기존 신청과 날짜를 확인해 주세요.',
-  POLICY_CONFLICT: '적용일이나 대상 조직이 다른 정책과 겹쳐요. 겸임 구성원과 예약 발행을 확인해 주세요.',
+  POLICY_CONFLICT: '겸직 구성원에게 조직 정책이 두 개 이상 적용돼요. 대상 조직을 다시 선택해 주세요.',
+  POLICY_DATE_PAST: '오늘 또는 이후 날짜를 선택해 주세요.',
 }
 const hints: Record<string, string> = {
   HIRE_DATE_REQUIRED: '입사일을 기준으로 계산하는 휴가예요. 인사 담당자에게 입사일 등록을 요청해 주세요.',

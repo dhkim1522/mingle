@@ -57,6 +57,7 @@ const hints: Record<string, string> = {
   NOTICE_TOO_LONG: '공지는 1,000자까지 쓸 수 있어요',
   NOTICE_CHANGED: '다른 사람이 먼저 공지를 수정했어요. 닫고 다시 열어 확인해 주세요',
   NOTICE_ENDED: '이미 내렸거나 새 공지로 바뀐 공지예요',
+  POLICY_CONFLICT: '근무나 휴가 정책이 따로 있는 조직끼리는 겸직할 수 없어요. 조직을 다시 선택해 주세요.',
   DRIVE_NAME: '같은 이름이 있어요. 다른 이름을 입력해 주세요.',
   DRIVE_FULL: '회사 용량이 가득 찼어요.',
   DRIVE_SHARE_CHANGED: '함께 쓰는 사람이 바뀌었어요. 확인하고 다시 옮겨 주세요.',

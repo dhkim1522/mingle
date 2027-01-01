@@ -328,7 +328,7 @@ function PreferencesDialog({
                   })}
                 </div>
               </fieldset>
-              {toggle('larger', '본문 글자 크게', '대화와 업무 본문을 크게 표시해요.')}
+              {toggle('larger', '본문 글자 크게', companyTheme && '대화와 업무 본문을 크게 표시해요.')}
               {toggle('reduced', '화면 효과 줄이기', '전환할 때 움직임을 줄여요.')}
             </>
           ) : menus ? (

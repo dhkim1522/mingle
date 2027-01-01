@@ -177,7 +177,7 @@ export function AccountSecurity({ client, company, name, memberId, photoId, onCl
       ) : (
         <div className="mx-form">
           <div className="mx-inline">
-            <Avatar name={name ?? '운영자'} tone={memberId ? avatarTone(memberId) : undefined} src={photo} />
+            <Avatar name={name ?? '운영'} tone={memberId ? avatarTone(memberId) : undefined} src={photo} />
             <div className="mx-grow">
               <strong>{name ?? '플랫폼 운영자'}</strong>
               <small>{data.email}</small>

@@ -38,7 +38,7 @@ import {
   WorkFields,
 } from './business-rules'
 import { alertFor, Loading, useAction, useLoad } from './controls'
-import { useFieldErrors } from './field-errors'
+import { type FieldControl, useFieldErrors } from './field-errors'
 import { Floating } from './people-picker'
 import { sameRules } from './policy-changes'
 import { PolicyReview } from './policy-review'
@@ -53,6 +53,13 @@ const areas: Record<'attendance' | 'approval', { label: string; kinds: Kind[]; e
 }
 type Area = keyof typeof areas
 const labels = { work: '근무 시간', leave: '휴가', approval: '결재선' }
+const unpublished = {
+  work: '정책을 발행해야 구성원이 출퇴근을 기록할 수 있어요.',
+  leave: '정책을 발행해야 구성원이 휴가를 신청할 수 있어요.',
+  approval: '정책을 발행해야 구성원이 결재를 요청할 수 있어요.',
+}
+/** Kept with the first release, which has nothing to explain a change from. */
+const firstReason = '첫 발행'
 const extras = { forms: '결재 양식', network: '출퇴근 제한' }
 type Team = Schema['Team']
 type Versions = {
@@ -163,10 +170,12 @@ function ScopeField({
   teams,
   value,
   onChange,
+  field,
 }: {
   teams: Team[]
   value: string[]
   onChange: (ids: string[]) => void
+  field?: FieldControl
 }) {
   const [chosen, choose] = useState<string[]>()
   const name = '근무·휴가 적용 대상'
@@ -181,7 +190,12 @@ function ScopeField({
       onOpenChange={(open) => (open ? choose(value) : close(chosen))}
       align="start"
       trigger={
-        <PickFilter className="ma-scope-field" label={name} value={scopeLabel(teams, chosen ?? value)} />
+        <PickFilter
+          className="ma-scope-field"
+          label={name}
+          value={scopeLabel(teams, chosen ?? value)}
+          {...field}
+        />
       }
     >
       <div className="mg-pick-box">
@@ -245,28 +259,29 @@ function Editor({
   const [scope, changeScope] = useState<string[]>()
   // This tab saves on its own and keeps this editor mounted, so unpublished policy changes stay intact.
   const [extra, showExtra] = useState(false)
-  const [date, setDate] = useState('')
+  const [picked, setDate] = useState<string>()
   const [reason, setReason] = useState('')
   const save = useAction()
   const write = useWrite(client)
-  // Keys: 'effective', 'reason', and the policy fields from validation, which start with their kind.
+  // Keys: 'effective', 'targets', 'reason', and the policy fields from validation, which start with their kind.
   const fields = useFieldErrors<string>('biz-policy')
   // A field the server blamed, shown once the review dialog has closed and returned its focus.
   const blamed = useRef<[string, string]>(undefined)
   const before = formValues(base, targets)
   const edited = differs(kinds, before, draft, base)
-  // The first work policy starts filled in, so it can be published as it stands from its own tab.
-  const dirty = kinds.filter(
-    (key) => edited.includes(key) || (key === 'work' && key === kind && !base.work[0].rules),
-  )
+  // A first policy starts filled in, so it can be published as it stands from its own tab.
+  const dirty = kinds.filter((key) => edited.includes(key) || (key === kind && !base[key][0].rules))
+  // Nothing is replaced, so there is no change to explain and no reason to wait.
+  const first = dirty.length > 0 && dirty.every((key) => !base[key][0].rules)
   const next = published(draft, base)
-  const unsaved = !!(edited.length || date || reason)
+  const unsaved = !!(edited.length || picked || reason)
   useEffect(() => {
     onDirtyChange(unsaved)
     return () => onDirtyChange(false)
   }, [unsaved, onDirtyChange])
   const current = base[kind][0]
   const today = wallClock(new Date().toISOString(), session.timeZone).slice(0, 10)
+  const date = picked ?? (first ? today : '')
   const label = scopeLabel(teams, targets)
   const disabled = mixed(base, kind)
   const split = dirty.filter((key) => mixed(base, key))
@@ -278,7 +293,7 @@ function Editor({
         : date < today
           ? '오늘 또는 이후 날짜를 선택해 주세요.'
           : undefined,
-      reason: reason.trim() ? undefined : '변경 사유를 입력해 주세요.',
+      reason: first || reason.trim() ? undefined : '변경 사유를 입력해 주세요.',
     }
     for (const key of dirty) Object.assign(found, validation(draft[key], people))
     if (!fields.check(found)) {
@@ -295,7 +310,7 @@ function Editor({
   function publish() {
     if (!publishable) return
     void save.run(async () => {
-      const attributes = { effectiveFrom: date, reason: reason.trim() }
+      const attributes = { effectiveFrom: date, reason: first ? firstReason : reason.trim() }
       const payload: Schema['PublishBatch'] = {}
       if (dirty.includes('work'))
         payload.work = {
@@ -309,14 +324,14 @@ function Editor({
           expectedTag: base.approval[0].etag,
           policy: { ...attributes, rules: draft.approval },
         }
-      const first = dirty[0]
-      const one = payload[first]
+      const only = dirty[0]
+      const one = payload[only]
       if (!one) return
       try {
-        if (dirty.length === 1) await write(endpoint + first, one.policy, one.expectedTag, 'PUT')
+        if (dirty.length === 1) await write(endpoint + only, one.policy, one.expectedTag, 'PUT')
         else await write(`${endpoint}publish`, payload)
         toast.success(`${dirty.map((key) => labels[key]).join(' · ')} 정책을 발행했어요.`, {
-          description: `${date}부터 적용돼요.`,
+          description: `${dayLabel(date)}부터 적용돼요.`,
         })
         done()
       } catch (e) {
@@ -331,31 +346,42 @@ function Editor({
             approval: dirty.includes('approval') ? draft.approval : saved.approval,
           })
           warn(true)
+          // Someone published first, so this is a change now and the reason has not been asked for yet.
+          if (first) setDate(date)
+          if (first && !reason.trim()) {
+            blamed.current = ['reason', '변경 사유를 입력해 주세요.']
+            setReview(false)
+          }
         } else if (
           e instanceof ApiError &&
-          (e.code === 'POLICY_CONFLICT' || e.code === 'INVALID_SCHEDULE' || e.code === 'INVALID_ROUTE')
+          (e.code === 'POLICY_CONFLICT' ||
+            e.code === 'POLICY_DATE_PAST' ||
+            e.code === 'INVALID_SCHEDULE' ||
+            e.code === 'INVALID_ROUTE')
         ) {
           const schedule = draft.work.schedules[0]
           const key =
             e.code === 'POLICY_CONFLICT'
-              ? 'effective'
-              : e.code === 'INVALID_SCHEDULE'
-                ? schedule
-                  ? `work.schedule.${schedule.mode}`
-                  : 'work.modes'
-                : draft.approval.leaveDefaultStages
-                  ? 'approval.leaveDefault'
-                  : draft.approval.amountRoutes.length
-                    ? 'approval.route.0.stages'
-                    : 'approval.modes'
+              ? 'targets'
+              : e.code === 'POLICY_DATE_PAST'
+                ? 'effective'
+                : e.code === 'INVALID_SCHEDULE'
+                  ? schedule
+                    ? `work.schedule.${schedule.mode}`
+                    : 'work.modes'
+                  : draft.approval.leaveDefaultStages
+                    ? 'approval.leaveDefault'
+                    : draft.approval.amountRoutes.length
+                      ? 'approval.route.0.stages'
+                      : 'approval.modes'
           blamed.current = [key, fieldHint[e.code]]
-          if (e.code !== 'POLICY_CONFLICT') setKind(e.code === 'INVALID_SCHEDULE' ? 'work' : 'approval')
+          if (e.code === 'INVALID_SCHEDULE') setKind('work')
+          else if (e.code === 'INVALID_ROUTE') setKind('approval')
           setReview(false)
         } else save.setError(problem(e))
       }
     })
   }
-  const target = kind === 'approval' ? '회사 전체' : label
   const inherited =
     kind !== 'approval' &&
     !!targets.length &&
@@ -395,21 +421,21 @@ function Editor({
         <ApprovalForms client={client} session={session} people={people} names={names} teams={teams} />
       ) : (
         <div className="ma-policy" data-choose-scope={kind === 'approval' ? undefined : ''}>
-          <section className="biz-card ma-scope">
-            <h2 className="ma-title">
-              <IconTile icon={SlidersHorizontal} size="section" />
-              {kind === 'approval' ? '결재 적용 대상' : '근무·휴가 적용 대상'}
-            </h2>
-            {kind === 'approval' ? (
-              <p>{target}</p>
-            ) : (
+          {kind !== 'approval' && (
+            <section className="biz-card ma-scope">
+              <h2 className="ma-title">
+                <IconTile icon={SlidersHorizontal} size="section" />
+                근무·휴가 적용 대상
+              </h2>
               <ScopeField
                 teams={teams}
                 value={targets}
                 onChange={(ids) => (unsaved ? changeScope(ids) : select(ids))}
+                field={fields.field('targets')}
               />
-            )}
-          </section>
+              {fields.message('targets')}
+            </section>
+          )}
           <section className="biz-card ma-policy-editor">
             {!disabled && (current.rules || edited.includes(kind)) && (
               <div className="biz-between">
@@ -436,7 +462,7 @@ function Editor({
               </Notice>
             ) : (
               <>
-                {!current.rules && <Notice tone="warning">정책을 발행해야 구성원이 신청할 수 있어요.</Notice>}
+                {!current.rules && <Notice tone="warning">{unpublished[kind]}</Notice>}
                 {kind === 'work' ? (
                   <WorkFields
                     rules={draft.work}
@@ -487,17 +513,19 @@ function Editor({
                 />
                 {fields.message('effective')}
               </label>
-              <label htmlFor="biz-policy-reason">
-                변경 사유
-                <Textarea
-                  id="biz-policy-reason"
-                  value={reason}
-                  rows={2}
-                  onChange={(e) => setReason(e.target.value)}
-                  {...fields.field('reason', { limit: 500 })}
-                />
-                {fields.message('reason')}
-              </label>
+              {!first && (
+                <label htmlFor="biz-policy-reason">
+                  변경 사유
+                  <Textarea
+                    id="biz-policy-reason"
+                    value={reason}
+                    rows={2}
+                    onChange={(e) => setReason(e.target.value)}
+                    {...fields.field('reason', { limit: 500 })}
+                  />
+                  {fields.message('reason')}
+                </label>
+              )}
             </div>
             {split.map((key) => (
               <Notice key={key} tone="warning">
@@ -551,10 +579,12 @@ function Editor({
                   {dayLabel(date, true)} ({session.timeZone})
                 </dd>
               </div>
-              <div>
-                <dt>변경 사유</dt>
-                <dd className="biz-text">{reason}</dd>
-              </div>
+              {!first && (
+                <div>
+                  <dt>변경 사유</dt>
+                  <dd className="biz-text">{reason}</dd>
+                </div>
+              )}
             </dl>
             {conflict && (
               <Notice tone="warning">
@@ -577,7 +607,7 @@ function Editor({
             {alertFor(save.error)}
             <div className="mx-actions">
               <Button variant="secondary" disabled={save.busy} onClick={() => setReview(false)}>
-                편집으로
+                이전
               </Button>
               <Button loading={save.busy} onClick={publish} disabled={!publishable}>
                 <Check size={16} />

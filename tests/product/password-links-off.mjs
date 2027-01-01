@@ -4,6 +4,37 @@ import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { fixture, loginPage } from './managed-login.mjs'
 
+// Several accounts are one line each. A password is copied for one person at a time, and its line shows it.
+async function handOver(page, dialog, button, width) {
+  const lines = ['아이디,이름,부서', `bulka${width},가상 하나,제품팀`, `bulkb${width},가상 둘,제품팀`]
+  await button('일괄 발급').click()
+  await dialog
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'two.csv', mimeType: 'text/csv', buffer: Buffer.from(lines.join('\r\n')) })
+  await button('2명 계정 발급').click()
+  await expect(dialog).toHaveAccessibleName('계정 발급 완료')
+  const people = dialog.locator('.ma-issued-list > li')
+  await expect(people).toContainText(['가상 하나 · 제품팀', '가상 둘 · 제품팀'])
+  await expect(page.locator('.mg-toast')).toHaveCount(0)
+  await expect(button('전체 복사')).toHaveCount(0)
+  const copy = button('가상 하나 비밀번호 복사')
+  await copy.click()
+  await expect(copy.locator('.lucide-check')).toBeVisible()
+  await expect(button('가상 둘 비밀번호 복사').locator('.lucide-copy')).toBeVisible()
+  const copied = await page.evaluate(() => navigator.clipboard.readText())
+  await expect(dialog.getByText(copied, { exact: true })).toHaveCount(0)
+  await button('가상 하나 비밀번호 표시').click()
+  await expect(dialog.getByText(copied, { exact: true })).toBeVisible()
+  // A browser that refuses to copy shows the password to be selected instead.
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = () => Promise.reject(Error('denied'))
+  })
+  await button('가상 둘 비밀번호 복사').click()
+  await expect(people.nth(1).locator('code')).toBeVisible()
+  await button('완료').click()
+  await expect(dialog).toHaveCount(0)
+}
+
 export async function passwordLinksOff(browser, origin, keys) {
   assert.equal((await fetch(origin + '/health/ready')).status, 200)
   const anonymous = api(origin)
@@ -48,6 +79,7 @@ export async function passwordLinksOff(browser, origin, keys) {
     accounts: [issued],
   } = await admin.post('/admin/accounts', { accounts: [account] })
   assert.ok(issued.temporaryPassword && !issued.maskedEmail)
+  assert.deepEqual([issued.displayName, issued.team, issued.role], [account.displayName, '제품팀', '구성원'])
   const path = '/admin/members/' + issued.id
   const member = await admin.get(path)
   assert.ok(!member.emailDelivery)
@@ -68,6 +100,7 @@ export async function passwordLinksOff(browser, origin, keys) {
   })
   for (const width of [1440, 390]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } })
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
     try {
       await page.goto(origin + '/login#reset=unused')
       await expect(page.getByRole('heading', { name: '로그인' })).toBeVisible()
@@ -89,8 +122,12 @@ export async function passwordLinksOff(browser, origin, keys) {
       await expect(dialog.getByText(/임시 비밀번호는 발급 직후/)).toBeVisible()
       await dialog.getByRole('button', { name: '발급', exact: true }).click()
       await expect(dialog.locator('[name=temporaryPassword]')).toBeVisible()
+      await expect(dialog.getByText('가상 신입 · 제품팀', { exact: true })).toBeVisible()
+      // Nothing may cover the warning that the password is shown once.
+      await expect(page.locator('.mg-toast')).toHaveCount(0)
       await button('완료').click()
       await expect(dialog).toHaveCount(0)
+      await handOver(page, dialog, button, width)
       await button('일괄 발급').click()
       const template = dialog.getByRole('link', { name: 'CSV 양식 받기' })
       await expect(template).toBeVisible()

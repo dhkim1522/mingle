@@ -80,7 +80,7 @@ async function checkPolicyReview(page) {
       .first()
       .click()
     await expect(doc(page).getByText('근무 요일', { exact: true })).toBeVisible()
-    await button(doc(page), '편집으로').click()
+    await button(doc(page), '이전').click()
     expect(writes).toBe(0)
     await button(page, /내 프로필/).click()
     await button(page, '그룹웨어로 돌아가기').click()
@@ -104,7 +104,7 @@ async function checkPolicyReview(page) {
     ])
     await expect(page.getByLabel('변경 사유')).toHaveValue('')
     await expect(scopeField(page)).toHaveCount(0)
-    await expect(page.getByRole('heading', { name: '결재 적용 대상' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '결재 적용 대상' })).toHaveCount(0)
     await page.getByRole('checkbox', { name: '회사 기본 결재선 지정' }).check()
     await choosePeople(peopleField(page, '결재자').first(), '김하늘')
     await page.getByLabel('적용 시작일').fill(localTime(0).slice(0, 10))
@@ -112,7 +112,7 @@ async function checkPolicyReview(page) {
     await button(page, '변경 검토').click()
     await expect(doc(page).getByText('1개 변경', { exact: true })).toHaveCount(1)
     await expect(changed('휴가 기본 결재선')).toContainText('1. 김하늘')
-    await button(doc(page), '편집으로').click()
+    await button(doc(page), '이전').click()
     await button(page, '관리 홈').first().click()
     await button(doc(page), '나가기').click()
     // The home shortcuts open the matching tab.
@@ -262,9 +262,11 @@ async function checkFirstPolicy(page) {
     else if (!url.includes('teamId')) body.rules.leaveTypes = [...body.rules.leaveTypes, companyType]
     return route.fulfill({ response, json: body })
   })
-  const publish = async () => {
-    await page.getByLabel('적용 시작일').fill(localTime(0).slice(0, 10))
-    await page.getByLabel('변경 사유').fill('첫 정책 확인')
+  const publish = async (reason) => {
+    if (reason) {
+      await page.getByLabel('적용 시작일').fill(localTime(0).slice(0, 10))
+      await page.getByLabel('변경 사유').fill(reason)
+    }
     await button(page, '변경 검토').click()
     await button(doc(page), '정책 발행').click()
     await expect(doc(page)).toHaveCount(0)
@@ -278,7 +280,14 @@ async function checkFirstPolicy(page) {
     await button(page, '휴가').click()
     await expect(page.getByText(/^발행 대상/)).toHaveCount(0)
     await button(page, '근무 시간').click()
+    // Nothing is replaced yet, so today is filled in and no reason is asked for.
+    await expect(page.getByLabel('적용 시작일')).toHaveValue(localTime(0).slice(0, 10))
+    await expect(page.getByLabel('변경 사유')).toHaveCount(0)
     await publish()
+    await expect(
+      page.locator('.ma-scope').getByText(/^겸직 구성원에게 조직 정책이 두 개 이상 적용돼요/),
+    ).toBeVisible()
+    expect(sent).toMatchObject({ effectiveFrom: localTime(0).slice(0, 10), reason: '첫 발행' })
     expect(sent.rules).toMatchObject({
       workdays: [1, 2, 3, 4, 5],
       enabledModes: ['fixed'],
@@ -317,7 +326,7 @@ async function checkFirstPolicy(page) {
     await button(page, '종류 추가').click()
     await doc(page).getByLabel('휴가 이름').fill('회사 연차')
     await button(doc(page), '적용').click()
-    await publish()
+    await publish('팀 휴가 추가')
     expect(sent.rules.leaveTypes.at(-1)).toMatchObject({ code: 'company-annual', name: '회사 연차' })
   } finally {
     await page.unroute(read)

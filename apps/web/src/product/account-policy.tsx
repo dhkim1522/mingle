@@ -373,7 +373,7 @@ export function AccountChange({
                   <Shortcut
                     icon={PauseCircle}
                     tone="peach"
-                    title="계정 정지"
+                    title="이용 정지"
                     note="모든 기기에서 접속을 중단해요."
                     onClick={() => choose('suspend')}
                   />
@@ -436,7 +436,7 @@ export function AccountChange({
           : { status: 'departed', handoverId: handoverId || undefined }
       save(
         guarded(() => client.request(path, { method: 'PATCH', etag, body })),
-        action === 'suspend' ? '계정을 정지했어요.' : '퇴사 처리를 완료했어요.',
+        action === 'suspend' ? '이용을 정지했어요.' : '퇴사 처리를 완료했어요.',
       )
     }
   })
@@ -508,7 +508,7 @@ export function AccountChange({
           돌아가기
         </Button>
         <Button type="submit" loading={busy} variant={action === 'reissue' ? 'primary' : 'danger'}>
-          {action === 'suspend' ? '계정 정지' : action === 'reissue' ? reissue : labels[action]}
+          {action === 'suspend' ? '이용 정지' : action === 'reissue' ? reissue : labels[action]}
         </Button>
       </div>
     </form>

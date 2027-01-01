@@ -29,6 +29,7 @@ import { companyLogo } from './company-logo.mjs'
 import { driveScreens, driveShareScreens, driveShareTest, driveTest } from './drive.mjs'
 import { editConflicts } from './edit-conflicts.mjs'
 import { executables } from './executable.mjs'
+import { firstPolicies } from './first-policies.mjs'
 import { flexClockTest } from './flex-clock.mjs'
 import { formOwnerTest } from './form-owner.mjs'
 import { formRouteTest } from './form-route.mjs'
@@ -253,6 +254,8 @@ async function product() {
   await freeSignIns()
   await operations(browser, origin, keys)
   console.log('PASS · policies, approval, attachment, delegation and mobile half-day')
+  await firstPolicies(browser, origin, keys)
+  console.log('PASS · first policies from the usual choices and a reason for each refusal')
   await office(browser, origin, keys)
   console.log('PASS · work schedules, leave applications and document resubmission')
   await companyLogo(browser, origin, keys)

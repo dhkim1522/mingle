@@ -981,9 +981,6 @@
 .biz-form-owner {
   display: grid;
   gap: 4px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: var(--canvas);
 }
 .biz-form-owner > span {
   min-width: 0;

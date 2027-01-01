@@ -692,15 +692,17 @@ section > .ma-company-name {
 .ma-data-find {
   flex: 1 1 400px;
 }
+/* The chosen kind is read in full, and the search gives way. */
 .ma-data-find > .mg-field {
+  flex: none;
   width: auto;
-  min-width: 0;
+  max-width: 60%;
 }
 .ma-data-find > .mg-badge {
   flex: none;
 }
 .ma-data-find > .mg-search {
-  width: 210px;
+  flex: 0 1 210px;
   margin-inline-start: auto;
 }
 /* Record details open below the whole row, so the icon and buttons stay on the first line. */
@@ -847,6 +849,9 @@ section > .ma-company-name {
 /* 다른 칸처럼 이름표가 한 줄을 차지해야 옆 칸과 입력칸 높이가 맞는다 */
 .mx-account-input > label {
   display: block;
+}
+.mx-account-input > label + .mg-field {
+  margin-top: var(--field-gap);
 }
 .ma-fields .mx-account-input .mx-muted {
   display: block;
@@ -1232,6 +1237,37 @@ fieldset.ma-catalog {
 
 .ma-required {
   color: var(--accent-ink);
+}
+/* The copy button sits beside the password it copies. */
+.ma-temporary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  margin-top: var(--field-gap);
+}
+.mx-stack > .mx-delivery-facts {
+  padding: 0;
+}
+.ma-issued-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ma-issued-list > li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 12px;
+}
+.ma-issued-list > li + li {
+  border-top: 1px solid var(--divider);
+}
+.ma-issued-list code {
+  display: block;
+  margin-top: 4px;
+  user-select: all;
+  overflow-wrap: anywhere;
 }
 .mx-delivery-facts dd {
   text-align: right;

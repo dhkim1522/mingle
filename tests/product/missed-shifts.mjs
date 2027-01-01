@@ -611,7 +611,7 @@ async function audited({ origin, browser, operator, password, admin }) {
     const dialog = page.getByRole('dialog')
     await dialog.locator('[name=reason]').fill('누락 처리 확인')
     await dialog.locator('[name=password]').fill(password)
-    await dialog.getByRole('button', { name: '접근 시작', exact: true }).click()
+    await dialog.getByRole('button', { name: '열람 시작', exact: true }).click()
     await expect(dialog).toHaveCount(0)
     await page.getByRole('button', { name: '설정', exact: true }).click()
     await page.getByRole('combobox', { name: '자료 종류' }).selectOption('audit')

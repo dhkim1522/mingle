@@ -7,9 +7,9 @@ import {
   EmptyState,
   IconButton,
   IconTile,
-  Input,
   Modal,
   Notice,
+  Select,
   ThemePicker,
   Toaster,
   toast,
@@ -29,7 +29,7 @@ import { adminPath, type AdminSection } from './admin-link'
 import { ApiError, isTransient } from './api'
 import { findUpdate, hasUnsaved, onAppLeave, openWindow } from './device'
 import { watchForUpdate } from './quiet-update'
-import { FieldRejected } from './field-errors'
+import { type FieldControl, FieldRejected } from './field-errors'
 import { type StatusName, statusTone } from './status-tones'
 
 /** A status label. Its colour comes from the name; pass children only to show the actual days or hours. */
@@ -367,6 +367,19 @@ export function roleLabel(roles: Schema['Roles']) {
   return result.join(' · ') || '구성원'
 }
 
+/** A zone kept from before stays in the list even when this browser does not know it. */
+export function ZoneSelect({ defaultValue, ...props }: { defaultValue: string } & FieldControl) {
+  return (
+    <Select id="mx-zone" name="timeZone" defaultValue={defaultValue} {...props}>
+      {[...new Set([defaultValue, ...Intl.supportedValuesOf('timeZone')])].sort().map((key) => (
+        <option key={key} value={key}>
+          {key}
+        </option>
+      ))}
+    </Select>
+  )
+}
+
 export function SettingsFields({
   theme,
   onTheme,
@@ -378,7 +391,7 @@ export function SettingsFields({
   onTheme: (theme: Theme) => void
   zone: string
   /** Error props for the time zone input, from useFieldErrors().field. */
-  field?: ComponentProps<typeof Input>
+  field?: FieldControl
   error?: ReactNode
 }) {
   return (
@@ -392,14 +405,9 @@ export function SettingsFields({
       </fieldset>
       <label htmlFor="mx-zone">
         시간대
-        <Input id="mx-zone" name="timeZone" defaultValue={zone} list="mx-zones" {...field} />
+        <ZoneSelect defaultValue={zone} {...field} />
         {error}
       </label>
-      <datalist id="mx-zones">
-        {Intl.supportedValuesOf('timeZone').map((value) => (
-          <option key={value} value={value} />
-        ))}
-      </datalist>
     </>
   )
 }

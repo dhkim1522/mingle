@@ -152,8 +152,8 @@ export async function adminUpdates(browser, origin, keys) {
     await admin.keyboard.press('Escape')
     await expect(dialog).toHaveCount(0)
     await row(account.email).click()
-    await button(dialog, /^계정 정지/).click()
-    await button(dialog, '계정 정지').click()
+    await button(dialog, /^이용 정지/).click()
+    await button(dialog, '이용 정지').click()
     await expect(row(account.email)).toContainText('이용 정지')
     await row(account.email).click()
     // A suspended account has no password to send again and is not suspended twice.
@@ -268,7 +268,7 @@ export async function adminUpdates(browser, origin, keys) {
       await button(modal, submit).click()
       await expect(modal).toHaveCount(0)
     }
-    await act(/회사 자료 열람/, '신규 회사 지원', '접근 시작')
+    await act(/회사 자료 열람/, '신규 회사 지원', '열람 시작')
     const kinds = ops.getByRole('combobox', { name: '자료 종류' })
     await kinds.selectOption('teams')
     await expect(ops.getByText('2건', { exact: true })).toBeVisible()

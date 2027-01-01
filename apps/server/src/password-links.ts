@@ -104,15 +104,14 @@ export async function passwordLink(ctx: Access) {
   return empty
 }
 
-export async function mailReceipt(
+/** Whose account it is, so the result names the person and not only the ID. */
+export async function issuedTo(
   ctx: Access,
-  account: string,
   id: string,
   email: string,
   displayName: string,
   roles: Schema['Roles'],
-): Promise<Schema['IssuedAccount']> {
-  const delivery = (await queueLink(ctx, account, true)) ?? fail(429, 'LINK_WAIT')
+): Promise<Omit<Schema['IssuedAccount'], 'expiresAt'>> {
   const { rows } = await ctx.db.query<{ id: string; name: string }>(
     `SELECT t.id,t.name FROM teams t JOIN team_members tm ON t.tenant_id=tm.tenant_id AND t.id=tm.team_id
   WHERE t.tenant_id=$1 AND tm.member_id=$2 ORDER BY tm.is_primary DESC,t.id`,
@@ -128,5 +127,16 @@ export async function mailReceipt(
       : roles.leadTeamIds.length
         ? '조직장'
         : '구성원'
-  return { id, email, displayName, team, role, ...delivery }
+  return { id, email, displayName, team, role }
+}
+export async function mailReceipt(
+  ctx: Access,
+  account: string,
+  id: string,
+  email: string,
+  displayName: string,
+  roles: Schema['Roles'],
+): Promise<Schema['IssuedAccount']> {
+  const delivery = (await queueLink(ctx, account, true)) ?? fail(429, 'LINK_WAIT')
+  return { ...(await issuedTo(ctx, id, email, displayName, roles)), ...delivery }
 }

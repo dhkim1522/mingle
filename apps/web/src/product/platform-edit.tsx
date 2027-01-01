@@ -96,6 +96,7 @@ function fields(row: Row, zone: string): Field[] {
 }
 const saveCodes = {
   FUTURE_EFFECTIVE_DATE: ['effectiveFrom', '오늘까지의 날짜를 선택해 주세요.'],
+  TEAM_EXISTS: ['name', '같은 이름의 조직이 있어요. 다른 이름을 입력해 주세요.'],
 } as const
 const order = whenRule(endAfter('startsAt', '종료 시간은 시작 시간보다 늦게 선택해 주세요.'))
 // 을 after a final consonant, 를 otherwise.

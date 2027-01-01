@@ -53,6 +53,8 @@ export function Credentials({ client, message, onSuccess, find = false }: Creden
   const fields = useFieldErrors<'email' | 'password' | 'newPassword' | 'confirm'>('mx-login')
   const { busy, error, setError, run } = useAction()
   const [waiting, setWaiting] = useState(false)
+  // Why the last session ended is old news once a sign-in is attempted, and its own result follows.
+  const [tried, setTried] = useState(false)
   useEffect(() => {
     if (!busy) {
       setWaiting(false)
@@ -107,22 +109,23 @@ export function Credentials({ client, message, onSuccess, find = false }: Creden
             newPassword === credentials.password && reused,
           ),
     )
-    if (ready)
-      void run(async () => {
-        try {
-          await signIn({ ...credentials, newPassword })
-        } catch (e) {
-          if (change && fields.fromApi(e, passwordCodes(reused))) return
-          if (e instanceof ApiError && ['TEMP_EXPIRED', 'INVALID_CREDENTIALS'].includes(e.code)) {
-            setTemporary(undefined)
-            fields.clear()
-            show(false)
-          }
-          if (e instanceof ApiError && e.code === 'UNAUTHENTICATED')
-            setError('브라우저의 사이트 쿠키 설정을 확인한 후 다시 로그인해 주세요.')
-          else throw e
+    if (!ready) return
+    setTried(true)
+    void run(async () => {
+      try {
+        await signIn({ ...credentials, newPassword })
+      } catch (e) {
+        if (change && fields.fromApi(e, passwordCodes(reused))) return
+        if (e instanceof ApiError && ['TEMP_EXPIRED', 'INVALID_CREDENTIALS'].includes(e.code)) {
+          setTemporary(undefined)
+          fields.clear()
+          show(false)
         }
-      })
+        if (e instanceof ApiError && e.code === 'UNAUTHENTICATED')
+          setError('브라우저의 사이트 쿠키 설정을 확인한 후 다시 로그인해 주세요.')
+        else throw e
+      }
+    })
   })
   // Shared with password recovery, which checks the same field with its own errors.
   const idField = (state: FieldControl, error: ReactNode) => (
@@ -177,7 +180,7 @@ export function Credentials({ client, message, onSuccess, find = false }: Creden
     )
   return (
     <Gate title={title} icon={KeyRound} tone="mint">
-      {message && !change && <Notice tone="warning">{message}</Notice>}
+      {message && !tried && !change && <Notice tone="warning">{message}</Notice>}
       <form className="mx-form" key={change ? 'change' : 'login'} onSubmit={submit} noValidate>
         {change && (
           <>
@@ -215,13 +218,15 @@ export function Credentials({ client, message, onSuccess, find = false }: Creden
         {change && (
           <div>
             <label htmlFor="mx-confirm">새 비밀번호 확인</label>
-            <Input
-              id="mx-confirm"
-              type="password"
-              name="confirm"
-              autoComplete="new-password"
-              {...fields.field('confirm', passwordFieldRules.confirm)}
-            />
+            <div className="mx-login-field">
+              <Input
+                id="mx-confirm"
+                type="password"
+                name="confirm"
+                autoComplete="new-password"
+                {...fields.field('confirm', passwordFieldRules.confirm)}
+              />
+            </div>
             {fields.message('confirm')}
           </div>
         )}

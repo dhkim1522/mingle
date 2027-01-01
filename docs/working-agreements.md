@@ -94,6 +94,7 @@
 
 | 버전 | 확정일 | 변경 내용 | 관련 PR |
 | --- | --- | --- | --- |
+| v1.111 | 2027-01-01 | [첫 정책](design/mingle-v1/index.html#publish)은 흔한 값과 오늘 날짜로 채우고 변경 사유를 묻지 않습니다. 연차 일수와 결재자는 채우지 않습니다. 여러 [계정을 발급](design/mingle-v1/index.html#issued)하면 한 사람을 한 줄에 두고 한 명씩 복사합니다. 이름이 같은 조직과 지난 적용일은 고칠 칸 아래에 이유를 알립니다. 하나뿐인 탭을 없애고 ‘순서 변경’, ‘이용 정지’, ‘열람’으로 말을 맞춥니다. | [#319](https://github.com/dhkim1522/mingle/pull/319) |
 | v1.110 | 2027-01-01 | 제품 전체에서 시각을 24시간제(‘16:48’)로 적습니다. [홈](design/mingle-v1/index.html#today)과 일정은 다시 열 때 앞서 받은 내용을 바로 보여 주고 새 내용으로 바꿉니다. 새 버전이 배포되면 창이 가려져 있고 쓰던 내용이 없을 때만 [조용히 새로고침](design/mingle-v1/index.html#app-update)합니다. 근무·휴가 정책이 없으면 관리자에게만 ‘설정하기’를 보여 줍니다. | [#318](https://github.com/dhkim1522/mingle/pull/318) |
 | v1.109 | 2027-01-01 | [결재선](design/mingle-v1/index.html#route)은 고른 사람을 칸 아래에 순서대로 보여 주고, [내 휴가](design/mingle-v1/index.html#leave)의 신청 내역은 전체, 진행 중, 완료 탭으로 나눕니다. [내 근무](design/mingle-v1/index.html#attendance)에서 휴가 신청으로 바로 가고, 근무 기록의 줄을 누르면 정정 창이 열립니다. 위임은 처음부터 전체 문서를 고르고 ‘휴가 외 문서’도 고를 수 있습니다. | [#317](https://github.com/dhkim1522/mingle/pull/317) |
 | v1.108 | 2027-01-01 | 인사 관리에 [근무 조회](design/mingle-v1/index.html#worklog)를 추가합니다. 근태를 맡은 인사 담당자가 담당 범위의 근무 시간, 연장근무, 지각, 조퇴, 결근, 휴가를 사람별이나 [날짜별](design/mingle-v1/index.html#worklog-days)로 봅니다. 기간, 조직, 상태, 이름으로 거르면 합계도 바뀌고, 한 번에 3개월까지 봅니다. | [#316](https://github.com/dhkim1522/mingle/pull/316) |

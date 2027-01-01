@@ -81,6 +81,7 @@ const accountCodes = {
   INVALID_TITLE: ['title', '목록에 없는 직책이에요. 다시 선택해 주세요.'],
   INVALID_USER_TYPE: ['userType', '목록에 없는 사용자 유형이에요. 다시 선택해 주세요.'],
   INVALID_RANK: ['rank', '목록에 없는 직급이에요. 다시 선택해 주세요.'],
+  POLICY_CONFLICT: 'teams',
 } as const
 
 export function ChoiceField({
@@ -123,11 +124,14 @@ function TeamPicker({
   teamIds,
   leadTeamIds,
   update,
+  field: mark,
 }: {
   teams: Team[]
   teamIds: string[]
   leadTeamIds: string[]
   update: (teamIds: string[], leadTeamIds: string[]) => void
+  /** Error state for the last team, the one that was added. */
+  field?: FieldControl
 }) {
   const name = (id: string) => teams.find((t) => t.id === id)?.name ?? ''
   const set = (ids: string[], leads = leadTeamIds) =>
@@ -155,6 +159,7 @@ function TeamPicker({
               <Select
                 id={field}
                 aria-label={index ? '겸직 조직' : '주 소속 조직'}
+                {...(index === extra.length ? mark : undefined)}
                 value={id}
                 onChange={(e) => select(index, e.target.value)}
               >
@@ -368,6 +373,7 @@ function CatalogEditor({
 }
 // The chosen parent was removed or would put the team under itself.
 const teamCodes = {
+  TEAM_EXISTS: ['name', '같은 이름의 조직이 있어요. 다른 이름을 입력해 주세요.'],
   INVALID_TEAM: ['parentId', '선택할 수 없는 상위 조직이에요. 다른 조직을 선택해 주세요.'],
 } as const
 const examples: Record<CatalogKind, string> = { titles: '팀장', ranks: '대리', userTypes: '계약직' }
@@ -424,6 +430,8 @@ function MemberEditor({
     member?.contact ?? (like?.title ? { title: like.title } : {}),
   )
   const [userType, setUserType] = useState(member?.userType ?? like?.userType ?? '')
+  const asksTitle = catalog.titles.length > 0 || !!member?.contact?.title
+  const asksUserType = catalog.userTypes.length > 0 || !!member?.userType
   const today = todayIn(settings.timeZone)
   const [hr, editHr] = useState({ position: '', joinedOn: '' })
   // The first HR record can be written only by someone with HR records scope over the new member.
@@ -450,7 +458,6 @@ function MemberEditor({
   const email = member?.email ?? username + '@' + domain
   const duplicate = !member && members.some((m) => m.email.toLowerCase() === email.toLowerCase())
   const scoped = hrEnabled && (hrAll || hrTeamIds.length > 0)
-  const incomplete = hrEnabled && (!scoped || !hrPermissions.length)
   const fields = useFieldErrors<
     | 'displayName'
     | 'username'
@@ -459,6 +466,7 @@ function MemberEditor({
     | 'personalEmail'
     | 'teams'
     | 'hr'
+    | 'hrPermissions'
     | 'hrRecord'
     | 'workEmail'
     | 'workPhone'
@@ -477,7 +485,8 @@ function MemberEditor({
           : duplicate && '이미 사용 중인 아이디예요. 다른 아이디를 입력해 주세요.'),
       personalEmail: !member && passwordLinksEnabled && !personal && '개인 이메일을 입력해 주세요.',
       teams: unassigned && '복직할 조직을 선택하거나 소속 조직 없이 복직을 선택해 주세요.',
-      hr: incomplete && (scoped ? '담당 기능을 한 가지 이상 선택해 주세요.' : '담당 범위를 선택해 주세요.'),
+      hr: hrEnabled && !scoped && '담당 범위를 선택해 주세요.',
+      hrPermissions: hrEnabled && !hrPermissions.length && '담당 기능을 한 가지 이상 선택해 주세요.',
       hrRecord:
         partial &&
         (canRecord
@@ -674,30 +683,37 @@ function MemberEditor({
           />
         )}
       </div>
-      <div className="ma-fields">
-        <label htmlFor="mx-title">
-          직책
-          <ChoiceField
-            id="mx-title"
-            list={catalog.titles}
-            value={card.title ?? ''}
-            onChange={(title) => editCard({ ...card, title })}
-            {...fields.field('title')}
-          />
-          {fields.message('title')}
-        </label>
-        <label htmlFor="mx-user-type">
-          사용자 유형
-          <ChoiceField
-            id="mx-user-type"
-            list={catalog.userTypes}
-            value={userType}
-            onChange={setUserType}
-            {...fields.field('userType')}
-          />
-          {fields.message('userType')}
-        </label>
-      </div>
+      {/* A company without a list has nothing to choose from, so the field waits until there is one. */}
+      {(asksTitle || asksUserType) && (
+        <div className="ma-fields">
+          {asksTitle && (
+            <label htmlFor="mx-title">
+              직책
+              <ChoiceField
+                id="mx-title"
+                list={catalog.titles}
+                value={card.title ?? ''}
+                onChange={(title) => editCard({ ...card, title })}
+                {...fields.field('title')}
+              />
+              {fields.message('title')}
+            </label>
+          )}
+          {asksUserType && (
+            <label htmlFor="mx-user-type">
+              사용자 유형
+              <ChoiceField
+                id="mx-user-type"
+                list={catalog.userTypes}
+                value={userType}
+                onChange={setUserType}
+                {...fields.field('userType')}
+              />
+              {fields.message('userType')}
+            </label>
+          )}
+        </div>
+      )}
       {!member && (
         <div className="mx-account-input">
           <label htmlFor="personal-email">
@@ -773,6 +789,7 @@ function MemberEditor({
               teams={teams}
               teamIds={teamIds}
               leadTeamIds={leadTeamIds}
+              field={restoring && !teamIds.length ? undefined : fields.field('teams')}
               update={(ids, leads) => {
                 onEdited()
                 fields.clear('teams')
@@ -784,7 +801,7 @@ function MemberEditor({
             {restoring && (
               <Checkbox
                 label="소속 조직 없이 복직"
-                {...fields.field('teams')}
+                {...(teamIds.length ? {} : fields.field('teams'))}
                 checked={noTeam}
                 onChange={() => {
                   confirmNoTeam(!noTeam)
@@ -799,7 +816,7 @@ function MemberEditor({
       ) : (
         <Notice>등록된 조직이 없어요. 소속 조직은 나중에 지정할 수 있어요.</Notice>
       )}
-      {!member && teams.length > 0 && canRecord && (
+      {!member && teams.length > 0 && canRecord && catalog.ranks.length > 0 && (
         <fieldset className="mx-form ma-hr" onChangeCapture={() => fields.clear('hrRecord')}>
           <legend>
             <span className="ma-title">
@@ -885,7 +902,7 @@ function MemberEditor({
           <legend>인사·근태·휴가 담당 범위</legend>
           <Checkbox
             label="회사 전체"
-            {...(!scoped ? fields.field('hr') : {})}
+            {...fields.field('hr')}
             checked={hrAll}
             onChange={() => setAll(!hrAll)}
           />
@@ -900,13 +917,18 @@ function MemberEditor({
             ))}
         </fieldset>
       )}
-      {scoped && (
-        <fieldset className="mx-options" disabled={!owner} onChangeCapture={() => fields.clear('hr')}>
+      {fields.message('hr')}
+      {hrEnabled && (
+        <fieldset
+          className="mx-options"
+          disabled={!owner}
+          onChangeCapture={() => fields.clear('hrPermissions')}
+        >
           <legend>담당 기능</legend>
           {hrKeys.map((key, index) => (
             <Checkbox
               key={key}
-              {...(index === 0 ? fields.field('hr') : {})}
+              {...(index === 0 ? fields.field('hrPermissions') : {})}
               label={permissions[key]}
               checked={hrPermissions.includes(key)}
               onChange={() => setPermissions(toggle(hrPermissions, key))}
@@ -914,7 +936,7 @@ function MemberEditor({
           ))}
         </fieldset>
       )}
-      {fields.message('hr')}
+      {fields.message('hrPermissions')}
       {selfRestricted && <p className="mx-muted">본인의 소속과 권한은 직접 변경할 수 없어요.</p>}
       {self && owner && <p className="mx-muted">소속이나 담당 권한을 변경하면 다시 로그인해야 해요.</p>}
       <div className="mx-actions">

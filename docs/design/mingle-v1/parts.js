@@ -350,7 +350,7 @@ function shell(active, content, type = 'work', extra = '') {
             desk ? 'profilemenu' : accountMenu,
             desk
               ? av()
-              : person(ops ? '김민준' : '김하늘', ops ? '플랫폼 운영자' : '최고관리자') +
+              : (ops ? flex(av('운영'), copy('플랫폼 운영자')) : person('김하늘', '최고관리자')) +
                   i('chevron-up', 17),
             'me',
           ),
@@ -363,7 +363,7 @@ function shell(active, content, type = 'work', extra = '') {
       ? flex(mark, b('플랫폼 운영'))
       : div('flex company', mark + (desk ? b('모래상자') : copy('모래상자', '관리자 시스템')))) +
       flex(
-        desk ? go(hasFeed ? 'approvals' : 'inbox', i('bell') + badge, 'iconbtn' + (hasFeed ? ' active' : '')) : go(accountMenu, av(ops ? '김민준' : '김하늘'), 'mobile-account'),
+        desk ? go(hasFeed ? 'approvals' : 'inbox', i('bell') + badge, 'iconbtn' + (hasFeed ? ' active' : '')) : go(accountMenu, av(ops ? '운영' : '김하늘'), 'mobile-account'),
         desk ? '' : go(ops ? 'opsmenu' : 'adminmenu', i('menu'), secondary ? 'iconbtn active' : 'iconbtn'),
       ),
   )

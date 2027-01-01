@@ -4,7 +4,7 @@ const sheets = {
   profilemenu: ['내 프로필', 'profile-me', 'account', 'login-return'],
   adminmenu: ['관리자 시스템', 'home', 'theme', 'members', 'hr', 'rules', 'approval-policy', 'changes', 'managermenu'],
   opsmenu: ['플랫폼 운영', 'ops', 'events', 'operatormenu'],
-  operatormenu: ['김민준 · 플랫폼 운영자', 'ops-settings', 'login'],
+  operatormenu: ['플랫폼 운영자', 'ops-settings', 'login'],
   managermenu: ['김하늘 · 최고관리자', 'account', 'settings', 'start', 'login-return'],
   ...Object.fromEntries(
     Object.entries(recordMenus).map(([id, { row, ops }]) => [
