@@ -61,6 +61,7 @@ import { alertFor, errorMessage, Loading, StatusBadge, useAction, useCommand } f
 import { attachmentHint, Files, type RefusedFile, RefusedFiles, sortPicked, uploadAttachment } from './files'
 import { LinkedText } from './linked-text'
 import { usePreferences } from './preferences'
+import { holdPage } from './quiet-update'
 import {
   autoRoomName,
   type Directory,
@@ -129,6 +130,8 @@ export function useOutbox(client: Client, refresh: (type: string) => void, conne
   }
   // What was typed over a message and not saved, by message. Editing that message again brings it back.
   const [edits] = useState(() => new Map<string, { source: string; text: string }>())
+  // It has no field on the screen once the conversation is closed, so nothing else tells that it is there.
+  useEffect(() => holdPage(() => [...edits.values()].some(({ source, text }) => text !== source)), [edits])
   const running = useRef(new Set<string>())
   const resumed = useRef(0)
   const discard = (id: string) => update((queue) => queue.filter((m) => m.clientMessageId !== id))

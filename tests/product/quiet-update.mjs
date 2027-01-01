@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { freshCompany } from './fresh-company.mjs'
@@ -65,7 +66,7 @@ export async function quietUpdate(browser, origin, keys) {
   const admin = await freshCompany(origin, operator, keys.owner, '새 버전')
   const team = await admin.post('/admin/teams', { name: '제품팀' })
   const member = await admin.colleague('ga', '가람', [team.id])
-  await admin.colleague('na', '나래', [team.id])
+  const friend = await admin.colleague('na', '나래', [team.id])
   const served = await fetch(origin + '/app')
   assert.equal(served.headers.get('x-mingle-release'), 'local')
   assert.match(await served.text(), /<html [^>]*data-release="local"/)
@@ -77,6 +78,10 @@ export async function quietUpdate(browser, origin, keys) {
     return one
   }
   try {
+    // Made first: the stand-in for the old page gets no live updates.
+    const { id: room } = await member.post('/rooms', { kind: 'direct', otherMemberIds: [friend.id] }, 201)
+    const sent = { body: '처음 보낸 말', clientMessageId: randomUUID() }
+    await member.post(`/rooms/${room}/messages`, sent, 201)
     const tab = await start()
     const { page } = tab
     // In sight, nothing happens.
@@ -118,6 +123,35 @@ export async function quietUpdate(browser, origin, keys) {
     await page.route('**/app', (route) => (document(route) ? route.fallback() : route.abort()))
     await tab.stays('offline')
     await page.unroute('**/app')
+
+    // A message being changed stays after another menu is opened, when its field is gone.
+    await button(page, '대화').click()
+    await page.getByRole('button', { name: /나래/ }).first().click()
+    const edit = async (text) => {
+      const mine = page.getByRole('article', { name: '내 메시지' }).filter({ hasText: sent.body })
+      await button(mine, '메시지 메뉴').click()
+      await page.getByRole('menuitem', { name: '메시지 수정' }).click()
+      await page.getByLabel('수정할 내용').fill(text)
+    }
+    await edit('고치던 말')
+    await button(page, '업무').click()
+    await expect(button(page, '새 업무')).toBeVisible()
+    await tab.stays('a changed message stays')
+    await button(page, '대화').click()
+    await edit(sent.body)
+
+    // A file that could not be stored stays for another try.
+    await page.route('**/v1/drive/files', (route) => route.abort())
+    await button(page, '드라이브').click()
+    await page
+      .locator('main.drive input[type=file]')
+      .setInputFiles({ name: '견적.txt', mimeType: 'text/plain', buffer: Buffer.from('가상 견적') })
+    const box = page.getByRole('region', { name: '올리기' })
+    await expect(box.getByRole('alert')).toBeVisible()
+    await button(page, '업무').click()
+    await tab.stays('a file that was not stored stays')
+    await button(page, '드라이브').click()
+    await button(box, '닫기').click()
 
     await button(page, '업무').click()
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()

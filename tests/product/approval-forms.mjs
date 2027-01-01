@@ -2,9 +2,10 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { api } from './access.mjs'
+import { driveCompany } from './drive.mjs'
 import { program, zip } from './program-files.mjs'
 import { fieldsHold } from './field-alignment.mjs'
-import { fixture } from './managed-login.mjs'
+import { fixture, loginPage } from './managed-login.mjs'
 import { chooseOne, choosePeople, draftStep, fillWhen, peopleField, peopleList } from './people.mjs'
 
 const url = '/admin/approval-forms'
@@ -648,6 +649,36 @@ async function departmentless({ origin, admin, employee, yunId, adminId, token, 
 }
 
 // Run after other layout captures because this fixture publishes an amount-based policy.
+/** A company that has not set its approvals up yet still writes, reads and changes drafts. */
+export async function draftWithoutPolicy(origin, keys, browser) {
+  const { leader } = await driveCompany(origin, keys, [])
+  for (const width of [1440, 390]) {
+    const context = await browser.newContext({ viewport: { width, height: 900 }, locale: 'ko-KR' })
+    try {
+      const page = await context.newPage()
+      page.setDefaultTimeout(10000)
+      await loginPage(page, origin, { [leader.email]: leader.password }, leader.email)
+      const title = `정책 전 기안 ${width}`
+      await leader.post('/approvals', { title, body: '처음 내용' }, 201)
+      const button = (name, root = page) => root.getByRole('button', { name, exact: true })
+      await button('결재').click()
+      await button('내 기안').click()
+      await page.getByRole('button', { name: new RegExp(title) }).click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByText('결재 정책이 없어 결재를 요청할 수 없어요.')).toBeVisible()
+      await expect(dialog.getByText(title, { exact: true })).toBeVisible()
+      await dialog
+        .locator('input[type=file]')
+        .setInputFiles({ name: '견적.txt', mimeType: 'text/plain', buffer: Buffer.from('가상 견적') })
+      await expect(dialog.getByText('견적.txt')).toBeVisible()
+      await button('이전', dialog).click()
+      await expect(dialog.getByLabel('문서 제목')).toHaveValue(title)
+      await expect(dialog.getByText('처음 내용')).toBeVisible()
+    } finally {
+      await context.close()
+    }
+  }
+}
 export async function approvalFormLayout(page, origin, keys, inspect, large = false) {
   const admin = api(origin)
   const reviewer = api(origin)

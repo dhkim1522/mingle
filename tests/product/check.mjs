@@ -10,7 +10,7 @@ import { account } from './account.mjs'
 import { accountRecovery } from './account-recovery.mjs'
 import { addressBook } from './address-book.mjs'
 import { amountRoute } from './amount-route.mjs'
-import { approvalFormsTest } from './approval-forms.mjs'
+import { approvalFormsTest, draftWithoutPolicy } from './approval-forms.mjs'
 import { approvalList } from './approval-list.mjs'
 import { approvalNotices } from './approval-notices.mjs'
 import { approveTogether } from './approve-together.mjs'
@@ -275,6 +275,7 @@ async function product() {
     'PASS · public holidays and company closures: list, races, isolation, calendar, home and leave deduction',
   )
   await approvalFormsTest(origin, keys)
+  await draftWithoutPolicy(origin, keys, browser)
   console.log('PASS · approval forms by company, required items and pinned versions')
   await formOwnerTest(origin, keys)
   console.log('PASS · one approval form owner, refusals and hand-back to the top administrator')

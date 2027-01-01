@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ApiError, type Client, isTransient } from './api'
 import { errorMessage } from './controls'
 import { type DriveItem, lookOf, uploadProblem } from './drive-data'
+import { holdPage } from './quiet-update'
 
 type Upload = {
   key: string
@@ -77,6 +78,9 @@ export function useDriveUploads(client: Client) {
     window.addEventListener('beforeunload', ask)
     return () => window.removeEventListener('beforeunload', ask)
   }, [busy])
+  // What could not be stored waits for another try, or at least to be seen.
+  const unsettled = items.some((one) => one.state !== 'done')
+  useEffect(() => (unsettled ? holdPage() : undefined), [unsettled])
   return {
     items,
     shown,

@@ -69,6 +69,7 @@ import { accountId, companyCode } from './field-rules'
 import { AccountName, IssuedAccounts } from './issued-accounts'
 import { Activity, ScopedData } from './platform-data'
 import { Preferences, usePreferences } from './preferences'
+import { holdPage } from './quiet-update'
 import { statusTile } from './status-tones'
 
 type Tenant = Schema['Tenant']
@@ -288,6 +289,8 @@ function Console({
     const id = window.setTimeout(expired, Math.max(0, time))
     return () => clearTimeout(id)
   }, [access, expired])
+  // Opening the company again would ask for the reason again.
+  useEffect(() => (access ? holdPage() : undefined), [access])
   const toggleState = (value: Tenant['state']) => filter(state === value ? undefined : value)
   const count = (s: Tenant['state']) => tenants?.filter((t) => t.state === s).length ?? 0
   const matches = tenants?.filter(

@@ -49,17 +49,17 @@ function writing() {
   return false
 }
 
-const holds = new Set<object>()
-/** Keeps this page until the returned function is called, for what only this page knows. */
-export function holdPage() {
-  const hold = {}
+const holds = new Set<() => boolean>()
+/** Keeps this page until the returned function is called, for what only this page knows. `when` is asked each time. */
+export function holdPage(when = () => true) {
+  const hold = () => when()
   holds.add(hold)
   return () => void holds.delete(hold)
 }
 
 const idle = () =>
   document.hidden &&
-  !holds.size &&
+  ![...holds].some((held) => held()) &&
   !working() &&
   !writing() &&
   // An open window may hold a choice, and a message an action such as taking back a mail.
