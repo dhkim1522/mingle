@@ -1,6 +1,6 @@
 # 인프라 비용 계산
 
-조사일 2026-12-31 · 상태: 검토 중. 구성은 [#122](https://github.com/dhkim1522/mingle/issues/122)에서 정한다.
+조사일 2026-12-31, 국내 업체는 2027-01-01 · 상태: 검토 중. 구성은 [#122](https://github.com/dhkim1522/mingle/issues/122)에서 정한다.
 
 [배포 설계](delivery.md) · [시스템 구성](system-design.md) · [무료 한도와 사용량 계산기](infra-review.html)
 
@@ -31,6 +31,8 @@
 | --- | --- | ---: |
 | Lightsail + Supabase 서울 | 서버 2GB $12, DB Small $30, 메일 $20 | $62 (83,000원) |
 | AWS | EC2 small $22, RDS small $40, S3 $2.50, 전송 $13, 메일 $20 | $97 (129,000원) |
+
+국내 업체까지 넣은 비교는 [국내 업체](#국내-업체)에 있다.
 
 ## 1. 서버
 
@@ -146,6 +148,39 @@ Supabase Pro에는 DB 디스크 8GB, 파일 100GB, 전송 250GB가 들어 있다
 | Wasabi | $7.99 (11,000원) | $7.99 (11,000원) | $7.99 (11,000원) | 도쿄·싱가포르 |
 | Backblaze B2 | $0.63 (1,000원 미만) | $2.71 (4,000원) | $6.88 (9,000원) | 미국·유럽 |
 
+## 국내 업체
+
+조사일 2027-01-01. 다른 표처럼 부가세를 뺐다. (2차)는 공식 요금표에서 금액을 읽지 못해 다른 사이트의 값을 쓴 것이다. 관리형 DB의 (2차) 금액은 검색 결과에서만 보았고 원문은 열지 못했다.
+
+| 서버 | 사양 | 월 요금 | 포함 전송 | 조건 |
+| --- | --- | ---: | --- | --- |
+| [카페24 가상서버](https://hosting.cafe24.com/?controller=new_product_page&page=virtual) | 2GB, CPU 표기 없음 | 15,000원 | 500GB | 부가세 포함 16,000원. 설치비 22,000원 별도(부가세 포함). 리눅스는 일시 품절. 백업은 직접 |
+| [카페24 개발언어 VPS](https://hosting.cafe24.com/?controller=new_product_page&page=dev-vps) | 1 vCPU·2GB | 33,000원 | 2TB | 월 요금의 부가세 포함 여부는 확인 못 함. Node.js 24와 PostgreSQL 17 설치. 백업은 직접 |
+| 카페24 개발언어 VPS | 2 vCPU·4GB | 66,000원 | 4TB | 위와 같음 |
+| [iwinv](https://www.iwinv.kr/server/server) | 2 vCPU·2GB | 13,000원 | 하루 20GB | 넘으면 추가 요금. 직접 관리 |
+| iwinv | 2 vCPU·4GB | 28,000원 | 하루 20GB | 넘으면 추가 요금. 직접 관리 |
+| 네이버 클라우드 | 2 vCPU·4GB | [66,000원 (2차)](https://kenneth.co.kr/prices/seoul) | 확인 못 함 | 디스크 별도. 직접 관리 |
+| NHN Cloud | 2 vCPU·4GB | [67,000원 (2차)](https://kenneth.co.kr/prices/seoul) | 확인 못 함 | 디스크 별도. 직접 관리 |
+
+| 관리형 PostgreSQL | 사양 | 월 요금 | 조건 |
+| --- | --- | ---: | --- |
+| 카페24 | 확인 못 함 | 확인 못 함 | VPS 안에 설치된 DB는 직접 관리 |
+| [iwinv](https://www.iwinv.kr/database/dbms/postgresql) | 2 vCPU·2GB | 18,000원 | PostgreSQL 10만 제공. [2022년 11월에 지원이 끝난 버전](https://www.postgresql.org/support/versioning/)이라 쓰지 않는다. 밍글은 17로 검사한다 |
+| [네이버 클라우드](https://www.ncloud.com/product/database/cloudDbPostgresql) | 2 vCPU·4GB | [114,000원 (2차)](https://pickx.kr/en/servers) | 매일 백업, 최대 30일 보관, 특정 시점 복구 |
+| NHN Cloud | 2 vCPU·4GB | [111,000원 (2차)](https://pickx.kr/en/servers) | 디스크 20GB 포함 |
+
+파일 100GB, 월 200GB 전송일 때의 합계다.
+
+| 조합 | 계산 | 합계 | DB 관리와 백업 |
+| --- | --- | ---: | --- |
+| Lightsail + Supabase 서울 | 서버 2GB 16,000, DB 40,000, 메일 27,000 | 83,000원 | Supabase |
+| iwinv + Supabase 서울 | 서버 2GB 13,000, DB 40,000, 메일 27,000 | 80,000원 | Supabase |
+| iwinv 한 대에 DB까지 | 서버 4GB 28,000, R2 2,000, SES 7,000 | 37,000원 | 직접 |
+| Lightsail 한 대에 DB까지 | 서버 4GB 32,000, R2 2,000, SES 7,000 | 41,000원 | 직접 |
+| 카페24 한 대에 DB까지 | VPS 4GB 66,000, R2 2,000, SES 7,000 | 75,000원 | 직접 |
+
+판단(검토 중): 국내 저가 업체로 옮겨 줄어드는 돈은 같은 구성에서 월 3,000~4,000원이다. 큰 차이는 DB를 직접 관리할 때 생긴다. 인사와 결재 자료의 백업과 복구를 맡길 수 있게 DB는 관리형을 유지한다. 비용이나 국내 보관이 중요하면 Lightsail과 Supabase 서울 조합을 먼저 본다.
+
 ## 드라이브 용량 기준
 
 | 서비스 | 1인당 용량 | 40명 | 100명 | 1인당 월 요금(세금 별도) |
@@ -154,7 +189,7 @@ Supabase Pro에는 DB 디스크 8GB, 파일 100GB, 전송 250GB가 들어 있다
 | 네이버웍스 Standard | 100GB | 4TB | 10TB | 월간 8,500원, 연간 7,000원 |
 | Google Workspace Starter | 30GB | 1.2TB | 3TB | $7 |
 
-네이버웍스와 Google은 회사 전체가 용량을 함께 쓴다. Microsoft 365, 두레이, 하이웍스, 네이버 클라우드의 요금은 확인하지 못했다.
+네이버웍스와 Google은 회사 전체가 용량을 함께 쓴다. Microsoft 365, 두레이, 하이웍스의 요금은 확인하지 못했다.
 
 ## 알아 둘 것
 
