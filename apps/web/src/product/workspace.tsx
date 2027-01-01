@@ -35,6 +35,7 @@ import { CompanyCalendar } from './company-calendar'
 import { ShellLogo } from './company-logo'
 import {
   alertFor,
+  type Kept,
   Loading,
   read,
   Starting,
@@ -198,36 +199,44 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
     groups: 0,
     mail: 0,
   })
-  const refresh = useCallback((type: string) => {
-    if (['ready', 'approval.changed', 'leave.changed', 'settings.changed'].includes(type))
-      window.dispatchEvent(new Event('mingle:business'))
-    const all = ['ready', 'permissions.changed', 'settings.changed'].includes(type)
-    if (type === 'organization.changed') {
-      update((v) => ({ ...v, directory: v.directory + 1, work: v.work + 1 }))
-      return
-    }
-    if (type === 'presence.changed' || type === 'groups.changed') {
+  // Gone with this component, which is keyed by the membership and the version of its rights.
+  const [kept] = useState<Kept>(() => new Map())
+  const refresh = useCallback(
+    (type: string) => {
+      // What may be seen can have changed, also while the connection was away.
+      if (['ready', 'permissions.changed', 'settings.changed', 'organization.changed'].includes(type))
+        kept.clear()
+      if (['ready', 'approval.changed', 'leave.changed', 'settings.changed'].includes(type))
+        window.dispatchEvent(new Event('mingle:business'))
+      const all = ['ready', 'permissions.changed', 'settings.changed'].includes(type)
+      if (type === 'organization.changed') {
+        update((v) => ({ ...v, directory: v.directory + 1, work: v.work + 1 }))
+        return
+      }
+      if (type === 'presence.changed' || type === 'groups.changed') {
+        update((v) => ({
+          ...v,
+          presence: v.presence + 1,
+          groups: v.groups + Number(type === 'groups.changed'),
+        }))
+        return
+      }
+      if (type === 'mail.changed') {
+        update((v) => ({ ...v, mail: v.mail + 1 }))
+        return
+      }
       update((v) => ({
         ...v,
-        presence: v.presence + 1,
-        groups: v.groups + Number(type === 'groups.changed'),
+        notices: v.notices + 1,
+        mail: v.mail + Number(all),
+        presence: v.presence + Number(type === 'calendar.changed' || type === 'leave.changed'),
+        directory: v.directory + Number(all),
+        chat: v.chat + Number(all || type === 'room.changed'),
+        work: v.work + Number(all || ['task.changed', 'calendar.changed', 'leave.changed'].includes(type)),
       }))
-      return
-    }
-    if (type === 'mail.changed') {
-      update((v) => ({ ...v, mail: v.mail + 1 }))
-      return
-    }
-    update((v) => ({
-      ...v,
-      notices: v.notices + 1,
-      mail: v.mail + Number(all),
-      presence: v.presence + Number(type === 'calendar.changed' || type === 'leave.changed'),
-      directory: v.directory + Number(all),
-      chat: v.chat + Number(all || type === 'room.changed'),
-      work: v.work + Number(all || ['task.changed', 'calendar.changed', 'leave.changed'].includes(type)),
-    }))
-  }, [])
+    },
+    [kept],
+  )
   const deliveries = useDeliveries(client, version.mail, (id) =>
     showMail({ folder: 'sent', searching: false, id }),
   )
@@ -735,6 +744,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
                     client={client}
                     session={session}
                     revision={version.work + version.mail}
+                    kept={kept}
                     showWork={showWork}
                     openApproval={openApproval}
                     openCalendar={openCalendar}
@@ -753,6 +763,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
                   directory={directory}
                   revision={version.work}
                   refresh={refresh}
+                  kept={kept}
                   initial={companyEvent}
                 />
               )}

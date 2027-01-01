@@ -29,7 +29,7 @@ import {
   UsersRound,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ApiError } from './api'
+import { ApiError, isTransient } from './api'
 import { useEditConflict } from './edit-conflict'
 import { type EditPart, each } from './edit-merge'
 import { AudienceList, AudienceSummary, AudienceTree, CalendarTree } from './schedule-audience'
@@ -38,6 +38,7 @@ import {
   alertFor,
   EditButton,
   errorMessage,
+  type Kept,
   Loading,
   read,
   stamp,
@@ -67,6 +68,7 @@ import { EventEditor } from './workspace-editors'
 import { type CalendarSpan, MonthView } from './workspace-tasks'
 
 type CompanyEvent = Schema['CompanyEvent']
+type Month = Pick<Schema['CompanyCalendar'], 'items' | 'holidays'>
 type CompanyItem = Schema['CompanyCalendarItem']
 type Kind = CompanyEvent['kind']
 const eventParts: EditPart<CompanyEvent>[] = [
@@ -185,10 +187,12 @@ export function CompanyCalendar({
   directory,
   revision,
   refresh,
+  kept,
   initial,
 }: {
   directory: Directory
   revision: number
+  kept: Kept
   refresh: (type: string) => void
   /** Opens on this event's day with its detail, for a link from home. */
   initial?: CompanyEvent
@@ -229,14 +233,18 @@ export function CompanyCalendar({
     client
       .request<Schema['CompanyCalendar']>(path, { signal: controller.signal })
       .then((result) => {
-        if (!controller.signal.aborted)
-          setState({ path, revision, items: result.items, holidays: result.holidays })
+        if (controller.signal.aborted) return
+        const { items, holidays } = result
+        kept.set(path, { items, holidays } satisfies Month)
+        setState({ path, revision, items, holidays })
       })
       .catch((error) => {
-        if (!controller.signal.aborted) setState({ path, revision, error: errorMessage(error) })
+        if (controller.signal.aborted) return
+        if (!isTransient(error)) kept.delete(path)
+        setState({ path, revision, error: errorMessage(error) })
       })
     return () => controller.abort()
-  }, [client, path, revision, retry])
+  }, [client, path, revision, retry, kept])
   useEffect(() => {
     function revalidate() {
       if (!document.hidden) setRetry((n) => n + 1)
@@ -244,7 +252,9 @@ export function CompanyCalendar({
     document.addEventListener('visibilitychange', revalidate)
     return () => document.removeEventListener('visibilitychange', revalidate)
   }, [])
-  const loaded = state?.path === path ? state : undefined
+  // The path names the month and the calendars, so each choice starts from its own last answer.
+  const before = kept.get(path) as Month | undefined
+  const loaded = state?.path === path ? state : before && { path, revision: -1, error: undefined, ...before }
   const finished = loaded?.revision === revision && loaded
   // Revoke an open detail once a refreshed response no longer includes the event
   // and the event itself turns out to be cancelled or closed to me.
@@ -494,11 +504,13 @@ export function CompanyCalendar({
                 : !event && editing !== 'new'
                   ? editing.id
                   : undefined
-              setState((previous) =>
-                previous?.items
+              for (const key of kept.keys()) if (key.startsWith('/company/calendar')) kept.delete(key)
+              setState((previous) => {
+                const shown = previous?.path === path ? previous : loaded
+                return shown?.items
                   ? {
-                      ...previous,
-                      items: previous.items
+                      ...shown,
+                      items: shown.items
                         .filter((item) => item.type !== 'company' || item.event.id !== removeId)
                         .map((item) =>
                           event && item.type === 'company' && item.event.id === event.id
@@ -506,8 +518,8 @@ export function CompanyCalendar({
                             : item,
                         ),
                     }
-                  : previous,
-              )
+                  : previous
+              })
               if (event) select(wallClock(event.startsAt, zone).slice(0, 10))
               edit(undefined)
               refresh('calendar.changed')

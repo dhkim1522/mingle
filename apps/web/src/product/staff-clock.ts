@@ -3,7 +3,7 @@ import { toast } from '@mingle/ui'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from './api'
 import { useWrite } from './business-common'
-import { stamp, useAction, useLoad } from './controls'
+import { type Kept, stamp, useAction, useLoad } from './controls'
 import { clockMoved } from './shift-times'
 import { problem, type Shift, type StaffProps } from './staff-common'
 import { wallClock } from './workspace-data'
@@ -29,7 +29,13 @@ export function useShiftClock({
   visible = true,
   editing = false,
   settledToo,
-}: StaffProps & { visible?: boolean; editing?: boolean; settledToo?: () => void }) {
+  kept,
+}: StaffProps & {
+  visible?: boolean
+  editing?: boolean
+  settledToo?: () => void
+  kept?: { views: Kept; key: string }
+}) {
   const { data, error, reload, reloading } = useLoad(
     useCallback(
       async (signal: AbortSignal) => {
@@ -42,7 +48,7 @@ export function useShiftClock({
       },
       [client],
     ),
-    { keepOnReload: true },
+    { keepOnReload: true, kept },
   )
   const action = useAction()
   const write = useWrite(client)

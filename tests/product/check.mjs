@@ -43,6 +43,7 @@ import { lessInput } from './less-input.mjs'
 import { lostConnection } from './lost-connection.mjs'
 import { inboxPages } from './inbox-pages.mjs'
 import { readsGoOn } from './reads-go-on.mjs'
+import { reopen } from './reopen.mjs'
 import { savesGoOn } from './saves-go-on.mjs'
 import { mailTest } from './mail.mjs'
 import { mailBox } from './mail-box.mjs'
@@ -226,6 +227,8 @@ async function product() {
   await homeTest(origin, keys, browser)
   await missedShiftsTest(origin, keys, browser)
   console.log("PASS · home: clock-in, forgotten clock-out, today's work, approvals, schedule and isolation")
+  await reopen(origin, keys, browser)
+  console.log('PASS · home and calendar open again at once and keep nothing past the sign-in or a refusal')
   await keepDrafts(browser, origin, keys)
   console.log(
     'PASS · nothing being written is lost to a reload, a reconnect, Escape, a colleague or an app update',

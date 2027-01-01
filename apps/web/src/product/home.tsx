@@ -14,10 +14,12 @@ import {
   WifiOff,
 } from 'lucide-react'
 import { type ComponentProps, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { serverNow } from './api'
 import { scheduleOf } from './business-labels'
 import {
   alertFor,
   errorMessage,
+  type Kept,
   Loading,
   Missing,
   StatusBadge,
@@ -194,12 +196,14 @@ export function Home({
   client,
   session,
   revision,
+  kept,
   showWork,
   openApproval,
   openCalendar,
   openMail,
 }: StaffProps & {
   revision: number
+  kept: Kept
   showWork: (next: WorkDestination) => void
   openApproval: (id: string) => void
   openCalendar: (event?: Schema['CompanyEvent']) => void
@@ -210,10 +214,28 @@ export function Home({
   const [reviewing, review] = useState<Schema['ShiftReview']>()
   const [gaps, showGaps] = useState(false)
   const [all, showAll] = useState(false)
-  const clock = useShiftClock({ client, session, editing: !!correction })
+  // Yesterday's tasks and hours say nothing about today, so only what was read today is shown again.
+  const [opened] = useState(() => wallClock(new Date(serverNow()).toISOString(), zone).slice(0, 10))
+  const clock = useShiftClock({
+    client,
+    session,
+    editing: !!correction,
+    kept: { views: kept, key: 'clock ' + opened },
+  })
   const { data, error, reload } = useLoad(
-    useCallback((signal: AbortSignal) => client.request<HomeData>('/me/home', { signal }), [client]),
-    { keepOnReload: true, keepOnError: true, revision: String(revision) },
+    useCallback(
+      async (signal: AbortSignal) => {
+        const home = await client.request<HomeData>('/me/home', { signal })
+        return { ...home, ahead: Date.parse(home.serverTime) - Date.now() }
+      },
+      [client],
+    ),
+    {
+      keepOnReload: true,
+      keepOnError: true,
+      revision: String(revision),
+      kept: { views: kept, key: 'home ' + opened },
+    },
   )
   useReturnRefresh(reload)
   useEffect(() => {
@@ -221,15 +243,12 @@ export function Home({
     return () => window.removeEventListener('mingle:business', reload)
   }, [reload])
   // Server time, so a wrong device clock neither shifts the bar nor the date.
-  const sync = data ? Date.parse(data.serverTime) : 0
-  const base = useRef({ sync: 0, offset: 0 })
-  if (data && base.current.sync !== sync) base.current = { sync, offset: sync - Date.now() }
   const [, tick] = useState(0)
   useEffect(() => {
     const timer = setInterval(() => tick((n) => n + 1), 15_000)
     return () => clearInterval(timer)
   }, [])
-  const instant = new Date(Date.now() + base.current.offset)
+  const instant = new Date(Date.now() + (data?.ahead ?? 0))
   const now = wallClock(instant.toISOString(), zone)
   const today = now.slice(0, 10)
   const outdated = !!data && data.today < today

@@ -26,7 +26,7 @@ import {
   useState,
 } from 'react'
 import { adminPath, type AdminSection } from './admin-link'
-import { ApiError } from './api'
+import { ApiError, isTransient } from './api'
 import { findUpdate, hasUnsaved, onAppLeave, openWindow } from './device'
 import { FieldRejected } from './field-errors'
 import { type StatusName, statusTone } from './status-tones'
@@ -149,15 +149,43 @@ export function useDiscardGuard(
   }
 }
 
+/**
+ * What a screen last showed, so that opening it again starts from there. It lives inside one workspace, which is
+ * made anew for every sign-in, company and change of rights, and never in the browser's storage.
+ */
+export type Kept = Map<string, unknown>
+
 export function useLoad<T>(
   load: (signal: AbortSignal) => Promise<T>,
-  { keepOnReload = false, keepOnError = false, revision = '' } = {},
+  {
+    keepOnReload = false,
+    keepOnError = false,
+    revision = '',
+    kept,
+  }: {
+    keepOnReload?: boolean
+    keepOnError?: boolean
+    revision?: string
+    /** Starts from what was kept under this key, as `reloading` until the first answer. Needs `keepOnReload`. */
+    kept?: { views: Kept; key: string }
+  } = {},
 ) {
-  const [result, setResult] = useState<{ load: typeof load; serial: number; data?: T; error?: string }>()
+  const [result, setResult] = useState<
+    { load: typeof load; serial: number; data?: T; error?: string } | undefined
+  >(() => {
+    const data = kept?.views.get(kept.key) as T | undefined
+    return data === undefined ? undefined : { load, serial: -1, data }
+  })
   const [serial, setSerial] = useState(0)
   const reload = useCallback(() => setSerial((x) => x + 1), [])
   // Read when a load fails, so that a change of screen alone never loads again.
-  const keepsOnError = useEffectEvent(() => keepOnError)
+  const keepsOnError = useEffectEvent((error: unknown) => {
+    if (!kept || isTransient(error)) return keepOnError
+    // No longer mine to see, so neither the screen nor the next visit may show it.
+    kept.views.delete(kept.key)
+    return false
+  })
+  const keep = useEffectEvent((data: T) => void kept?.views.set(kept.key, data))
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
@@ -166,14 +194,16 @@ export function useLoad<T>(
     )
     void load(signal)
       .then((data) => {
-        if (!signal.aborted) setResult({ load, serial, data })
+        if (signal.aborted) return
+        keep(data)
+        setResult({ load, serial, data })
       })
       .catch((e) => {
         if (signal.aborted) return
         // A failed background refresh keeps the shown list so open editors below it stay mounted.
-        const keep = keepsOnError()
+        const stays = keepsOnError(e)
         setResult((previous) =>
-          keep && previous?.load === load && previous.data !== undefined
+          stays && previous?.load === load && previous.data !== undefined
             ? { ...previous, serial }
             : { load, serial, error: errorMessage(e) },
         )
