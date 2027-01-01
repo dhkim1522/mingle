@@ -5,19 +5,26 @@ import { catalogPath, changedScreens, checkUIEvidence } from './ui-evidence.mjs'
 
 export const owner = 'dhkim1522'
 
-// Database, sign-in and permission changes, and these checks themselves, go through a PR even for the owner.
+// Database, sign-in and permission changes, the apps, the image and these checks themselves go through a PR
+// even for the owner.
 const sensitive = [
   /^\.github\//,
+  /^apps\/(?:desktop|mobile)\/(?!.*\.md$)/,
   /^apps\/server\/sql\//,
-  /^apps\/server\/src\/(?:commands|core|directory|event-audience|invite|main|managed|platform|realtime|throttle)\.ts$/,
+  /^apps\/server\/src\/(?:business-documents|commands|core|directory|drive-share|event-audience|files|groups|invite|mail-clean|main|managed|otp|platform|push-preview|realtime|recovery-email|throttle)\.ts$/,
   /^apps\/server\/src\/[^/]*(?:access|auth|credential|login|password|permission|scope|session)[^/]*$/,
-  /^infra\/(?:[^/]+\.sql|pilot\.mjs|upgrades\.json)$/,
-  /^scripts\/(?:db-[^/]+|git\/.+|merge-checked\.mjs|push-[^/]+|release-checked\.mjs|staging-db\/.+)$/,
+  /^infra\/(?:[^/]+\.sql|deploy\.mjs|pilot\.mjs|upgrades\.json)$/,
+  /^scripts\/(?:ci-scope\.mjs|db-[^/]+|git\/.+|merge-checked\.mjs|push-[^/]+|quality(?:-rules)?\.mjs|release-checked\.mjs|staging-db\/.+|ui-evidence\.mjs)$/,
+  // What the image is built from. Only a PR builds it.
+  /^(?:\.dockerignore|\.node-version|Dockerfile|pnpm-workspace\.yaml|render\.yaml)$/,
 ]
 
+export const sensitivePaths = (paths) =>
+  paths.filter((path) => sensitive.some((pattern) => pattern.test(path)))
+
 export function checkDirectPaths(paths) {
-  const found = paths.filter((path) => sensitive.some((pattern) => pattern.test(path)))
-  assert.ok(!found.length, 'DB·로그인·권한과 배포 검사 변경은 PR로 올려 주세요 · ' + found.join(', '))
+  const found = sensitivePaths(paths)
+  assert.ok(!found.length, '이 파일은 PR로 올려 주세요 · ' + found.join(', '))
 }
 
 // GitHub rules enforce who may push; this decides whether the commits may skip a PR.

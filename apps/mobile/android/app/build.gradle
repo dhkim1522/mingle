@@ -36,6 +36,9 @@ dependencies {
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
     implementation 'com.google.firebase:firebase-messaging:26.0.3'
+    testImplementation "junit:junit:$rootProject.ext.junitVersion"
+    // Android's own classes are empty in a unit test.
+    testImplementation 'org.json:json:20250517'
 }
 
 apply from: 'capacitor.build.gradle'

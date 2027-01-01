@@ -44,7 +44,7 @@ Mac과 Xcode가 필요하다. 유료 개발자 계정이 없으면 7일마다 �
 
 ## 고친 뒤 확인
 
-연결 화면은 동기화할 때 앱에 복사된다. 문구나 모양은 원본에서 고치고 `tests/design/app-screen.spec.ts`로 확인한다. 웹 쪽 연결은 `tests/product/phone-app.mjs`가 검사한다. 앱 자체는 CI에서 빌드하지 않으므로 `apps/mobile`을 고치면 두 기기에서 확인한다.
+연결 화면은 동기화할 때 앱에 복사된다. 문구나 모양은 원본에서 고치고 `tests/design/app-screen.spec.ts`로 확인한다. 웹 쪽 연결은 `tests/product/phone-app.mjs`가 검사한다. PR에서 `apps/mobile`을 고치면 CI가 Android 앱을 빌드하고 알림 해독을 검사한다. iPhone 앱은 CI에서 빌드하지 않으므로 Xcode에서 빌드한다. 동작은 두 기기에서 확인한다.
 
 1. 로그인하고 앱을 완전히 종료했다 열어도 로그인이 유지된다.
 2. 대화 작성창, 멘션 목록, 대화상자 아래쪽 버튼이 키보드에 가리지 않는다.

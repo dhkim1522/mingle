@@ -3,25 +3,78 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { setTimeout as wait } from 'node:timers/promises'
 import { api, checkActions, checkPullRequestEvidence, owner, repo } from './merge-checked.mjs'
-import { checkDirectPaths } from './push-main.mjs'
+import { checkDirectPaths, sensitivePaths } from './push-main.mjs'
 
-// The owner may push small changes to main without a PR. push-main.mjs has already run the checks.
-function releaseDirect({ after }, request) {
-  // Start from the last released commit, so a push that was refused cannot ride along with the next one.
+const paths = (files) => files.flatMap((file) => [file.filename, file.previous_filename].filter(Boolean))
+const listed = '(.files|map({filename,previous_filename}))'
+
+/** The last commit that passed this check, so a push that was refused cannot ride along with the next release. */
+function lastReleased(after, request) {
   const released = request(
     'actions/workflows/release.yml/runs?branch=main&event=push&status=success&per_page=5',
   ).workflow_runs.find((run) => run.head_sha !== after)
   assert.ok(released, '마지막으로 배포한 main을 확인할 수 없습니다.')
+  return released.head_sha
+}
+
+function changedSince(released, after, request) {
   const { status, files } = request(
-    'compare/' + released.head_sha + '...' + after,
+    'compare/' + released + '...' + after,
     '--jq',
-    '{status,files:(.files|map({filename,previous_filename}))}',
+    '{status,files:' + listed + '}',
   )
   assert.equal(status, 'ahead', '직접 푸시한 커밋이 마지막 배포에서 이어지지 않습니다.')
   // GitHub lists at most 300 files.
   assert.ok(files.length < 300, '변경 파일이 너무 많습니다. PR로 올려 주세요.')
-  checkDirectPaths(files.flatMap((file) => [file.filename, file.previous_filename].filter(Boolean)))
+  return paths(files)
+}
+
+// The owner may push small changes to main without a PR. push-main.mjs has already run the checks.
+function releaseDirect({ after }, request) {
+  checkDirectPaths(changedSince(lastReleased(after, request), after, request))
   assert.equal(request('branches/main').commit.sha, after, '이미 더 최신 main 버전이 있습니다.')
+}
+
+const mergedAs = (sha, request) =>
+  request('commits/' + sha + '/pulls').filter(
+    (pr) => pr.base.ref === 'main' && pr.merged_at && pr.merge_commit_sha === sha,
+  )
+
+/** Whether a commit on main came from a PR that had passed the required checks. */
+function passedAsPullRequest(sha, request) {
+  const [found] = mergedAs(sha, request)
+  if (!found) return false
+  const pr = request('pulls/' + found.number)
+  try {
+    checkActions(pr, request, true)
+    return pr.merged_by?.login === owner
+  } catch {
+    return false
+  }
+}
+
+// A merge releases everything before it as well. What was pushed without a PR, or merged without the checks, and
+// never released may not hold the changes that need a PR, unless they have been taken back since.
+function checkWaiting({ before, after }, request) {
+  const released = lastReleased(after, request)
+  if (released === before) return
+  const { status, total, commits } = request(
+    'compare/' + released + '...' + before,
+    '--jq',
+    '{status,total:.total_commits,commits:(.commits|map(.sha))}',
+  )
+  assert.equal(status, 'ahead', '병합 전 main이 마지막 배포에서 이어지지 않습니다.')
+  assert.equal(commits.length, total, '배포하지 않은 커밋이 너무 많습니다.')
+  const unchecked = commits
+    .filter((sha) => !passedAsPullRequest(sha, request))
+    .flatMap((sha) => {
+      const files = request('commits/' + sha, '--jq', listed)
+      assert.ok(files.length < 300, '배포하지 않은 커밋의 변경 파일이 너무 많습니다.')
+      return paths(files)
+    })
+  if (!sensitivePaths(unchecked).length) return
+  const changed = new Set(changedSince(released, after, request))
+  checkDirectPaths(unchecked.filter((path) => changed.has(path)))
 }
 
 // Returns the merged PR number, or null for a direct push.
@@ -36,9 +89,7 @@ export function release(event, request) {
       !event.created,
     '소유자가 반영한 main 변경만 배포합니다.',
   )
-  const matches = request('commits/' + after + '/pulls').filter(
-    (pr) => pr.base.ref === 'main' && pr.merged_at && pr.merge_commit_sha === after,
-  )
+  const matches = mergedAs(after, request)
   // GitHub commits a merge as web-flow, so a merged PR whose link is not ready yet is not a direct push.
   if (!matches.length && request('commits/' + after).committer?.login === owner) {
     releaseDirect(event, request)
@@ -65,6 +116,7 @@ export function release(event, request) {
   )
   checkActions(pr, request, true)
   checkPullRequestEvidence(pr, request)
+  checkWaiting(event, request)
   assert.equal(request('branches/main').commit.sha, after, '이미 더 최신 main 버전이 있습니다.')
   return pr.number
 }

@@ -128,11 +128,15 @@ test('소유자가 최신 main에서 이어진 깨끗한 커밋을 검사한 뒤
 test('DB와 로그인·권한, 배포 검사 파일은 직접 반영하지 않는다', () => {
   const server = ['auth', 'commands', 'core', 'directory', 'event-audience', 'invite', 'login-timing', 'main']
   server.push('managed', 'password-links', 'password-mail', 'password', 'platform', 'realtime', 'scope')
-  server.push('staff-scope', 'throttle')
+  server.push('staff-scope', 'throttle', 'otp', 'recovery-email', 'drive-share', 'groups', 'files')
+  server.push('push-preview', 'business-documents', 'mail-clean')
   const paths = server.map((name) => 'apps/server/src/' + name + '.ts')
   paths.push('infra/upgrades.json', 'infra/staging.sql', 'infra/pilot.mjs', '.github/main-checks.json')
   paths.push('scripts/staging-db/plan.mjs', 'scripts/db-release.mjs', 'scripts/release-checked.mjs')
   paths.push('scripts/merge-checked.mjs', 'scripts/push-main.mjs', 'scripts/push-guard.mjs')
+  paths.push('scripts/ci-scope.mjs', 'scripts/quality.mjs', 'scripts/quality-rules.mjs')
+  paths.push('scripts/ui-evidence.mjs', 'infra/deploy.mjs', 'render.yaml', 'Dockerfile', '.dockerignore')
+  paths.push('.node-version', 'pnpm-workspace.yaml', 'apps/mobile/shell.mjs', 'apps/desktop/smoke.mjs')
   for (const path of [...paths, 'scripts/git/pre-push']) {
     assert.ok(existsSync(new URL('../../' + path, import.meta.url)), path)
     assert.throws(() => checkDirectPaths([path]), /PR로/, path)
@@ -142,12 +146,14 @@ test('DB와 로그인·권한, 배포 검사 파일은 직접 반영하지 않�
     'apps/web/src/product/home.css',
     'apps/server/src/notices.ts',
     'infra/pilot.md',
+    'apps/mobile/README.md',
   ])
 })
 
 const owner = { login: 'dhkim1522' }
 const repo = { full_name: 'dhkim1522/mingle' }
 const event = { before: 'base', after: 'merged', repository: repo, sender: owner, ref: 'refs/heads/main' }
+const releases = 'actions/workflows/release.yml/runs?branch=main&event=push&status=success&per_page=5'
 function fixture(author = owner) {
   const head = { sha: 'abc', ref: 'fix/example', repo }
   const pr = {
@@ -224,6 +230,7 @@ function fixture(author = owner) {
     responses['actions/runs/2'].pull_requests = []
     responses['branches/main'].commit.sha = 'merged'
     responses['commits/merged/pulls'] = [pr]
+    responses[releases] = { workflow_runs: [{ head_sha: 'merged' }, { head_sha: 'base' }] }
     responses['git/commits/merged'] = { parents: [{ sha: 'base' }], tree: { sha: 'tree' } }
     responses['git/commits/abc'] = { tree: { sha: 'tree' } }
     return pr
@@ -507,7 +514,7 @@ test('소유자가 직접 푸시한 커밋은 PR 없이 배포하고 DB·권한 
     const responses = {
       'commits/merged/pulls': [],
       'commits/merged': { committer: owner },
-      'actions/workflows/release.yml/runs?branch=main&event=push&status=success&per_page=5': runs,
+      [releases]: runs,
       'compare/released...merged': compare,
       'branches/main': { commit: { sha: 'merged' } },
     }
@@ -527,6 +534,59 @@ test('소유자가 직접 푸시한 커밋은 PR 없이 배포하고 DB·권한 
     assert.throws(() => release(event, direct(change)), reason)
   }
   assert.throws(() => release({ ...event, sender: { login: 'contributor' } }, direct()), /소유자/)
+})
+
+test('배포하지 못한 main의 변경은 다음 PR과 함께 배포되지 않는다', () => {
+  // `refused` was pushed to main and never released. Then the PR was merged on top of it.
+  function waiting(files, change = () => {}) {
+    const data = fixture()
+    data.merged()
+    const { responses } = data
+    responses[releases].workflow_runs[1].head_sha = 'released'
+    responses['compare/released...base'] = { status: 'ahead', total: 1, commits: ['refused'] }
+    responses['commits/refused/pulls'] = []
+    responses['commits/refused'] = files.map((filename) => ({ filename }))
+    responses['compare/released...merged'] = {
+      status: 'ahead',
+      files: [...files, 'README.md'].map((filename) => ({ filename })),
+    }
+    change(responses)
+    return data.api
+  }
+  const auth = 'apps/server/src/auth.ts'
+  assert.equal(release(event, waiting(['apps/server/src/notices.ts'])), 16)
+  assert.throws(() => release(event, waiting([auth])), /PR로/)
+  // The merged PR itself takes the change back.
+  const back = (r) => {
+    r['compare/released...merged'].files = [{ filename: 'README.md' }]
+  }
+  assert.equal(release(event, waiting([auth], back)), 16)
+  // An earlier PR whose release failed has been checked. One that was merged without its checks has not.
+  const earlier = (conclusion) => (r) => {
+    const pr = { ...r['commits/merged/pulls'][0], number: 15, merge_commit_sha: 'refused' }
+    pr.head = { ...pr.head, sha: 'def' }
+    r['commits/refused/pulls'] = [pr]
+    r['pulls/15'] = pr
+    const { check_runs: jobs, total_count } = r['commits/abc/check-runs?filter=latest&per_page=100']
+    r['commits/def/check-runs?filter=latest&per_page=100'] = {
+      total_count,
+      check_runs: jobs.map((job) => ({
+        ...job,
+        conclusion,
+        details_url: job.details_url.replace(/runs\/(\d)/, 'runs/1$1'),
+      })),
+    }
+    for (const id of [1, 2]) r['actions/runs/1' + id] = { ...r['actions/runs/' + id], head_sha: 'def' }
+  }
+  assert.equal(release(event, waiting([auth], earlier('success'))), 16)
+  assert.throws(() => release(event, waiting([auth], earlier('failure'))), /PR로/)
+  for (const [change, reason] of [
+    [(r) => (r['compare/released...base'].status = 'diverged'), /이어지지/],
+    [(r) => (r['compare/released...base'].total = 251), /너무 많습니다/],
+    [(r) => (r['commits/refused'] = Array(300).fill({ filename: 'README.md' })), /너무 많습니다/],
+    [(r) => r[releases].workflow_runs.pop(), /마지막으로 배포/],
+  ])
+    assert.throws(() => release(event, waiting(['README.md'], change)), reason)
 })
 
 test('병합 직전에 이름 변경 전 경로까지 확인하고 화면 기록이 없으면 중단한다', () => {
