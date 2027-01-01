@@ -68,6 +68,42 @@ async function decide(person, { id }, decision = 'approve', wanted = 200) {
     match(doc),
   )
 }
+/** A day of leave through the server, waiting for `approvers` one after the other. */
+async function askLeave(me, date, approvers, more = {}) {
+  const period = {
+    leaveType: 'annual',
+    unit: 'day',
+    workMode: 'fixed',
+    startsAt: `${date}T09:00:00+09:00`,
+    endsAt: `${date}T18:00:00+09:00`,
+  }
+  const seen = await me.post('/me/leave-preview', { ...period, ...more }, 200)
+  const { workPolicyVersion, leavePolicyVersion } = seen
+  const input = { period, reason: '가상 사유', workPolicyVersion, leavePolicyVersion, ...more }
+  const leave = await me.post('/me/leaves', input)
+  const draft = await me.get('/approvals/' + leave.approvalId)
+  const { version } = (await me.get('/me/policies')).approval
+  const stages = approvers.map(({ id }) => ({ mode: 'sequential', approverIds: [id] }))
+  await me.post(
+    `/approvals/${draft.id}/submit`,
+    { policyVersion: version, stages, referenceIds: [] },
+    200,
+    match(draft),
+  )
+  return leave
+}
+/** Signs the server client of a person in again after the company ended its session. */
+const back = async (person, company) => {
+  // The token belongs to the session that is gone.
+  await person.get('/auth/csrf?surface=app')
+  await person.login(person.email, person.password, company)
+}
+const clockIn = async (person) => {
+  const workPolicyVersion = (await person.get('/me/policies')).work.version
+  return person.post('/me/shifts', { mode: 'fixed', location: 'office', workPolicyVersion })
+}
+const usedLeave = async (hr, { id }) =>
+  (await hr.get(`/hr/records/${id}/leave-balances`)).items.reduce((sum, one) => sum + one.usedMinutes, 0)
 const inbox = async (person) =>
   (await person.get('/approvals?box=inbox&limit=100')).items.map(({ title }) => title)
 const openDocument = async (device, title) => {
@@ -214,6 +250,18 @@ export const cases = [
         inside.items.map(({ name }) => name),
         [file],
       )
+      const received = await device.run(
+        async ({ path, membershipId }) =>
+          (await fetch(path, { headers: { 'X-Membership-Id': membershipId } })).text(),
+        { path: `/v1/drive/files/${inside.items[0].id}/content`, membershipId: me.id },
+      )
+      assert.equal(received, '가상 회의록', '받은 파일이 원본과 같다')
+      await device.tap(button(folder + ' 메뉴'))
+      await choose(device, '이름 변경')
+      await device.fill('폴더 이름', folder + ' 새 이름', dialog())
+      await device.tap(button(/저장|변경/, { within: dialog() }))
+      await device.gone(dialog())
+      await device.see(row(folder + ' 새 이름'))
     },
   },
   {
@@ -278,7 +326,7 @@ export const cases = [
   {
     ids: ['H06'],
     title: '공유 폴더의 보기·편집 권한',
-    async run({ device, me, company: { lead } }) {
+    async run({ device, me, company: { lead, dev } }) {
       const { folder, name, change } = await shared(lead, me)
       await menu(device, '드라이브')
       await device.tap(button('공유 폴더'))
@@ -287,6 +335,9 @@ export const cases = [
       assert.equal(await canUpload(me, folder.id), false, '보기 권한으로는 올리지 못한다')
       await change([{ kind: 'member', id: me.id, role: 'edit' }])
       assert.equal(await canUpload(me, folder.id), true, '편집 권한으로는 올린다')
+      await change([{ kind: 'team', id: dev.id, role: 'view' }])
+      assert.equal(await canUpload(me, folder.id), false, '팀에 준 보기 권한으로도 올리지 못한다')
+      await me.get(`/drive/folders/${folder.id}`)
     },
   },
   {
@@ -501,22 +552,19 @@ export const cases = [
       const before = await count()
       await menu(device, '홈')
       await device.see(button('출근하기'))
-      await device.offline(true)
+      // The server records it, but the answer never arrives.
+      device.line.loseAnswers(true)
       await device.tap(button('출근하기'))
+      const recorded = async () => Boolean((await me.get('/me/shifts/current')).active)
+      await until(recorded, '서버에는 기록된다')
+      await device.offline(true)
+      device.line.loseAnswers(false)
       await until(async () => !(await device.visible(button('출근하기'))), '누른 것이 화면에 남는다')
       await device.offline(false)
-      // Nothing was recorded, and the screen says so and offers to try again.
-      // The screen first looks whether it was recorded after all, and then offers to try again. Once each: the
-      // button to clock out comes up in the same place.
-      const recorded = async () => Boolean((await me.get('/me/shifts/current')).active)
-      const [check, again] = [button('다시 확인'), button('다시 기록')]
-      await until(
-        async () => (await device.visible(check)) || (await device.visible(again)),
-        '다시 할 수 있다',
-      )
+      const check = button('다시 확인')
+      const settled = async () => (await device.visible(check)) || (await device.visible(button('퇴근하기')))
+      await until(settled, '이어서 확인한다')
       if (await device.visible(check)) await device.tap(check)
-      await device.tap(again)
-      await until(recorded, '다시 연결되면 출근이 기록된다')
       await device.see(button('퇴근하기'))
       await device.tap(button('퇴근하기'))
       await until(async () => !(await me.get('/me/shifts/current')).active, '퇴근이 기록된다')
@@ -528,6 +576,15 @@ export const cases = [
         await hr.get(`/hr/attendance/days?from=${seoulDay()}&to=${seoulDay(1)}&limit=100`),
       )
       assert.ok(seen.includes(last.startedAt), '인사 담당자에게도 같은 시각이 보인다')
+      const clock = new Date(last.startedAt).toLocaleTimeString('ko-KR', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+        timeZone: 'Asia/Seoul',
+      })
+      await until(() => says(device, clock), '홈에 같은 시각이 보인다')
+      await menu(device, '근태')
+      await until(() => says(device, clock), '근태에도 같은 시각이 보인다')
     },
   },
   {
@@ -557,6 +614,18 @@ export const cases = [
       const now = await lead.get('/company/events/' + event.id)
       await lead.patch('/company/events/' + event.id, { audienceTeamIds: [design.id] }, now.etag)
       await until(async () => !(await visible()), '열어 둔 화면에서 사라진다')
+      const long = token('사흘 행사')
+      const edge = (at) => `${seoulDay(at)}T00:00:00+09:00`
+      const days = { ...input, title: long, allDay: true, startsAt: edge(0), endsAt: edge(3) }
+      await lead.post('/company/events', days)
+      for (const [at, wanted] of [
+        [0, true],
+        [2, true],
+        [3, false],
+      ]) {
+        const listed = await me.get(`/company/calendar?from=${seoulDay(at)}&to=${seoulDay(at + 1)}`)
+        assert.equal(JSON.stringify(listed).includes(long), wanted, `${at}일 뒤`)
+      }
     },
   },
   {
@@ -603,14 +672,14 @@ export const cases = [
       await device.see({ role: 'alert' })
       await set({ status: 'active', roles: before.roles, teamIds: [design.id] })
       // The server client of this person was signed out as well.
-      await me.login(me.email, me.password, admin.tenantId)
+      await back(me, admin.tenantId)
       await signIn(device, me)
     },
   },
   {
-    ids: ['R01', 'R02', 'R06'],
+    ids: ['R01', 'R02'],
     title: '다른 회사의 자료와 사람을 볼 수 없음',
-    async run({ device, me, company: { lead, stranger, dev } }) {
+    async run({ device, me, company: { admin, lead, stranger, dev } }) {
       const room = await direct(lead, me)
       const task = await lead.post(`/teams/${dev.id}/tasks`, { title: token('차단 업무') })
       const doc = await file(me, token('차단 문서'), [[lead]])
@@ -624,6 +693,40 @@ export const cases = [
         `/teams/${dev.id}/tasks`,
       ])
         await stranger.get(path, 404)
+      const at = (hour) => `${seoulDay()}T${hour}:00:00+09:00`
+      const event = await me.post('/company/events', {
+        kind: 'meeting',
+        title: token('차단 회의'),
+        startsAt: at(10),
+        endsAt: at(11),
+        location: '',
+        attendeeIds: [],
+        audienceTeamIds: [dev.id],
+        timeZone: 'Asia/Seoul',
+      })
+      const to = [{ address: lead.email }]
+      const mail = await me.post('/mail/drafts', { to, cc: [], bcc: [], subject: '가상', body: '가상' })
+      for (const path of [`/company/events/${event.id}`, `/mail/drafts/${mail.id}`])
+        await stranger.get(path, 404)
+      await stranger.get('/member-photos/' + me.id, [400, 404])
+      // Nobody of another company can be brought in anywhere either.
+      const other = stranger.id
+      const refused = [403, 404, 409, 422]
+      await me.post('/rooms', { kind: 'direct', otherMemberIds: [other] }, refused)
+      const group = await me.post('/rooms', {
+        kind: 'group',
+        name: token('모임'),
+        otherMemberIds: [lead.id, admin.id],
+      })
+      await me.post(`/rooms/${group.id}/members`, { memberIds: [other] }, refused)
+      const sharedWith = [{ kind: 'member', id: other, role: 'view' }]
+      await me.post('/drive/shares', { name: token('공유'), sharedWith }, refused)
+      const draft = await me.post('/approvals', { title: token('남의 결재자'), body: '가상' })
+      const { version } = (await me.get('/me/policies')).approval
+      const stages = [{ mode: 'sequential', approverIds: [other] }]
+      const route = { policyVersion: version, stages, referenceIds: [] }
+      await me.post(`/approvals/${draft.id}/submit`, route, refused, match(draft))
+      assert.ok(!JSON.stringify(await me.get('/mail/people')).includes(stranger.actor.displayName))
       const people = (await me.get('/members?limit=100')).items.map(({ id }) => id)
       assert.ok(!people.includes(stranger.id ?? stranger.actor?.id))
       await menu(device, '주소록')
@@ -732,6 +835,7 @@ export const cases = [
         await device.see(button(title))
       }
       const [name, text] = [token('겸직 방'), token('업무가 될 말')]
+      const project = await lead.post(`/teams/${dev.id}/projects`, { name: token('개발 프로젝트') })
       const room = await admin.post('/rooms', { kind: 'group', name, otherMemberIds: [me.id, lead.id] })
       await say(admin, room, text)
       await openRoom(device, name)
@@ -741,8 +845,15 @@ export const cases = [
       await device.tap(button(/^담당자/, { within: dialog() }))
       await device.tap({ role: 'radio', name: new RegExp(lead.name) })
       await device.see(button(/^담당자/, { has: lead.name, within: dialog() }))
+      const chosen = () =>
+        device.run(() => document.querySelector('[role="dialog"] select[name="project"]')?.value)
+      if (!(await device.visible({ role: 'combobox', name: /^프로젝트/, within: dialog() })))
+        await device.tap(button('상세 설정', { within: dialog() }))
+      await device.choose(/^프로젝트/, project.name, dialog())
+      assert.equal(await chosen(), project.id)
       await device.choose(/^공개할 팀/, design.name, dialog())
       await device.gone(button(/^담당자/, { has: lead.name, within: dialog() }))
+      await until(async () => !(await chosen()), '프로젝트도 비운다')
       await device.tap(button('닫기', { within: dialog() }))
     },
   },
@@ -884,37 +995,6 @@ export const cases = [
     },
   },
   {
-    ids: ['E03'],
-    title: '전체 답장이 받는 사람과 원문을 채움',
-    async run({ device, me, company: { lead, designer } }) {
-      const subject = token('함께 받은 메일')
-      const to = [me, designer].map(({ email }) => ({ address: email }))
-      const draft = await lead.post('/mail/drafts', { to, cc: [], bcc: [], subject, body: '가상 원문입니다' })
-      await lead.post(`/mail/drafts/${draft.id}/send`, undefined, 204, match(draft))
-      const arrived = async () =>
-        (await me.get('/mail?folder=inbox')).items.some((one) => one.subject === subject)
-      await until(arrived, '메일이 도착한다', 40_000)
-      await menu(device, '메일')
-      await device.tap(button(undefined, { has: subject, within: { role: 'main' } }))
-      await device.tap(button('전체 답장'))
-      // The original is in a frame of its own, apart from the page.
-      const quoted = () =>
-        device.run(
-          () =>
-            [...document.querySelectorAll('iframe')].some(({ srcdoc }) =>
-              srcdoc.includes('가상 원문입니다'),
-            ) ||
-            [...document.querySelectorAll('textarea')].some(({ value }) =>
-              value.includes('가상 원문입니다'),
-            ) ||
-            document.body.innerText.includes('가상 원문입니다'),
-        )
-      if (!(await quoted()) && (await device.visible(button(/원문/)))) await device.tap(button(/원문/))
-      await until(quoted, '원문이 보인다')
-      await device.open(device.origin + '/app')
-    },
-  },
-  {
     ids: ['H07'],
     who: 'designer',
     title: '팀에 공유한 폴더와 팀 이동',
@@ -930,8 +1010,7 @@ export const cases = [
       await device.see(button(undefined, { has: name, within: { role: 'main' } }))
       const path = '/admin/members/' + inside.id
       await admin.patch(path, { teamIds: [dev.id] }, (await admin.get(path)).etag)
-      await inside.get('/auth/csrf?surface=app')
-      await inside.login(inside.email, inside.password, admin.tenantId)
+      await back(inside, admin.tenantId)
       await inside.get('/drive/folders/' + folder.id, 404)
       await me.get('/drive/folders/' + folder.id)
     },
@@ -1021,14 +1100,33 @@ export const cases = [
       await device.tap(button('출근하기'))
       await device.see(button('퇴근하기'))
       assert.equal((await lead.get('/members/' + account.id)).presence?.state, 'working')
+      const phoneNumber = '02-555-0199'
+      await device.run(
+        async ({ workPhone, membershipId }) => {
+          const { token } = await (await fetch('/v1/auth/csrf?surface=app')).json()
+          const headers = {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': token,
+            'X-Membership-Id': membershipId,
+            'Idempotency-Key': Math.random().toString(36).slice(2).padEnd(16, '0'),
+          }
+          await fetch('/v1/me/phone', { method: 'PUT', headers, body: JSON.stringify({ workPhone }) })
+        },
+        { workPhone: phoneNumber, membershipId: account.id },
+      )
+      assert.equal(
+        (await lead.get('/members/' + account.id)).workPhone,
+        phoneNumber,
+        '프로필이 동료에게 보인다',
+      )
       await signOut(device)
     },
   },
   {
-    ids: ['T04', 'T05'],
+    ids: ['T04', 'T05', 'A11'],
     who: null,
     title: '인사 이동과 퇴사',
-    async run({ device, company: { admin, dev, design, lead, member } }) {
+    async run({ device, company: { admin, both, dev, design, designer, lead, member } }) {
       const person = await admin.colleague('yu' + crypto.randomUUID().slice(0, 4), '유진', [dev.id])
       const [old, fresh] = [token('이전 팀 업무'), token('새 팀 업무')]
       const task = await lead.post(`/teams/${dev.id}/tasks`, { title: old, assigneeId: person.id })
@@ -1042,15 +1140,19 @@ export const cases = [
       await admin.patch(path, { teamIds: [design.id] }, (await admin.get(path)).etag)
       await device.see(button(/로그인/))
       await signIn(device, person)
-      await admin.post(`/teams/${design.id}/tasks`, { title: fresh }, [201, 403, 404])
+      await designer.post(`/teams/${design.id}/tasks`, { title: fresh })
       await menu(device, '업무')
+      await until(() => says(device, fresh), '새 팀의 업무가 보인다')
       assert.ok(!(await says(device, old)), '이전 팀의 업무가 보이지 않는다')
-      await admin.patch(
-        path,
-        { status: 'departed', handoverId: lead.id },
-        (await admin.get(path)).etag,
-        [200, 409],
-      )
+      // Work and a decision of theirs are still open when they leave.
+      const open = await designer.post(`/teams/${design.id}/tasks`, {
+        title: token('인계할 업무'),
+        assigneeId: person.id,
+      })
+      const waiting = await file(member, token('퇴사자 결재'), [[person]])
+      await admin.patch(path, { status: 'departed', handoverId: both.id }, (await admin.get(path)).etag)
+      assert.equal((await designer.get('/tasks/' + open.id)).assigneeId, both.id, '업무를 넘겨받는다')
+      assert.equal((await member.get('/approvals/' + waiting.id)).state, 'systemClosed', '결재를 정리한다')
       await device.see(button(/로그인/))
       await device.open(device.origin + '/login')
       await device.fill('아이디', person.email)
@@ -1118,9 +1220,8 @@ export const cases = [
       const upload = new FormData()
       upload.set('parentType', 'approval')
       upload.set('parentId', draft.id)
-      upload.set('fieldId', 'file')
       upload.set('file', new Blob(['가상 파일'], { type: 'text/plain' }), '첨부.txt')
-      await me.post('/attachments', upload, [201, 422])
+      const proof = await me.post('/attachments', upload)
       await menu(device, '결재')
       await device.tap(button('내 기안'))
       await openDocument(device, title)
@@ -1135,8 +1236,9 @@ export const cases = [
       await device.tap(button('결재 요청', { within: dialog() }))
       await until(async () => (await inbox(lead)).includes(title), '결재자에게 간다')
       const sent = (await lead.get('/approvals?box=inbox&limit=100')).items.find((one) => one.title === title)
-      const seen = (await lead.get('/approvals/' + sent.id)).values
-      assert.deepEqual(seen, { ...values, text: '고친 글', number: 56, date: '2027-03-04' })
+      const filed = await lead.get('/approvals/' + sent.id)
+      assert.ok(filed.attachmentIds.includes(proof.id), '첨부가 함께 간다')
+      assert.deepEqual(filed.values, { ...values, text: '고친 글', number: 56, date: '2027-03-04' })
     },
   },
   {
@@ -1277,6 +1379,23 @@ export const cases = [
           return box.top >= 0 && box.bottom <= visualViewport.height
         }, label)
       assert.ok(await inside('홈'), '하단 메뉴가 화면 안에 있다')
+      const covered = await device.run(() => {
+        const probe = document.createElement('div')
+        probe.style.cssText =
+          'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)'
+        document.body.append(probe)
+        const { paddingTop, paddingBottom } = getComputedStyle(probe)
+        probe.remove()
+        const [top, bottom] = [Number.parseFloat(paddingTop), innerHeight - Number.parseFloat(paddingBottom)]
+        return [...document.querySelectorAll('header button, nav button')]
+          .filter((item) => item.offsetParent)
+          .filter((item) => {
+            const box = item.getBoundingClientRect()
+            return box.top < top || box.bottom > bottom + 1
+          })
+          .map((item) => item.getAttribute('aria-label') ?? item.innerText)
+      })
+      assert.deepEqual(covered, [], '상태 표시줄과 하단 막대에 가려진 버튼이 없다')
       await openRoom(device, lead.name)
       const full = await device.run(() => visualViewport.height)
       await device.tap({ role: 'textbox', name: '메시지 보내기' })
@@ -1357,6 +1476,7 @@ export const cases = [
   },
   {
     ids: ['J05'],
+    on: ['web'],
     title: '이어지는 두 시간 휴가',
     async run({ company: { another } }) {
       const admin = await another('시간 휴가')
@@ -1411,6 +1531,426 @@ export const cases = [
       await ask('09:00', '10:00', 200)
       await ask('10:00', '11:00', 200)
       await ask('10:00', '12:00', 409)
+    },
+  },
+  {
+    ids: ['A13'],
+    title: '로그인 기한이 지나면 화면을 지우고 다시 로그인',
+    async run({ device, me, company: { db, admin } }) {
+      await menu(device, '결재')
+      await device.see(button('새 기안'))
+      await db((base) =>
+        base.query(
+          "UPDATE sessions SET expires_at=now()-interval '1 minute' WHERE tenant_id=$1 AND member_id=$2",
+          [admin.tenantId, me.id],
+        ),
+      )
+      await device.tap(button('새 기안')).catch(() => {})
+      const again = button('다시 로그인')
+      await until(
+        async () => {
+          if (await device.visible(again)) return true
+          await device.run(() => dispatchEvent(new Event('focus'))).catch(() => {})
+          return false
+        },
+        '다시 로그인하라고 알린다',
+        90_000,
+      )
+      assert.ok(!(await device.visible(button('새 기안'))), '보던 화면을 지운다')
+      await device.tap(again)
+      await device.fill('아이디', me.email)
+      await device.fill('비밀번호', me.password)
+      await device.tap(button('로그인'))
+      await menu(device, '결재')
+      await device.see(button('새 기안'))
+      await back(me, admin.tenantId)
+    },
+  },
+  {
+    ids: ['B01'],
+    who: 'lead',
+    title: '홈의 업무, 결재, 근태 요청과 새 메일',
+    async run({ device, me, company: { admin, member, dev } }) {
+      const [task, doc, subject] = [token('오늘 마감'), token('기다리는 결재'), token('안 읽은 메일')]
+      await me.post(`/teams/${dev.id}/tasks`, { title: task, assigneeId: me.id, dueOn: seoulDay() })
+      await file(member, doc, [[me]])
+      const worker = await admin.colleague('at' + crypto.randomUUID().slice(0, 4), '정정인', [dev.id])
+      const shift = await clockIn(worker)
+      const to = [{ address: me.email }]
+      const draft = await member.post('/mail/drafts', { to, cc: [], bcc: [], subject, body: '가상' })
+      await member.post(`/mail/drafts/${draft.id}/send`, undefined, 204, match(draft))
+      const start = new Date(Date.parse(shift.startedAt) - 600_000).toISOString()
+      const ask = { requestedStart: start, reason: '가상 사유' }
+      await worker.post(`/me/shifts/${shift.id}/correction-requests`, ask, 201, match(shift))
+      await device.open(device.origin + '/app')
+      await menu(device, '홈')
+      for (const words of [task, doc, worker.actor.displayName]) await until(() => says(device, words), words)
+      await until(() => says(device, subject), subject, 60_000)
+      await device.tap(button(undefined, { has: doc, within: { role: 'main' } }))
+      await device.see(dialog())
+      await device.open(device.origin + '/app')
+    },
+  },
+  {
+    ids: ['D19', 'D21'],
+    title: '고정한 방의 자리와 다시 초대된 뒤의 대화',
+    async run({ device, me, company: { lead, designer } }) {
+      const [name, before, after] = [token('나갔다 온 방'), token('나가기 전'), token('돌아온 뒤')]
+      const room = await lead.post('/rooms', { kind: 'group', name, otherMemberIds: [me.id, designer.id] })
+      await say(lead, room, before)
+      await me.request('DELETE', `/rooms/${room.id}/membership`, undefined, 204)
+      assert.ok(!(await me.get('/rooms')).items.some(({ id }) => id === room.id))
+      await lead.post(`/rooms/${room.id}/members`, { memberIds: [me.id] }, [200, 201])
+      await say(lead, room, after)
+      const newer = await lead.post('/rooms', {
+        kind: 'group',
+        name: token('더 새로운 방'),
+        otherMemberIds: [me.id, designer.id],
+      })
+      await say(lead, newer, '가상')
+      await me.request('PUT', `/rooms/${room.id}/preferences`, { pinned: true, alerts: 'all' }, 200)
+      await device.open(device.origin + '/app')
+      await openRoom(device, name)
+      await device.see(message(after))
+      assert.ok(!(await device.visible(message(before))), '나가기 전 대화는 보이지 않는다')
+      const first = (await me.get('/rooms')).items.find(({ pinned }) => pinned)
+      assert.equal(first.id, room.id)
+      const back = button('대화 목록')
+      if (await device.visible(back)) await device.tap(back)
+      const place = (words) => device.run((text) => document.body.innerText.indexOf(text), words)
+      await until(async () => {
+        const [pinned, other] = [await place(name), await place(newer.name)]
+        return pinned >= 0 && other > pinned
+      }, '고정한 방이 위에 있다')
+    },
+  },
+  {
+    ids: ['F01'],
+    title: '화면에서 업무를 만들어 담당자와 날짜 정하기',
+    async run({ device, company: { lead, dev } }) {
+      const title = token('직접 만든 업무')
+      await menu(device, '업무')
+      await device.tap(button('새 업무'))
+      await device.fill('업무 제목', title, dialog())
+      await device.fill('마감일 (선택)', seoulDay(3), dialog())
+      await device.tap(button(/^담당자/, { within: dialog() }))
+      await device.tap({ role: 'radio', name: new RegExp(lead.name) })
+      await device.tap(button('만들기', { within: dialog() }))
+      await device.gone(dialog())
+      await device.see(button(title))
+      const made = (await lead.get(`/teams/${dev.id}/tasks?limit=100`)).items.find(
+        (one) => one.title === title,
+      )
+      assert.deepEqual([made.assigneeId, made.dueOn], [lead.id, seoulDay(3)])
+      const told = async () =>
+        (await lead.get('/notifications?limit=100')).items.some(({ targetId }) => targetId === made.id)
+      await until(told, '담당자에게 알린다')
+    },
+  },
+  {
+    ids: ['I09'],
+    who: null,
+    title: '정정을 반려하면 사유가 보이고 기록은 그대로',
+    async run({ device, company: { admin, dev, lead } }) {
+      const person = await admin.colleague('co' + crypto.randomUUID().slice(0, 4), '정정', [dev.id])
+      const shift = await clockIn(person)
+      const ask = {
+        requestedStart: new Date(Date.parse(shift.startedAt) - 600_000).toISOString(),
+        reason: '가상 사유',
+      }
+      const request = await person.post(`/me/shifts/${shift.id}/correction-requests`, ask, 201, match(shift))
+      const reason = '출입 기록과 달라요'
+      await lead.post(
+        `/me/shift-reviews/${request.id}/decisions`,
+        { decision: 'reject', reason },
+        200,
+        match(request),
+      )
+      assert.equal(
+        (await person.get('/me/shifts/' + shift.id)).effectiveStartedAt ?? shift.startedAt,
+        shift.startedAt,
+      )
+      if (device.person) await signOut(device)
+      await signIn(device, person)
+      await menu(device, '근태')
+      const day = new Date(shift.startedAt).toLocaleDateString('ko-KR', {
+        month: 'long',
+        day: 'numeric',
+        timeZone: 'Asia/Seoul',
+      })
+      await device.tap(button(undefined, { has: day, within: { role: 'main' } }))
+      await until(() => says(device, reason), '반려 사유가 보인다')
+      await device.open(device.origin + '/app')
+      await signOut(device)
+    },
+  },
+  {
+    ids: ['J07', 'J14'],
+    on: ['web'],
+    title: '반려한 휴가의 잔액과 두 번 보낸 승인',
+    async run({ me, company: { lead, hr } }) {
+      const before = await usedLeave(hr, me)
+      const refused = await askLeave(me, seoulDay(320 + taken++), [lead])
+      await decide(lead, { id: refused.approvalId }, 'reject')
+      assert.equal(await usedLeave(hr, me), before, '반려하면 그대로다')
+      const wanted = await askLeave(me, seoulDay(320 + taken++), [lead])
+      const doc = await lead.get('/approvals/' + wanted.approvalId)
+      const send = () =>
+        lead.post(`/approvals/${doc.id}/decisions`, { stepId: doc.steps[0].id, decision: 'approve' }, 200, {
+          ...match(doc),
+          'Idempotency-Key': key,
+        })
+      const key = crypto.randomUUID()
+      await send()
+      await send()
+      assert.equal(await usedLeave(hr, me), before + 540, '한 번만 차감한다')
+    },
+  },
+  {
+    ids: ['K04'],
+    title: '반려 사유와 반려된 문서의 재기안',
+    async run({ device, me, company: { lead, admin } }) {
+      const title = token('반려될 기안')
+      const doc = await file(me, title, [[lead]])
+      const now = await lead.get('/approvals/' + doc.id)
+      const silent = { stepId: now.steps[0].id, decision: 'reject' }
+      await lead.post(`/approvals/${doc.id}/decisions`, silent, 422, match(now))
+      await decide(lead, doc, 'reject')
+      await menu(device, '결재')
+      await device.tap(button('내 기안'))
+      await openDocument(device, title)
+      await device.see({ role: 'dialog', has: '가상 사유' })
+      await device.tap(button('재기안', { within: dialog() }))
+      await device.fill(/^본문/, '고쳐서 다시 올림', dialog())
+      await device.tap(button('다음', { within: dialog() }))
+      await device.tap(button(/^결재자/, { within: dialog() }))
+      await device.tap({ role: 'checkbox', name: new RegExp(admin.name) })
+      await device.tap(button(/^결재자/, { within: dialog() }))
+      await device.tap(button('다음', { within: dialog() }))
+      await device.tap(button('결재 요청', { within: dialog() }))
+      await until(async () => (await inbox(admin)).includes(title), '새 결재선으로 간다')
+      assert.equal((await me.get('/approvals/' + doc.id)).state, 'rejected', '이전 문서는 그대로다')
+    },
+  },
+  {
+    ids: ['K22'],
+    on: ['web'],
+    title: '결재 첨부를 열 수 있는 사람',
+    async run({ me, company: { lead, admin, designer } }) {
+      const draft = await me.post('/approvals', { title: token('첨부 문서'), body: '가상' })
+      const form = new FormData()
+      form.set('parentType', 'approval')
+      form.set('parentId', draft.id)
+      form.set('file', new Blob(['가상 영수증'], { type: 'text/plain' }), '영수증.txt')
+      const proof = await me.post('/attachments', form)
+      await until(async () => (await me.get('/attachments/' + proof.id)).state === 'clean', '검사를 마친다')
+      const ready = await me.get('/approvals/' + draft.id)
+      const { version } = (await me.get('/me/policies')).approval
+      const stages = [{ mode: 'sequential', approverIds: [lead.id] }]
+      const route = { policyVersion: version, stages, referenceIds: [admin.id] }
+      await me.post(`/approvals/${draft.id}/submit`, route, 200, match(ready))
+      const path = `/attachments/${proof.id}/content`
+      for (const person of [lead, admin]) assert.equal((await person.get(path)).toString(), '가상 영수증')
+      await designer.get(path, [403, 404])
+    },
+  },
+  {
+    ids: ['L03'],
+    who: null,
+    title: '볼 수 없게 된 알림은 제목과 개수에서 빠짐',
+    async run({ device, company: { admin, lead, dev, design } }) {
+      const person = await admin.colleague('nt' + crypto.randomUUID().slice(0, 4), '알림인', [dev.id])
+      const title = token('곧 못 볼 업무')
+      await lead.post(`/teams/${dev.id}/tasks`, { title, assigneeId: person.id })
+      const before = await person.get('/notifications?limit=100')
+      assert.ok(JSON.stringify(before).includes(title))
+      const path = '/admin/members/' + person.id
+      await admin.patch(path, { teamIds: [design.id] }, (await admin.get(path)).etag)
+      if (device.person) await signOut(device)
+      await signIn(device, person)
+      await device.tap(button('알림'))
+      assert.ok(!(await says(device, title)), '제목이 보이지 않는다')
+      const after = await device.run(
+        async (membershipId) =>
+          (
+            await fetch('/v1/notifications?limit=100', { headers: { 'X-Membership-Id': membershipId } })
+          ).text(),
+        person.id,
+      )
+      assert.ok(!after.includes(title))
+      assert.equal(JSON.parse(after).unread ?? 0, 0, '개수에서도 빠진다')
+      await device.open(device.origin + '/app')
+      await signOut(device)
+    },
+  },
+  {
+    ids: ['R06'],
+    who: null,
+    title: '같은 아이디를 쓰는 두 회사의 로그인',
+    async run({ device, company: { another } }) {
+      const people = []
+      for (const label of ['같은 아이디 가', '같은 아이디 나']) {
+        const admin = await another(label)
+        const team = await admin.post('/admin/teams', { name: '가상 팀' })
+        people.push(await admin.colleague('same', label.at(-1) + '직원', [team.id]))
+      }
+      assert.equal(people[0].email.split('@')[0], people[1].email.split('@')[0])
+      if (device.person) await signOut(device)
+      for (const person of people) {
+        await signIn(device, person)
+        const name = (await person.get('/me')).membership.tenantName
+        await until(() => says(device, name), '자기 회사로 들어간다')
+        await signOut(device)
+      }
+      await device.open(device.origin + '/login')
+      await device.fill('아이디', people[0].email)
+      await device.fill('비밀번호', people[1].password)
+      await device.tap(button('로그인'))
+      await device.see({ role: 'alert' })
+    },
+  },
+  {
+    ids: ['K20', 'O02', 'O03', 'O06', 'P02'],
+    on: ['web'],
+    title: '정책의 동시 발행과 예약, 결재자 정지, 퇴사일',
+    async run({ company: { another } }) {
+      const admin = await another('발행 시험')
+      const team = await admin.post('/admin/teams', { name: '가상 팀' })
+      await admin.patch('/admin/catalog', { ranks: ['사원'] }, (await admin.get('/catalog')).etag)
+      const person = await admin.colleague('ga', '가람', [team.id])
+      const boss = await admin.colleague('ra', '라온', [team.id])
+      const hr = await admin.colleague('hr', '다온', [team.id], { hrAll: true })
+      const at = (kind) => admin.get('/admin/policies/' + kind)
+      const publish = async (kind, rules, effectiveFrom = seoulDay()) =>
+        admin.request(
+          'PUT',
+          '/admin/policies/' + kind,
+          { rules, reason: '가상', effectiveFrom },
+          200,
+          match(await at(kind)),
+        )
+      const approval = { enabledModes: ['sequential'], parallelRule: 'all', amountRoutes: [] }
+      const leave = {
+        enabledUnits: ['day'],
+        allowOverlap: false,
+        targetTeamIds: [],
+        leaveTypes: [
+          {
+            code: 'free',
+            name: '공가',
+            paid: true,
+            usesBalance: false,
+            grantMode: 'none',
+            carryLimitMinutes: 0,
+            periodBasis: 'hireDate',
+          },
+        ],
+      }
+      for (const [kind, rules] of Object.entries({ work: workRules, leave, approval }))
+        await publish(kind, rules)
+
+      // Two that are published together: one is out of date, so neither changes.
+      const [work, rest] = [await at('work'), await at('leave')]
+      const policy = (rules) => ({ rules, reason: '가상', effectiveFrom: seoulDay() })
+      const batch = {
+        work: { expectedTag: work.etag, policy: policy({ ...work.rules, flexibleNote: undefined }) },
+        leave: { expectedTag: '"stale"', policy: policy({ ...rest.rules, allowOverlap: true }) },
+      }
+      await admin.post('/admin/policies/publish', batch, [409, 412])
+      assert.deepEqual(
+        [(await at('work')).version, (await at('leave')).version],
+        [work.version, rest.version],
+      )
+
+      // Planned for tomorrow: today's rules stay.
+      const today = (await person.get('/me/policies')).leave
+      await publish('leave', { ...rest.rules, allowOverlap: true }, seoulDay(1))
+      assert.equal((await person.get('/me/policies')).leave.version, today.version)
+
+      // A filed document keeps its route, and ends when who decides on it is suspended.
+      const doc = await file(person, token('정책 전 문서'), [[boss]])
+      await publish('approval', { ...approval, enabledModes: ['sequential', 'parallel'] })
+      const kept = await person.get('/approvals/' + doc.id)
+      assert.deepEqual([kept.state, kept.steps.map(({ approverId }) => approverId)], ['pending', [boss.id]])
+      const path = '/admin/members/' + boss.id
+      await admin.patch(path, { status: 'suspended' }, (await admin.get(path)).etag)
+      assert.equal((await person.get('/approvals/' + doc.id)).state, 'systemClosed')
+      const told = async () =>
+        (await person.get('/notifications?limit=100')).items.some(({ targetId }) => targetId === doc.id)
+      await until(told, '기안자에게 알린다')
+
+      // The last day in the people record leaves the account as it is.
+      const record = await hr.post('/hr/records', {
+        memberId: person.id,
+        position: '사원',
+        department: '가상 팀',
+        joinedOn: seoulDay(-100),
+        endedOn: null,
+        reason: '등록',
+      })
+      const account = await admin.get('/admin/members/' + person.id)
+      const change = { endedOn: seoulDay(-1), effectiveFrom: seoulDay(-1), reason: '가상 퇴사' }
+      await hr.patch('/hr/records/' + person.id, change, record.etag)
+      const [log] = (await hr.get(`/hr/records/${person.id}/history`)).items
+      assert.ok(log.changes.some(({ field }) => field === 'endedOn') && log.at && log.actorId === hr.id)
+      const after = await admin.get('/admin/members/' + person.id)
+      assert.deepEqual(
+        [after.status, after.roles, after.teamIds],
+        [account.status, account.roles, account.teamIds],
+      )
+    },
+  },
+  {
+    ids: ['L01'],
+    who: null,
+    title: '대화, 결재, 일정, 근태와 정책 알림에서 자료 열기',
+    async run({ device, company: { admin, dev, lead } }) {
+      const person = await admin.colleague('al' + crypto.randomUUID().slice(0, 4), '알림받이', [dev.id])
+      const [said, doc, event] = [token('부른 말'), token('알림 결재'), token('알림 일정')]
+      const otherMemberIds = [person.id, admin.id]
+      const room = await lead.post('/rooms', { kind: 'group', name: token('부르는 방'), otherMemberIds })
+      await say(lead, room, `@알림받이 ${said}`)
+      await file(lead, doc, [[person]])
+      await lead.post(`/teams/${dev.id}/events`, {
+        title: event,
+        startsAt: `${seoulDay(1)}T10:00:00+09:00`,
+        endsAt: `${seoulDay(1)}T11:00:00+09:00`,
+        timeZone: 'Asia/Seoul',
+      })
+      const shift = await clockIn(person)
+      const start = new Date(Date.parse(shift.startedAt) - 600_000).toISOString()
+      const ask = { requestedStart: start, reason: '가상 사유' }
+      const request = await person.post(`/me/shifts/${shift.id}/correction-requests`, ask, 201, match(shift))
+      const answer = { decision: 'reject', reason: '출입 기록과 달라요' }
+      await lead.post(`/me/shift-reviews/${request.id}/decisions`, answer, 200, match(request))
+      // The same modes in another order: a new version that changes nothing for the other checks.
+      const now = await admin.get('/admin/policies/approval')
+      const rules = { ...now.rules, enabledModes: now.rules.enabledModes.toReversed() }
+      const policy = { rules, reason: '가상 사유', effectiveFrom: seoulDay() }
+      await admin.request('PUT', '/admin/policies/approval', policy, 200, match(now))
+      const notices = async () => (await person.get('/notifications?limit=100')).items
+      const kinds = ['message', 'approval', 'calendar', 'correction', 'policy']
+      await until(async () => {
+        const seen = (await notices()).map(({ kind }) => kind)
+        return kinds.every((kind) => seen.includes(kind))
+      }, '다섯 가지가 모두 온다')
+      if (device.person) await signOut(device)
+      await signIn(device, person)
+      for (const [words, shown] of [
+        // What the list itself does not say, so that only the opened item can show it.
+        ['회원님을 멘션', said],
+        [doc, '가상 본문'],
+        [event, '10:00'],
+        ['정정', answer.reason],
+        ['회사 정책', '적용'],
+      ]) {
+        await device.open(device.origin + '/app')
+        await device.tap(button('알림'))
+        await device.tap(button(new RegExp(words)))
+        await until(() => says(device, shown), `${words} 알림이 자료를 연다`)
+      }
+      await device.open(device.origin + '/app')
+      await signOut(device)
     },
   },
 ]

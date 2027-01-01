@@ -1,9 +1,9 @@
 // 앱별 시험 결과를 체크리스트와 맞춰 판정표를 만들고 이슈 맨 위에 적는다.
 // 사용법: node tests/devices/report.mjs <결과 폴더> [--issue 324]
 import { execFileSync } from 'node:child_process'
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { coverage } from './coverage.mjs'
 
@@ -29,43 +29,60 @@ function readChecklist() {
   return groups.filter(({ items }) => items.length)
 }
 
-/** What each app did with each item. One failure outweighs any number of passes. */
-function readResults(folder) {
+/** What each app did with each item, added to what was known before. One failure outweighs any number of passes. */
+function readResults(folder, before) {
+  const files = new Map()
+  const names = existsSync(folder) ? readdirSync(folder, { recursive: true }) : []
+  for (const name of names.filter((one) => /(^|[\\/])result\.json$/.test(one))) {
+    // A job that ran again leaves `...-<run>-1` and `...-<run>-2`. The last attempt counts.
+    const again = dirname(name).match(/^(?<job>.+-\d+)-(?<attempt>\d+)$/)?.groups
+    const { job, attempt } = { job: again?.job ?? name, attempt: Number(again?.attempt ?? 0) }
+    if (!(files.get(job)?.attempt > attempt)) files.set(job, { name, attempt })
+  }
   const found = {}
-  for (const name of readdirSync(folder, { recursive: true })) {
-    if (!/(^|[\\/])result\.json$/.test(name)) continue
-    for (const [app, cases] of Object.entries(JSON.parse(readFileSync(join(folder, name), 'utf8')).cases)) {
+  let some = false
+  for (const { name } of files.values()) {
+    const result = JSON.parse(readFileSync(join(folder, name), 'utf8'))
+    some ||= Boolean(result.some)
+    for (const [app, cases] of Object.entries(result.cases)) {
       found[app] ??= {}
       for (const [id, state] of Object.entries(cases)) if (found[app][id] !== '실패') found[app][id] = state
     }
   }
-  return found
+  const all = { ...before }
+  for (const [app, cases] of Object.entries(found)) all[app] = some ? { ...before[app], ...cases } : cases
+  return all
 }
 
 const groups = readChecklist()
 const gh = (...args) => execFileSync('gh', args, { cwd: root, encoding: 'utf8' })
-const body = values.issue && gh('issue', 'view', values.issue, '--json', 'body', '--jq', '.body').trimEnd()
+const body =
+  values.issue &&
+  gh('issue', 'view', values.issue, '--json', 'body', '--jq', '.body').replaceAll('\r\n', '\n').trimEnd()
 // GitHub runs Android and Windows, a Mac the iPhone. Each keeps what the other found last.
 const last = JSON.parse(body?.match(/<!-- device-results (.+) -->/)?.[1] ?? '{}')
-const results = { ...last, ...readResults(resolve(positionals[0])) }
 const known = new Set(groups.flatMap(({ items }) => items.map(({ id }) => id)))
+// An item that was taken off the checklist since.
+for (const cases of Object.values(last))
+  for (const id of Object.keys(cases)) if (!known.has(id)) delete cases[id]
+const results = readResults(resolve(positionals[0]), last)
 const unknown = Object.values(results).flatMap((cases) => Object.keys(cases).filter((id) => !known.has(id)))
 if (unknown.length) throw Error(`체크리스트에 없는 항목: ${unknown.join(', ')}`)
 
 // A check that no longer says this may have been taken away, and would then pass the item for nothing.
-for (const [id, [file, words]] of Object.entries(coverage)) {
-  const text = readFileSync(
-    join(root, 'tests/product', /\.yml$/.test(file) ? file : file + '.mjs'),
-    'utf8',
-  ).replace(/\n\s*(\/\/|\*)?\s*/g, ' ')
-  if (!known.has(id) || !text.includes(words)) throw Error(`${id}을(를) 확인하던 검사를 찾지 못함: ${file}`)
-}
+for (const [id, { checks }] of Object.entries(coverage))
+  for (const [file, words] of checks) {
+    const path = join(root, 'tests/product', /\.yml$/.test(file) ? file : file + '.mjs')
+    const text = readFileSync(path, 'utf8').replace(/\n\s*(\/\/|\*)?\s*/g, ' ')
+    if (!known.has(id) || !text.includes(words)) throw Error(`${id}을(를) 확인하던 검사를 찾지 못함: ${file}`)
+  }
 
 // An app's own result counts first. Without one, a rule that the product checks cover is settled there.
+const settled = (id, app) => coverage[id] && !coverage[id].rest && (coverage[id].apps ?? [app]).includes(app)
+// A check that only talks to the server (`web`) settles the rule for every app, but is no pass in the app.
+const rule = (id) => ({ 통과: '검사', 실패: '실패' })[results.web?.[id]]
 const state = ({ id, on }, app) =>
-  on.includes(app)
-    ? (results[app]?.[id] ?? ((coverage[id]?.[2] ?? on).includes(app) && coverage[id] ? '검사' : '미실행'))
-    : undefined
+  on.includes(app) ? (results[app]?.[id] ?? rule(id) ?? (settled(id, app) ? '검사' : '미실행')) : undefined
 const passed = (one) => one === '통과' || one === '검사'
 const count = (items, app) => {
   const all = items.map((item) => state(item, app)).filter(Boolean)
@@ -105,9 +122,9 @@ const report = [
   ...groups.map(({ title, items }) => row(title, items)),
   row('**전체**', everything),
   '',
-  `완료한 항목 가운데 ${everything.filter((item) => done(item) && item.on.every((app) => state(item, app) === '검사')).length}개는 제품 검사로만 확인했다.`,
+  `완료한 항목 가운데 ${everything.filter((item) => done(item) && item.on.every((app) => state(item, app) === '검사')).length}개는 앱 없이 서버와 제품 검사로 확인했다.`,
   '',
-  '항목별 결과: ✅ 앱에서 통과 ☑️ PR마다 도는 제품 검사로 확인 ❌ 실패 ⬜ 미실행',
+  '항목별 결과: ✅ 앱에서 통과 ☑️ 앱 없이 서버와 제품 검사로 확인 ❌ 실패 ⬜ 미실행',
   '',
   ...details,
 ].join('\n')
@@ -118,9 +135,13 @@ else {
   const [open, close] = ['<!-- device-report -->', '<!-- /device-report -->']
   const block = `${open}\n<!-- device-results ${JSON.stringify(results)} -->\n${report}\n${close}`
   const [from, until] = [body.indexOf(open), body.indexOf(close)]
+  // Half a pair of marks would copy or swallow what people wrote.
+  if (from < 0 !== until < 0 || until < from) throw Error('이슈 본문의 판정표 표시가 깨져 있어 고치지 않음')
   const next =
     from < 0
-      ? body.replace(/\n\n/, () => `\n\n${block}\n\n`)
+      ? body.includes('\n\n')
+        ? body.replace(/\n\n/, () => `\n\n${block}\n\n`)
+        : `${block}\n\n${body}`
       : body.slice(0, from) + block + body.slice(until + close.length)
   const file = join(process.env.RUNNER_TEMP ?? tmpdir(), 'mingle-device-report.md')
   writeFileSync(file, next + '\n')

@@ -140,7 +140,7 @@ try {
             throw Error(`${device.title} · ${error.message}`, { cause: error })
           }
         }
-    devices[key] = Object.assign(device, { key, server: origin })
+    devices[key] = Object.assign(device, { key, server: origin, line })
     ran.push({ title: device.title, kind: device.kind })
     console.log(`${device.title} · ${device.kind}`)
   }
@@ -236,7 +236,8 @@ try {
 } finally {
   await writeFile(
     join(evidence, 'result.json'),
-    JSON.stringify({ devices: ran, cases, scenarios: results }, null, 2),
+    // A run of a few items says nothing about the others.
+    JSON.stringify({ devices: ran, some: Boolean(only), cases, scenarios: results }, null, 2),
   )
   await stop()
   console.log('결과 · test-results/devices')

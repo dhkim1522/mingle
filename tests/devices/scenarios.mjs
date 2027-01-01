@@ -371,7 +371,7 @@ export const scenarios = [
   },
   {
     title: '한 사람이 두 기기에서',
-    cases: { D31: ['iphone', 'windows'] },
+    cases: { D31: ['android', 'windows'] },
     async run({ android, windows, iphone, company, step }) {
       const { lead, member } = company
       await seat(android, lead)

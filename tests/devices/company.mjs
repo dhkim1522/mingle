@@ -77,5 +77,6 @@ export async function cast(origin, keys) {
   // A company whose rules a check may change without disturbing the others.
   const another = (label) => freshCompany(origin, operator, keys.owner, label)
   const owner = { client: operator, password: keys.owner }
-  return { ...people, hr, both, teamless, stranger, dev, design, another, owner }
+  const db = (work) => fixture(origin, work)
+  return { ...people, hr, both, teamless, stranger, dev, design, another, owner, db }
 }
