@@ -1110,6 +1110,8 @@ async function newDefaultsLayout({ page, admin, button, draft, route, inspect, l
     await draft.getByText(name, { exact: true }).click()
     await button('다음', draft).click()
     await draft.getByLabel('문서 제목').fill(title)
+    // The department fills itself in. Until then the draft does not go on.
+    await expect(draft.getByLabel('부서', { exact: true })).not.toHaveValue('불러오는 중…')
     await fill()
     await button(`표 합계 ${total} 넣기`, draft).click()
     await inspect(scene)
