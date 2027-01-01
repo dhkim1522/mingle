@@ -136,7 +136,13 @@ test('DB와 로그인·권한, 배포 검사 파일은 직접 반영하지 않�
   paths.push('scripts/merge-checked.mjs', 'scripts/push-main.mjs', 'scripts/push-guard.mjs')
   paths.push('scripts/ci-scope.mjs', 'scripts/quality.mjs', 'scripts/quality-rules.mjs')
   paths.push('scripts/ui-evidence.mjs', 'infra/deploy.mjs', 'render.yaml', 'Dockerfile', '.dockerignore')
-  paths.push('.node-version', 'pnpm-workspace.yaml', 'apps/mobile/shell.mjs', 'apps/desktop/smoke.mjs')
+  paths.push(
+    '.node-version',
+    'pnpm-workspace.yaml',
+    'pnpm-lock.yaml',
+    'apps/mobile/shell.mjs',
+    'apps/desktop/smoke.mjs',
+  )
   for (const path of [...paths, 'scripts/git/pre-push']) {
     assert.ok(existsSync(new URL('../../' + path, import.meta.url)), path)
     assert.throws(() => checkDirectPaths([path]), /PR로/, path)
@@ -545,7 +551,7 @@ test('배포하지 못한 main의 변경은 다음 PR과 함께 배포되지 않
     responses[releases].workflow_runs[1].head_sha = 'released'
     responses['compare/released...base'] = { status: 'ahead', total: 1, commits: ['refused'] }
     responses['commits/refused/pulls'] = []
-    responses['commits/refused'] = files.map((filename) => ({ filename }))
+    responses['commits/refused?per_page=100&page=1'] = files.map((filename) => ({ filename }))
     responses['compare/released...merged'] = {
       status: 'ahead',
       files: [...files, 'README.md'].map((filename) => ({ filename })),
@@ -555,35 +561,55 @@ test('배포하지 못한 main의 변경은 다음 PR과 함께 배포되지 않
   }
   const auth = 'apps/server/src/auth.ts'
   assert.equal(release(event, waiting(['apps/server/src/notices.ts'])), 16)
-  assert.throws(() => release(event, waiting([auth])), /PR로/)
+  assert.throws(() => release(event, waiting([auth])), /되돌린 뒤/)
   // The merged PR itself takes the change back.
   const back = (r) => {
     r['compare/released...merged'].files = [{ filename: 'README.md' }]
   }
   assert.equal(release(event, waiting([auth], back)), 16)
   // An earlier PR whose release failed has been checked. One that was merged without its checks has not.
-  const earlier = (conclusion) => (r) => {
-    const pr = { ...r['commits/merged/pulls'][0], number: 15, merge_commit_sha: 'refused' }
-    pr.head = { ...pr.head, sha: 'def' }
-    r['commits/refused/pulls'] = [pr]
-    r['pulls/15'] = pr
-    const { check_runs: jobs, total_count } = r['commits/abc/check-runs?filter=latest&per_page=100']
-    r['commits/def/check-runs?filter=latest&per_page=100'] = {
-      total_count,
-      check_runs: jobs.map((job) => ({
-        ...job,
-        conclusion,
-        details_url: job.details_url.replace(/runs\/(\d)/, 'runs/1$1'),
-      })),
+  const earlier =
+    (conclusion, tree = 'earlier') =>
+    (r) => {
+      const pr = { ...r['commits/merged/pulls'][0], number: 15, merge_commit_sha: 'refused' }
+      pr.head = { ...pr.head, sha: 'def' }
+      r['commits/refused/pulls'] = [pr]
+      r['pulls/15'] = pr
+      r['pulls/15/files?per_page=100&page=1'] = [{ filename: auth }]
+      r['git/commits/refused'] = { parents: [{ sha: 'base' }], tree: { sha: 'earlier' } }
+      r['git/commits/def'] = { tree: { sha: tree } }
+      const { check_runs: jobs, total_count } = r['commits/abc/check-runs?filter=latest&per_page=100']
+      r['commits/def/check-runs?filter=latest&per_page=100'] = {
+        total_count,
+        check_runs: jobs.map((job) => ({
+          ...job,
+          conclusion,
+          details_url: job.details_url.replace(/runs\/(\d)/, 'runs/1$1'),
+        })),
+      }
+      for (const id of [1, 2]) r['actions/runs/1' + id] = { ...r['actions/runs/' + id], head_sha: 'def' }
     }
-    for (const id of [1, 2]) r['actions/runs/1' + id] = { ...r['actions/runs/' + id], head_sha: 'def' }
-  }
   assert.equal(release(event, waiting([auth], earlier('success'))), 16)
-  assert.throws(() => release(event, waiting([auth], earlier('failure'))), /PR로/)
+  assert.throws(() => release(event, waiting([auth], earlier('failure'))), /되돌린 뒤/)
+  assert.throws(() => release(event, waiting([auth], earlier('success', 'other'))), /되돌린 뒤/)
+  const unreachable = (r) => {
+    earlier('success')(r)
+    Object.defineProperty(r, 'actions/runs/11', {
+      get() {
+        throw Error('GitHub does not answer')
+      },
+    })
+  }
+  assert.throws(() => release(event, waiting([auth], unreachable)), /does not answer/)
+  // A commit of more files than fit on one page is read to its end.
+  const many = (r) => {
+    r['commits/refused?per_page=100&page=1'] = Array(100).fill({ filename: 'README.md' })
+    r['commits/refused?per_page=100&page=2'] = [{ filename: auth }]
+  }
+  assert.throws(() => release(event, waiting([auth], many)), /되돌린 뒤/)
   for (const [change, reason] of [
     [(r) => (r['compare/released...base'].status = 'diverged'), /이어지지/],
     [(r) => (r['compare/released...base'].total = 251), /너무 많습니다/],
-    [(r) => (r['commits/refused'] = Array(300).fill({ filename: 'README.md' })), /너무 많습니다/],
     [(r) => r[releases].workflow_runs.pop(), /마지막으로 배포/],
   ])
     assert.throws(() => release(event, waiting(['README.md'], change)), reason)

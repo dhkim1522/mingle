@@ -16,7 +16,7 @@ const sensitive = [
   /^infra\/(?:[^/]+\.sql|deploy\.mjs|pilot\.mjs|upgrades\.json)$/,
   /^scripts\/(?:ci-scope\.mjs|db-[^/]+|git\/.+|merge-checked\.mjs|push-[^/]+|quality(?:-rules)?\.mjs|release-checked\.mjs|staging-db\/.+|ui-evidence\.mjs)$/,
   // What the image is built from. Only a PR builds it.
-  /^(?:\.dockerignore|\.node-version|Dockerfile|pnpm-workspace\.yaml|render\.yaml)$/,
+  /^(?:\.dockerignore|\.node-version|Dockerfile|pnpm-lock\.yaml|pnpm-workspace\.yaml|render\.yaml)$/,
 ]
 
 export const sensitivePaths = (paths) =>

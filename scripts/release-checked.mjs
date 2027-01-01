@@ -40,16 +40,47 @@ const mergedAs = (sha, request) =>
     (pr) => pr.base.ref === 'main' && pr.merged_at && pr.merge_commit_sha === sha,
   )
 
-/** Whether a commit on main came from a PR that had passed the required checks. */
+/** The merged PR behind a commit on main, once its files and the required checks have been confirmed. */
+function checkMerged(number, sha, request) {
+  const pr = request('pulls/' + number)
+  const commit = request('git/commits/' + sha)
+  const before = commit.parents[0]?.sha
+  assert.ok(
+    pr.merged &&
+      pr.merged_by?.login === owner &&
+      pr.merge_commit_sha === sha &&
+      pr.base.ref === 'main' &&
+      pr.base.repo.full_name === repo &&
+      pr.base.sha === before &&
+      pr.head.repo?.full_name === repo &&
+      pr.number === number,
+    '병합 대상, 저장소 또는 병합자가 일치하지 않습니다.',
+  )
+  const head = request('git/commits/' + pr.head.sha)
+  assert.equal(commit.tree.sha, head.tree.sha, '병합 결과가 검사한 PR의 파일과 다릅니다.')
+  checkActions(pr, request, true)
+  checkPullRequestEvidence(pr, request)
+  return { number, before }
+}
+
 function passedAsPullRequest(sha, request) {
   const [found] = mergedAs(sha, request)
   if (!found) return false
-  const pr = request('pulls/' + found.number)
   try {
-    checkActions(pr, request, true)
-    return pr.merged_by?.login === owner
-  } catch {
-    return false
+    return !!checkMerged(found.number, sha, request)
+  } catch (error) {
+    // Anything else, such as GitHub not answering, says nothing about the PR.
+    if (error instanceof assert.AssertionError) return false
+    throw error
+  }
+}
+
+function filesOf(sha, request) {
+  const files = []
+  for (let page = 1; ; page++) {
+    const batch = request('commits/' + sha + '?per_page=100&page=' + page, '--jq', listed)
+    files.push(...batch)
+    if (batch.length < 100) return paths(files)
   }
 }
 
@@ -67,14 +98,15 @@ function checkWaiting({ before, after }, request) {
   assert.equal(commits.length, total, '배포하지 않은 커밋이 너무 많습니다.')
   const unchecked = commits
     .filter((sha) => !passedAsPullRequest(sha, request))
-    .flatMap((sha) => {
-      const files = request('commits/' + sha, '--jq', listed)
-      assert.ok(files.length < 300, '배포하지 않은 커밋의 변경 파일이 너무 많습니다.')
-      return paths(files)
-    })
+    .flatMap((sha) => filesOf(sha, request))
   if (!sensitivePaths(unchecked).length) return
   const changed = new Set(changedSince(released, after, request))
-  checkDirectPaths(unchecked.filter((path) => changed.has(path)))
+  const found = sensitivePaths(unchecked).filter((path) => changed.has(path))
+  assert.ok(
+    !found.length,
+    '검사를 거치지 않은 변경이 main에 있습니다. 되돌린 뒤 PR로 다시 올려 주세요 · ' +
+      [...new Set(found)].join(', '),
+  )
 }
 
 // Returns the merged PR number, or null for a direct push.
@@ -96,26 +128,8 @@ export function release(event, request) {
     return null
   }
   assert.equal(matches.length, 1, '이 커밋과 일치하는 병합 PR을 찾을 수 없습니다.')
-  const pr = request('pulls/' + matches[0].number)
-  assert.ok(
-    pr.merged &&
-      pr.merged_by?.login === owner &&
-      pr.merge_commit_sha === after &&
-      pr.base.ref === 'main' &&
-      pr.base.repo.full_name === repo &&
-      pr.base.sha === before &&
-      pr.head.repo?.full_name === repo &&
-      pr.number === matches[0].number,
-    '병합 대상, 저장소 또는 병합자가 일치하지 않습니다.',
-  )
-  const commit = request('git/commits/' + after)
-  const head = request('git/commits/' + pr.head.sha)
-  assert.ok(
-    commit.parents[0]?.sha === before && commit.tree.sha === head.tree.sha,
-    '병합 결과가 검사한 PR의 파일과 다릅니다.',
-  )
-  checkActions(pr, request, true)
-  checkPullRequestEvidence(pr, request)
+  const pr = checkMerged(matches[0].number, after, request)
+  assert.equal(pr.before, before, '병합 대상, 저장소 또는 병합자가 일치하지 않습니다.')
   checkWaiting(event, request)
   assert.equal(request('branches/main').commit.sha, after, '이미 더 최신 main 버전이 있습니다.')
   return pr.number
