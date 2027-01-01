@@ -130,14 +130,23 @@ export async function androidDevice({ origin, line, title, show, closing }) {
       const reached = async () =>
         page.url().startsWith(https.origin) &&
         (await page
-          .evaluate(() => fetch('/login', { cache: 'no-store' }).then(({ ok }) => ok))
+          .evaluate(() =>
+            fetch('/login', { cache: 'no-store', signal: AbortSignal.timeout(10_000) }).then(({ ok }) => ok),
+          )
           .catch(() => false))
       if (await reached()) return
+      // The page may have been on its way somewhere.
+      await pause(1000)
+      if (await reached()) return
       const left = await adb('reverse', '--list').catch((error) => error.message)
-      await adb('reverse', port, 'tcp:' + https.port)
+      const whole = left.includes(port)
+      if (!whole) await adb('reverse', port, 'tcp:' + https.port)
       await page.goto(https.origin + '/app').catch(() => {})
       if (!(await reached())) throw Error(`에뮬레이터가 시험 서버에 닿지 않음. 남은 통로: ${left || '없음'}`)
-      return `시험 서버로 가는 통로를 다시 이음. 끊겼을 때 남은 통로: ${left || '없음'}`
+      // With the way still there, it was the app that had not come back by itself.
+      return whole
+        ? '통로는 있는데 앱이 시험 서버의 화면에 있지 않아 다시 엶. 앱의 연결 복구를 확인할 것'
+        : '시험 서버로 가는 통로가 끊겨 다시 이음'
     },
     restart: start,
     back: () => shell('input keyevent KEYCODE_BACK'),
