@@ -7,6 +7,7 @@ GitHub Actions의 [기기 시험](../../.github/workflows/devices.yml)이 앱이
 ```sh
 pnpm run test:devices                          # 네 대 모두 이 Mac의 브라우저로 대신한다
 pnpm run test:devices --apps android           # Android는 에뮬레이터의 앱으로 연다
+pnpm run test:devices --apps iphone            # iPhone은 시뮬레이터의 앱으로 연다
 pnpm run test:devices --apps android --only 2,5 --show
 ```
 
@@ -26,3 +27,16 @@ avdmanager create avd -n mingle_test -k "system-images;android-36;google_apis;ar
 - 켜져 있는 `mingle_test`가 있으면 그대로 쓰고, 없으면 켰다가 끝날 때 끈다.
 - 시험용 앱은 ‘밍글 시험’으로 따로 설치했다가 끝나면 지운다. 이미 설치한 밍글 앱과 로그인은 그대로다.
 - 앱은 HTTPS에서만 로그인을 유지한다. 실행할 때마다 만든 인증서를 시험용 앱만 믿게 하며, 기기 설정은 바꾸지 않는다.
+
+## iPhone
+
+Xcode와 iOS 시뮬레이터가 필요하다. 시뮬레이터와 화면 조작 도구는 처음 한 번 준비한다. 도구는 저장소 밖에 설치한다.
+
+```sh
+xcrun simctl create mingle_test com.apple.CoreSimulator.SimDeviceType.iPhone-17
+npm install --prefix ~/Library/Caches/mingle-devices appium@4.2.0 appium-xcuitest-driver@13.17.10 @testing-library/dom@10.4.1
+```
+
+- `mingle_test`만 쓴다. 끝나면 앱과 인증서를 지우고, 시험이 켠 시뮬레이터는 끈다.
+- Device Hub나 Simulator가 켜져 있으면 시뮬레이터 화면이 그 창에 보일 수 있다. 다른 기기를 쓰는 중일 수 있어 시험이 끄지 않는다.
+- 첫 실행은 조작 도구를 빌드하느라 몇 분 더 걸린다.
