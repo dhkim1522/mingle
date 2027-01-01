@@ -30,6 +30,6 @@
 저장소 루트에서 아래 명령을 실행하면 현재 폴더에 두 개의 ZIP이 만들어진다. 배포할 파일을 확인한 뒤 실행한다.
 
 ```sh
-(cd sites/landing && zip -X ../../mingle-landing.zip index.html style.css view.js mark.svg share.png lucide-license.txt screens/*.png)
+(cd sites/landing && zip -rX ../../mingle-landing.zip . -x '.*')
 (cd sites/portfolio && zip -X ../../mingle-portfolio.zip index.html style.css view.js mark.svg lucide-license.txt screens/*.png screens/*.svg)
 ```
