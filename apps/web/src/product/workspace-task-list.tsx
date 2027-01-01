@@ -77,8 +77,14 @@ function useTaskPages({ client }: Directory, path: string, revision: number) {
     // The end of the list asks once more when the reading again is over.
     if (refreshing.current) return
     try {
-      const next = await page(shown.cursor)
-      put({ items: [...shown.items, ...next.items], cursor: next.nextCursor, more: undefined })
+      const after = shown.cursor
+      const next = await page(after)
+      // Only behind the rows it was asked for with.
+      set((old) =>
+        old?.path === path && round.current === now && old.cursor === after
+          ? { path, items: [...old.items, ...next.items], cursor: next.nextCursor }
+          : old,
+      )
     } catch {
       put({ more: 'failed' })
     }
