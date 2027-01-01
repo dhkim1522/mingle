@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Pool, PoolClient } from 'pg'
 import { sendNotification } from 'web-push'
-import { connectFor } from './connections'
+import { companyQueue, connectFor } from './connections'
 import { test } from './config'
 import { reason } from './failure'
 import { reachable, vapidKeys } from './notification-options'
@@ -155,24 +155,28 @@ export async function processNotifications(
   if (failures.length) console.error('Notices not sent', failures.length, reason(failures.at(-1)))
 }
 
-export function startNotificationWorker(pool: Pool) {
-  if (test) return // The isolated suite runs the same queue with a local transport.
+/** Returns how to stop it: a notice that went out but is not marked as sent would go out twice. */
+export function startNotificationWorker(pool: Pool): () => Promise<void> {
+  if (test) return async () => {} // The isolated suite runs the same queue with a local transport.
+  const maintained = new Map<string, number>()
+  const queue = companyQueue(4, async (id) => {
+    const now = Date.now()
+    const maintain = now - (maintained.get(id) ?? 0) >= 60000
+    try {
+      await processNotifications(pool, id, sendNotification, maintain)
+      if (maintain) maintained.set(id, now)
+    } catch (error) {
+      console.error('Notification processing postponed', reason(error))
+    }
+  })
   let busy = false
-  let lastMaintenance = 0
+  let stopped = false
   const tick = async () => {
-    if (busy) return
+    if (busy || stopped) return
     busy = true
     try {
-      const maintain = Date.now() - lastMaintenance >= 60000
       const { rows } = await pool.query<{ id: string }>("SELECT id FROM tenants WHERE state='active'")
-      for (const { id } of rows) {
-        try {
-          await processNotifications(pool, id, sendNotification, maintain)
-        } catch (error) {
-          console.error('Notification processing postponed', reason(error))
-        }
-      }
-      if (maintain) lastMaintenance = Date.now()
+      if (!stopped) queue.add(rows.map(({ id }) => id))
     } catch (error) {
       console.error('Notification queue unavailable', reason(error))
     } finally {
@@ -180,4 +184,8 @@ export function startNotificationWorker(pool: Pool) {
     }
   }
   setInterval(tick, 3000).unref()
+  return () => {
+    stopped = true
+    return queue.stop()
+  }
 }
