@@ -1,7 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import { Badge, Button, Notice } from '@mingle/ui'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
-import { ApiError, type Client } from './api'
+import { ApiError, type Client, isTransient } from './api'
 import { minutes, modeLabels, nameOf, type PersonLabel, unitLabels } from './business-labels'
 import { errorMessage, StatusBadge } from './controls'
 import type { FieldControl, useFieldErrors } from './field-errors'
@@ -202,14 +202,10 @@ export function useBusinessData<T>(
       })
       .catch((e) => {
         if (signal.aborted) return
-        const transient =
-          e instanceof ApiError
-            ? e.status >= 500 || e.status === 408 || e.status === 429
-            : e instanceof TypeError
         set((last) => ({
           loader,
           error: problem(e),
-          data: keepEditor && transient && last?.loader === loader ? last.data : undefined,
+          data: keepEditor && isTransient(e) && last?.loader === loader ? last.data : undefined,
         }))
       })
     return () => handler.abort()

@@ -1,17 +1,23 @@
 import type { Schema } from '@mingle/contracts'
-import { type Access, audit, type Context, check, emit, fail, tag, takeTurns } from './core'
+import { type Access, audit, type Context, check, emit, fail, page, pageFrom, tag, takeTurns } from './core'
 import { type EditorRow, LastEditor } from './last-editor'
 import { messageValue } from './work-chat'
 import { workCreated, workModified } from './work-history'
 
 type Task = Schema['Task']
-type TaskRow = Omit<Task, 'etag' | 'sourceMessageId' | 'updatedBy' | 'updatedAt'> & {
+type TaskRow = Omit<Task, 'etag' | 'sourceMessageId' | 'updatedBy' | 'updatedAt' | 'doneAt'> & {
+  doneAt: Date | null
   sourceMessageId: string | null
   updatedBy: EditorRow['updatedBy']
   updatedAt: EditorRow['updatedAt']
 }
 type Filters = { projectId?: string | null; assigneeId?: string | null }
 type Range = { from: string; to: string }
+/** One page of the list: what is left to do first, by due date, then what was finished, the latest first. */
+type Listed = { status?: Task['status']; words?: string; limit: number; offset: number }
+
+// How long a finished task stays on the board. The list keeps it.
+const onBoard = "interval '14 days'"
 
 export function nonblank(value: string) {
   const result = value.trim()
@@ -148,13 +154,16 @@ async function taskRows(
     filters?: Filters
     range?: Range
     owner?: boolean
+    /** Without what was finished too long ago for the board. */
+    recent?: boolean
+    listed?: Listed
   },
 ) {
-  const { teamId, id, filters, range, owner = false } = options
+  const { teamId, id, filters, range, owner = false, recent = false, listed } = options
   const { rows } = await ctx.db.query<TaskRow>(
     `SELECT t.id,t.version,t.title,t.description,t.team_id AS "teamId",t.created_by AS "createdBy",
             t.project_id AS "projectId",t.assignee_id AS "assigneeId",t.start_on::text AS "startOn",
-            t.due_on::text AS "dueOn",t.status,trim_scale(t.rank)::text AS rank,m.id AS "sourceMessageId",
+            t.due_on::text AS "dueOn",t.status,t.done_at AS "doneAt",trim_scale(t.rank)::text AS rank,m.id AS "sourceMessageId",
             ${LastEditor.projection('t')}
        FROM tasks t
        LEFT JOIN task_sources s ON s.tenant_id=t.tenant_id AND s.task_id=t.id
@@ -167,7 +176,14 @@ async function taskRows(
         AND ($6::text IS NULL OR t.project_id=$6) AND ($7::text IS NULL OR t.assignee_id=$7)
         AND ($8::date IS NULL OR (t.due_on >= $8 AND coalesce(t.start_on,t.due_on) < $9::date))
         AND ($10::text IS NULL OR t.created_by=$10 OR t.assignee_id=$10)
-      ORDER BY CASE t.status WHEN 'todo' THEN 1 WHEN 'doing' THEN 2 ELSE 3 END,t.rank,t.id`,
+        AND (NOT $11::boolean OR t.status<>'done' OR t.done_at>now()-${onBoard})
+        AND ($12::text IS NULL OR t.status=$12)
+        AND ($13::text IS NULL OR strpos(lower(t.title||' '||t.description),lower($13))>0)
+      ORDER BY ${
+        listed
+          ? "t.status='done',CASE WHEN t.status<>'done' THEN t.due_on END,t.done_at DESC"
+          : "CASE t.status WHEN 'todo' THEN 1 WHEN 'doing' THEN 2 ELSE 3 END,t.rank"
+      },t.id LIMIT $14 OFFSET $15`,
     [
       ctx.tenant,
       owner,
@@ -179,15 +195,21 @@ async function taskRows(
       range?.from,
       range?.to,
       owner ? ctx.query.memberId : null,
+      recent,
+      listed?.status,
+      listed?.words,
+      listed?.limit,
+      listed?.offset ?? 0,
     ],
   )
-  return rows.map(({ sourceMessageId, updatedBy, updatedAt, rank, ...row }): Task => {
+  return rows.map(({ sourceMessageId, updatedBy, updatedAt, doneAt, rank, ...row }): Task => {
     const [whole, decimal] = rank.split('.')
     return {
       ...row,
       rank: whole.padStart(20, '0') + (decimal ? `.${decimal}` : ''),
       etag: tag(row.version),
       ...(sourceMessageId ? { sourceMessageId } : {}),
+      ...(doneAt ? { doneAt: doneAt.toISOString() } : {}),
       ...LastEditor.fields({ updatedBy, updatedAt }),
     }
   })
@@ -198,6 +220,28 @@ export async function listTasks(ctx: Context, range?: Range) {
   await teamAccess(ctx, teamId)
   await validateFilters(ctx, teamId, ctx.query)
   return taskRows(ctx, { teamId, filters: ctx.query, range })
+}
+
+/** For the board, for the list, or for an app from before either, which reads every task. */
+export async function taskPage(ctx: Context): Promise<Schema['TaskPage']> {
+  const { view, status, q } = ctx.query as { view?: 'board' | 'list'; status?: Task['status']; q?: string }
+  if (!view) return page(ctx, await listTasks(ctx))
+  const teamId = ctx.params.id
+  const filters = ctx.query as Filters
+  await teamAccess(ctx, teamId)
+  await validateFilters(ctx, teamId, filters)
+  if (view === 'list') {
+    const words = q?.trim() || undefined
+    return pageFrom(ctx, (limit, offset) =>
+      taskRows(ctx, { teamId, filters, listed: { status, words, limit, offset } }),
+    )
+  }
+  const { rows } = await ctx.db.query<{ total: number; older: boolean }>(
+    `SELECT count(*)::int AS total,coalesce(bool_or(status='done' AND done_at<=now()-${onBoard}),false) AS older
+       FROM tasks WHERE tenant_id=$1 AND team_id=$2`,
+    [ctx.tenant, teamId],
+  )
+  return { ...page(ctx, await taskRows(ctx, { teamId, filters, recent: true })), ...rows[0] }
 }
 
 export async function getTask(ctx: Context, id = ctx.params.id) {

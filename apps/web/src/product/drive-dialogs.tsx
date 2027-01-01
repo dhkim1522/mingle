@@ -3,7 +3,7 @@ import { Button, IconTile, Input, Modal, toast } from '@mingle/ui'
 import { Check, FolderClosed, HardDrive, type LucideIcon, UsersRound } from 'lucide-react'
 import { useCallback, useState } from 'react'
 import { ApiError, type Client } from './api'
-import { alertFor, Loading, useAction, useCommand, useDiscardGuard, useLoad } from './controls'
+import { alertFor, ConfirmDialog, Loading, useAction, useCommand, useDiscardGuard, useLoad } from './controls'
 import { type DriveItem, grantNames, itemLook } from './drive-data'
 import { useFieldErrors } from './field-errors'
 import type { Directory } from './workspace-data'
@@ -230,31 +230,20 @@ export function MoveDialog({
 }
 
 export function EmptyTrashDialog({ client, close, done }: DialogProps) {
-  const action = useAction()
   const command = useCommand()
   return (
-    <Modal title="휴지통을 비울까요?" width="narrow" open onOpenChange={() => !action.busy && close()}>
+    <ConfirmDialog
+      title="휴지통을 비울까요?"
+      confirm="비우기"
+      close={close}
+      run={async () => {
+        await client.request('/drive/trash', { method: 'DELETE', key: command('/drive/trash', null) })
+        toast.success('휴지통을 비웠어요.')
+        done()
+        close()
+      }}
+    >
       <p>비운 파일은 되돌릴 수 없어요.</p>
-      {alertFor(action.error)}
-      <div className="mx-actions">
-        <Button variant="secondary" disabled={action.busy} onClick={close}>
-          취소
-        </Button>
-        <Button
-          variant="danger"
-          loading={action.busy}
-          onClick={() =>
-            action.run(async () => {
-              await client.request('/drive/trash', { method: 'DELETE', key: command('/drive/trash', null) })
-              toast.success('휴지통을 비웠어요.')
-              done()
-              close()
-            })
-          }
-        >
-          비우기
-        </Button>
-      </div>
-    </Modal>
+    </ConfirmDialog>
   )
 }

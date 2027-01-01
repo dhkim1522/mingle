@@ -1,5 +1,6 @@
 import type { Schema } from '@mingle/contracts'
 import { type Company, one } from './core'
+import { signsIn } from './groups'
 
 export type ReviewPerson = {
   id: string
@@ -24,7 +25,7 @@ export type Reviewers = { role: Schema['ShiftReviewer']['role']; people: ReviewP
 export const lineSql = (members: string) => `SELECT
   (SELECT coalesce(json_agg(p ORDER BY p.name,p.id),'[]') FROM (
     SELECT m.id,m.display_name AS name,m.is_owner AS owner,m.roles,
-      m.status='active' AND a.surface='app' AND NOT a.archived AND a.temporary_until IS NULL AS active,
+      ${signsIn} AS active,
       ARRAY(SELECT tm.team_id FROM team_members tm WHERE tm.tenant_id=m.tenant_id AND tm.member_id=m.id
         ORDER BY tm.is_primary DESC,tm.team_id) AS teams
     FROM members m JOIN accounts a ON a.id=m.account_id

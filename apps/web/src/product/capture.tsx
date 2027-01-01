@@ -26,7 +26,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { saveFile } from './device'
-import { attachmentLimit } from './files'
+import { maxFileBytes } from '../../../server/src/limits'
 import './capture.css'
 
 /** 화면 좌표(CSS px) 기준 사각형 */
@@ -428,8 +428,8 @@ function renderPng(base: HTMLCanvasElement, scale: number, sel: Rect, marks: Mar
 async function exportPng(base: HTMLCanvasElement, scale: number, sel: Rect, marks: Mark[], fit: boolean) {
   let blob = await renderPng(base, scale, sel, marks, 1)
   let factor = 1
-  for (let tries = 0; fit && blob.size > attachmentLimit && tries < 3; tries++) {
-    factor *= Math.sqrt(attachmentLimit / blob.size) * 0.9
+  for (let tries = 0; fit && blob.size > maxFileBytes && tries < 3; tries++) {
+    factor *= Math.sqrt(maxFileBytes / blob.size) * 0.9
     blob = await renderPng(base, scale, sel, marks, factor)
   }
   return blob

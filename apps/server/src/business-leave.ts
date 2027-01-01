@@ -1,7 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 import type { Schema } from '@mingle/contracts'
 import {
-  addDays,
   debit,
   debitCalculation,
   type Ledger,
@@ -14,9 +13,9 @@ import {
   reverseDebits,
   samePeriod,
 } from './business-ledger'
-import { scheduledWithin, scheduleMinutes, workRules } from './business-policy'
+import { scheduled, scheduledWithin, workRules } from './business-policy'
 import { editable, getApproval } from './business-documents'
-import { daysOff } from './holidays'
+import { dayAfter, daysOff } from './holidays'
 import { type Access, audit, clean, emit, fail, ok, one, tag } from './core'
 import { presenceChanged } from './presence'
 
@@ -119,7 +118,7 @@ async function scheduledDays(ctx: Access, period: Period, rules: Schema['WorkRul
     .filter((s) => !period.workMode || s.mode === period.workMode)
     .sort((a, b) => Number(b.mode === 'fixed') - Number(a.mode === 'fixed'))
   const shift = schedules
-    .map(scheduleMinutes)
+    .map(scheduled)
     .find(
       (s) =>
         full ||
@@ -140,13 +139,13 @@ async function scheduledDays(ctx: Access, period: Period, rules: Schema['WorkRul
     fail(422, 'INVALID_LEAVE_PERIOD')
   // A night shift belongs to the day it starts on, so only that day decides whether it is worked.
   const off = new Set(
-    (await daysOff(ctx, addDays(window.first, -1), window.last)).map((holiday) => holiday.date),
+    (await daysOff(ctx, dayAfter(window.first, -1), window.last)).map((holiday) => holiday.date),
   )
   const days: Portion['days'] = []
   for (let offset = full ? 0 : -1; offset <= (full ? count - 1 : count); offset++) {
     const weekday = new Date((first + offset) * dayMs).getUTCDay() || 7
     if (!rules.workdays.includes(weekday)) continue
-    if (off.has(addDays(window.first, offset))) continue
+    if (off.has(dayAfter(window.first, offset))) continue
     let minutes = shift.duration
     if (!full) {
       const from = window.start - offset * 1440,
@@ -159,7 +158,7 @@ async function scheduledDays(ctx: Access, period: Period, rules: Schema['WorkRul
       if (period.unit === 'quarterDay' && minutes * 4 !== shift.duration) fail(422, 'INVALID_LEAVE_PERIOD')
       if (period.unit === 'hour' && minutes % 60) fail(422, 'INVALID_LEAVE_PERIOD')
     }
-    days.push({ date: addDays(window.first, offset), minutes })
+    days.push({ date: dayAfter(window.first, offset), minutes })
   }
   if (!days.length || (period.unit !== 'day' && days.length !== 1)) fail(422, 'INVALID_LEAVE_PERIOD')
   return days
@@ -277,7 +276,7 @@ async function calculate(
     portions.push({
       leaveType: type.code,
       fromDate: days[0].date,
-      untilDate: addDays(days[days.length - 1].date, 1),
+      untilDate: dayAfter(days[days.length - 1].date, 1),
       minutes: 0,
       days,
     })

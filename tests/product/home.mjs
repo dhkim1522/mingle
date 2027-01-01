@@ -21,13 +21,13 @@ export const workRules = {
   enabledLocations: ['office'],
   schedules: [{ mode: 'fixed', window: { start: '09:00', end: '18:00', endsNextDay: false }, breaks: [] }],
 }
-export const publish = (admin, kind, rules) =>
+export const publish = async (admin, kind, rules) =>
   admin.request(
     'PUT',
     '/admin/policies/' + kind,
-    { rules, reason: '홈 시험 정책', effectiveFrom: seoulDay() },
+    { rules, reason: '시험 정책', effectiveFrom: seoulDay() },
     200,
-    { 'If-Match': '"v0"' },
+    { 'If-Match': (await admin.get('/admin/policies/' + kind)).etag },
   )
 
 // Times pass only in the database. `hours` is how long ago the clock-in happened.

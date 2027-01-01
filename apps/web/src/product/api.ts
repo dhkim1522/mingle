@@ -12,7 +12,8 @@ type Options = {
 }
 export interface Client {
   request<T>(path: string, options?: Options): Promise<T>
-  list<T>(path: string, options?: Options): Promise<T[]>
+  /** `first` is given the first page, for what it says besides its rows. */
+  list<T>(path: string, options?: Options, first?: (page: unknown) => void): Promise<T[]>
   /** Starts reads that a screen is about to ask for. The first to ask for one within moments is given its answer. */
   begin(paths: string[]): void
   /** Drops what was begun and not yet asked for, as something has changed since. */
@@ -106,7 +107,8 @@ export class ApiError extends Error {
 /** The connection or the server failed for a moment. Says nothing about the item or my access to it. */
 export function isTransient(error: unknown) {
   return (
-    error instanceof TypeError || (error instanceof ApiError && (error.status >= 500 || error.status === 429))
+    error instanceof TypeError ||
+    (error instanceof ApiError && (error.status >= 500 || [408, 429].includes(error.status)))
   )
 }
 
@@ -262,15 +264,16 @@ export function createClient(
   }
   return {
     request,
-    async list<T>(path: string, options?: Options) {
+    async list<T>(path: string, options?: Options, first?: (page: unknown) => void) {
       const all: T[] = []
       // Every page costs the server the whole list, so as few pages as it allows.
       if (!/[?&]limit=/.test(path)) path += (path.includes('?') ? '&' : '?') + 'limit=100'
       let next = path
       while (next) {
-        const { items, nextCursor }: { items: T[]; nextCursor: string | null } = await request(next, options)
-        all.push(...items)
-        next = nextCursor ? `${path}&cursor=${encodeURIComponent(nextCursor)}` : ''
+        const page: { items: T[]; nextCursor: string | null } = await request(next, options)
+        if (!all.length) first?.(page)
+        all.push(...page.items)
+        next = page.nextCursor ? `${path}&cursor=${encodeURIComponent(page.nextCursor)}` : ''
       }
       return all
     },

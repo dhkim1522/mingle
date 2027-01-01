@@ -26,7 +26,7 @@ export async function groups(ctx: Access, visible = false, id?: string): Promise
        ARRAY(SELECT gm.member_id FROM group_members gm JOIN members m ON m.tenant_id=gm.tenant_id AND m.id=gm.member_id
          JOIN accounts a ON a.id=m.account_id
          WHERE gm.tenant_id=g.tenant_id AND gm.group_id=g.id
-           AND (CASE WHEN $3 THEN m.status='active' AND a.temporary_until IS NULL AND NOT a.archived ELSE m.status<>'departed' END)
+           AND (CASE WHEN $3 THEN ${signsIn} ELSE m.status<>'departed' END)
          ORDER BY m.display_name,m.id) AS "memberIds",
        g.leader_id AS "leaderId"
      FROM member_groups g WHERE g.tenant_id=$1 AND ($2::text IS NULL OR g.id=$2)
@@ -40,9 +40,10 @@ export async function groups(ctx: Access, visible = false, id?: string): Promise
   }))
 }
 
-// Who may join a room, as the directory shows people: active, signed in at
-// least once and not archived. Use with members m JOIN accounts a.
-export const roomParticipant = "m.status='active' AND a.temporary_until IS NULL AND NOT a.archived"
+// Both are for members m JOIN accounts a.
+// Who can sign in now: for what somebody has to do or read themselves, and for who is in a room or a group.
+export const signsIn =
+  "m.status='active' AND a.surface='app' AND NOT a.archived AND a.temporary_until IS NULL"
 
 // Who works here, for what goes on without them: mail, approvals and missing days. Someone waiting for a new
 // password is still among them. Whether a person may sign in never depends on this.
@@ -74,7 +75,7 @@ export class RoomInvitation {
     // caller to belong to the group. Every other participant must still belong.
     const result = await db.query(
       `SELECT m.id FROM members m JOIN accounts a ON a.id=m.account_id
-        WHERE m.tenant_id=$1 AND m.id=ANY($2::text[]) AND ${roomParticipant}
+        WHERE m.tenant_id=$1 AND m.id=ANY($2::text[]) AND ${signsIn}
           AND ($3::text IS NULL OR m.id=$4 OR EXISTS (
             SELECT 1 FROM group_members gm
              WHERE gm.tenant_id=m.tenant_id AND gm.group_id=$3 AND gm.member_id=m.id))

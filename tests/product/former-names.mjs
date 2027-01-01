@@ -5,6 +5,7 @@ import { api } from './access.mjs'
 import { freshCompany } from './fresh-company.mjs'
 import { loginPage } from './managed-login.mjs'
 import { peopleField, peopleList } from './people.mjs'
+import { publish } from './home.mjs'
 
 const timeZone = 'Asia/Seoul'
 const list = '/inactive-members?limit=100'
@@ -22,7 +23,6 @@ export async function formerNames(browser, origin, keys) {
   const held = await admin.colleague('ra', '라온', [team.id])
   const seq = (id) => ({ mode: 'sequential', approverIds: [id] })
   const match = (row) => ({ 'If-Match': row.etag })
-  const today = new Intl.DateTimeFormat('sv-SE', { timeZone }).format(new Date())
 
   // What both of them leave behind.
   await gone.post(`/teams/${team.id}/tasks`, { title: '견적 정리', assigneeId: held.id })
@@ -36,17 +36,7 @@ export async function formerNames(browser, origin, keys) {
     [held, '확인했어요'],
   ])
     await client.post(`/rooms/${room.id}/messages`, { clientMessageId: randomUUID(), body })
-  await admin.request(
-    'PUT',
-    '/admin/policies/approval',
-    {
-      effectiveFrom: today,
-      reason: '이름 유지',
-      rules: { enabledModes: ['sequential'], parallelRule: 'all', amountRoutes: [] },
-    },
-    200,
-    match(await admin.get('/admin/policies/approval')),
-  )
+  await publish(admin, 'approval', { enabledModes: ['sequential'], parallelRule: 'all', amountRoutes: [] })
   const { version } = (await gone.get('/me/policies')).approval
   const draft = await gone.post('/approvals', { title: '비품 구매', body: '모니터 두 대' })
   const route = { policyVersion: version, stages: [seq(me.id), seq(held.id)] }

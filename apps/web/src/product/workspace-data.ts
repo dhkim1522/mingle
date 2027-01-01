@@ -74,8 +74,8 @@ export function useRows<T>(
   revision: number,
   liveGeneration?: number,
   background?: {
-    scope: number
-    onTransientError: (item: T) => T
+    scope?: number
+    onTransientError?: (item: T) => T
     /** Reads less than the whole list when it knows what changed, and returns how to put it in. */
     read?: (signal: AbortSignal) => Promise<T[] | ((shown: T[]) => T[])>
   },

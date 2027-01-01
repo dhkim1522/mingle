@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { Schema } from '@mingle/contracts'
 import { leaveRules, today, workRules } from './business-policy'
 import { type Access, audit, check, clean, due, emit, fail, ok, page, tag, takeTurns } from './core'
+import { dayAfter } from './holidays'
 import { hasHr } from './scope'
 
 export type Period = { leaveType: string; fromDate: string; untilDate: string }
@@ -29,12 +30,6 @@ export type Ledger = {
 export const leaveTypeNameSql = `regexp_replace(a.title,CASE WHEN l.replaces_id IS NULL THEN ' 신청$' ELSE ' 변경 신청$' END,'')`
 
 export const isoDay = (date: Date) => date.toISOString().slice(0, 10)
-export function addDays(date: string, days: number) {
-  const value = new Date(`${date}T00:00:00Z`)
-  value.setUTCDate(value.getUTCDate() + days)
-  return isoDay(value)
-}
-
 /** The period of a type that starts in the given year. */
 function periodFrom(type: LeaveType, year: number, joined?: string): Period {
   if (type.periodBasis === 'hireDate' && !joined) fail(409, 'HIRE_DATE_REQUIRED')
@@ -389,7 +384,7 @@ export async function balances(ctx: Access) {
   for (const type of state.policy?.rules.leaveTypes ?? []) {
     if (!type.usesBalance || (type.periodBasis === 'hireDate' && !state.joined)) continue
     const current = periodFor(type, state.date, state.joined)
-    const prior = periodFor(type, addDays(current.fromDate, -1), state.joined)
+    const prior = periodFor(type, dayAfter(current.fromDate, -1), state.joined)
     const next = periodFor(type, current.untilDate, state.joined)
     for (const period of [prior, current, next]) {
       if (type.periodBasis !== 'hireDate' || (state.joined && state.joined <= period.fromDate)) add(period)
@@ -442,7 +437,7 @@ export async function addEntry(ctx: Access) {
   check(ctx, target.value.version)
   let id: string
   if (input.kind === 'carry') {
-    const source = periodFor(type, addDays(input.fromDate, -1), state.joined)
+    const source = periodFor(type, dayAfter(input.fromDate, -1), state.joined)
     if (
       !type.carryLimitMinutes ||
       !type.carryValidDays ||
@@ -459,7 +454,7 @@ export async function addEntry(ctx: Access) {
     )
     const amount = Math.min(type.carryLimitMinutes, real.remainingMinutes)
     // A carry cannot outlive the target period, even with an unusually long configured window.
-    const expiry = [addDays(input.fromDate, Math.min(type.carryValidDays, 366)), input.untilDate].sort()[0]
+    const expiry = [dayAfter(input.fromDate, Math.min(type.carryValidDays, 366)), input.untilDate].sort()[0]
     if (!amount || target.value.carriedMinutes || expiry <= state.date) fail(409, 'CARRY_CONFLICT')
     id = randomUUID()
     const transferId = randomUUID()

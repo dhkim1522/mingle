@@ -21,6 +21,8 @@ export const typeScale = [
 ]
 export const motion = { quick: 120, base: 180, panel: 240 }
 export const layout = { nav: 95, list: 262, drawer: 444, management: 240, compact: 1024, split: 1280 }
+// What lies over what, from a window up to a tooltip. `above` is dragged or opened over a window.
+export const layers = { window: 1400, above: 1500, menu: 1550, toast: 1600, tip: 2000 }
 export const modes = {
   light: {
     ink: '#222540',

@@ -1,6 +1,7 @@
 import type { Schema } from '@mingle/contracts'
 import { verify } from './auth'
 import { type Access, audit, empty, fail, ok, same, seal } from './core'
+import { signsIn } from './groups'
 import { deliverySettings, queueNotice, recoveryCode } from './password-mail'
 import { reserve } from './throttle'
 
@@ -13,8 +14,7 @@ async function target(ctx: Access) {
   } = await ctx.db.query<{ id: string; email: string; personal_email: string | null }>(
     `SELECT a.id,a.email,a.personal_email FROM accounts a
      JOIN members m ON m.tenant_id=a.company_id AND m.account_id=a.id
-     WHERE a.company_id=$1 AND a.id=$2 AND m.id=$3 AND m.status='active'
-       AND a.surface='app' AND NOT a.archived AND a.temporary_until IS NULL FOR UPDATE OF a`,
+     WHERE a.company_id=$1 AND a.id=$2 AND m.id=$3 AND ${signsIn} FOR UPDATE OF a`,
     [ctx.tenant, ctx.auth.account_id, ctx.member],
   )
   return row ?? fail(403, 'FORBIDDEN')

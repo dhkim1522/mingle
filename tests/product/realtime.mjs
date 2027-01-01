@@ -17,12 +17,13 @@ async function until(predicate, label, ms = 4000) {
 async function signIn(origin, alias, password, tenantId) {
   const client = api(origin)
   const [{ membershipId }] = await client.login(alias, password, tenantId)
-  const request = (method, path, body) =>
+  const request = (method, path, body, headers) =>
     client.request(
       method,
       path,
       body,
       method === 'DELETE' ? 204 : path === '/rooms' ? [200, 201] : method === 'POST' ? 201 : 200,
+      headers,
     )
   return {
     request,
@@ -156,6 +157,15 @@ export async function realtime(origin, keys) {
     assert.equal(sender.frames[2].readSeq, undefined)
     const afterDelete = (await lead.request('GET', '/rooms')).items.find((row) => row.id === room.id)
     assert.equal(afterDelete.messageVersion, before.messageVersion + 2)
+    // A change of teams or roles ends the session. Its open screen closes at once, not with the next heartbeat.
+    const moved = await login('yun', 'sand')
+    const watching = connect(moved, await moved.ticket())
+    await until(() => watching.frames.length, '팀 변경 전 수신자 준비')
+    const path = '/admin/members/' + moved.membershipId
+    const { teamIds, etag } = await lead.request('GET', path)
+    await lead.request('PATCH', path, { teamIds }, { 'If-Match': etag })
+    sessions.delete(moved)
+    await until(() => watching.closed === 1008, '팀 변경 직후 연결 종료', 1500)
     await until(() => idle.closed === 1006, '첫 프레임 대기 만료', 7000)
     assert.equal(idle.frames.length, 0)
     assert.equal(outsider.frames.length, 0)

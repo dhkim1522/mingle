@@ -782,7 +782,7 @@
   position: fixed;
   bottom: 26px;
   left: 50%;
-  z-index: 1500;
+  z-index: var(--layer-above);
   transform: translateX(-50%);
   width: max-content;
   max-width: 90%;

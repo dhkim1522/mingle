@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg'
+import { clearPurges } from './company-work'
 import { connectFor } from './connections'
 import { reason } from './failure'
 import { removeObject } from './objects'
@@ -72,52 +73,15 @@ async function inCompany<T>(pool: Pool, tenant: string, job: (db: PoolClient) =>
     db.release()
   }
 }
-/**
- * Removes the noted files from the storage. No connection is held while the storage answers.
- * Two runs at once only remove the same file twice.
- */
-export async function clearMailFiles(pool: Pool, tenant: string, remove = removeObject) {
-  const until = Date.now() + 60000
-  try {
-    for (;;) {
-      const { rows } = await inCompany(pool, tenant, (db) =>
-        db.query<{ id: string }>(
-          `SELECT id FROM mail_purges p WHERE tenant_id=$1
-             AND NOT EXISTS (SELECT 1 FROM mail_files f WHERE f.tenant_id=$1 AND f.object_id=p.id)
-           ORDER BY created_at,id LIMIT 100`,
-          [tenant],
-        ),
-      )
-      const done: string[] = []
-      const failed: string[] = []
-      let cause: unknown
-      for (const { id } of rows) {
-        // Storage that does not answer is left alone until the next hour.
-        if (failed.length === 3 || Date.now() > until) break
-        await remove(tenant, id).then(
-          () => done.push(id),
-          (error) => {
-            failed.push(id)
-            cause = error
-          },
-        )
-      }
-      if (done.length || failed.length)
-        await inCompany(pool, tenant, async (db) => {
-          await db.query('DELETE FROM mail_purges WHERE tenant_id=$1 AND id=ANY($2::text[])', [tenant, done])
-          // Behind the others, so files that keep failing hold up none of them.
-          await db.query(
-            'UPDATE mail_purges SET created_at=clock_timestamp() WHERE tenant_id=$1 AND id=ANY($2::text[])',
-            [tenant, failed],
-          )
-        })
-      if (failed.length) console.error('Mail files not removed', failed.length, reason(cause))
-      if (done.length < 100) return
-    }
-  } catch (error) {
-    console.error('Mail cleanup unavailable', reason(error))
-  }
-}
+/** Removes the files of mails nobody has any more. */
+export const clearMailFiles = (pool: Pool, tenant: string, remove = removeObject) =>
+  clearPurges(pool, tenant, {
+    name: 'Mail',
+    table: 'mail_purges',
+    used: 'SELECT 1 FROM mail_files f WHERE f.tenant_id=$1 AND f.object_id=p.id',
+    remove,
+    work: inCompany,
+  })
 
 /** Deletes what has been in the trash too long. Returns whether more is left. */
 async function expire(db: PoolClient, tenant: string) {

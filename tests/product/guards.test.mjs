@@ -808,3 +808,18 @@ test('서버가 보내는 오류 코드마다 화면 문구가 있고 서버가 
     '낡은 예외',
   )
 })
+
+test('새 SQL을 적용하지 않은 서버는 준비됐다고 답하지 않는다', () => {
+  const folder = new URL('../../apps/server/sql/', import.meta.url)
+  const server = readFileSync(new URL('../../apps/server/src/main.ts', import.meta.url), 'utf8')
+  const ready = server.slice(server.indexOf("'/health/ready'"), server.indexOf('ready: true'))
+  const added = /(?:ADD COLUMN|CREATE TABLE)(?: IF NOT EXISTS)? +(\w+)/gi
+  // A file is applied as a whole, so one of its columns or tables is enough.
+  for (const name of readdirSync(folder).filter((file) => file > '050')) {
+    const names = [...readFileSync(new URL(name, folder), 'utf8').matchAll(added)].map((match) => match[1])
+    assert.ok(
+      !names.length || names.some((added) => new RegExp('\\b' + added + '\\b').test(ready)),
+      `main.ts의 /health/ready에서 ${name}의 열이나 표를 확인하세요 · ${names.join(', ')}`,
+    )
+  }
+})

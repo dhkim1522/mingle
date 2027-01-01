@@ -1,5 +1,13 @@
 import { readFileSync, writeFileSync } from 'node:fs'
-import { modes, space, radii, motion, layout, typeScale } from '../packages/design-tokens/src/index.ts'
+import {
+  modes,
+  space,
+  radii,
+  motion,
+  layout,
+  layers,
+  typeScale,
+} from '../packages/design-tokens/src/index.ts'
 import { themes } from '../packages/themes/src/index.ts'
 const entries = Object.entries
 const units = (group, values, unit = 'px') =>
@@ -25,6 +33,7 @@ write(
     ...units('radius', radii),
     ...units('duration', motion, 'ms'),
     ...units('layout', layout),
+    ...units('layer', layers, ''),
     ...units(
       'font',
       typeScale.map((t) => t.size),

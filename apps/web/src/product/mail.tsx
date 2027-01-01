@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Button, Checkbox, EmptyState, IconButton, Modal, SearchField, toast } from '@mingle/ui'
+import { Button, Checkbox, EmptyState, IconButton, SearchField, toast } from '@mingle/ui'
 import {
   ArrowLeft,
   ChevronDown,
@@ -30,7 +30,7 @@ import {
 } from 'react'
 import { flushSync } from 'react-dom'
 import { type Client, isTransient } from './api'
-import { alertFor, errorMessage, Loading, useAction, useCommand } from './controls'
+import { alertFor, ConfirmDialog, errorMessage, Loading, useAction, useCommand } from './controls'
 import { type Compose, MailCompose } from './mail-compose'
 import { destinations, MoveMenu } from './mail-move'
 import { MailReader } from './mail-reader'
@@ -645,29 +645,18 @@ function Row({
 }
 
 function EmptyTrash({ client, close, done }: { client: Client; close: () => void; done: () => void }) {
-  const action = useAction()
   const command = useCommand()
   return (
-    <Modal title="휴지통을 비울까요?" width="narrow" open onOpenChange={() => !action.busy && close()}>
+    <ConfirmDialog
+      title="휴지통을 비울까요?"
+      confirm="비우기"
+      close={close}
+      run={async () => {
+        await client.request('/mail/trash', { method: 'DELETE', key: command('/mail/trash', null) })
+        done()
+      }}
+    >
       <p className="msw-mail-warning">휴지통의 메일이 모두 영구 삭제되고 되돌릴 수 없어요.</p>
-      {alertFor(action.error)}
-      <div className="mx-actions">
-        <Button variant="secondary" disabled={action.busy} onClick={close}>
-          취소
-        </Button>
-        <Button
-          variant="danger"
-          loading={action.busy}
-          onClick={() =>
-            void action.run(async () => {
-              await client.request('/mail/trash', { method: 'DELETE', key: command('/mail/trash', null) })
-              done()
-            })
-          }
-        >
-          비우기
-        </Button>
-      </div>
-    </Modal>
+    </ConfirmDialog>
   )
 }

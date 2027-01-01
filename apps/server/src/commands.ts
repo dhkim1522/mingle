@@ -4,6 +4,7 @@ import { memberGroups, replayGroup } from './groups'
 import { replayHoliday } from './holidays'
 import { identity, security } from './auth'
 import { business, replayBusiness } from './business'
+import { fileOperations, hrPermissions } from './contract'
 import { type Access, bind, empty, fail, ok, type Reply, seal, tenant } from './core'
 import { catalog, directory, members, settings } from './directory'
 import { drive, replayDrive } from './drive'
@@ -118,20 +119,9 @@ async function replay(ctx: Access, id: string, status: number) {
   }
 }
 export async function run(ctx: Access, req: Request) {
-  if (req.path.startsWith('/v1/hr/')) {
-    const feature = [
-      'getManagedBalances',
-      'listManagedLeaveEntries',
-      'addLeaveEntry',
-      'listManagedLeaves',
-      'cancelManagedLeave',
-    ].includes(ctx.op)
-      ? 'leave'
-      : ['listCorrections', 'decideCorrection', 'getWorkLog', 'listWorkLogDays'].includes(ctx.op)
-        ? 'attendance'
-        : 'records'
-    if (ctx.roles.hrPermissions && !ctx.roles.hrPermissions.includes(feature)) fail(403, 'FORBIDDEN')
-  }
+  const permission = hrPermissions.get(ctx.op)
+  if (permission && ctx.roles.hrPermissions && !ctx.roles.hrPermissions.includes(permission))
+    fail(403, 'FORBIDDEN')
   if (
     ctx.op === 'checkPasswordLink' ||
     req.method === 'GET' ||
@@ -158,9 +148,7 @@ export async function run(ctx: Access, req: Request) {
   const fingerprint = seal(
     'input',
     ctx.match,
-    ['upload', 'uploadDriveFile', 'attachMailFile', 'uploadLogo', 'setMyPhoto'].includes(ctx.op)
-      ? { ...(ctx.body as object), file: undefined }
-      : ctx.body,
+    fileOperations.has(ctx.op) ? { ...(ctx.body as object), file: undefined } : ctx.body,
   )
   const { db } = ctx
   await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [digest])
