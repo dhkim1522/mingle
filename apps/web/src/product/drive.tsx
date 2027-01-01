@@ -47,12 +47,15 @@ export function Drive({
   uploads,
   view,
   show,
+  sharing,
 }: {
   directory: Directory
   uploads: DriveUploads
   view: DriveView
   /** Every folder is a step of its own, so Back returns to the one before. `up` leads out of this folder. */
   show: (view: DriveView, up?: boolean) => void
+  /** Goes up when a shared folder got other people. */
+  sharing: number
 }) {
   const { client, session, me } = directory
   const { timeZone } = session
@@ -71,7 +74,7 @@ export function Drive({
     follow(view)
     stopSearch()
   }
-  const revision = changes + uploads.finished
+  const revision = changes + uploads.finished + sharing
 
   const term = useDelayed(query.trim())
   const path =

@@ -6178,7 +6178,7 @@ export interface components {
         PresenceEvent: {
             eventId: components["schemas"]["Id"];
             /** @enum {string} */
-            type: "room.changed" | "task.changed" | "calendar.changed" | "approval.changed" | "leave.changed" | "settings.changed" | "permissions.changed" | "presence.changed" | "groups.changed" | "organization.changed" | "mail.changed" | "push.ready" | "session.revoked";
+            type: "room.changed" | "task.changed" | "calendar.changed" | "approval.changed" | "leave.changed" | "settings.changed" | "permissions.changed" | "presence.changed" | "groups.changed" | "organization.changed" | "mail.changed" | "drive.changed" | "push.ready" | "session.revoked";
             resourceId: components["schemas"]["Id"];
             version: number;
             /** @description 읽은 위치 갱신 이벤트에서만 해당 구성원의 세션에 전달하는 순번. */

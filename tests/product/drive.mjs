@@ -725,6 +725,18 @@ export async function driveShareScreens(browser, origin, keys) {
     await expect(dialog).toHaveCount(0)
     await expect(row('초안.txt')).toHaveCount(0)
 
+    // Somebody who is taken off sees it on the screen they have open.
+    const guest = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ko-KR' })
+    const theirs = await guest.newPage()
+    await loginPage(theirs, origin, { [sol.email]: sol.password }, sol.email)
+    await theirs.getByRole('button', { name: '드라이브', exact: true }).click()
+    await theirs.getByRole('button', { name: '공유 폴더', exact: true }).click()
+    await theirs
+      .getByRole('button', { name: /^디자인 자료/ })
+      .first()
+      .click()
+    await expect(theirs.getByText('초안.txt', { exact: true })).toBeVisible()
+
     // Taking someone off.
     await button('공유 폴더', places).click()
     await expect(row('디자인 자료')).toContainText('박솔')
@@ -737,6 +749,8 @@ export async function driveShareScreens(browser, origin, keys) {
     await button('저장', dialog).click()
     await expect(dialog).toHaveCount(0)
     assert.deepEqual(await sol.shares(), [])
+    await expect(theirs.getByText('초안.txt', { exact: true })).toHaveCount(0)
+    await guest.close()
     const [open] = await me.shares()
     assert.notEqual(open.etag, now.etag)
 

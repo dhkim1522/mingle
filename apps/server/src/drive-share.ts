@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { type Access, audit, check, fail, one } from './core'
+import { type Access, audit, check, emit, fail, one } from './core'
 import {
   cleanName,
   item,
@@ -78,6 +78,8 @@ async function save(ctx: Access, folder: string, grants: Schema['DriveGrant'][])
      FROM json_to_recordset($3) g(kind text,id text,role text)`,
     [ctx.tenant, folder, JSON.stringify(grants)],
   )
+  // Says neither which folder nor who: every open drive reads again what its person may see now.
+  await emit(ctx, 'drive.changed', 'drive', 1, { everyone: true })
 }
 export async function createShare(ctx: Access) {
   const input = ctx.body as Schema['DriveShareInput']
