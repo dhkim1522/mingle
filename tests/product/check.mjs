@@ -163,7 +163,7 @@ async function sampleApp() {
   return start()
 }
 
-// The run signs in more than 300 times from one address, the most the server allows in 15 minutes.
+// The whole run comes from one address. Wrong passwords of earlier steps are not to count against later ones.
 const freeSignIns = () => fixture(origin, (db) => db.query('DELETE FROM login_attempts'))
 async function product() {
   await screening()
