@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Badge, Button, EmptyState, IconTile, Notice, Tabs, toast } from '@mingle/ui'
+import { Badge, Button, EmptyState, IconTile, Tabs, toast } from '@mingle/ui'
 import { CalendarDays, CalendarCheck, Plus, ChevronRight, Search } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { useCallback, useState } from 'react'
@@ -15,7 +15,7 @@ import {
 } from './business-common'
 import { DocumentDialog } from './business-document'
 import { LeaveForm } from './business-request'
-import { Loading, StatusBadge } from './controls'
+import { Loading, Missing, StatusBadge } from './controls'
 import { statusTile } from './status-tones'
 import { dayAt, dayLabel, wallClock } from './workspace-data'
 
@@ -132,13 +132,13 @@ export function Leave(props: BusinessProps & { toolbar: HTMLElement | null; appl
         <Loading {...readers} />
       ) : (
         !canApply && (
-          <Notice tone="warning">
+          <Missing session={session} section={policy?.work && policy.leave ? 'approval' : 'attendance'}>
             적용 중인{' '}
             {[!policy?.work && '근무', !policy?.leave && '휴가', !policy?.approval && '결재']
               .filter(Boolean)
               .join('·')}{' '}
-            정책이 없어요. 관리자에게 설정을 요청해 주세요.
-          </Notice>
+            정책이 없어요.
+          </Missing>
         )
       )}
       {!ledger.data ? (

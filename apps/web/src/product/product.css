@@ -6,6 +6,9 @@
   --page-gutter: 44px;
   --page-spacing: 36px;
   --header-height: 41px;
+  --panel-top: 23px;
+  --panel-header: calc(2 * var(--panel-top) + var(--header-height) + 1px);
+  --menu-panel: 232px;
   --header-inset: 0px;
 }
 @media (max-width: 1120px) {

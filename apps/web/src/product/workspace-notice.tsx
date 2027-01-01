@@ -14,8 +14,7 @@ type NoticeList = Schema['RoomNoticeList']
 export const NOTICE_LIMIT = 1000
 
 function timeLabel(local: string) {
-  const hour = Number(local.slice(11, 13))
-  return `${Number(local.slice(5, 7))}월 ${Number(local.slice(8, 10))}일 ${hour < 12 ? '오전' : '오후'} ${hour % 12 || 12}${local.slice(13)}`
+  return `${Number(local.slice(5, 7))}월 ${Number(local.slice(8, 10))}일 ${local.slice(11)}`
 }
 
 // One line under the room header. The text opens the room information; the

@@ -44,6 +44,7 @@ import {
   UsersRound,
 } from 'lucide-react'
 import { activeDomain, DomainRow } from './account-policy'
+import type { AdminSection } from './admin-link'
 import { type CatalogKind, CatalogView, catalogLabels } from './admin-catalog'
 import { type AdminEdit, Editor, editTitles } from './admin-edit'
 import { GroupsPanel } from './admin-groups'
@@ -182,6 +183,8 @@ type AdminProps = {
   session: Schema['Session']
   client: Client
   correctionId?: string
+  /** The screen a link from the workspace asked for. */
+  start?: AdminSection
   onExit: () => void
   onLogout: () => void
   onAccessChange: () => void
@@ -241,6 +244,7 @@ function CompanyAdmin({
   session,
   client,
   correctionId,
+  start = 'home',
   onExit,
   onLogout,
   onAccessChange,
@@ -251,7 +255,7 @@ function CompanyAdmin({
   const hr = session.menus.includes('hr')
   const sections = [...adminTabs.filter((tab) => tab.id !== 'hr' || hr), preferencesTab, logoutTab]
   const [linked, link] = useState(hr ? correctionId : undefined)
-  const [section, navigate] = useState(linked ? 'hr' : 'home')
+  const [section, navigate] = useState<string>(linked ? 'hr' : start)
   const [unsaved, setUnsaved] = useState(false)
   // How many company facts are being changed: an open dialog, such as the domain record someone copies to
   // another tab, or a value chosen but not saved.

@@ -26,7 +26,7 @@ const meta = {
   tags: ['autodocs'],
   args: {
     author: '한서윤',
-    time: '오전 9:12',
+    time: '09:12',
     children: '다음 주에 합류할 동료들을 위한 온보딩 자료예요.',
     mine: false,
     tone: 'mint',

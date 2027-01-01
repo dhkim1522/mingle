@@ -24,7 +24,7 @@ function entry(id) {
             av('이윤서', 'blue'),
             div(
               'copy',
-              flex(b('이윤서'), small('오전 11:57')) + '모바일 체험 신청도 한 번 더 확인해 볼까요?',
+              flex(b('이윤서'), small('11:57')) + '모바일 체험 신청도 한 번 더 확인해 볼까요?',
             ),
           ),
           'float-message pc',
@@ -42,7 +42,7 @@ function entry(id) {
       'peek',
       card(
         title('messages-square', '신규 서비스 출시 준비'),
-        person('이윤서', '오전 11:57', 'blue'),
+        person('이윤서', '11:57', 'blue'),
         div('msgbody', '모바일에서 체험 신청부터 메일 확인까지 한 번 더 테스트해 볼까요?'),
         btn('업무 만들기', 'from-chat', 'square-check', 'link'),
       ) +
@@ -505,7 +505,7 @@ function today(id) {
   const letter = (name, from, at) => line(copy(name, from), at, 'mail-read')
   const mails = card(
     head('새 메일', 7, btn('전체 보기', 'mail', 'arrow-right', 'link')),
-    div('', letter('체험 신청 안내문 최종본', '서지안', '오전 9:40') + letter('1월 행사 장소 후보', '박솔', '오전 8:55') + letter('연말 휴무 안내', '한지우', '어제')),
+    div('', letter('체험 신청 안내문 최종본', '서지안', '09:40') + letter('1월 행사 장소 후보', '박솔', '08:55') + letter('연말 휴무 안내', '한지우', '어제')),
   )
   const side = id === 'today' ? div('daycol', events + mails) : events
   return desk('today', div('stack home', header('홈', '', '12월 15일 화요일') + punch + div('wide', todo + side))) + `<style>${TODAY_CSS}</style>`
@@ -545,8 +545,8 @@ function attendance(id = 'attendance') {
     ),
     done
       ? facts([
-          ['출근', '12월 15일 오전 8:58'],
-          ['퇴근', over ? '12월 15일 오후 8:10' : auto ? '12월 15일 오후 6:00' : '12월 15일 오후 6:05'],
+          ['출근', '12월 15일 08:58'],
+          ['퇴근', over ? '12월 15일 20:10' : auto ? '12월 15일 18:00' : '12월 15일 18:05'],
           ...(id === 'attendance-late-waiting' ? [['연장근무', flex(`<span style="color:#9d4d0f">+2시간 10분</span>`, tag('승인 대기', 'peach'))]] : []),
         ])
       : note(away ? '오늘은 휴가예요' : '09:00 ~ 18:00 · 휴게 12:00 ~ 13:00', 'gray', 'calendar-days'),
@@ -1124,17 +1124,18 @@ function sampleQr() {
   return `<svg class="cq" viewBox="-1 -1 27 27" width="172" height="172" fill="#222540">${dots}</svg>`
 }
 function operatorSignIn(id) {
+  const back = btn('로그인으로 돌아가기', 'login', 'arrow-left', 'link')
   const show = (icon, content, foot = '') =>
     div('entry', div('entrycard', div('center', logo + box(icon, 'lilac', 22) + '<h2>' + pages[id].name + '</h2>') + stack(content) + foot)) + OPERATOR_CSS
   if (id === 'operator-otp')
-    return show('smartphone', '<b>인증 앱의 6자리 숫자</b>' + codeCells('4829') + main('확인', 'ops'), btn('기기 분실', 'operator-recovery', '', 'link'))
+    return show('smartphone', '<b>인증 앱의 6자리 숫자</b>' + codeCells('4829') + main('확인', 'ops'), btn('기기 분실', 'operator-recovery', '', 'link') + back)
   if (id === 'operator-enroll')
-    return show('smartphone', muted('인증 앱으로 스캔한 뒤 6자리 숫자를 입력해 주세요.') + sampleQr() + codeCells('') + main('등록', 'operator-codes'), btn('설정 키 직접 입력', 'operator-enroll', '', 'link'))
+    return show('smartphone', muted('인증 앱으로 스캔한 뒤 6자리 숫자를 입력해 주세요.') + sampleQr() + codeCells('') + main('등록', 'operator-codes'), btn('설정 키 직접 입력', 'operator-enroll', '', 'link') + back)
   if (id === 'operator-codes') {
     const codes = ['7KQ2-M5XD', 'B4TN-6IHF', 'R3WC-3JLE', 'P5ZG-V2SA', 'QHMD-K7QT', 'C3XF-4NBR', 'L6JA-W4PE', 'T2VS-5GKH']
     return show('key-round', muted('기기를 잃어버렸을 때 한 번씩 쓸 수 있어요.') + div('cc', codes.map((x) => `<span>${x}</span>`).join('')) + div('ct', btn('내려받기', id, 'download') + btn('복사', id, 'copy')) + main('저장했어요', 'ops'))
   }
-  return show('key-round', inp('복구 코드', '7KQ2-M5XD') + main('확인하고 재등록', 'operator-enroll') + muted('복구 코드도 없으면 서버 관리자에게 초기화를 요청해 주세요.'), btn('로그인으로 돌아가기', 'login', 'arrow-left', 'link'))
+  return show('key-round', inp('복구 코드', '7KQ2-M5XD') + main('확인하고 재등록', 'operator-enroll') + muted('복구 코드도 없으면 서버 관리자에게 초기화를 요청해 주세요.'), back)
 }
 
 function people(id) {

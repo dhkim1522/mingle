@@ -67,6 +67,7 @@ export function startFrom(mail: Schema['Mail'], way: Way, me: string, zone: stri
   const at = new Date(mail.at).toLocaleString('ko-KR', {
     dateStyle: 'long',
     timeStyle: 'short',
+    hourCycle: 'h23',
     timeZone: zone,
   })
   const quote = originalOf(mail)

@@ -408,10 +408,10 @@ export function Demo({
     case 'Mention':
       return (
         <div className="ex-stack">
-          <MessageBubble author="한서윤" tone="mint" time="오전 9:12">
+          <MessageBubble author="한서윤" tone="mint" time="09:12">
             <Mention name="하린" /> 오늘 시안 공유 부탁해요.
           </MessageBubble>
-          <MessageBubble author="김하린" time="오전 9:15" mine>
+          <MessageBubble author="김하린" time="09:15" mine>
             네, 정리해서 보낼게요!
           </MessageBubble>
         </div>

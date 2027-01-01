@@ -7,6 +7,7 @@ import { scheduleOf, useWrite } from './business-common'
 import {
   alertFor,
   Loading,
+  Missing,
   read,
   StatusBadge,
   stamp,
@@ -698,7 +699,9 @@ function Hours(props: StaffProps & { visible: boolean }) {
                     )}
                   </div>
                 ) : (
-                  <Notice tone="warning">적용할 근무 정책이 없어요. 관리자에게 설정을 요청해 주세요.</Notice>
+                  <Missing session={session} section="attendance">
+                    적용할 근무 정책이 없어요.
+                  </Missing>
                 ))}
               {action.error && (
                 <div tabIndex={-1} ref={errorNote}>

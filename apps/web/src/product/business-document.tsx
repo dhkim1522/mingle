@@ -56,6 +56,7 @@ import { evidenceMissing, LeaveForm } from './business-request'
 import {
   alertFor,
   Loading,
+  Missing,
   read,
   StatusBadge,
   stamp,
@@ -674,9 +675,9 @@ function SubmitRoute({
     return (
       <section className="biz-stack">
         {summary(false)}
-        <Notice tone="warning">
-          결재 정책이 없어 결재를 요청할 수 없어요. 관리자에게 설정을 요청해 주세요.
-        </Notice>
+        <Missing session={session} section="approval">
+          결재 정책이 없어 결재를 요청할 수 없어요.
+        </Missing>
         {previous && (
           <div className="mx-actions">
             <Button variant="secondary" disabled={uploading} onClick={previous}>

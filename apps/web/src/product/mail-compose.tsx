@@ -9,7 +9,7 @@ import { type Unsaved, useDraft } from './mail-draft'
 import { MailHtml } from './mail-html'
 import { type MailPerson, Recipients, readRecipients } from './mail-recipients'
 import { bodyLimit, isAddress, type Recipient } from './mail-start'
-import type { Directory } from './workspace-data'
+import { type Directory, wallClock } from './workspace-data'
 
 /** A mail being written: a saved draft, or what a new one begins with. */
 export type Compose = { key: string; draft?: string; start?: Unsaved }
@@ -187,13 +187,7 @@ export function MailCompose({
       }
       if (here.current) back()
     })
-  const time = draft.savedAt
-    ? new Date(draft.savedAt).toLocaleTimeString('ko-KR', {
-        hour: 'numeric',
-        minute: '2-digit',
-        timeZone: session.timeZone,
-      })
-    : ''
+  const time = draft.savedAt ? wallClock(draft.savedAt, session.timeZone).slice(11) : ''
   const stopped = state === 'conflict' || state === 'gone'
   return (
     <main className="msw-mail-pane">

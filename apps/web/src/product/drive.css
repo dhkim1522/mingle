@@ -1,6 +1,6 @@
 .msw-side.drive-side {
-  flex-basis: 230px;
-  padding: 23px 14px 26px;
+  flex-basis: var(--menu-panel);
+  padding: var(--panel-top) 14px 26px;
   gap: 14px;
 }
 .drive-side h2 {
@@ -68,7 +68,7 @@
   flex: none;
   align-items: center;
   gap: 10px;
-  min-height: 78px;
+  min-height: var(--panel-header);
   padding: 12px 28px;
   border-bottom: 1px solid var(--line);
 }

@@ -61,6 +61,7 @@ import { alertFor, errorMessage, Loading, StatusBadge, useAction, useCommand } f
 import { attachmentHint, Files, type RefusedFile, RefusedFiles, sortPicked, uploadAttachment } from './files'
 import { LinkedText } from './linked-text'
 import { usePreferences } from './preferences'
+import { holdPage } from './quiet-update'
 import {
   autoRoomName,
   type Directory,
@@ -129,6 +130,8 @@ export function useOutbox(client: Client, refresh: (type: string) => void, conne
   }
   // What was typed over a message and not saved, by message. Editing that message again brings it back.
   const [edits] = useState(() => new Map<string, { source: string; text: string }>())
+  // It has no field on the screen once the conversation is closed, so nothing else tells that it is there.
+  useEffect(() => holdPage(() => [...edits.values()].some(({ source, text }) => text !== source)), [edits])
   const running = useRef(new Set<string>())
   const resumed = useRef(0)
   const discard = (id: string) => update((queue) => queue.filter((m) => m.clientMessageId !== id))
@@ -881,10 +884,7 @@ const calendarDay = new Intl.DateTimeFormat('ko-KR', { dateStyle: 'full', timeZo
 // Mirrors the server's EDIT_WINDOW_HOURS for both edit and delete. The server remains the authority.
 const EDIT_WINDOW = 24 * 60 * 60 * 1000
 
-function timeLabel(local: string) {
-  const hour = Number(local.slice(11, 13))
-  return (hour < 12 ? '오전 ' : '오후 ') + (hour % 12 || 12) + local.slice(13)
-}
+const timeLabel = (local: string) => local.slice(11)
 
 // An unsent message stays where it was written. A failed one opens its
 // choices from the icon beside it; later ones wait behind it.

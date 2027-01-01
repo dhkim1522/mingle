@@ -252,7 +252,41 @@ async function review(owner, large) {
         )
         assert.equal(Math.round(mail.x), Math.round(events.x))
         assert.equal(Math.round(mail.y - events.y - events.height), w <= 700 ? 14 : 20)
-        assert.equal(todo.x < events.x, w > 700)
+        // A 1440px window enlarged to 200% still has the rail, so the cards need the whole width.
+        assert.equal(todo.x < events.x, w > 900)
+        const lines = await page
+          .locator('.home h2:visible')
+          .evaluateAll((all) => all.map((h) => h.clientHeight / parseFloat(getComputedStyle(h).lineHeight)))
+        assert.ok(
+          lines.every((n) => n < 1.6),
+          '홈 카드 제목 줄바꿈 ' + w,
+        )
+      }
+      if (['settings', 'settings-menu', 'settings-work', 'alerts'].includes(id) && !large && w >= 390) {
+        // Changing the tab moves neither the tabs nor the save button.
+        const places = await Promise.all(
+          [dialog.locator('.mg-tabs').first(), btn('저장', dialog)].map((one) => one.boundingBox()),
+        )
+        const tops = places.map((box) => Math.round(box.y))
+        const first = tabPositions.get('settings-' + w) ?? tops
+        tabPositions.set('settings-' + w, first)
+        if (tops.some((top, i) => Math.abs(top - first[i]) > 1))
+          problems.push([profile, id, w, 'settings movement', first, tops])
+      }
+      if (['chat', 'mail', 'board', 'drive'].includes(id) && w === 1440) {
+        // The menus whose list touches the page share the height of their titles and the width of the list.
+        const title = await page.locator('.msw-side h2:visible').first().boundingBox()
+        assert.ok(Math.abs(title.y + title.height / 2 - 43.5) <= 0.75, '목록 제목 높이 ' + id)
+        const side = await page.locator('.msw-side:visible').first().boundingBox()
+        assert.equal(Math.round(side.width), id === 'chat' ? 311 : 232, '목록 폭 ' + id)
+      }
+      if (id === 'sent') {
+        const [search, filter] = await Promise.all(
+          ['.mg-search:visible', 'select.mg-field[data-compact]:visible'].map((one) =>
+            page.locator(one).first().boundingBox(),
+          ),
+        )
+        assert.ok(Math.abs(search.height - filter.height) <= 0.5, '검색칸과 선택칸 높이 ' + w)
       }
       if (id === 'settings') await expect(btn('관리자 시스템', dialog)).toBeVisible({ visible: w > 700 })
       if (id === 'attendance') await expect(btn('출근하기')).toBeInViewport({ ratio: 0.99 })
@@ -369,7 +403,9 @@ async function review(owner, large) {
         if (!tabPositions.has(key)) tabPositions.set(key, top)
         else assert.ok(Math.abs(top - tabPositions.get(key)) <= 1, '조직 관리 탭 위치 ' + id + ' ' + w)
       }
-      const frame = await page.evaluate(frameIssues, { 1440: 56.5, 390: 105.5 }[w])
+      // Beside a list that touches the page, the title lines up with the list's own.
+      const listed = w === 1440 && (await page.locator('.msw-side:visible').count())
+      const frame = await page.evaluate(frameIssues, listed ? 43.5 : { 1440: 56.5, 390: 105.5 }[w])
       if (frame.length) problems.push([profile, id, w, ...frame])
       const styles = await page.evaluate(appearanceIssues, id === 'landing')
       if (styles.length) problems.push([profile, id, w, ...styles])

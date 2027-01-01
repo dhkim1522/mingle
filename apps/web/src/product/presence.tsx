@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ApiError, type Client } from './api'
 import { alertFor, errorMessage, Loading, useAction, useCommand } from './controls'
 import { useFieldErrors } from './field-errors'
+import { dayAt, wallClock } from './workspace-data'
 
 type State = Schema['PresenceState']
 type Choice = 'busy' | 'away'
@@ -36,30 +37,14 @@ const shortcuts: { message: string; choice: Choice | null; keep: Keep }[] = [
   { message: '점심', choice: 'away', keep: '1h' },
 ]
 
-// "오후 3시까지", "오늘까지" or "12월 16일 오전 9시까지" in the company time zone.
+// "15:00까지", "오늘까지" or "12월 16일 09:00까지" in the company time zone.
 export function untilText(iso: string, timeZone: string, now = new Date()) {
-  const parts = (date: Date) =>
-    Object.fromEntries(
-      new Intl.DateTimeFormat('ko-KR', {
-        timeZone,
-        month: 'numeric',
-        day: 'numeric',
-        hour: 'numeric',
-        minute: '2-digit',
-        hourCycle: 'h12',
-      })
-        .formatToParts(date)
-        .map((part) => [part.type, part.value]),
-    )
-  const end = parts(new Date(iso))
-  const today = parts(now)
-  const tomorrow = parts(new Date(now.getTime() + 86_400_000))
-  const sameDay = end.month === today.month && end.day === today.day
-  if (end.hour === '12' && end.minute === '00' && end.dayPeriod === '오전' && !sameDay) {
-    if (end.month === tomorrow.month && end.day === tomorrow.day) return '오늘까지'
-  }
-  const time = `${end.dayPeriod} ${end.hour}${end.minute === '00' ? '시' : `:${end.minute}`}`
-  return `${sameDay ? '' : `${end.month}월 ${end.day}일 `}${time}까지`
+  const end = wallClock(iso, timeZone)
+  const today = wallClock(now.toISOString(), timeZone).slice(0, 10)
+  const day = end.slice(0, 10)
+  const time = end.slice(11)
+  if (time === '00:00' && day === dayAt(today, 1)) return '오늘까지'
+  return `${day === today ? '' : `${Number(day.slice(5, 7))}월 ${Number(day.slice(8))}일 `}${time}까지`
 }
 
 function parts(presence: Schema['Presence'] | undefined, timeZone: string) {
@@ -262,7 +247,7 @@ export function MyStatus({
             <Input
               id="msw-status-message"
               name="message"
-              placeholder="예) 오후 3시까지 외근"
+              placeholder="예) 15:00까지 외근"
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               {...fields.field('message', { limit: 60 })}

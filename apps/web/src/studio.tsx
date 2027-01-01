@@ -95,10 +95,10 @@ function LiveChat() {
   const [reply, send] = useState('네, 정리하고 있어요!')
   return (
     <div className="live-chat">
-      <MessageBubble author="한서윤" tone="mint" time="오전 9:12">
+      <MessageBubble author="한서윤" tone="mint" time="09:12">
         오늘 시안 공유 부탁해요.
       </MessageBubble>
-      <MessageBubble author="김하린" time="오전 9:15" mine>
+      <MessageBubble author="김하린" time="09:15" mine>
         {reply}
       </MessageBubble>
       <form

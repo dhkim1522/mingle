@@ -6,14 +6,11 @@
   background: var(--surface);
 }
 .msw-mail > .msw-mail-side {
-  flex-basis: 232px;
+  flex-basis: var(--menu-panel);
   padding-inline: 14px;
   gap: 16px;
 }
 .msw-mail-side h2 {
-  min-height: var(--header-height);
-  display: flex;
-  align-items: center;
   padding-inline: 8px;
 }
 .msw-mail-side nav {
@@ -58,7 +55,7 @@
   flex: none;
   align-items: center;
   gap: 6px;
-  min-height: 80px;
+  min-height: var(--panel-header);
   padding: 10px 28px;
   border-bottom: 1px solid var(--line);
 }

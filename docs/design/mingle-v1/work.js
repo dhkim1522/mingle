@@ -87,7 +87,7 @@ function roomInfo(empty) {
     : div(
         'ncard',
         `<p>${noticeLines.join('<br>')}</p>` +
-          small('김하늘 · 12월 14일 오전 11:50') +
+          small('김하늘 · 12월 14일 11:50') +
           div('acts', btn('수정', 'notice-edit', 'pencil') + btn('내리기', 'notice-removed', '', 'rm')),
       )
   return (
@@ -102,13 +102,13 @@ function roomInfo(empty) {
   )
 }
 const pastNotices = [
-  ['12월 10일 오전 9:30', '이윤서', '12/14(월) 오전 10시 새 홈페이지 점검 회의<br>자료는 전날까지 올려 주세요.'],
-  ['12월 3일 오후 2:10', '박솔', '시안 검토는 이 대화방에서 진행해요. 의견은 답장으로 남겨 주세요.'],
-  ['11월 26일 오전 11:00', '김하늘', '출시 TF 주간 회의는 매주 월요일 오전 10시예요.'],
+  ['12월 10일 09:30', '이윤서', '12/14(월) 오전 10시 새 홈페이지 점검 회의<br>자료는 전날까지 올려 주세요.'],
+  ['12월 3일 14:10', '박솔', '시안 검토는 이 대화방에서 진행해요. 의견은 답장으로 남겨 주세요.'],
+  ['11월 26일 11:00', '김하늘', '출시 TF 주간 회의는 매주 월요일 오전 10시예요.'],
 ]
 const morePastNotices = [
-  ['11월 19일 오후 4:20', '이윤서', '배포 일정이 바뀌면 이 대화방에서 먼저 알릴게요.'],
-  ['11월 12일 오전 9:05', '박솔', '테스트 계정은 개발팀에 요청해 주세요.'],
+  ['11월 19일 16:20', '이윤서', '배포 일정이 바뀌면 이 대화방에서 먼저 알릴게요.'],
+  ['11월 12일 09:05', '박솔', '테스트 계정은 개발팀에 요청해 주세요.'],
 ]
 const noticeText = (value, count) =>
   noticeStyle +
@@ -373,9 +373,9 @@ function chats(id) {
           b('메시지 3건') +
           div(
             'findhits',
-            hit('이윤서', '오전 11:57', forwardText) +
-              hit('김하늘', '오전 11:49', originalText) +
-              hit('이윤서', '오전 11:36', '체험 신청하신 분들이 확인 메일을 어디서 찾는지 많이 물어봤어요.'),
+            hit('이윤서', '11:57', forwardText) +
+              hit('김하늘', '11:49', originalText) +
+              hit('이윤서', '11:36', '체험 신청하신 분들이 확인 메일을 어디서 찾는지 많이 물어봤어요.'),
           ),
       )
     : ''
@@ -407,41 +407,41 @@ function chats(id) {
             ? div('syspill', '이윤서님이 김하늘님을 초대했어요') +
               bubble(
                 '이윤서',
-                '오전 11:57',
+                '11:57',
                 // A quote of a message from before joining: preview only, no jump.
                 `<div class="lockedquote" style="cursor:pointer;display:block;width:0;min-width:100%;overflow:hidden"><span style="display:block;min-width:0"><b style="display:block;font-size:13px">박솔</b><span style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">체험 신청 안내 문구 초안 올려요. 첫 문단만 봐 주세요.</span></span></div>` +
                   '이 문구로 정리하면 될 것 같아요. 김하늘님도 확인 부탁드려요.',
                 action,
               ) +
-              bubble('', '오후 12:03', '네, 지금부터 함께 볼게요.')
+              bubble('', '12:03', '네, 지금부터 함께 볼게요.')
             : fromDirect
             ? div('syspill', '김하늘님이 정다은님을 초대했어요')
             : dm
             ? bubble(
                 '이윤서',
-                '오전 11:06',
+                '11:06',
                 '확인 메일 문구 정리했어요. 아직 보완할 부분이 있을까요?',
                 action,
-              ) + bubble('', '오전 11:12', '고마워요. 신청 직후에 보이는 문구도 함께 맞춰볼게요.')
+              ) + bubble('', '11:12', '고마워요. 신청 직후에 보이는 문구도 함께 맞춰볼게요.')
             : bubble(
                 '',
-                '오전 11:32',
+                '11:32',
                 '다음 주부터 새 홈페이지를 공개하려고 해요. 첫 방문에서 어떤 점이 헷갈렸는지 같이 정리해 볼까요?',
               ) +
               bubble(
                 '이윤서',
-                '오전 11:36',
+                '11:36',
                 '체험 신청하신 분들이 확인 메일을 어디서 찾는지 많이 물어봤어요.',
                 action,
               ) +
               bubble(
                 '박솔',
-                '오전 11:42',
+                '11:42',
                 '신청 완료 화면에 받은편지함을 확인해 달라는 문구를 넣어 볼게요.',
               ) +
               bubble(
                 '',
-                edited ? '오전 11:49 · 수정됨' : '오전 11:49',
+                edited ? '11:49 · 수정됨' : '11:49',
                 edited ? editedText : called ? mention('박솔') + ' ' + originalText : originalText,
                 '',
                 edit && 'editing',
@@ -449,13 +449,13 @@ function chats(id) {
               (first ? '' : div('dateline fresh', '여기부터 새 메시지')) +
               bubble(
                 '이윤서',
-                '오전 11:57',
+                '11:57',
                 (called ? mention('김하늘') + ' ' : '') + forwardText,
                 menuOpen ? messageMenu : action,
                 called && 'mention',
               ) +
               (pictured ? sentImages(action) : '') +
-              (forwarded ? bubble('', '오후 12:30', forwardedLabel + forwardText) : '')) +
+              (forwarded ? bubble('', '12:30', forwardedLabel + forwardText) : '')) +
           (sending
             ? `<div class="bubble own"><div class="msg"><div class="msgbody" style="background:#efedff;color:#5742bd">네, 검토한 뒤 오후에 공유드릴게요.</div><small role="img" aria-label="전송 중" style="display:flex;color:var(--muted)">${i('clock-3', 15)}</small></div></div>`
             : '') +
@@ -748,7 +748,7 @@ function sentImages(action) {
           b('이윤서') +
             div('msgbody', '메일 화면도 같이 봐 주세요.') +
             `<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;width:${width}px;border-radius:4px 18px 18px;overflow:hidden;box-shadow:0 0 0 1px #e3e6f1">${tile('mail', '확인 메일.png', 'grid-column:1/-1;aspect-ratio:2/1')}${tile('home', '첫 화면.png', 'aspect-ratio:1')}${tile('form', '신청 완료 화면.png', 'aspect-ratio:1')}</div>` +
-            small('오전 11:58'),
+            small('11:58'),
         ) +
         action,
     ) +
@@ -757,7 +757,7 @@ function sentImages(action) {
       div(
         'msg',
         `<div data-to="image-view" style="width:${width}px;aspect-ratio:8/5;border-radius:18px 4px 18px 18px;overflow:hidden;box-shadow:0 0 0 1px #e3e6f1">${sample('home', '캡처 이미지', true)}</div>` +
-          small('오후 12:03'),
+          small('12:03'),
       ),
     )
   )
@@ -846,7 +846,7 @@ function companyCalendar(updated = false, folded = false) {
   }
   const today = [
     ['calendar-days', '주간 전체 회의', '외근·미팅 · 10:00 ~ 11:00 · 3층 회의실', 'blue', 'company-event'],
-    ['clock-3', absence, updated ? '오후 2시 ~ 6시' : '12월 15일 하루 종일', 'peach', null],
+    ['clock-3', absence, updated ? '14:00 ~ 18:00' : '12월 15일 하루 종일', 'peach', null],
   ]
   const cal = div(
     'calendar card stack',
@@ -997,7 +997,7 @@ function scheduleRegistration(id) {
       : company
         ? two(date('시작 날짜', '2026. 12. 24.'), date('끝 날짜', '2026. 12. 24.'))
         : two(date('날짜', '2026. 12. 22.'), sel('시간', '10:00 ~ 11:00')),
-    inp('장소', many ? '' : company ? '본사 라운지' : '3층 회의실'),
+    inp('장소 (선택)', many ? '' : company ? '본사 라운지' : '3층 회의실'),
     sel(...(many ? ['참석자 (선택)', '선택 안 함'] : [counted('참석자 (선택)', 2), member ? '박솔, 최은호' : '이윤서, 박솔'])),
     // 제품팀은 공개 대상에 없다. 참석자로 골라도 일정을 볼 수 없다고 알린다.
     member ? `<div style="margin-top:-8px">${small('최은호님은 공개 대상이 아니어서 이 일정을 볼 수 없어요.')}</div>` : '',
@@ -1280,7 +1280,7 @@ function work(id) {
               )
               .join(''),
           ),
-          inp('상태 메시지', '오후 3시까지 외근', '', '선택 · 동료가 주소록과 대화에서 봐요'),
+          inp('상태 메시지', '15:00까지 외근', '', '선택 · 동료가 주소록과 대화에서 봐요'),
           sel('직접 고른 상태 유지', '1시간'),
         ),
         footer('contacts', '적용', 'contacts'),
@@ -1328,8 +1328,8 @@ function work(id) {
           inp('설명', '확인 메일과 받은편지함 안내 문구를 추가해요.', 'area'),
           div('two task-pair', sel('상태', '할 일'), sel('담당자', '김하늘')),
           sel('프로젝트', '홈페이지 개편'),
-          two(date('시작일', '2026. 12. 15.'), date('마감일', '2026. 12. 17.')),
-          updateInfo('김하늘', '이윤서 (2026. 12. 14. 오전 11:07)'),
+          two(date('시작일 (선택)', '2026. 12. 15.'), date('마감일 (선택)', '2026. 12. 17.')),
+          updateInfo('김하늘', '이윤서 (2026. 12. 14. 11:07)'),
         ),
         footer('board', '저장'),
       )
@@ -1346,7 +1346,7 @@ function work(id) {
         div(
           'stack task-fields',
           inp('업무 제목', '모바일 체험 신청 흐름 점검'),
-          div('two task-pair', sel('담당자', '이윤서'), date('마감일', '2026. 12. 28.')),
+          div('two task-pair', sel('담당자', '이윤서'), date('마감일 (선택)', '2026. 12. 28.')),
           src ? sel('공개할 팀', '제품팀') : '',
           small('제품팀 구성원 2명에게 공개'),
           `<style>.more-fields .btn{ justify-self: center; color: #5742bd;}</style>`,
@@ -1390,7 +1390,7 @@ function work(id) {
                   ['시간', '14:00 ~ 15:00'],
                   ['소속 팀', '제품팀'],
                 ]),
-                updateInfo('김하늘', '이윤서 (2026. 12. 14. 오전 11:07)'),
+                updateInfo('김하늘', '이윤서 (2026. 12. 14. 11:07)'),
               )
             : stack(
                 inp('일정 제목', '팀 정기 회의'),
@@ -1491,13 +1491,13 @@ function mails(id) {
       `<span class="mail-tick">${on ? i('check', 13) : ''}</span><span class="who">${who}</span><span class="sub">${sub}${file ? i('paperclip', 15) : ''}</span><time>${time}</time>`,
       'mail-line' + (unread ? ' new' : '') + (on ? ' picked' : ''),
     )
-  const first = ['한빛디자인 오세진', '12월 시안 검수 결과 전달드립니다', '오전 10:42', true, true]
+  const first = ['한빛디자인 오세진', '12월 시안 검수 결과 전달드립니다', '10:42', true, true]
   const asked = ['한빛디자인 오세진', 'Re: 시안 일정 조정 요청', '12월 22일']
   const list = [
     first,
-    ['이윤서', '체험 신청 안내문 최종본이에요', '오전 9:58', true],
-    ['박솔', '연말 소식지 이미지 골라 주세요', '오전 9:15', true, true],
-    ['나루인쇄 고객센터', '견적서 요청이 접수되었습니다', '오전 8:30', true],
+    ['이윤서', '체험 신청 안내문 최종본이에요', '09:58', true],
+    ['박솔', '연말 소식지 이미지 골라 주세요', '09:15', true, true],
+    ['나루인쇄 고객센터', '견적서 요청이 접수되었습니다', '08:30', true],
     ['정다은', '디자인팀 새해 일정 공유', '어제'],
     ['푸른물류 배송팀', '12월 23일 출고 내역', '어제', false, true],
     ['최은호', 'Re: 홈페이지 점검 시간 확인', '12월 24일'],
@@ -1546,7 +1546,7 @@ function mails(id) {
           'mail-send',
           btn('전송', 'mail-sent', 'send-horizontal', 'primary'),
           ic('paperclip', 'mail-write-files'),
-          people ? '<small></small>' : small('오후 2:10 저장됨'),
+          people ? '<small></small>' : small('14:10 저장됨'),
           ic('trash-2', 'mail'),
         ),
       'alone',
@@ -1564,7 +1564,7 @@ function mails(id) {
         div(
           'mail-read',
           '<h2>시안 확인했습니다</h2>',
-          between(person('김하늘', 'sejin@hanbit.example에게' + i('chevron-down', 14)), '<span class="mail-when">오후 2:14</span>'),
+          between(person('김하늘', 'sejin@hanbit.example에게' + i('chevron-down', 14)), '<span class="mail-when">14:14</span>'),
           div(
             'mail-letter',
             '<p>안녕하세요, 오세진 님.</p><p>보내주신 시안 잘 받았습니다. 첫 화면 문구는 이대로 진행하고, 신청 버튼은 조금 더 위로 올려 주세요.</p><p>김하늘 드림</p>',
@@ -1579,7 +1579,7 @@ function mails(id) {
       div(
         'mail-read',
         '<h2>12월 시안 검수 결과 전달드립니다</h2>',
-        between(person('한빛디자인 오세진', '김하늘, 이윤서에게' + i('chevron-down', 14), 'peach'), '<span class="mail-when">오전 10:42</span>'),
+        between(person('한빛디자인 오세진', '김하늘, 이윤서에게' + i('chevron-down', 14), 'peach'), '<span class="mail-when">10:42</span>'),
         div(
           'mail-letter',
           '<p>안녕하세요, 김하늘 님.</p><p>12월 시안 검수를 마쳐 결과를 보내드립니다. 첫 화면 문구 두 곳과 신청 버튼 위치를 고쳤습니다.</p><p>첨부한 파일을 확인하시고 28일까지 의견 주시면 최종본에 반영하겠습니다.</p><p>감사합니다.<br>오세진 드림</p>',

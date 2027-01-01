@@ -1,5 +1,5 @@
 import { Check, ChevronDown, ChevronUp } from 'lucide-react'
-import { type ComponentProps, type ReactNode, useId } from 'react'
+import { type ComponentProps, type KeyboardEvent, type ReactNode, useId } from 'react'
 
 /** Several people, one person, or several people whose order counts. */
 export type PickKind = 'many' | 'one' | 'order'
@@ -60,6 +60,18 @@ export function PickFilter({
   )
 }
 
+const steps: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }
+/** Choosing closes the list, so arrow keys only move and Enter chooses. Browsers choose while moving. */
+function lookAround(event: KeyboardEvent<HTMLInputElement>) {
+  const { currentTarget: here, key } = event
+  if (event.nativeEvent.isComposing || !(key in steps || key === 'Enter')) return
+  event.preventDefault()
+  if (key === 'Enter') return here.click()
+  const list = here.closest('.mg-pick-box') ?? here.closest('ul')
+  const all = [...(list?.querySelectorAll<HTMLInputElement>('input[type="radio"]:enabled') ?? [])]
+  all.at((all.indexOf(here) + steps[key]) % all.length)?.focus()
+}
+
 export function PickPerson({
   name,
   detail,
@@ -84,7 +96,6 @@ export function PickPerson({
   return (
     <li>
       <label className="mg-pick-row">
-        {/* Without a shared name, arrow keys cannot choose a person while only looking around. */}
         <input
           type={kind === 'one' ? 'radio' : 'checkbox'}
           aria-description={step ? `${step}번째` : undefined}
@@ -93,6 +104,7 @@ export function PickPerson({
           onChange={(e) => onPick(e.target.checked)}
           // Choosing the same person again changes nothing, but still ends the choice.
           onClick={() => kind === 'one' && checked && onPick(true)}
+          onKeyDown={kind === 'one' ? lookAround : undefined}
         />
         <PersonName name={name} detail={detail} />
         {tag && <span className="mg-pick-tag">{tag}</span>}

@@ -144,6 +144,10 @@ async function screens(browser, origin, keys) {
     }
     await signIn()
     await heading('인증 앱 등록')
+    await button('로그인으로 돌아가기').click()
+    await heading('로그인')
+    await signIn()
+    await heading('인증 앱 등록')
     await button('등록').click()
     await expect(page.getByText('6자리 숫자를 모두 입력해 주세요.')).toBeVisible()
     await expect(digits).toBeFocused()
@@ -152,6 +156,9 @@ async function screens(browser, origin, keys) {
     await context.clearCookies()
     await signIn()
     await heading('인증 번호 입력')
+    await button('로그인으로 돌아가기').click()
+    await heading('로그인')
+    await signIn()
     await digits.fill('12ab3')
     await expect(digits).toHaveValue('123')
     const wrong = appCode(secret) === '111111' ? '222222' : '111111'

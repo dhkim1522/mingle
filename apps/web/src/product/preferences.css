@@ -50,7 +50,8 @@ html[data-cards="compact"] .msw-board [data-before]::before {
 .mp-content {
   display: flex;
   flex-direction: column;
-  min-height: min(356px, 50dvh);
+  /* The tallest tab, 메뉴, so the tabs and the save button stay where they are. */
+  min-height: 384px;
 }
 .mp fieldset:not(.mg-tabs) {
   border: 0;
@@ -236,6 +237,9 @@ html[data-cards="compact"] .msw-board [data-before]::before {
 }
 /* On a phone 더보기 already has this entrance. */
 @media (max-width: 700px) {
+  .mp-content {
+    min-height: 459px;
+  }
   .mg-btn.mp-admin {
     display: none;
   }

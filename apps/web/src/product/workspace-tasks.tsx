@@ -28,7 +28,17 @@ import {
 } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useBoardMoves } from './board-moves'
-import { alertFor, Loading, read, stamp, submitted, useAction, useCommand, useDiscardGuard } from './controls'
+import {
+  alertFor,
+  Loading,
+  MissingTeam,
+  read,
+  stamp,
+  submitted,
+  useAction,
+  useCommand,
+  useDiscardGuard,
+} from './controls'
 import { useFieldErrors } from './field-errors'
 import { PeopleMenu } from './people-picker'
 import { usePreferences } from './preferences'
@@ -90,11 +100,7 @@ export function TeamWork(props: WorkProps) {
     <TeamPanel {...props} key={team.id} team={team} today={today} />
   ) : (
     <main className="msw-main msw-intro">
-      <EmptyState
-        icon={UsersRound}
-        title="소속 팀이 없어요"
-        description="관리자에게 팀 배정을 요청해 주세요."
-      />
+      <MissingTeam icon={UsersRound} session={props.directory.session} />
     </main>
   )
 }

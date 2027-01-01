@@ -20,6 +20,7 @@ import '@fontsource-variable/noto-sans-kr'
 import '@mingle/ui/styles.css'
 
 import { AccountSecurity } from './account-security'
+import { type AdminSection, linkedSection } from './admin-link'
 import { ApiError, createClient, serverNow } from './api'
 import { alertFor, Gate, Starting, Toasts, useAction } from './controls'
 import { SetPassword, type Link } from './password-links'
@@ -30,18 +31,25 @@ import { managementFonts, memberFonts, signInFonts } from './font-ranges'
 import './product.css'
 import { Preferences } from './preferences'
 import { leavePush } from './push-client'
+import { forgetArea, part } from './quiet-update'
 
 // Load additional ranges alongside the corresponding screen, after authentication.
 const Admin = lazy(async () => {
-  const [{ Admin }] = await Promise.all([import('./admin'), prepareTypography(managementFonts)])
+  const [{ Admin }] = await Promise.all([part(() => import('./admin')), prepareTypography(managementFonts)])
   return { default: Admin }
 })
 const Platform = lazy(async () => {
-  const [{ Platform }] = await Promise.all([import('./platform'), prepareTypography(managementFonts)])
+  const [{ Platform }] = await Promise.all([
+    part(() => import('./platform')),
+    prepareTypography(managementFonts),
+  ])
   return { default: Platform }
 })
 const Workspace = lazy(async () => {
-  const [{ Workspace }] = await Promise.all([import('./workspace'), prepareTypography(memberFonts)])
+  const [{ Workspace }] = await Promise.all([
+    part(() => import('./workspace')),
+    prepareTypography(memberFonts),
+  ])
   return { default: Workspace }
 })
 
@@ -85,12 +93,14 @@ type Page = 'loading' | 'workspace' | 'problem'
 function MemberApp({
   admin,
   correctionId,
+  section,
   initialId,
   initialSession,
   onLeave,
 }: {
   admin: boolean
   correctionId?: string
+  section?: AdminSection
   initialId?: string
   initialSession?: Session
   onLeave: (message?: string) => void
@@ -265,6 +275,7 @@ function MemberApp({
               <Admin
                 key={key}
                 correctionId={correctionId}
+                start={section}
                 session={session}
                 client={client}
                 onExit={backToMingle}
@@ -409,6 +420,7 @@ function Root() {
   }, [])
   const [admin] = useState(wantsAdmin)
   const [correctionId, setCorrection] = useState(linkedCorrection)
+  const [section, setSection] = useState(linkedSection)
   const [destination, setDestination] = useState<Destination>('checking')
   const [message, setMessage] = useState('')
   const [initialId, setInitialId] = useState<string>()
@@ -419,11 +431,13 @@ function Root() {
     (note = '') => {
       void leavePush()
       sessionStorage.removeItem('mingle.lastRoom')
+      forgetArea()
       document.title = '로그인'
       go(admin ? '/login?next=admin' : '/login')
       setInitialId(undefined)
       setInitialSession(undefined)
       setCorrection(undefined)
+      setSection(undefined)
       setMessage(note)
       setDestination('login')
     },
@@ -542,6 +556,7 @@ function Root() {
   return (
     <MemberApp
       correctionId={correctionId}
+      section={section}
       onLeave={leave}
       initialId={initialId}
       initialSession={initialSession}

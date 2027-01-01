@@ -45,9 +45,7 @@ export async function editConflicts(browser, origin, keys) {
   const updateInfo = (creator, by, options) =>
     expect(dialog.locator('.mg-update-info p')).toHaveText(
       [
-        ...(by
-          ? [new RegExp(`^최근 업데이트: ${by} \\(\\d{4}\\. \\d+\\. \\d+\\. 오[전후] \\d+:\\d{2}\\)$`)]
-          : []),
+        ...(by ? [new RegExp(`^최근 업데이트: ${by} \\(\\d{4}\\. \\d+\\. \\d+\\. \\d{2}:\\d{2}\\)$`)] : []),
         `생성자: ${creator}`,
       ],
       options,
