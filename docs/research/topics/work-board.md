@@ -30,3 +30,12 @@
 - **Trello** 보관한 카드는 보드 메뉴의 ‘Archived items’에서 찾는다. — [보관](https://support.atlassian.com/trello/docs/archiving-and-deleting-cards/)
 
 제안(확정 전): 업무에 ‘목록’ 보기를 더하고, 보드의 완료 칸에서 목록으로 이어 준다. 백로그는 두지 않는다.
+
+### 보드 카드에서 라벨의 위치
+
+2027-01-01 조사. 공식 페이지의 예시 화면을 보고 확인했다. 지금 제품과 다를 수 있다.
+
+- **Jira** 제목 → 에픽 라벨 → 업무 번호와 담당자. — [칸반 템플릿](https://www.atlassian.com/templates/details/kanban-board)
+- **Linear** 카드 모형에서 제목(오른쪽에 담당자) → 라벨. 프로젝트 보드의 카드도 제목이 첫 줄이다. — [보드](https://linear.app/docs/board-layout)
+- **네이버웍스** 제목 → 담당자 → 분류 라벨 → 상태. — [프로젝트 소개](https://naver.worksmobile.com/products/naver-works/project/)
+- **Trello** 라벨 → 제목 → 날짜와 담당자. 라벨이 없으면 제목이 첫 줄로 올라온다. — [가이드](https://trello.com/guide/create-project)
