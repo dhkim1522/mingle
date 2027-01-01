@@ -75,7 +75,7 @@ async function reconnect(world) {
   const dialog = page.getByRole('dialog', { name: '새 업무' })
   const title = dialog.getByLabel('업무 제목')
   await title.fill('쓰던 업무')
-  for (const list of ['teams', 'members?limit=100']) {
+  for (const list of ['teams?limit=100', 'members?limit=100']) {
     const url = `${world.origin}/v1/${list}`
     let failed = 0
     await page.route(url, (route) => {
@@ -89,7 +89,7 @@ async function reconnect(world) {
     await page.unroute(url)
   }
   // Losing access is not a passing failure: what may no longer be seen goes at once.
-  await page.route(`${world.origin}/v1/teams`, (route) =>
+  await page.route(`${world.origin}/v1/teams?*`, (route) =>
     route.fulfill({ status: 403, json: { code: 'FORBIDDEN' } }),
   )
   await admin.post('/admin/teams', { name: '새 팀 권한' })

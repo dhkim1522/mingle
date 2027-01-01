@@ -71,7 +71,10 @@ export function checkHook(local, remote, { recorded, ...tools }) {
 
 if (import.meta.main) {
   // Git sets GIT_DIR and similar for hooks; tests that create their own repositories must not inherit them.
-  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')))
+  // Half of the product checks, as CI runs them, is no proof for a push.
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_') && key !== 'MINGLE_PRODUCT_PART'),
+  )
   const run = (cmd, ...args) =>
     execFileSync(cmd, args, { env, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 }).trim()
   const show = (cmd, args, extra) => execFileSync(cmd, args, { env: { ...env, ...extra }, stdio: 'inherit' })

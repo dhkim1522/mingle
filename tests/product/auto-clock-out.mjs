@@ -409,7 +409,7 @@ export async function autoClockOutLayout({ page, origin, inspect }) {
       reviewer: { role: 'lead', name: '서지안' },
       ...states[state],
     }),
-    '/me/shift-corrections': list([]),
+    '/me/shift-corrections?*': list([]),
     '/me/shift-days?*': () => ({ items: state === 'missing' ? [missing] : [], nextCursor: null }),
     '/me/shifts?*': (_, url) => {
       const day = url.searchParams.get('from')

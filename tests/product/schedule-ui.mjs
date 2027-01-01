@@ -47,7 +47,7 @@ export async function scheduleUI(browser, origin, keys) {
   const title = `공유 일정 ${randomUUID().slice(0, 8)}`
   const event = page.locator('.msw-grid .mg-schedule-item').filter({ hasText: title }).first()
   // Only the directory response changes. Saved commands must use the original team IDs.
-  const teamsRoute = '**/v1/teams'
+  const teamsRoute = '**/v1/teams?*'
   const parent = organizationFixture('공용본부', 'division')
   // These types deliberately contradict the name suffix and the presence of children.
   const division = organizationFixture('연구소', 'division')
