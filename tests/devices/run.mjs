@@ -1,5 +1,5 @@
 // 기기마다 다른 직원으로 로그인해 대화·결재·권한 변경이 서로 이어지는지 확인한다.
-// 사용법: pnpm run test:devices [--apps android] [--only 2,5] [--show]
+// 사용법: pnpm run test:devices [--apps iphone,android] [--only 2,5] [--show]
 import { execFileSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
@@ -17,6 +17,7 @@ const { localDirectory, testPort, testSite: origin } = await import('../product/
 const { androidDevice } = await import('./android.mjs')
 const { browserDevice } = await import('./browser.mjs')
 const { cast } = await import('./company.mjs')
+const { iphoneDevice } = await import('./iphone.mjs')
 const { relay } = await import('./relay.mjs')
 const { scenarios, seat } = await import('./scenarios.mjs')
 
@@ -24,7 +25,7 @@ const { values } = parseArgs({
   options: { apps: { type: 'string' }, only: { type: 'string' }, show: { type: 'boolean' } },
 })
 // A device without its app is played by a browser of the same size, and the result says so.
-const connect = { android: androidDevice }
+const connect = { iphone: iphoneDevice, android: androidDevice }
 const apps = values.apps?.split(',') ?? []
 if (apps.some((key) => !Object.hasOwn(connect, key)))
   throw Error(`--apps에는 ${Object.keys(connect).join(', ')}만 적을 수 있습니다.`)
