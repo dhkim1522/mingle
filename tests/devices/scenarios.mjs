@@ -109,9 +109,13 @@ const group = (from, name, others) =>
 const shown = async (device, texts) =>
   (await device.texts({ role: 'article' })).flatMap((text) => texts.filter((one) => text.includes(one)))
 
+const every = ['android', 'iphone', 'windows']
+
+/** `cases` names the items of checklist.md that a scenario covers, and the devices that do them themselves. */
 export const scenarios = [
   {
     title: '로그인과 다시 열기',
+    cases: { A01: every, A02: every },
     async run({ all, step }) {
       await step('앱을 껐다 켜도 로그인이 남는다', () =>
         Promise.all(
@@ -125,6 +129,7 @@ export const scenarios = [
   },
   {
     title: '1:1 대화',
+    cases: { D01: ['windows'] },
     async run({ iphone, windows, company, step, arrival }) {
       const { member, lead } = company
       await member.post('/rooms', { kind: 'direct', otherMemberIds: [lead.id] }, [200, 201])
@@ -159,6 +164,7 @@ export const scenarios = [
   },
   {
     title: '네 사람이 동시에 보내는 단체 대화',
+    cases: { D03: every },
     async run({ all, company, step }) {
       const { admin, lead, member, designer } = company
       const name = token('동시 대화')
@@ -191,6 +197,7 @@ export const scenarios = [
   },
   {
     title: '사진 보내기',
+    cases: { D24: ['android'] },
     async run({ all, android, mac, company, step }) {
       const { admin, lead, member, designer } = company
       const name = token('사진 대화')
@@ -324,6 +331,7 @@ export const scenarios = [
   },
   {
     title: '연결이 끊긴 동안 온 대화',
+    cases: { D29: ['android'], D30: ['android'] },
     async run({ android, iphone, company, step }) {
       const { member, designer, hr } = company
       const name = token('끊김 대화')
@@ -361,6 +369,7 @@ export const scenarios = [
   },
   {
     title: '한 사람이 두 기기에서',
+    cases: { D31: ['iphone', 'windows'] },
     async run({ android, windows, iphone, company, step }) {
       const { lead, member } = company
       await seat(android, lead)
@@ -387,6 +396,7 @@ export const scenarios = [
   },
   {
     title: '팀과 권한 변경',
+    cases: { N09: ['iphone'], N10: ['iphone'] },
     async run({ mac, iphone, company, step }) {
       const { member, dev, design } = company
       const edit = async (change) => {

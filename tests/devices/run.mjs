@@ -95,6 +95,7 @@ async function serve() {
 }
 
 const results = []
+const cases = Object.fromEntries(apps.map((key) => [key, {}]))
 const ran = []
 try {
   await rm(evidence, { recursive: true, force: true })
@@ -131,8 +132,14 @@ try {
   const all = Object.values(devices)
   for (const number of numbers) {
     if (stopping) break
-    const { title, run } = scenarios[number - 1]
+    const { title, run, cases: covers = {} } = scenarios[number - 1]
     const result = { number, title, state: '통과', steps: [], arrivals: [] }
+    // Only a real app passes or fails an item. A browser in its place says nothing about the app.
+    const count = () => {
+      for (const [id, keys] of Object.entries(covers))
+        for (const key of keys.filter((one) => apps.includes(one)))
+          if (cases[key][id] !== '실패') cases[key][id] = result.state
+    }
     results.push(result)
     const shots = async (name) => {
       for (const device of all)
@@ -171,6 +178,7 @@ try {
     } finally {
       for (const device of all) await device.offline(false)
     }
+    count()
     const times = result.arrivals.map(({ device, ms }) => `${device} ${ms}ms`).join(', ')
     console.log(`${result.state} · ${number}. ${title}${times ? ` · 도착 ${times}` : ''}`)
     if (result.failed) console.error(`  ${result.failed.step}\n  ${result.failed.error}`)
@@ -181,7 +189,7 @@ try {
 } finally {
   await writeFile(
     join(evidence, 'result.json'),
-    JSON.stringify({ devices: ran, scenarios: results }, null, 2),
+    JSON.stringify({ devices: ran, cases, scenarios: results }, null, 2),
   )
   await stop()
   console.log('결과 · test-results/devices')

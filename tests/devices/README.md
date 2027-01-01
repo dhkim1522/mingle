@@ -13,6 +13,7 @@ pnpm run test:devices --apps android --only 2,5 --show
 
 - `--only`는 고른 시나리오만, `--show`는 관리자 창과 앱을 화면에 띄워 실행한다.
 - 결과와 단계별 화면은 `test-results/devices`에 남는다. `result.json`에 기기마다 앱과 브라우저 중 무엇으로 실행했는지 적힌다.
+- GitHub에서 실행하면 체크리스트의 항목마다 앱별 결과를 모아 #324 맨 위에 적는다. 앱이 직접 해 본 항목만 세고, 앱 대신 브라우저로 실행한 것은 세지 않는다.
 - 다른 제품 검사와 함께 돌릴 수 있게 52900번 포트를 쓴다. 겹치면 `MINGLE_TEST_PORT`로 바꾼다.
 
 ## Android
