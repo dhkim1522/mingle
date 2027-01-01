@@ -50,9 +50,11 @@ export function TaskBoard({ directory, today, projects, results, changes, create
     if (!next) return
     focus.current = undefined
     const card = board.current?.querySelector<HTMLElement>(`[data-card="${CSS.escape(next.id)}"]`)
-    card
-      ?.querySelector<HTMLElement>(next.select ? '.mg-task-status select' : '.mg-task-title')
-      ?.focus({ preventScroll: true })
+    // iPhone takes a focused list for an open one and spends the next touch on closing it.
+    if (!next.select || !matchMedia('(pointer: coarse)').matches)
+      card
+        ?.querySelector<HTMLElement>(next.select ? '.mg-task-status select' : '.mg-task-title')
+        ?.focus({ preventScroll: true })
     card?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   })
   function keyboard(e: KeyboardEvent, item: Task, index: number, group: Task[]) {
