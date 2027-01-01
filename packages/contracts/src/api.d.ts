@@ -1334,7 +1334,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 업무 보드 조회
+         * 업무 보드와 목록 조회
          * @description 같은 팀의 프로젝트와 활성 담당자만 허용한다. 보드 순서는 상태·rank·ID 기준이며 날짜 없는 업무를 포함한다.
          */
         get: operations["listTasks"];
@@ -4467,6 +4467,11 @@ export interface components {
              * @description updatedBy가 수정한 시각. updatedBy가 없거나 시각을 기록하기 전에 수정했으면 생략한다.
              */
             updatedAt?: string;
+            /**
+             * Format: date-time
+             * @description 완료한 시각. 완료한 업무에만 있다. 시각을 저장하기 전에 완료한 업무는 마지막으로 수정한 시각이다.
+             */
+            doneAt?: string;
         };
         EventInput: {
             title: string;
@@ -4693,6 +4698,10 @@ export interface components {
         TaskPage: {
             items: components["schemas"]["Task"][];
             nextCursor: string | null;
+            /** @description 거르기 전 팀의 전체 업무 수. view가 board일 때만 준다. */
+            total?: number;
+            /** @description 완료한 지 14일이 지나 보드에서 빠진 업무가 있는지. view가 board일 때만 준다. */
+            older?: boolean;
         };
         CalendarItemPage: {
             items: components["schemas"]["CalendarItem"][];
@@ -10885,6 +10894,12 @@ export interface operations {
                 projectId?: components["parameters"]["projectId"];
                 /** @description 권한 범위 내 필터 */
                 assigneeId?: components["parameters"]["assigneeId"];
+                /** @description board는 완료한 지 14일이 지난 업무를 빼고 total과 older를 함께 준다. list는 끝나지 않은 업무를 마감일 순으로, 그다음 완료한 업무를 최근 순으로 준다. 생략하면 모든 업무를 보드 순서로 준다. */
+                view?: "board" | "list";
+                /** @description view가 list일 때만 쓴다. */
+                status?: "todo" | "doing" | "done";
+                /** @description 제목과 설명에서 찾을 말. view가 list일 때만 쓴다. */
+                q?: string;
             };
             header: {
                 /** @description 탭이 기대하는 전역 유일 소속 ID. 서버 세션의 소속과 다르면 거부하며 요청 헤더로 회사를 선택하지 않는다. */

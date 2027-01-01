@@ -178,19 +178,12 @@
   position: relative;
   flex-direction: column;
   align-items: stretch;
-  min-height: 156px;
   padding: 17px;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 16px;
   color: var(--ink);
-  gap: 15px;
-}
-@media (max-width: 700px) {
-  .mg-task-card {
-    min-height: 132px;
-    gap: 10px;
-  }
+  gap: 10px;
 }
 .mg-task-card[data-selected],
 .mg-task-card:focus-within {
@@ -237,10 +230,19 @@
 }
 /* Only the column names the state, so every project looks the same in all of them. */
 .mg-task-project {
+  align-self: flex-start;
+  max-width: 100%;
   background: var(--gray-bg);
   color: var(--gray);
 }
+/* The title and the menu share the first line, and a longer title goes on below it. */
+.mg-task-head {
+  align-items: flex-start;
+}
 .mg-task-title {
+  flex: 1;
+  min-width: 0;
+  padding-block: 3px;
   text-align: left;
   font-size: var(--font-group);
   line-height: var(--leading-group);

@@ -51,5 +51,6 @@
   "057": ["057-push-queue.sql"],
   "058": ["058-first-sign-in.sql"],
   "059": ["059-leave-move.sql"],
-  "060": ["060-recovery-address.sql"]
+  "060": ["060-recovery-address.sql"],
+  "061": ["061-task-done.sql"]
 }
