@@ -96,7 +96,7 @@ async function serve() {
 }
 
 const results = []
-const cases = Object.fromEntries(apps.map((key) => [key, {}]))
+const cases = Object.fromEntries([...apps, 'web'].map((key) => [key, {}]))
 const ran = []
 try {
   await rm(evidence, { recursive: true, force: true })
@@ -134,17 +134,18 @@ try {
     console.log(`${device.title} · ${device.kind}`)
   }
   // First the checks: the last scenario signs 가람 out everywhere, also from the server client the checks use.
-  for (const key of targets)
-    for (const check of chosen.filter(({ on }) => !on || on.includes(key))) {
+  for (const key of [...targets, 'web'])
+    for (const check of chosen.filter(({ on }) => (on ? on.includes(key) : key !== 'web'))) {
       if (stopping) break
-      const device = devices[key]
+      // What only administrators do has no app. Those checks go through the server alone.
+      const device = devices[key] ?? { title: '웹', shot: async () => {}, offline: async () => {} }
       const name = check.ids.join(' ')
       const result = { ids: check.ids, title: check.title, device: device.title, state: '통과' }
       results.push(result)
       const started = performance.now()
       try {
         const who = typeof check.who === 'function' ? check.who(key) : (check.who ?? 'member')
-        await seat(device, company[who])
+        if (key !== 'web') await seat(device, company[who])
         await check.run({ device, company, me: company[who] })
       } catch (error) {
         result.state = '실패'
@@ -155,7 +156,7 @@ try {
         await device.offline(false)
       }
       result.ms = Math.round(performance.now() - started)
-      if (apps.includes(key))
+      if (apps.includes(key) || key === 'web')
         for (const id of check.ids) if (cases[key][id] !== '실패') cases[key][id] = result.state
       console.log(`${result.state} · ${device.title} · ${name} ${check.title} · ${result.ms}ms`)
       if (result.error) console.error('  ' + result.error.split('\n').slice(0, 4).join('\n  '))

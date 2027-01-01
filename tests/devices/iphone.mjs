@@ -113,7 +113,10 @@ function inPage({ target, label, within, ask, arg }) {
   const found = target
     ? find(document.body, target)
     : scope
-      ? queryAllByLabelText(scope, label).filter((one) => ask === 'attach' || shown(one))
+      ? queryAllByLabelText(
+          scope,
+          label.source === undefined ? label : new RegExp(label.source, label.flags),
+        ).filter((one) => ask === 'attach' || shown(one))
       : []
   if (ask === 'count') return found.length
   if (ask === 'texts') return found.map((one) => one.innerText)
@@ -257,6 +260,7 @@ export async function iphoneDevice({ origin, line, title, show, closing }) {
   async function ask(what) {
     const order = {
       ...what,
+      ...(what.label ? { label: pattern(what.label) } : {}),
       ...(what.target ? { target: plain(what.target) } : {}),
       ...(what.within ? { within: plain(what.within) } : {}),
     }

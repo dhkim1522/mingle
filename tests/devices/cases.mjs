@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { seoulDay } from '../product/home.mjs'
+import { setTimeout as pause } from 'node:timers/promises'
+import { seoulDay, workRules } from '../product/home.mjs'
 import {
   button,
   dialog,
@@ -81,6 +82,16 @@ async function choose(device, name) {
   )
   await device.tap((await device.visible(item)) ? item : pressed)
 }
+/** The teams are beside the board on a PC, and in a field behind a button on a phone. */
+async function pickTeam(device, name) {
+  const [team, more] = [button(new RegExp(`^${name}`)), button('팀·프로젝트')]
+  await until(async () => (await device.visible(team)) || (await device.visible(more)), '팀이 보인다')
+  if (await device.visible(team)) return device.tap(team)
+  const field = { role: 'combobox', name: '업무 팀' }
+  if (!(await device.visible(field))) await device.tap(more)
+  await device.choose('업무 팀', name)
+}
+const says = (device, words) => device.run((text) => document.body.innerText.includes(text), words)
 const row = (name) => ({ role: 'listitem', has: name })
 
 /**
@@ -615,6 +626,256 @@ export const cases = [
       assert.ok(
         !(await device.run((words) => document.body.innerText.includes(words), stranger.actor.displayName)),
       )
+    },
+  },
+  {
+    ids: ['B05'],
+    who: 'teamless',
+    title: '소속 팀이 없을 때의 안내',
+    async run({ device }) {
+      await menu(device, '업무')
+      await until(
+        () => device.run(() => /팀/.test(document.querySelector('main')?.innerText ?? '')),
+        '안내가 보인다',
+      )
+      const text = await device.run(() => document.querySelector('main').innerText)
+      assert.match(text, /관리자|배정|요청/, text.slice(0, 200))
+    },
+  },
+  {
+    ids: ['C04'],
+    who: 'designer',
+    title: '주소록에 인사 정보가 없음',
+    async run({ device, me, company: { member } }) {
+      await menu(device, '주소록')
+      await device.tap(button(undefined, { has: member.name, within: { role: 'main' } }))
+      await device.see(dialog('구성원 프로필'))
+      assert.doesNotMatch(await device.run(() => document.body.innerText), /사번|입사|계약|퇴근 시각/)
+      const card = await me.get('/members/' + member.id)
+      for (const field of ['employeeNumber', 'joinedOn', 'rank', 'roles', 'personalEmail'])
+        assert.ok(!(field in card), field)
+      await me.get('/hr/records/' + member.id, 403)
+    },
+  },
+  {
+    ids: ['D33'],
+    title: '보내지 않은 글이 있으면 떠나기 전에 물음',
+    async run({ device, company: { lead }, me }) {
+      await direct(lead, me)
+      const asks = () => device.run(() => !dispatchEvent(new Event('beforeunload', { cancelable: true })))
+      await openRoom(device, lead.name)
+      await device.fill('메시지 보내기', '아직 보내지 않은 글')
+      await until(asks, '물어본다')
+      await device.fill('메시지 보내기', '')
+      await until(async () => !(await asks()), '지우면 묻지 않는다')
+    },
+  },
+  {
+    ids: ['E04', 'E07'],
+    title: '쓰던 메일을 이어 써서 파일과 함께 보내기',
+    async run({ device, company: { lead } }) {
+      const subject = token('이어 쓴 메일')
+      await menu(device, '메일')
+      await device.tap(button(/^(메일 )?쓰기$/))
+      await device.fill('받는 사람', lead.email + ',')
+      await device.fill('제목', subject)
+      await pause(2500)
+      await device.restart()
+      await menu(device, '메일')
+      // The mailboxes are beside the list on a PC and behind its title on a phone.
+      const folders = button(/메일함 선택$/)
+      await until(
+        async () => (await device.visible(folders)) || (await device.visible(button(/^임시 저장/))),
+        '메일함이 보인다',
+      )
+      if (await device.visible(folders)) {
+        await device.tap(folders)
+        await device.tap({ role: 'menuitem', name: /^임시 저장/ })
+      } else await device.tap(button(/^임시 저장/))
+      await device.tap(button(undefined, { has: subject, within: { role: 'main' } }))
+      await until(async () => (await device.value('제목')) === subject, '제목이 남아 있다')
+      const bytes = Buffer.from('가상 첨부 ' + subject)
+      await device.attach('파일 첨부', { name: '첨부.txt', mimeType: 'text/plain', buffer: bytes })
+      await until(() => says(device, '첨부.txt'), '첨부가 보인다')
+      await pause(1500)
+      await device.tap(button('전송'))
+      let mail
+      const arrived = async () => {
+        mail = (await lead.get('/mail?folder=inbox')).items.find((one) => one.subject === subject)
+        return Boolean(mail)
+      }
+      await until(arrived, '메일이 도착한다', 40_000)
+      const full = await lead.get('/mail/' + mail.id)
+      const received = await lead.get(`/mail/${mail.id}/files/${full.files[0].id}`)
+      assert.equal(received.toString(), bytes.toString())
+    },
+  },
+  {
+    ids: ['F05', 'F17'],
+    who: 'both',
+    title: '겸직한 두 팀의 업무와 대상 팀 변경',
+    async run({ device, me, company: { admin, dev, design, lead } }) {
+      const [one, two] = [token('개발 쪽'), token('디자인 쪽')]
+      await me.post(`/teams/${dev.id}/tasks`, { title: one })
+      await me.post(`/teams/${design.id}/tasks`, { title: two })
+      await menu(device, '업무')
+      for (const [team, title] of [
+        [dev.name, one],
+        [design.name, two],
+      ]) {
+        await pickTeam(device, team)
+        await device.see(button(title))
+      }
+      const [name, text] = [token('겸직 방'), token('업무가 될 말')]
+      const room = await admin.post('/rooms', { kind: 'group', name, otherMemberIds: [me.id, lead.id] })
+      await say(admin, room, text)
+      await openRoom(device, name)
+      await device.tap(button('메시지 메뉴', { within: message(text) }))
+      await device.tap({ role: 'menuitem', name: '업무 만들기' })
+      await device.choose(/^공개할 팀/, dev.name, dialog())
+      await device.tap(button(/^담당자/, { within: dialog() }))
+      await device.tap({ role: 'radio', name: new RegExp(lead.name) })
+      await device.see(button(/^담당자/, { has: lead.name, within: dialog() }))
+      await device.choose(/^공개할 팀/, design.name, dialog())
+      await device.gone(button(/^담당자/, { has: lead.name, within: dialog() }))
+      await device.tap(button('닫기', { within: dialog() }))
+    },
+  },
+  {
+    ids: ['F08', 'F12'],
+    who: 'lead',
+    title: '업무 날짜 규칙과 프로젝트 보관·복원',
+    async run({ device, me, company: { dev } }) {
+      const tasks = `/teams/${dev.id}/tasks`
+      await me.post(tasks, { title: '늦은 시작', startOn: seoulDay(2), dueOn: seoulDay(1) }, 422)
+      await me.post(tasks, { title: '시작만', startOn: seoulDay() }, 422)
+      const name = token('프로젝트')
+      const made = await me.post(`/teams/${dev.id}/projects`, { name })
+      const renamed = await me.patch('/projects/' + made.id, { name: name + ' 개편' }, made.etag)
+      const kept = await me.patch('/projects/' + made.id, { archived: true }, renamed.etag)
+      await me.post(tasks, { title: '보관한 프로젝트에', projectId: made.id }, [409, 422])
+      await me.patch('/projects/' + made.id, { archived: false }, kept.etag)
+      await me.post(tasks, { title: token('다시 연 프로젝트'), projectId: made.id })
+      await menu(device, '업무')
+      await until(() => says(device, name + ' 개편'), '프로젝트가 보인다')
+    },
+  },
+  {
+    ids: ['L01', 'L04'],
+    title: '알림 목록에서 해당 자료 열기',
+    async run({ device, me, company: { lead, dev } }) {
+      const title = token('알림 업무')
+      await me.post(`/teams/${dev.id}/tasks`, { title: token('내가 만든 업무'), assigneeId: me.id })
+      const task = await lead.post(`/teams/${dev.id}/tasks`, { title, assigneeId: me.id })
+      await menu(device, '홈')
+      await device.tap(button('알림'))
+      await device.tap(button(undefined, { has: title }))
+      await device.see(dialog())
+      assert.equal(await device.value('업무 제목', dialog()), title)
+      const notices = (await me.get('/notifications?limit=100')).items
+      assert.ok(notices.some(({ targetId }) => targetId === task.id))
+      assert.ok(!JSON.stringify(notices).includes('내가 만든 업무'), '직접 한 일은 알리지 않는다')
+    },
+  },
+  {
+    ids: ['O04', 'O07', 'O10'],
+    on: ['web'],
+    title: '조직별 예외, 금액 구간과 정책 알림',
+    async run({ company: { another } }) {
+      const admin = await another('정책 시험')
+      const top = await admin.post('/admin/teams', { name: '본부' })
+      const below = await admin.post('/admin/teams', { name: '아래 팀', parentId: top.id })
+      const [direct, under] = [
+        await admin.colleague('ga', '가람', [top.id]),
+        await admin.colleague('na', '나래', [below.id]),
+      ]
+      const publish = async (kind, rules, wanted = 200) =>
+        admin.request(
+          'PUT',
+          '/admin/policies/' + kind,
+          { rules, reason: '가상 사유', effectiveFrom: seoulDay() },
+          wanted,
+          match(await admin.get('/admin/policies/' + kind)),
+        )
+      await publish('work', { ...workRules, targetTeamIds: [top.id] })
+      assert.ok((await direct.get('/me/policies')).work, '직접 소속한 사람에게 적용된다')
+      assert.ok(!(await under.get('/me/policies')).work, '하위 조직에는 적용되지 않는다')
+      const route = (minKrw, maxExclusiveKrw) => ({
+        minKrw,
+        maxExclusiveKrw,
+        stages: [{ mode: 'sequential', approverIds: [direct.id] }],
+      })
+      const approval = (amountRoutes) => ({
+        enabledModes: ['sequential', 'amountRoute'],
+        parallelRule: 'all',
+        amountRoutes,
+      })
+      await publish('approval', approval([route(0, 1000), route(2000, null)]), 422)
+      await publish('approval', approval([route(0, 2000), route(1000, null)]), 422)
+      await publish('approval', approval([route(0, 1000), route(1000, null)]))
+      const kinds = JSON.stringify((await direct.get('/notifications?limit=100')).items)
+      assert.match(kinds, /policy/, '정책 발행을 알린다')
+    },
+  },
+  {
+    ids: ['P05', 'P08'],
+    on: ['web'],
+    title: '끝난 계약과 줄어든 담당 범위',
+    async run({ company: { admin, member, dev, design } }) {
+      const base = { admin: false, hrAll: false, leadTeamIds: [] }
+      const hr = await admin.colleague('pa', '파랑', [design.id], { ...base, hrTeamIds: [dev.id] })
+      const contracts = `/hr/records/${member.id}/contracts`
+      const input = {
+        title: token('계약'),
+        validFrom: seoulDay(-50),
+        validTo: seoulDay(-1),
+        reason: '가상 등록',
+      }
+      const made = await hr.post(contracts, input)
+      const form = new FormData()
+      form.set('parentType', 'contractVersion')
+      form.set('parentId', made.versionId)
+      form.set('file', new Blob(['가상 계약'], { type: 'text/plain' }), '계약.txt')
+      await hr.post('/attachments', form)
+      const versions = `/hr/contracts/${made.id}/versions`
+      await until(
+        async () => ['ended', 'expired'].includes((await hr.get(versions)).items[0].status),
+        '종료일이 지나면 끝난 계약이다',
+      )
+      const path = '/admin/members/' + hr.id
+      const now = await admin.get(path)
+      await admin.patch(path, { roles: { ...now.roles, hrTeamIds: [design.id] } }, now.etag)
+      await hr.get(versions, 401)
+      await hr.get('/auth/csrf?surface=app')
+      await hr.login(hr.email, hr.password, admin.tenantId)
+      await hr.get(versions, 403)
+      await hr.get(contracts, 403)
+    },
+  },
+  {
+    ids: ['Q05'],
+    on: ['web'],
+    title: '운영자가 할 수 없는 일',
+    async run({ company: { owner, admin, lead, member } }) {
+      const doc = await file(member, token('운영자 시험'), [[lead]])
+      const scope = await owner.client.post('/platform/tenant-sessions', {
+        tenantId: admin.tenantId,
+        password: owner.password,
+        reason: '가상 지원',
+      })
+      const headers = { 'X-Tenant-Session': scope.scopeId }
+      for (const kind of ['mail', 'drive', 'groups'])
+        await owner.client.get('/platform/data/' + kind, [400, 403, 404, 422], headers)
+      for (const path of ['/mail?folder=inbox', '/drive/items', '/approvals/' + doc.id])
+        await owner.client.get(path, [400, 401, 403], headers)
+      await owner.client.post('/me/shifts', {}, [400, 401, 403], headers)
+      await owner.client.post(
+        `/approvals/${doc.id}/decisions`,
+        { decision: 'approve' },
+        [400, 401, 403],
+        headers,
+      )
+      assert.equal((await member.get('/approvals/' + doc.id)).state, 'pending')
     },
   },
 ]

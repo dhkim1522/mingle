@@ -19,7 +19,7 @@ export function pageDevice(page) {
   const one = (target) => find(page(), target).first()
   const field = (label, within) =>
     (within ? find(page(), within).first() : page())
-      .getByLabel(label, { exact: true })
+      .getByLabel(label, { exact: typeof label === 'string' })
       .filter({ visible: true })
       .first()
   return {

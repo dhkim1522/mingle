@@ -70,5 +70,12 @@ export async function cast(origin, keys) {
   const people = { admin, lead, member, designer }
   const names = { admin: admin.actor.displayName, lead: '라온', member: '가람', designer: '나래' }
   for (const [role, name] of Object.entries(names)) people[role].name = name
-  return { ...people, hr, stranger, dev, design }
+  const both = await admin.colleague('do', '도윤', [dev.id, design.id])
+  const teamless = await admin.colleague('un', '은호', [])
+  both.name = '도윤'
+  teamless.name = '은호'
+  // A company whose rules a check may change without disturbing the others.
+  const another = (label) => freshCompany(origin, operator, keys.owner, label)
+  const owner = { client: operator, password: keys.owner }
+  return { ...people, hr, both, teamless, stranger, dev, design, another, owner }
 }
