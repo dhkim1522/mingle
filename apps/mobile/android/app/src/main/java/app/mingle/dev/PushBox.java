@@ -2,10 +2,10 @@ package app.mingle.dev;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.util.Base64;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
+import java.util.Base64;
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
@@ -24,7 +24,7 @@ final class PushBox {
         if (key == null) {
             byte[] bytes = new byte[32];
             new SecureRandom().nextBytes(bytes);
-            key = Base64.encodeToString(bytes, Base64.URL_SAFE | Base64.NO_PADDING | Base64.NO_WRAP);
+            key = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
             saved.edit().putString("key", key).commit();
         }
         return key;
@@ -32,9 +32,9 @@ final class PushBox {
 
     /** iv(12) + ciphertext + tag(16). */
     static JSONObject open(String key, String box) throws GeneralSecurityException, JSONException {
-        byte[] bytes = Base64.decode(box, Base64.DEFAULT);
+        byte[] bytes = Base64.getDecoder().decode(box);
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-        SecretKeySpec secret = new SecretKeySpec(Base64.decode(key, Base64.URL_SAFE), "AES");
+        SecretKeySpec secret = new SecretKeySpec(Base64.getUrlDecoder().decode(key), "AES");
         cipher.init(Cipher.DECRYPT_MODE, secret, new GCMParameterSpec(128, bytes, 0, 12));
         return new JSONObject(new String(cipher.doFinal(bytes, 12, bytes.length - 12), StandardCharsets.UTF_8));
     }
