@@ -26,6 +26,12 @@ android {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
+        // For `pnpm run test:devices`. It is installed next to the ordinary app and keeps its own data.
+        deviceTest {
+            initWith debug
+            applicationIdSuffix '.test'
+            matchingFallbacks = ['debug']
+        }
     }
 }
 

@@ -42,8 +42,8 @@ const status = (device, path, membershipId) =>
     { path, membershipId },
   )
 
-export async function signIn(device, origin, person) {
-  await device.open(origin + '/login')
+export async function signIn(device, person) {
+  await device.open(device.origin + '/login')
   await device.see(button('로그인'))
   await device.fill('아이디', person.email)
   await device.fill('비밀번호', person.password)
@@ -69,13 +69,13 @@ async function signOut(device) {
 }
 
 /** Puts a person on a device, whatever the scenario before left there. */
-async function seat(device, origin, person) {
+async function seat(device, person) {
   if (device.person === person) {
-    await device.open(origin + '/app')
+    await device.open(device.origin + '/app')
     return device.see(nav)
   }
   if (device.person) await signOut(device)
-  await signIn(device, origin, person)
+  await signIn(device, person)
 }
 
 async function openRoom(device, name) {
@@ -296,7 +296,7 @@ export const scenarios = [
   },
   {
     title: '다른 팀과 다른 회사의 자료',
-    async run({ origin, android, company, step }) {
+    async run({ android, company, step }) {
       const { lead, designer, stranger, dev, member, admin } = company
       const task = await lead.post(`/teams/${dev.id}/tasks`, { title: token('개발 일정') })
       const secret = await group(lead, token('개발팀 대화'), [member, admin])
@@ -310,7 +310,7 @@ export const scenarios = [
         await closed(designer)
       })
       await step('다른 회사 직원에게 열리지 않는다', async () => {
-        await seat(android, origin, stranger)
+        await seat(android, stranger)
         await closed(stranger)
       })
     },
@@ -354,9 +354,9 @@ export const scenarios = [
   },
   {
     title: '한 사람이 두 기기에서',
-    async run({ origin, android, windows, iphone, company, step }) {
+    async run({ android, windows, iphone, company, step }) {
       const { lead, member } = company
-      await seat(android, origin, lead)
+      await seat(android, lead)
       await member.post('/rooms', { kind: 'direct', otherMemberIds: [lead.id] }, [200, 201])
       await menu(windows, '업무')
       await menu(android, '업무')
@@ -380,10 +380,10 @@ export const scenarios = [
   },
   {
     title: '팀과 권한 변경',
-    async run({ origin, mac, iphone, company, step }) {
+    async run({ mac, iphone, company, step }) {
       const { member, dev, design } = company
       const edit = async (change) => {
-        await mac.open(origin + '/admin')
+        await mac.open(mac.origin + '/admin')
         await mac.tap(button('조직 관리'))
         await mac.tap(button(undefined, { has: member.email }))
         await mac.tap(button(/^소속·역할/, { within: dialog() }))
@@ -401,7 +401,7 @@ export const scenarios = [
       await step('관리자 권한을 주면 다시 로그인한 뒤 관리자 자료가 열린다', async () => {
         await edit(() => mac.tap(administrator))
         await closes()
-        await signIn(iphone, origin, member)
+        await signIn(iphone, member)
         assert.equal(await reply('/admin/overview'), 200)
       })
       await step('권한을 회수하고 팀을 바꾸면 열려 있던 화면이 닫힌다', async () => {
@@ -412,7 +412,7 @@ export const scenarios = [
         await closes()
       })
       await step('다시 로그인하면 새 팀의 자료만 열린다', async () => {
-        await signIn(iphone, origin, member)
+        await signIn(iphone, member)
         assert.equal(await reply('/admin/overview'), 403)
         assert.equal(await reply(`/teams/${design.id}/tasks`), 200)
         assert.ok([403, 404].includes(await reply(`/teams/${dev.id}/tasks`)))
