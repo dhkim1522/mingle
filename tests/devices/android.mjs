@@ -1,5 +1,5 @@
 import { execFile, execFileSync, spawn } from 'node:child_process'
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, openSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
@@ -56,8 +56,10 @@ export async function androidDevice({ origin, line, title, show, closing }) {
   const https = await secure(line, origin, new URL(origin).port)
   closing.push(() => https.close())
   const apk = build(https)
+  let started
   if (!(await online())) {
-    const started = spawn(
+    const log = openSync(join(root, 'test-results/devices/emulator.log'), 'w')
+    started = spawn(
       join(sdk, 'emulator/emulator'),
       [
         '-avd',
@@ -69,16 +71,18 @@ export async function androidDevice({ origin, line, title, show, closing }) {
         '-no-snapshot',
       ].concat(show ? [] : ['-no-window']),
       // Ctrl+C reaches every child at once. The emulator has to outlive the clean-up that talks to it.
-      { stdio: 'ignore', detached: true },
+      { stdio: ['ignore', log, log], detached: true },
     )
     closing.push(async () => {
+      if (started.exitCode !== null) return
       await adb('emu', 'kill')
       for (let attempt = 0; attempt < 100 && started.exitCode === null; attempt++) await pause(200)
     })
   }
   for (let attempt = 0; ; attempt++) {
     if ((await adb('shell', 'getprop', 'sys.boot_completed').catch(() => '')) === '1') break
-    if (attempt > 180) throw Error('Android 기기가 준비되지 않았습니다.')
+    if (attempt > 180 || (started && started.exitCode !== null))
+      throw Error('Android 에뮬레이터가 켜지지 않았습니다. test-results/devices/emulator.log를 확인하세요.')
     await pause(1000)
   }
   await adb('install', '-r', apk)

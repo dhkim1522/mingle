@@ -30,6 +30,8 @@ jobs:
       # The same database as on a Mac, without Docker.
       MINGLE_DB: local
       IMAGE: system-images;android-36;google_apis;x86_64
+      # The tool that makes the emulator and the one that starts it look in different folders here.
+      ANDROID_AVD_HOME: /home/runner/.android/avd
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -46,8 +48,10 @@ jobs:
       - name: Create the emulator
         run: |
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          mkdir -p "$ANDROID_AVD_HOME"
           (yes || true) | "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
           echo no | "$tools/avdmanager" create avd -n mingle_test -k "$IMAGE" -d pixel_7
+          "$ANDROID_HOME/emulator/emulator" -list-avds
       - run: pnpm run build:app
       - name: Run every scenario with the Android app
         run: JAVA_HOME="$JAVA_HOME_21_X64" pnpm run test:devices --apps android
