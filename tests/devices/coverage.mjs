@@ -196,6 +196,7 @@ export const coverage = {
   J02: ['business', "unit: 'quarterDay'"],
   J04: ['business', "'INSUFFICIENT_BALANCE'"],
   J07: ['business', "recalled.state, 'withdrawn'"],
+  J14: ['business', '응답을 잃고 다시 보내도 처리된 결재라고 알리고, 문서는 보여 주지 않는다.'],
   K04: ['office', '재기안한 문서'],
   K06: ['business', "['approved', 'withdrawn'].includes(winner.state)"],
   K18: ['recovery', 'Even a failed POST must leave a recoverable copy.'],

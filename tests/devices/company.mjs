@@ -23,7 +23,11 @@ export async function cast(origin, keys) {
       200,
       match(await admin.get('/admin/policies/' + kind)),
     )
-  await publish('approval', { enabledModes: ['sequential'], parallelRule: 'all', amountRoutes: [] })
+  await publish('approval', {
+    enabledModes: ['sequential', 'parallel', 'reference', 'delegation'],
+    parallelRule: 'all',
+    amountRoutes: [],
+  })
   await publish('work', workRules)
   await publish('leave', {
     enabledUnits: ['day'],
