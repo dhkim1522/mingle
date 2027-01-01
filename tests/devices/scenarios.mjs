@@ -46,21 +46,23 @@ const status = (device, path, membershipId) =>
 export async function signIn(device, person) {
   await device.open(device.origin + '/login')
   await device.see(button('로그인'))
-  await device.fill('아이디', person.email)
-  await device.fill('비밀번호', person.password)
+  // An iPhone once had another password in the field than the one put there. Says so without the password.
+  const fields = async () => {
+    const [id, password] = [await device.value('아이디'), await device.value('비밀번호')]
+    return { id: id === person.email, password: password === person.password, length: password.length }
+  }
+  let before
+  for (let attempt = 0; attempt < 3 && !(before?.id && before.password); attempt++) {
+    await device.fill('아이디', person.email)
+    await device.fill('비밀번호', person.password)
+    before = await fields()
+  }
   await device.tap(button('로그인'))
   await device.see(nav).catch(async (error) => {
-    // Once an app refused a login that should have worked. This says whether the fields were right.
-    const right = await device
-      .run(
-        (wanted) =>
-          ['email', 'password'].map(
-            (name, at) => document.querySelector(`input[name="${name}"]`)?.value === wanted[at],
-          ),
-        [person.email, person.password],
-      )
-      .catch(() => [])
-    throw Error(`${error.message}\n아이디와 비밀번호 칸이 맞는지: ${right.join(', ')}`, { cause: error })
+    const after = await fields().catch(() => '화면 없음')
+    throw Error(`${error.message}\n누르기 전 ${JSON.stringify(before)} 누른 뒤 ${JSON.stringify(after)}`, {
+      cause: error,
+    })
   })
   device.person = person
 }
