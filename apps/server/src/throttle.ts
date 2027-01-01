@@ -89,7 +89,7 @@ const claim = (bucket: string, maximum: string) => `INSERT INTO login_attempts(b
        last_at=clock_timestamp()
      WHERE cardinality(login_attempts.attempts)<${maximum}
        OR login_attempts.attempts[1]<=clock_timestamp()-interval '15 minutes'
-     RETURNING last_at::text AS stamp`
+     RETURNING last_at::text AS stamp,attempts[cardinality(attempts)]::text AS attempt`
 
 export async function reserve(key: string, maximum: number, code = 'RATE_LIMIT') {
   const result = await claimQuery(claim('VALUES($1,ARRAY[clock_timestamp()],clock_timestamp())', '$2'), [
@@ -101,12 +101,15 @@ export async function reserve(key: string, maximum: number, code = 'RATE_LIMIT')
 
 // Claim the source before the account in one round trip. A blocked source never
 // uses up an account's attempts, and an attempt on a blocked account still counts for its source.
+// Both are counted before the password is checked, so that guesses sent at once cannot pass the limit together.
 export async function reserveLogin(source: string, key: string) {
   const bucket = seal('rate-v1', key)
-  const result = await claimQuery<{ stamp: string }>(
+  const from = seal('rate-v1', `login:${source}`)
+  const result = await claimQuery<{ stamp: string; attempt: string }>(
     `WITH source AS (${claim('VALUES($1,ARRAY[clock_timestamp()],clock_timestamp())', '300')})
-     ${claim('SELECT $2,ARRAY[clock_timestamp()],clock_timestamp() FROM source', '5')}`,
-    [seal('rate-v1', `login:${source}`), bucket],
+     , account AS (${claim('SELECT $2,ARRAY[clock_timestamp()],clock_timestamp() FROM source', '5')})
+     SELECT account.stamp,source.attempt FROM account,source`,
+    [from, bucket],
   )
   if (!result.rowCount) fail(429, 'RATE_LIMIT')
   // A concurrent later failure must survive confirmation of this attempt.
@@ -115,5 +118,12 @@ export async function reserveLogin(source: string, key: string) {
       bucket,
       result.rows[0].stamp,
     ])
+    // A whole office signs in from one address. Only its wrong passwords count, and those of others stay.
+    // On its own, as an attempt holds the source while it waits for the account. The list is never empty.
+    await claimQuery(
+      `UPDATE login_attempts SET attempts=coalesce(nullif(array_remove(attempts,$2::timestamptz),'{}'),
+         ARRAY['-infinity'::timestamptz]) WHERE bucket=$1`,
+      [from, result.rows[0].attempt],
+    )
   }
 }
