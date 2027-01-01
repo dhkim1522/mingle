@@ -94,7 +94,7 @@ export async function migrateLegacy(origin) {
         }
         const apply = async () => {
           // An owner that row level security holds back must change the same rows as a superuser.
-          const owned = ['055', '058', '060'].includes(version)
+          const owned = ['055', '058', '060', '061'].includes(version)
           if (owned) await db.query('SET LOCAL ROLE rehearsal_owner')
           for (const name of upgrades[version]) await db.query(readFileSync(folder + name, 'utf8'))
           if (owned) await db.query('RESET ROLE')
@@ -201,6 +201,15 @@ export async function migrateLegacy(origin) {
             UPDATE accounts SET personal_email_self=true WHERE id='wrote';
             UPDATE members SET roles='{"hrTeamIds":["app"]}' WHERE id='unused';
             UPDATE members SET roles='{"admin":true}' WHERE id='wrote'`)
+        }
+        if (version === '061') {
+          // Finished and edited, finished and never edited, and still open with an old edit.
+          await db.query(`ALTER TABLE tasks OWNER TO rehearsal_owner;
+            INSERT INTO tasks(tenant_id,id,team_id,created_by,title,status,rank,updated_version,updated_at)
+              SELECT t.tenant_id,v.id,t.team_id,t.created_by,v.id,v.status,v.rank,v.version,v.at::timestamptz
+              FROM (SELECT DISTINCT ON (tenant_id) * FROM tasks ORDER BY tenant_id,id) t,
+                (VALUES ('edited','done',101,2,'2026-11-02T00:00:00Z'),('untouched','done',102,NULL,NULL),
+                  ('open','todo',103,2,'2026-11-02T00:00:00Z')) v(id,status,rank,version,at)`)
         }
         const snapshot = async () =>
           (await db.query('SELECT md5(jsonb_agg(a ORDER BY id)::text) AS digest FROM accounts a')).rows[0]
@@ -905,6 +914,30 @@ export async function migrateLegacy(origin) {
             "SELECT relforcerowsecurity AS forced FROM pg_class WHERE oid='members'::regclass",
           )
           assert.ok(forced[0].forced)
+        }
+        if (version === '061') {
+          const found = async () =>
+            (
+              await db.query(`SELECT id,done_at='2026-11-02T00:00:00Z' AS kept,done_at=now() AS today FROM tasks
+                WHERE id IN ('edited','untouched','open') ORDER BY id,tenant_id`)
+            ).rows
+          const done = await found()
+          assert.ok(done.length >= 3)
+          for (const { id, kept, today } of done)
+            assert.deepEqual(
+              [kept, today],
+              { edited: [true, false], untouched: [false, true], open: [null, null] }[id],
+            )
+          // What the server from 060 does beside the new one: finish a task, and take one up again.
+          await db.query(
+            `UPDATE tasks SET status='done' WHERE id='open'; UPDATE tasks SET status='doing' WHERE id='edited'`,
+          )
+          for (const { id, today } of await found()) assert.equal(today, id === 'edited' ? null : true)
+          const { rows: forced } = await db.query(
+            "SELECT relforcerowsecurity AS forced FROM pg_class WHERE oid='tasks'::regclass",
+          )
+          assert.ok(forced[0].forced)
+          await db.query("DELETE FROM tasks WHERE id IN ('edited','untouched','open')")
         }
         if (version === '059') {
           const { rows } = await db.query(

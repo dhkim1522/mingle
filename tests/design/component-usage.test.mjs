@@ -47,7 +47,7 @@ const rules = {
       'apps/web/src/product/workspace-notice.tsx': 3,
       'apps/web/src/product/workspace-room-menu.tsx': 5,
       'apps/web/src/product/workspace-search.tsx': 2,
-      'apps/web/src/product/workspace-tasks.tsx': 8,
+      'apps/web/src/product/workspace-tasks.tsx': 7,
       'apps/web/src/product/workspace.tsx': 7,
     },
   },

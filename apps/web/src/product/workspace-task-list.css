@@ -1,0 +1,106 @@
+.msw-tasks {
+  padding-inline: var(--edge);
+}
+.msw-tasks ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.msw-task-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 130px 84px 104px 104px;
+  align-items: center;
+  gap: 12px;
+  min-height: 53px;
+  padding-inline: 12px;
+  border-top: 1px solid var(--divider);
+}
+.msw-task-row:is(li):hover {
+  background: color-mix(in srgb, var(--accent-soft) 55%, transparent);
+}
+.msw-task-names {
+  min-height: 43px;
+  border: 0;
+  color: var(--muted);
+  font-size: var(--font-caption);
+}
+.msw-task-open.mg-btn {
+  position: static;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+  padding: 4px 0;
+  background: none;
+  color: var(--ink);
+  font-size: var(--font-name);
+  font-weight: 700;
+  line-height: var(--leading-name);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* The whole row opens the task. */
+.msw-task-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.msw-task-open.mg-btn:focus-visible {
+  outline: 0;
+}
+.msw-task-open:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: var(--radius);
+}
+.msw-task-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: var(--font-helper);
+}
+.msw-task-who > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Wide enough for a date of another year. */
+.msw-task-day {
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: var(--font-helper);
+}
+@media (max-width: 700px) {
+  .msw-task-names {
+    display: none;
+  }
+  .msw-tasks ul > :first-child {
+    border-top: 0;
+  }
+  .msw-task-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0 10px;
+    padding: 0 2px 11px;
+  }
+  .msw-task-open.mg-btn {
+    grid-column: 1 / 3;
+  }
+  .msw-task-who {
+    grid-area: 1 / 3 / 3 / 4;
+  }
+  .msw-task-who > span:last-child:not(:only-child) {
+    display: none;
+  }
+  .msw-task-state,
+  .msw-task-day {
+    grid-row: 2;
+  }
+  /* One date fits: when it was finished, or when it is due. */
+  .msw-task-row[data-done] [data-day="마감일"],
+  .msw-task-row:not([data-done]) [data-day="완료일"] {
+    display: none;
+  }
+}
