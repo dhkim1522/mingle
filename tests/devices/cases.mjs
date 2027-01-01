@@ -630,9 +630,14 @@ export const cases = [
   },
   {
     ids: ['M01', 'M02'],
-    title: '다크 화면 저장과 취소',
+    title: '화면 모드, 강조색과 글자 크기의 저장과 취소',
     async run({ device, me }) {
       const mode = () => device.run(() => document.documentElement.dataset.mode)
+      const look = () =>
+        device.run(() => {
+          const { mode, theme, textSize } = document.documentElement.dataset
+          return [mode, theme, textSize].join()
+        })
       const settings = async () => {
         await menu(device, '개인 설정')
         await device.see(dialog('개인 설정'))
@@ -641,17 +646,23 @@ export const cases = [
       await device.tap(button(/다크/, { within: dialog() }))
       await device.tap(button('취소', { within: dialog() }))
       await until(async () => (await mode()) === 'light', '취소하면 원래대로다')
+      const before = await look()
+      const larger = { role: 'switch', name: '본문 글자 크게', within: dialog() }
       await settings()
       await device.tap(button(/다크/, { within: dialog() }))
+      await device.tap(button('오션', { within: dialog() }))
+      await device.tap(larger)
       await device.tap(button('저장', { within: dialog() }))
-      await until(async () => (await mode()) === 'dark', '저장하면 어두워진다')
+      await until(async () => (await look()) === 'dark,ocean,large', '저장하면 바뀐다')
       await signOut(device)
       await signIn(device, me)
-      await until(async () => (await mode()) === 'dark', '다시 로그인해도 그대로다')
+      await until(async () => (await look()) === 'dark,ocean,large', '다시 로그인해도 그대로다')
       await settings()
       await device.tap(button(/라이트/, { within: dialog() }))
+      await device.tap(button('회사 기본', { within: dialog() }))
+      await device.tap(larger)
       await device.tap(button('저장', { within: dialog() }))
-      await until(async () => (await mode()) === 'light', '되돌린다')
+      await until(async () => (await look()) === before, '되돌린다')
     },
   },
   {
@@ -708,7 +719,6 @@ export const cases = [
       const mail = await me.post('/mail/drafts', { to, cc: [], bcc: [], subject: '가상', body: '가상' })
       for (const path of [`/company/events/${event.id}`, `/mail/drafts/${mail.id}`])
         await stranger.get(path, 404)
-      await stranger.get('/member-photos/' + me.id, [400, 404])
       // Nobody of another company can be brought in anywhere either.
       const other = stranger.id
       const refused = [403, 404, 409, 422]
@@ -1129,6 +1139,20 @@ export const cases = [
     async run({ device, company: { admin, both, dev, design, designer, lead, member } }) {
       const person = await admin.colleague('yu' + crypto.randomUUID().slice(0, 4), '유진', [dev.id])
       const [old, fresh] = [token('이전 팀 업무'), token('새 팀 업무')]
+      const boss = await admin.colleague('bo' + crypto.randomUUID().slice(0, 4), '새팀장', [design.id], {
+        leadTeamIds: [design.id],
+      })
+      // The route of this form is whoever leads the team of its author.
+      const routed = await admin.post('/admin/approval-forms', {
+        name: token('조직장 결재'),
+        fields: [{ id: 'reason', label: '사유', kind: 'text', required: true }],
+        approverIds: [],
+        referenceIds: [],
+        active: true,
+        leadRoute: true,
+      })
+      const approvers = async () => (await person.get('/approval-forms')).leadApproverIds
+      assert.deepEqual(await approvers(), [lead.id])
       const task = await lead.post(`/teams/${dev.id}/tasks`, { title: old, assigneeId: person.id })
       const room = await direct(person, member)
       await say(person, room, '가상 인사말')
@@ -1144,6 +1168,20 @@ export const cases = [
       await menu(device, '업무')
       await until(() => says(device, fresh), '새 팀의 업무가 보인다')
       assert.ok(!(await says(device, old)), '이전 팀의 업무가 보이지 않는다')
+      await back(person, admin.tenantId)
+      assert.deepEqual(await approvers(), [boss.id], '새 팀의 조직장이 결재한다')
+      const asked = await person.post('/approvals', {
+        title: token('새 팀 기안'),
+        body: '',
+        formId: routed.id,
+        formVersion: routed.version,
+        values: { reason: '확인' },
+      })
+      const { version } = (await person.get('/me/policies')).approval
+      await person.post(`/approvals/${asked.id}/submit`, { policyVersion: version }, 200, match(asked))
+      assert.ok((await inbox(boss)).includes(asked.title))
+      const leave = '/admin/members/' + boss.id
+      await admin.patch(leave, { status: 'departed' }, (await admin.get(leave)).etag)
       // Work and a decision of theirs are still open when they leave.
       const open = await designer.post(`/teams/${design.id}/tasks`, {
         title: token('인계할 업무'),
@@ -1778,7 +1816,8 @@ export const cases = [
         person.id,
       )
       assert.ok(!after.includes(title))
-      assert.equal(JSON.parse(after).unread ?? 0, 0, '개수에서도 빠진다')
+      assert.equal(before.unreadCount, 1)
+      assert.equal(JSON.parse(after).unreadCount, 0, '개수에서도 빠진다')
       await device.open(device.origin + '/app')
       await signOut(device)
     },

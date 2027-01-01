@@ -27,6 +27,7 @@ export const coverage = {
   A16: { checks: [['account-recovery', 'The right digits work once, even when sent twice together.']] },
   B01: {
     checks: [
+      ['home', 'My unfinished work that is due, oldest first.'],
       ['home', 'Documents waiting for me, longest wait first'],
       ['home', 'Unread mail in my own inbox only, newest first'],
     ],
@@ -120,7 +121,7 @@ export const coverage = {
   E02: { checks: [['mail', "Nobody but the sender's sent copy says there was a blind copy"]] },
   E03: {
     checks: [
-      ['mail-compose', "await expect(button(page, '이윤서 빼기')).toBeVisible()"],
+      ['mail-compose', "toHaveValue('Re: 시안 문의')"],
       ['mail-compose', "assert.equal(mail.subject, 'Fwd: 시안 문의')"],
       ['mail-compose', "assert.ok(!all.includes('박솔') && !all.includes(address('sol')), name)"],
     ],
@@ -354,13 +355,7 @@ export const coverage = {
   },
   L24: { checks: [['notification-delivery', "Error('removed app')"]] },
   L25: { checks: [['notifications', 'Exercise the real service worker registration and settings API.']] },
-  M01: {
-    checks: [
-      ['preferences', "await button('기기 설정', dialog).click()"],
-      ['preferences', "await button('오션', dialog).click()"],
-      ['preferences', "await toggle('본문 글자 크게')"],
-    ],
-  },
+  M01: { checks: [['preferences', "await button('기기 설정', dialog).click()"]], rest: true },
   M03: { checks: [['menu-order', 'The PC and the phone keep their own order']] },
   M04: { checks: [['preferences', "toHaveValue('한 줄\\n')"]] },
   N01: { checks: [['company-logo', 'The page and the shell around it follow at once.']] },
@@ -401,7 +396,13 @@ export const coverage = {
       ],
     ],
   },
-  O03: { checks: [['first-policies', "'POLICY_DATE_PAST'"]], rest: true },
+  O03: {
+    checks: [
+      ['first-policies', "'POLICY_DATE_PAST'"],
+      ['leave-ledger', 'An announced change of the policy counts from its day.'],
+    ],
+    rest: true,
+  },
   O05: {
     checks: [
       [
@@ -448,6 +449,10 @@ export const coverage = {
     checks: [
       ['access', "The operator's own history keeps every action with its reason, and only what they did."],
     ],
+  },
+  R01: {
+    checks: [['my-profile', "await outsider.get('/member-photos/' + saved.photoId, 404), 'NOT_FOUND'"]],
+    rest: true,
   },
   R03: { checks: [['access', "'/admin/overview', 403, scoped"]] },
   R04: { checks: [['presence', 'other company receives no event']] },
