@@ -32,6 +32,7 @@ import { executables } from './executable.mjs'
 import { fileDrop } from './file-drop.mjs'
 import { firstPolicies } from './first-policies.mjs'
 import { flexClockTest } from './flex-clock.mjs'
+import { companiesTakeTurns, gracefulStop } from './graceful-stop.mjs'
 import { formOwnerTest } from './form-owner.mjs'
 import { formRouteTest } from './form-route.mjs'
 import { formerNames } from './former-names.mjs'
@@ -391,6 +392,10 @@ async function product() {
   )
   await teamOrder(browser, origin, keys)
   console.log('PASS · organization order: drag, touch, keyboard, stale lists, races and isolation')
+  await companiesTakeTurns()
+  await gracefulStop(origin, keys, server)
+  await start()
+  console.log('PASS · a stopping server finishes open requests, slow push services delay only their company')
   await restore(keys)
   if (process.env.MINGLE_CAPACITY === '1') await capacity(keys)
 }

@@ -1,5 +1,7 @@
 import 'reflect-metadata'
+import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
+import type { Server } from 'node:http'
 import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 import { All, Controller, Module, Req, Res } from '@nestjs/common'
@@ -471,11 +473,26 @@ async function start() {
     res.type('html').send(page),
   )
   server.get(['/signup', '/invite', '/reset'], (_req: Request, res: Response) => res.redirect(302, '/login'))
-  notify = connectSockets(app.getHttpServer(), pool, companyOf)
+  const http: Server = app.getHttpServer()
+  const sockets = connectSockets(http, pool, companyOf)
+  notify = sockets.notify
   deliverMail = startMailDelivery(pool, notify)
   // In watch mode Vite owns the public loopback port and forwards the original Host and Origin.
   await app.listen(watch ? port + 3 : port, host)
-  startNotificationWorker(pool)
+  const stopNotifications = startNotificationWorker(pool)
+  // A deployment or a restart asks first and kills after 30 seconds. What is under way gets to end.
+  const finish = async () => {
+    setTimeout(() => process.exit(1), 25000).unref()
+    const closed = once(http, 'close')
+    http.close()
+    sockets.close()
+    // A browser keeps its connection after the answer, so it is let go once nothing runs on it.
+    setInterval(() => http.closeIdleConnections(), 200).unref()
+    await Promise.all([closed, stopNotifications()])
+    await pool.end()
+    process.exit(0)
+  }
+  for (const signal of ['SIGTERM', 'SIGINT'] as const) process.once(signal, () => void finish())
   startMailCleanup(pool)
   startDriveCleanup(pool)
   startAttendanceDays(pool, (events) => notify(events))

@@ -53,3 +53,31 @@ function turn({ waiting }: Share, limit: number) {
     waiting.add(go)
   })
 }
+
+/** A few companies at a time, each at most once, so a slow push service delays only the company that waits for it. */
+export function companyQueue(atOnce: number, work: (company: string) => Promise<void>) {
+  const waiting = new Set<string>()
+  const running = new Map<string, Promise<void>>()
+  function next() {
+    for (const company of waiting) {
+      if (running.size >= atOnce) return
+      waiting.delete(company)
+      const run = work(company).finally(() => {
+        running.delete(company)
+        next()
+      })
+      running.set(company, run)
+    }
+  }
+  return {
+    add(companies: string[]) {
+      for (const company of companies) if (!running.has(company)) waiting.add(company)
+      next()
+    },
+    /** Starts nothing more and waits for what is under way. */
+    async stop() {
+      waiting.clear()
+      await Promise.all(running.values())
+    },
+  }
+}
