@@ -220,12 +220,25 @@ test('every module the product checks import still requires them', () => {
 
 test('초안에서 건너뛴 실행이 검토를 연 PR의 검사를 취소하지 않는다', () => {
   // A push and opening the review at the same moment start two runs, and the later one cancels the earlier.
+  // Runs that skip a draft need a group of their own. Ones that test a draft as well must share it, or the
+  // same tests would run twice.
   const folder = new URL('../../.github/workflows/', import.meta.url)
-  const groups = readdirSync(folder).flatMap((name) => {
+  let skipping = 0
+  for (const name of readdirSync(folder)) {
     const text = readFileSync(new URL(name, folder), 'utf8')
     const group = /^concurrency:\n {2}group: (.+)\n {2}cancel-in-progress: .*pull_request/m.exec(text)?.[1]
-    return group ? [[name, group]] : []
-  })
-  assert.ok(groups.length)
-  for (const [name, group] of groups) assert.match(group, /github\.event\.pull_request\.draft/, name)
+    if (!group) continue
+    const jobs = text
+      .split(/^jobs:\n/m)[1]
+      .split(/^ {2}(?=[\w-]+:\n)/m)
+      .filter((job) => /^[\w-]+:\n/.test(job))
+    const skips = jobs.map((job) => /^ {4}if: .*!github\.event\.pull_request\.draft/m.test(job))
+    const own = group.includes('github.event.pull_request.draft')
+    assert.ok(
+      skips.every((skip) => skip === own),
+      `${name}: 초안을 건너뛰는 작업과 취소 그룹이 맞지 않습니다`,
+    )
+    if (own) skipping++
+  }
+  assert.ok(skipping)
 })
