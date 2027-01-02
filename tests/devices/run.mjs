@@ -192,6 +192,8 @@ try {
         result.error = error.message
         process.exitCode = 1
         await device.shot(join(evidence, `${name}-failed-${key}.png`)).catch(() => {})
+        const trouble = await device.trouble?.().catch(() => '')
+        if (trouble) result.error += `\n앱이 멈추거나 꺼진 기록\n${trouble}`
       } finally {
         await device.offline(false)
       }
