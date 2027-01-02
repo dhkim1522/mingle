@@ -532,13 +532,13 @@ const tasks = [
 ]
 // 오늘은 12월 15일이다. 앞의 넷은 보드에도 있고, 나머지는 완료한 지 14일이 지나 목록에만 있다. 값: [업무, 담당자, 색, 상태, 마감일, 완료일]
 const taskRows = [
-  ['모바일 체험 신청 흐름 점검', '이윤서', 'blue', 0, '12월 12일'],
-  ['확인 메일 제목 수정', '김하늘', 'lilac', 1, '12월 15일'],
-  ['자주 묻는 질문 업데이트', '김하늘', 'lilac', 0, '12월 17일'],
-  ['체험 고객 의견 정리', '이윤서', 'blue', 2, '12월 14일', '12월 14일'],
-  ['가을 소개 페이지 문구 정리', '이윤서', 'blue', 2, '11월 27일', '11월 26일'],
-  ['고객 설문 결과 정리', '김하늘', 'lilac', 2, '11월 20일', '11월 20일'],
-  ['제품 소개서 2판 인쇄', '이윤서', 'blue', 2, '11월 13일', '11월 12일'],
+  ['모바일 체험 신청 흐름 점검', '이윤서', 'blue', 0, '2026년 12월 12일'],
+  ['확인 메일 제목 수정', '김하늘', 'lilac', 1, '2026년 12월 15일'],
+  ['자주 묻는 질문 업데이트', '김하늘', 'lilac', 0, '2026년 12월 17일'],
+  ['체험 고객 의견 정리', '이윤서', 'blue', 2, '2026년 12월 14일', '2026년 12월 14일'],
+  ['가을 소개 페이지 문구 정리', '이윤서', 'blue', 2, '2026년 11월 27일', '2026년 11월 26일'],
+  ['고객 설문 결과 정리', '김하늘', 'lilac', 2, '2026년 11월 20일', '2026년 11월 20일'],
+  ['제품 소개서 2판 인쇄', '이윤서', 'blue', 2, '2026년 11월 13일', '2026년 11월 12일'],
 ]
 const TASK_LIST_CSS = `.trow{display:grid;grid-template-columns:minmax(0,1fr) 130px 84px 104px 104px;align-items:center;gap:12px;min-height:53px;padding-inline:12px;border-top:1px solid var(--stroke);width:100%;text-align:left}.trow>b{font-size:15px}.trow>small{font-size:13px;color:var(--muted)}.trow.thead{min-height:43px;border:0;color:var(--muted);font-size:12px}.trow .who{display:flex;align-items:center;gap:8px;font-size:13px}.trow .tag{justify-self:start}.trow .avatar{width:30px;height:30px;font-size:11px}@media(max-width:700px){.trow.thead{display:none}.trow{grid-template-columns:auto minmax(0,1fr) auto;gap:2px 10px;padding:9px 2px 11px}.trow>b{grid-column:1/3;font-size:14px;padding-block:4px}.trow .who{grid-area:1/3/3/4}.trow .who span{display:none}.trow .tag,.trow>small{grid-row:2}.trow.isdone>small:nth-of-type(1),.trow:not(.isdone)>small:nth-of-type(2){display:none}.trow.thead + .trow{border-top:0}.listpicks{display:grid;grid-template-columns:1fr 1fr;gap:10px}.listpicks .input{width:100%}}`
 function taskTable(id) {
@@ -601,7 +601,7 @@ function boards(id = 'board') {
                     (c ? div('', tag('홈페이지 개편', 'gray')) : '') +
                     between(
                       // 오늘은 12월 15일이다. 끝내지 않은 지난 업무에만 홈과 같은 라벨을 붙인다.
-                      flex(i('calendar-days', 15), small(`12월 ${d}일`), j < 2 && d < 15 ? tag(15 - d + '일 지남', 'pink') : ''),
+                      flex(i('calendar-days', 15), small(`2026년 12월 ${d}일`), j < 2 && d < 15 ? tag(15 - d + '일 지남', 'pink') : ''),
                       av(n, c),
                     ),
                   'taskcard',

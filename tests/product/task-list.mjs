@@ -196,8 +196,22 @@ async function screens(browser, origin, lead, { old }) {
       assert.ok(apart < 2, `${title}: the menu is ${apart}px off the title`)
     }
 
+    // Dates always name their year. On a narrow card the label goes below the date, which stays whole.
+    const named = /^\d{4}년 \d{1,2}월\s\d{1,2}일$/
+    const late = page.locator('.mg-task-card').filter({ hasText: '오래된 할 일' })
+    for (const width of [1440, 1280, 760]) {
+      await page.setViewportSize({ width, height: 900 })
+      await expect(late.getByText(/일 지남$/)).toBeVisible()
+      await expect(late.locator('time')).toHaveText(named)
+      const { height } = await late.locator('time').boundingBox()
+      assert.ok(height < 30, `${width}: the date is ${height}px high`)
+    }
+    await page.setViewportSize({ width: 1440, height: 900 })
+
     await button(done, '완료 업무 모두 보기').click()
     await expect(button(page, '목록')).toHaveAttribute('aria-pressed', 'true')
+    await expect(rows.first()).toBeVisible()
+    for (const date of await rows.locator('time').allInnerTexts()) assert.match(date, named)
     await expect(button(page, '새 업무')).toBeVisible()
     const state = page.getByLabel('상태 필터')
     await expect(state).toHaveValue('done')

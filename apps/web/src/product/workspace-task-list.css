@@ -67,7 +67,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Wide enough for a date of another year. */
+/* Wide enough for a date with its year. */
 .msw-task-day {
   white-space: nowrap;
   color: var(--muted);
