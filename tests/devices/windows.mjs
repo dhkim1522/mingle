@@ -107,16 +107,21 @@ export async function windowsDevice({ origin, line, title, closing }) {
       return stdout.split(/\r?\n/).filter(Boolean)
     },
     restart: start,
-    /** Out of sight, as when the person works in another window. */
+    /** Closes the window, which hides the app while its notifications are on. */
     async leave() {
-      everyWindow('MinimizeAll')
-      await pause(2000)
-      const state = await page.evaluate(() => document.visibilityState)
-      assert.equal(state, 'hidden', '창이 내려가지 않음')
+      const hidden = () => page.evaluate(() => document.visibilityState === 'hidden')
+      for (let attempt = 0; !(await hidden()); attempt++) {
+        if (attempt > 15) throw Error('창을 닫아도 앱이 숨지 않음')
+        spawnSync('powershell', ['-NoProfile', '-Command', `(Get-Process -Id ${app.pid}).CloseMainWindow()`])
+        await pause(1000)
+      }
+      assert.ok(running(), '창을 닫아도 앱은 계속 실행된다')
     },
+    /** Starting the app again brings the window back. */
     async back() {
-      everyWindow('UndoMinimizeAll')
-      await pause(1000)
+      const again = spawn(executable, { stdio: 'inherit' })
+      await Promise.race([once(again, 'exit'), pause(15_000)])
+      await page.waitForFunction(() => document.visibilityState === 'visible', undefined, { timeout: 15_000 })
     },
     async away() {
       everyWindow('MinimizeAll')
