@@ -3,9 +3,9 @@ import { Ellipsis, type LucideIcon, Undo2 } from 'lucide-react'
 import { Dialog, DropdownMenu } from 'radix-ui'
 import { type ReactNode, useRef, useState } from 'react'
 import type { Client } from './api'
-import { dayText, type DriveItem, itemLook } from './drive-data'
+import { useNarrow } from './controls'
+import { type DriveItem, dayText, itemLook } from './drive-data'
 import { useImage } from './photos'
-import { useNarrow } from './workspace-room-menu'
 
 export type ItemAction = { text: string; icon: LucideIcon; danger?: boolean; run: () => void }
 

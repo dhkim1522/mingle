@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { freshCompany } from './fresh-company.mjs'
+import { filterField, pickFilter } from './list-filter.mjs'
 import { fixture, loginPage } from './managed-login.mjs'
 
 const button = (root, name) => root.getByRole('button', { name, exact: true })
@@ -213,11 +214,10 @@ async function screens(browser, origin, lead, { old }) {
     await expect(rows.first()).toBeVisible()
     for (const date of await rows.locator('time').allInnerTexts()) assert.match(date, named)
     await expect(button(page, '새 업무')).toBeVisible()
-    const state = page.getByLabel('상태 필터')
-    await expect(state).toHaveValue('done')
+    await expect(filterField(page, '상태 필터')).toHaveText('완료')
     await expect(rows).toHaveCount(3)
     await expect(rows.last()).toContainText('한 달 전에 끝낸 일')
-    await state.selectOption('')
+    await pickFilter(page, '상태 필터', '모든 상태')
     await expect(rows).toHaveCount(6)
     await page.getByLabel('업무 제목 또는 설명 검색').fill('보고서')
     await expect(rows).toHaveCount(1)
@@ -263,6 +263,29 @@ async function screens(browser, origin, lead, { old }) {
     await expect(rows.first()).toBeVisible()
     const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
     assert.ok(over <= 0, `the list is ${over}px wider than the phone`)
+
+    // On a phone both conditions are in one window, which changes the list behind it at once.
+    const icon = button(page, '필터')
+    await icon.click()
+    const dialog = page.getByRole('dialog', { name: '필터', exact: true })
+    await button(dialog, '진행 중').click()
+    await expect(button(dialog, '진행 중')).toHaveAttribute('aria-pressed', 'true')
+    await dialog.getByRole('button', { name: '담당자 필터, 모든 담당자' }).click()
+    await page.getByRole('radio').nth(1).click()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    const back = page.getByRole('button', { name: /필터 해제$/ })
+    await expect(back).toHaveCount(2)
+    await button(page, '진행 중 필터 해제').click()
+    await back.click()
+    await expect(back).toHaveCount(0)
+    await expect(rows).toHaveCount(100)
+    // The board's columns are the statuses, so only the person is left to choose there.
+    await button(page, '보드').click()
+    await icon.click()
+    await expect(dialog).toHaveCount(0)
+    await expect(page.getByRole('radio').first()).toBeVisible()
+    await page.keyboard.press('Escape')
   } finally {
     await context.close()
   }

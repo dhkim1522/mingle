@@ -301,7 +301,7 @@ const memberTabs = [
 ]
 // 평소 목록에는 ‘일괄 처리’만 둔다. 누르면 체크박스가 나타나고 고른 뒤 ‘N건 선택’ 옆에서 처리한다.
 const QUEUE_CSS = `.queue>.flex:first-child{margin-right:auto}
-@media(max-width:700px){.queue{display:flex!important;flex-flow:row wrap!important;align-items:center;gap:8px}.queue>.search{order:9;width:100%}.queue .btn{padding-inline:15px}.queue.filtered>.flex:first-child{flex:0 0 100%}.queue.filtered>.search{flex:1;width:auto;min-width:0}.queue.filtered>.filter-select{flex:none;order:10}}`
+@media(max-width:700px){.queue{display:flex!important;flex-flow:row wrap!important;align-items:center;gap:8px}.queue>.search{order:9;width:100%}.queue .btn{padding-inline:15px}.queue.filtered>.flex:first-child{flex:0 0 100%}.queue.filtered>.search{flex:1;width:auto;min-width:0}.queue.filtered>.phone{order:10}}`
 // 아이콘 모양은 문서 유형, 색은 상태다. 줄에는 작성자와 작성 날짜만 두고 금액·기간은 문서에서 본다.
 function approvals(id = 'approvals', picked) {
   const picking = picked !== undefined
@@ -360,7 +360,7 @@ function approvals(id = 'approvals', picked) {
           search(key === 'sent' ? '제목 검색' : '제목 또는 작성자 검색'),
           waiting
             ? btn(picking ? '취소' : '일괄 처리', picking ? 'approvals' : 'approvals-picking')
-            : filterSelect('모든 상태'),
+            : div('pc', filterSelect('모든 상태')) + filterIcon(),
         ),
         div('', rows),
       ) +
@@ -766,7 +766,7 @@ const worklogStyles = `<style>
 .wl .sum>*{font-weight:700}
 .wl tr:last-child>*{border-bottom:0}
 @media(max-width:700px){
-.wl-find>.tabs{flex:1 0 100%}.wl-find>.tabs>*{flex:1}.wl-find>.input{flex:1 1 0;min-width:0}.wl-find>.search{flex:1 1 100%}
+.wl-find>.tabs{flex:1 0 100%}.wl-find>.tabs>*{flex:1}.wl-find>.search{flex:1 1 0;min-width:0}
 .wl thead{display:none}
 .wl tr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--stroke)}
 .wl :is(th,td){height:auto;padding:0;border:0}
@@ -810,9 +810,9 @@ function worklog(id) {
           id,
         ) +
           filterSelect('이번 달') +
-          filterSelect('모든 조직') +
-          filterSelect('모든 상태') +
-          search('이름 검색'),
+          div('pc', flex(filterSelect('모든 조직'), filterSelect('모든 상태'))) +
+          search('이름 검색') +
+          filterIcon(),
       ),
       byDay
         ? lines(
@@ -900,7 +900,11 @@ function hr(id, empty = false) {
           )
   const missed = id === 'correction-blocked'
   const corrections = card(
-    row(flex(b('정정 요청'), tag('1건')), filterSelect('검토 대기')),
+    `<style>.fix-find{display:flex;align-items:center;gap:8px}.fix-find .search{width:200px;min-width:0}@media(max-width:700px){.fix-find{width:100%}.fix-find .search{flex:1;width:auto}}</style>` +
+      row(
+        flex(b('정정 요청'), tag('1건')),
+        div('fix-find', search('이름 검색') + div('pc', filterSelect(tag('검토 대기', 'peach'))) + filterIcon()),
+      ),
     person('이윤서', missed ? '제품팀 · 12월 15일 화요일' : '제품팀 · 12월 14일 월요일', 'blue'),
     two(
       div('panel', missed ? copy('12월 15일 출근 기록 없음', '08:52에 회사 밖이라 막힘') : copy('기존 기록', '09:00 ~ 18:00')),
