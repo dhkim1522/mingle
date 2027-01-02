@@ -25,12 +25,25 @@ import {
   useRef,
   useState,
 } from 'react'
-import { adminPath, type AdminSection } from './admin-link'
+import { type AdminSection, adminPath } from './admin-link'
 import { ApiError, isTransient } from './api'
 import { findUpdate, hasUnsaved, onAppLeave, openWindow } from './device'
-import { watchForUpdate } from './quiet-update'
 import { type FieldControl, FieldRejected } from './field-errors'
+import { watchForUpdate } from './quiet-update'
 import { type StatusName, statusTone } from './status-tones'
+
+const NARROW = '(max-width:700px)'
+/** Whether the screen is laid out for a phone. */
+export function useNarrow() {
+  const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW).matches)
+  useEffect(() => {
+    const query = window.matchMedia(NARROW)
+    const update = () => setNarrow(query.matches)
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
+  return narrow
+}
 
 /** A status label. Its colour comes from the name; pass children only to show the actual days or hours. */
 export function StatusBadge({ name, children = name }: { name: StatusName; children?: ReactNode }) {

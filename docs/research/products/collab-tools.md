@@ -49,3 +49,9 @@
 - Jira: 안 읽은 알림이 60건이어도 20건쯤만 나오고 ‘모두 읽음’이 그 20건에만 적용된다는 버그가 신고돼 고쳐졌다(2024-11 해결). — [JRACLOUD-85017](https://jira.atlassian.com/browse/JRACLOUD-85017)
 - Jira: 며칠 전 알림부터 스크롤로도 볼 수 없다는 신고가 열려 있다(2026-12-31 확인). 공식 도움말에는 이어 불러오는 방법이 없다. — [CLOUD-13021](https://jira.atlassian.com/browse/CLOUD-13021)
 - GitLab: 접근성 문제로 자동 이어 받기 부품을 새로 쓰지 말고 ‘더 보기’나 페이지 나누기로 바꾸라고 안내한다. — [Infinite scroll](https://design.gitlab.com/components/infinite-scroll)
+
+## 안 읽음 표시
+
+조사일 2027-01-02.
+
+- **Lark** 메일 알림을 켜면 메일 아이콘에 안 읽은 수를 빨간 숫자로 붙인다. — [메일 알림](https://www.larksuite.com/hc/en-US/articles/360047316334)

@@ -17,12 +17,12 @@ import {
   type Approval,
   type BusinessProps,
   type Delegation,
-  scopeLabels,
   nameOf,
   period,
   problem,
   type Readers,
   RefreshNotice,
+  scopeLabels,
   stateLabels,
   toggle,
   useBusinessData,
@@ -36,6 +36,7 @@ import { type Answerable, AnswerTogether, answerables, type Verdict } from './bu
 import { alertFor, Loading, read, StatusBadge, submitted, useAction, useDiscardGuard } from './controls'
 import { useFieldErrors } from './field-errors'
 import { endAfter, type FieldRule } from './field-rules'
+import { FilterChips, ListFilters, optionFilter } from './list-filters'
 import { PeopleField } from './people-picker'
 import { statusTile } from './status-tones'
 import { WhenPair, whenRule } from './when-field'
@@ -56,7 +57,7 @@ const filters = {
   approved: '승인 완료',
   rejected: '반려',
   cancelled: '취소',
-}
+} as const
 type Filter = keyof typeof filters
 
 function filterOf({ state, leave }: Approval): Filter {
@@ -138,6 +139,22 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
     : undefined
   const field = box === 'sent' ? '제목 검색' : '제목 또는 작성자 검색'
   const narrowed = !!query.trim() || !!filter
+  const statusFilters =
+    box === 'inbox'
+      ? []
+      : [
+          optionFilter<Filter | ''>({
+            label: '결재 상태',
+            value: filter ?? '',
+            options: [
+              { value: '', name: '모든 상태' },
+              ...(Object.keys(filters) as Filter[])
+                .filter((key) => key !== 'draft' || box === 'sent')
+                .map((key) => ({ value: key, name: filters[key], status: filters[key] })),
+            ],
+            onChange: (value) => show(value || undefined),
+          }),
+        ]
   const waiting =
     box === 'inbox' && documents.data && readers.data
       ? answerables(documents.data, session.membership.membershipId, readers.data.delegations, now)
@@ -260,24 +277,7 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
               value={query}
               onChange={(e) => search(e.target.value)}
             />
-            {box !== 'inbox' && (
-              <Select
-                compact
-                aria-label="결재 상태"
-                className="biz-state-filter"
-                value={filter ?? ''}
-                onChange={(e) => show((e.target.value || undefined) as Filter | undefined)}
-              >
-                <option value="">모든 상태</option>
-                {(Object.keys(filters) as Filter[])
-                  .filter((key) => key !== 'draft' || box === 'sent')
-                  .map((key) => (
-                    <option key={key} value={key}>
-                      {filters[key]}
-                    </option>
-                  ))}
-              </Select>
-            )}
+            {!!statusFilters.length && <ListFilters filters={statusFilters} />}
             {(choosing || waiting.length > 1) && (
               <Button
                 variant="secondary"
@@ -288,6 +288,7 @@ export function Approvals(props: BusinessProps & { initialApprovalId?: string })
               </Button>
             )}
           </div>
+          <FilterChips filters={statusFilters} />
           {!list ? (
             <Loading {...documents} />
           ) : list.length === 0 ? (

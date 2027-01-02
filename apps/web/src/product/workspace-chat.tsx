@@ -1,7 +1,6 @@
 import { kit } from '@mingle/assets'
 import type { Schema } from '@mingle/contracts'
 import {
-  Badge,
   Button,
   EmptyState,
   FilePicker,
@@ -53,16 +52,17 @@ import {
   useState,
 } from 'react'
 import { flushSync } from 'react-dom'
-import { MemberAvatar } from './photos'
 import { ApiError, type Client } from './api'
 import { CaptureEditor, captureName, captureThumb, prepareCapture, snapshotScreen } from './capture'
 import { AttachedMessage } from './chat-images'
-import { alertFor, errorMessage, Loading, StatusBadge, useAction, useCommand } from './controls'
+import { alertFor, errorMessage, Loading, StatusBadge, useAction, useCommand, useNarrow } from './controls'
 import { useFileDrop } from './file-drop'
 import { attachmentHint, Files, type RefusedFile, RefusedFiles, sortPicked, uploadAttachment } from './files'
 import { LinkedText } from './linked-text'
+import { MemberAvatar } from './photos'
 import { usePreferences } from './preferences'
 import { holdPage } from './quiet-update'
+import { UnreadCount } from './unread'
 import {
   autoRoomName,
   type Directory,
@@ -93,7 +93,6 @@ import {
   type RoomDialog,
   RoomDialogs,
   RoomMenu,
-  useNarrow,
   useRoomHidden,
   useRoomPreferences,
 } from './workspace-room-menu'
@@ -263,6 +262,11 @@ type ChatProps = {
   outbox: ReturnType<typeof useOutbox>
 }
 
+/** A conversation that is not to notify stays off the menu and quiet in the list, unless it calls this person. */
+const isQuiet = (room: Room) => room.alerts === 'off' && !room.mentioned
+export const unreadTotal = (rooms: Room[] | undefined) =>
+  rooms?.reduce((total, room) => total + (isQuiet(room) ? 0 : room.unreadCount), 0) ?? 0
+
 function partner(room: Room, me: string) {
   return room.memberIds.find((memberId) => memberId !== me) ?? me
 }
@@ -332,7 +336,7 @@ function RoomSummary({
         ) : (
           <>
             <small>{preview?.excerpt}</small>
-            {room.unreadCount > 0 && <Badge>{room.unreadCount}</Badge>}
+            <UnreadCount count={room.unreadCount} quiet={isQuiet(room)} />
           </>
         )}
       </span>
@@ -516,6 +520,7 @@ export function Chat(props: ChatProps) {
           type="button"
           aria-keyshortcuts={narrow ? undefined : 'Shift+F10'}
           aria-pressed={item.id === roomId}
+          data-unread={item.unreadCount > 0 && !isQuiet(item)}
           title={item.name}
           aria-description={item.unreadCount > 0 ? `안 읽음 ${item.unreadCount}건` : undefined}
           onClick={() => (hit ? openHit(hit) : openRoom(item.id))}
@@ -577,6 +582,7 @@ export function Chat(props: ChatProps) {
           <Tabs
             label="대화 읽음 상태"
             items={['전체', '안 읽음']}
+            counts={{ '안 읽음': unreadTotal(rooms.rows) }}
             active={filter}
             onChange={(value) => {
               choose(value)

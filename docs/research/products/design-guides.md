@@ -138,6 +138,14 @@
 - **Google Drive** 사람 이름 옆 화살표로 권한을 없앤다. 소유자 줄의 모양은 적혀 있지 않다. — [공유 중지·변경](https://support.google.com/drive/answer/2494893?hl=en)
 - 버튼이 없는 줄에 빈 자리를 두라고 정한 문서는 찾지 못했다.
 
+## 안 읽음 표시
+
+조사일 2027-01-02.
+
+- **Apple HIG** 탭의 배지는 흰 글자를 넣은 빨간 타원이다. 중요한 정보에만 쓴다. — [Tab bars](https://developer.apple.com/design/human-interface-guidelines/tab-bars)
+- **Atlassian** 위쪽 메뉴의 안 읽은 알림 수는 진한 빨강(`dangerBold`)으로 한다. — [Badge](https://atlassian.design/components/badge/usage)
+- **Carbon** 정확한 수가 중요하면 숫자, 수를 모르거나 중요하지 않으면 점을 쓴다. 숫자는 세 자리까지이고 마지막은 +다. — [Status indicators](https://carbondesignsystem.com/patterns/status-indicator-pattern/#badge-indicator)
+
 ## 확인 필요
 
 - Norman 1988판 “When simple things need pictures, labels, or instructions, the design has failed.”는 원문 미확인이라 쓰지 않는다.

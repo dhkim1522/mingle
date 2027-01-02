@@ -8,6 +8,7 @@ import { setTimeout as pause } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import { expect } from '@playwright/test'
 import { api } from './access.mjs'
+import { filterField, filterOption, pickFilter } from './list-filter.mjs'
 import { fixture, localDirectory, loginPage } from './managed-login.mjs'
 
 const letter = `안녕하세요, 김하늘 님.
@@ -197,6 +198,37 @@ async function files(origin, { min, yun }) {
     await put(db, 'yun', { ...outside, subject: '다른 사람', files: [['비밀.txt', '비밀']] }),
   ])
   const [clean, rejected, changed] = mine.files
+  // 안 읽음 and 첨부 있음 narrow one mailbox. A mail whose files were all refused has none to show.
+  const [empty, plain] = await fixture(origin, async (db) => [
+    await put(db, 'min', { ...outside, subject: '거절된 첨부만', files: [['a.exe', 'a', 'rejected']] }),
+    await put(db, 'min', { ...outside, subject: '읽은 메일', read: true }),
+  ])
+  const only = async (kind, client = min) => {
+    const ids = []
+    let next = ''
+    do {
+      const page = await client.get(`/mail?folder=inbox&limit=1&only=${kind}${next}`)
+      ids.push(...page.items.map((item) => item.id))
+      next = page.nextCursor && '&cursor=' + encodeURIComponent(page.nextCursor)
+    } while (next)
+    return ids
+  }
+  const everything = (await min.get('/mail?folder=inbox&limit=100')).items
+  assert.deepEqual(
+    await only('unread'),
+    everything.filter((item) => !item.read).map((item) => item.id),
+  )
+  assert.deepEqual(
+    await only('files'),
+    everything.filter((item) => item.hasFiles).map((item) => item.id),
+  )
+  assert.ok((await only('unread')).includes(empty.id) && !(await only('unread')).includes(plain.id))
+  assert.ok((await only('files')).includes(mine.id) && !(await only('files')).includes(empty.id))
+  assert.ok(!(await only('files')).includes(theirs.id))
+  const first = await min.get('/mail?folder=inbox&limit=1&only=unread')
+  await min.get(`/mail?folder=inbox&limit=1&cursor=${encodeURIComponent(first.nextCursor)}`, 400)
+  await min.get('/mail?folder=inbox&only=old', 400)
+  await min.post('/mail/changes', { ids: [empty.id, plain.id], action: 'trash' }, 204)
   assert.equal((await min.get(`/mail/${mine.id}/files/${clean}`)).toString(), '시안 내용')
   // Another person's entry, a file of another mail and a refused file all look like nothing is there.
   await yun.get(`/mail/${mine.id}/files/${clean}`, 404)
@@ -408,7 +440,18 @@ async function desktop(page, min) {
   await button(rail, '메일').click()
   await expect(page.getByRole('heading', { name: '받은 메일' })).toBeVisible()
   await expect(button(side, /^받은 메일/)).toHaveAccessibleName('받은 메일 안 읽음 2')
+  await expect(button(rail, '메일')).toHaveAccessibleDescription('안 읽음 2건')
+  await expect(button(rail, '메일').locator('.msw-count')).toHaveAttribute('data-count', '2')
   await expect(page.locator('.msw-mail-list > li')).toHaveCount(50)
+  await pickFilter(page, '메일 보기', '안 읽음')
+  await expect(page.locator('.msw-mail-list > li')).toHaveCount(2)
+  await pickFilter(page, '메일 보기', '첨부 있음')
+  await expect(page.locator('.msw-mail-list > li')).toHaveCount(1)
+  // Another mailbox has no such choice, and coming back starts with every mail.
+  await button(side, '보낸 메일').click()
+  await expect(filterField(page, '메일 보기')).toHaveCount(0)
+  await side.getByRole('button', { name: /^받은 메일/ }).click()
+  await expect(filterField(page, '메일 보기')).toHaveText('모든 메일')
   await button(page, '더 보기').click()
   await expect(page.locator('.msw-mail-list > li')).toHaveCount(65)
 
@@ -422,6 +465,8 @@ async function desktop(page, min) {
   await expect(page.getByRole('heading', { name: '검수 결과' })).toBeFocused()
   await expect(page.locator('.msw-mail-text')).toHaveText(letter)
   await expect(button(side, /^받은 메일/)).toHaveAccessibleName('받은 메일 안 읽음 1')
+  await expect(button(rail, '메일')).toHaveAccessibleDescription('안 읽음 1건')
+  await expect(button(rail, '메일').locator('.msw-count')).toHaveAttribute('data-count', '1')
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: /^결과\.txt .* 내려받기$/ }).click(),
@@ -566,6 +611,11 @@ async function mobile(page) {
   await expect(bar).toBeHidden()
   await button(page, '목록으로').click()
   await expect(bar).toBeVisible()
+  await button(page, '필터').click()
+  await filterOption(page, '첨부 있음').click()
+  await expect(page.locator('.msw-mail-list > li')).toHaveCount(1)
+  await button(page, '첨부 있음 필터 해제').click()
+  await expect(page.locator('.msw-mail-list > li')).toHaveCount(50)
   await button(page, '메일 검색').click()
   await expect(page.getByRole('searchbox', { name: '메일 검색' })).toBeFocused()
   await page.keyboard.insertText('검수')
