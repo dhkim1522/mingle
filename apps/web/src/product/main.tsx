@@ -14,7 +14,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { ArrowLeft, ArrowRight, Clock3 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Clock3, UserRound } from 'lucide-react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/noto-sans-kr'
 import '@mingle/ui/styles.css'
@@ -127,12 +127,13 @@ function MemberApp({
     (note?: string) => {
       if (left.current) return
       left.current = true
-      if (note !== expired) announce()
+      if (!ended.has(note)) announce()
       onLeave(note)
     },
     [onLeave],
   )
   const leave = useCallback(() => quit(expired), [quit])
+  const revoked = useCallback((byAdmin: boolean) => quit(byAdmin ? memberChanged : expired), [quit])
   const client = useMemo(
     () => (membership ? createClient('app', membership, leave) : undefined),
     [membership, leave],
@@ -279,7 +280,7 @@ function MemberApp({
                 session={session}
                 client={client}
                 onExit={backToMingle}
-                onAccessChange={() => quit(changed)}
+                onAccessChange={(byAdmin) => quit(byAdmin ? memberChanged : changed)}
                 onSettings={(settings) =>
                   setSession({
                     ...session,
@@ -309,7 +310,7 @@ function MemberApp({
             <Workspace
               key={key}
               workViews={workViews}
-              onRevoked={leave}
+              onRevoked={revoked}
               session={session}
               client={client}
               onAccount={(person) => showSecurity(person ?? { displayName: '내 계정' })}
@@ -369,6 +370,9 @@ function MemberApp({
   )
 }
 const expired = '로그인 시간이 지났어요'
+const memberChanged = '관리자가 내 정보를 변경했어요'
+/** The session is over already, so there is nothing to tell the other tabs. They find out themselves. */
+const ended = new Set<string | undefined>([expired, memberChanged])
 const changed = '로그인 정보가 변경됐어요. 다시 로그인해 주세요.'
 type Destination = Schema['Identity']['surface'] | 'login' | 'checking' | 'error'
 
@@ -527,9 +531,9 @@ function Root() {
         <Button onClick={() => location.reload()}>다시 시도</Button>
       </Gate>
     )
-  if (destination === 'login' && message === expired)
+  if (destination === 'login' && ended.has(message))
     return (
-      <Gate title={expired} icon={Clock3}>
+      <Gate title={message} icon={message === expired ? Clock3 : UserRound}>
         <div className="mx-form">
           <p className="mx-gate-copy">계속하려면 다시 로그인해 주세요.</p>
           <Button size="lg" onClick={() => setMessage('')}>

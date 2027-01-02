@@ -410,6 +410,8 @@ async function adminScreen(browser, origin, keys, admin) {
       await page.getByRole('button').filter({ hasText: name }).click()
       await btn(name === '본사' ? '삭제하고 출퇴근 제한 끄기' : '삭제', dialog).click()
       await expect(dialog).toHaveCount(0)
+      // The next one is the last only once this one has left the list.
+      await expect(page.getByRole('button').filter({ hasText: name })).toHaveCount(0)
     }
     await expect(limit).not.toBeChecked()
     // Turning it on with nothing registered starts with the first address.

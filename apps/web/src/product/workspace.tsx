@@ -86,7 +86,7 @@ type WorkspaceProps = {
   client: Client
   session: Schema['Session']
   onLogout: () => void
-  onRevoked: () => void
+  onRevoked: (changed: boolean) => void
   onAccount: (person?: Member) => void
 }
 
@@ -194,7 +194,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
   const [approval, setApproval] = useState<string>()
   const [companyEvent, setCompanyEvent] = useState<Schema['CompanyEvent']>()
   const [team, setTeam] = useState(() => workViews.lastTeam ?? '')
-  const [roomDialog, setRoomDialog] = useState<Member | 'new' | GroupRoom>()
+  const [roomDialog, setRoomDialog] = useState<'new' | GroupRoom>()
   const [convert, setConvert] = useState<{ id?: string; line?: string }>()
   const [created, setCreated] = useState<Schema['Task']>()
   const [version, update] = useState({
@@ -579,6 +579,16 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
     setCreated(undefined)
     if (id) refresh('room.changed')
   }
+  /** Goes to the conversation with one person, which the server makes when there is none yet. */
+  async function startDirect(person: Member) {
+    const known = roomRows?.find((room) => room.kind === 'direct' && room.memberIds.includes(person.id))
+    // The server brings a hidden one back to the list.
+    if (known && !known.hidden) return enter(known.id)
+    const body: Schema['RoomInput'] = { kind: 'direct', otherMemberIds: [person.id] }
+    // A key of its own each time: a repeated one is not carried out, and two people have one conversation anyway.
+    const room = await client.request<Room>('/rooms', { method: 'POST', body })
+    enter(room.id)
+  }
   function openArea(id: Area) {
     if (area === id) return inbox.close()
     setWork(undefined)
@@ -873,7 +883,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
               {area === 'directory' && (
                 <AddressBook
                   directory={directory}
-                  start={setRoomDialog}
+                  start={startDirect}
                   startGroup={setRoomDialog}
                   myProfile={() => showMore('profile')}
                   groups={memberGroups.rows}
@@ -895,7 +905,8 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
                   lastRoom={() => localStorage.getItem(roomKey)}
                   target={target}
                   enter={enter}
-                  newRoom={(person) => setRoomDialog(person ?? 'new')}
+                  newRoom={() => setRoomDialog('new')}
+                  startDirect={startDirect}
                   myProfile={() => showMore('profile')}
                   connection={version.directory}
                   signals={roomSignals}
@@ -934,11 +945,10 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
             {roomDialog && (
               <NewRoom
                 directory={directory}
-                initial={roomDialog === 'new' || 'memberIds' in roomDialog ? undefined : roomDialog}
                 groups={memberGroups.rows}
                 groupError={!!memberGroups.error}
                 retryGroups={retryGroups}
-                preset={roomDialog !== 'new' && 'memberIds' in roomDialog ? roomDialog : undefined}
+                preset={roomDialog === 'new' ? undefined : roomDialog}
                 close={() => setRoomDialog(undefined)}
                 enter={(id) => {
                   setRoomDialog(undefined)
@@ -1003,7 +1013,7 @@ function AddressBook({
 }: GroupList & {
   directory: Directory
   myProfile: () => void
-  start: (person: Member) => void
+  start: (person: Member) => Promise<void>
   startGroup: (preset: GroupRoom) => void
 }) {
   const { teams, members, session, me } = directory
@@ -1186,7 +1196,6 @@ function AddressBook({
 
 function NewRoom({
   directory,
-  initial,
   preset,
   groups,
   groupError,
@@ -1195,12 +1204,11 @@ function NewRoom({
   enter,
 }: GroupList & {
   directory: Directory
-  initial?: Member
   preset?: GroupRoom
   close: () => void
   enter: (id: string) => void
 }) {
-  const [selection, setSelection] = useState<string[]>(preset?.memberIds ?? (initial ? [initial.id] : []))
+  const [selection, setSelection] = useState<string[]>(preset?.memberIds ?? [])
   const action = useAction()
   const command = useCommand()
   const source = preset && groups?.find((item) => item.id === preset.id)
@@ -1232,7 +1240,7 @@ function NewRoom({
   const picked = new Set(selected.map((m) => m.id))
   const unsaved = preset
     ? (editedName && title !== source?.name) || excluded.length > 0
-    : !!title.trim() || selection.length > (initial ? 1 : 0)
+    : !!title.trim() || selection.length > 0
   const guard = useDiscardGuard('draft', { unsaved })
   const blocked = waiting || !selected.length
   // An unnamed group shows the other participants, as the room list will.

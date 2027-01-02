@@ -186,7 +186,8 @@ type AdminProps = {
   start?: AdminSection
   onExit: () => void
   onLogout: () => void
-  onAccessChange: () => void
+  /** `byAdmin`: somebody else changed this person. */
+  onAccessChange: (byAdmin?: boolean) => void
   onSettings: (settings: Schema['Settings']) => void
 }
 
@@ -207,15 +208,7 @@ function PeopleAdmin({ session, client, correctionId, onExit, onLogout, onAccess
     ),
   )
   const revoked = useEffectEvent(onAccessChange)
-  useEffect(
-    () =>
-      live(
-        client,
-        () => {},
-        () => revoked(),
-      ),
-    [client],
-  )
+  useEffect(() => live(client, () => {}, revoked), [client])
   return (
     <ManagementLayout
       bodyElement="main"
@@ -354,7 +347,7 @@ function CompanyAdmin({
         if (['ready', 'permissions.changed', 'groups.changed', 'organization.changed'].includes(type))
           refreshOverview()
       },
-      () => revoked(),
+      revoked,
     )
   }, [client, reload])
   useReturnRefresh(() => {
