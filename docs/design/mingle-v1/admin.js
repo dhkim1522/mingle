@@ -13,12 +13,12 @@ function companies() {
       ) +
       card(
         `<style>
-@media(max-width:700px){.company-filter,.company-filter>.flex:last-child{width:100%}.company-filter>.flex:last-child{flex-wrap:nowrap}.company-filter .search{flex:1;width:auto}.company-filter .filter-select{flex:none}}
+@media(max-width:700px){.company-filter,.company-filter>.flex:last-child{width:100%}.company-filter>.flex:last-child{flex-wrap:nowrap}.company-filter .search{flex:1;width:auto}.company-filter .phone{flex:none}}
 </style>` +
           div(
             'row company-filter',
             flex(b('전체 고객사'), tag('2곳')) +
-              flex(search('고객사명 또는 도메인'), filterSelect('모든 상태')),
+              flex(search('고객사명 또는 도메인'), div('pc', filterSelect('모든 상태')), filterIcon()),
           ),
         div(
           '',
@@ -383,7 +383,7 @@ function members(id = 'members') {
       memberFilters(
         org ? '연구소' : role ? '관리 권한' : '전체 구성원',
         org ? '0명' : '3명',
-        filterSelect('모든 상태'),
+        div('pc', filterSelect('모든 상태')) + filterIcon(),
       ),
       role
         ? ''
