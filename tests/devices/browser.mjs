@@ -1,6 +1,7 @@
 import { chromium, expect } from '@playwright/test'
 
-const wait = 15_000
+/** How long a screen may take. Only GitHub's Macs, which are slow, ask for more. */
+export const wait = Number(process.env.MINGLE_DEVICE_WAIT ?? 15) * 1000
 
 /**
  * What a scenario can do on a device. Every device offers the same names. A target is
@@ -18,7 +19,7 @@ export function pageDevice(page) {
   const one = (target) => find(page(), target).first()
   const field = (label, within) =>
     (within ? find(page(), within).first() : page())
-      .getByLabel(label, { exact: true })
+      .getByLabel(label, { exact: typeof label === 'string' })
       .filter({ visible: true })
       .first()
   return {
@@ -34,7 +35,15 @@ export function pageDevice(page) {
       field(label, within).selectOption({ label: option }, { timeout: wait }),
     attach: (label, file) => page().getByLabel(label, { exact: true }).setInputFiles(file, { timeout: wait }),
     run: (code, arg) => page().evaluate(code, arg),
-    open: (url) => page().goto(url),
+    async open(url) {
+      // The page may be on its way elsewhere by itself, such as to the login screen.
+      await page()
+        .goto(url)
+        .catch((error) => {
+          if (!/interrupted by another navigation|ERR_ABORTED/.test(error.message)) throw error
+          return page().goto(url)
+        })
+    },
     shot: (path) => page().screenshot({ path }),
   }
 }

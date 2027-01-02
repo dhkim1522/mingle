@@ -23,7 +23,11 @@ export async function cast(origin, keys) {
       200,
       match(await admin.get('/admin/policies/' + kind)),
     )
-  await publish('approval', { enabledModes: ['sequential'], parallelRule: 'all', amountRoutes: [] })
+  await publish('approval', {
+    enabledModes: ['sequential', 'parallel', 'reference', 'delegation'],
+    parallelRule: 'all',
+    amountRoutes: [],
+  })
   await publish('work', workRules)
   await publish('leave', {
     enabledUnits: ['day'],
@@ -66,5 +70,24 @@ export async function cast(origin, keys) {
   const people = { admin, lead, member, designer }
   const names = { admin: admin.actor.displayName, lead: '라온', member: '가람', designer: '나래' }
   for (const [role, name] of Object.entries(names)) people[role].name = name
-  return { ...people, hr, stranger, dev, design }
+  const both = await admin.colleague('do', '도윤', [dev.id, design.id])
+  const teamless = await admin.colleague('un', '은호', [])
+  both.name = '도윤'
+  teamless.name = '은호'
+  // A company whose rules a check may change without disturbing the others.
+  const another = (label) => freshCompany(origin, operator, keys.owner, label)
+  const owner = { client: operator, password: keys.owner }
+  const db = (work) => fixture(origin, work)
+  // A login that nobody uses ends, the operator's after ten minutes. A run on a phone takes longer.
+  let awake = Date.now()
+  const keepAwake = async () => {
+    if (Date.now() - awake < 60_000) return
+    awake = Date.now()
+    const everyone = [...Object.values(people), hr, both, teamless, stranger].map((one) =>
+      one.get('/me/policies'),
+    )
+    // Somebody whom a check signed out is its own matter.
+    await Promise.allSettled([operator.get('/platform/tenants'), ...everyone])
+  }
+  return { ...people, hr, both, teamless, stranger, dev, design, another, owner, db, keepAwake }
 }

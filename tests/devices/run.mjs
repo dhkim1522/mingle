@@ -1,5 +1,5 @@
 // 기기마다 다른 직원으로 로그인해 대화·결재·권한 변경이 서로 이어지는지 확인한다.
-// 사용법: pnpm run test:devices [--apps android] [--only 2,5] [--show]
+// 사용법: pnpm run test:devices [--apps android,iphone,windows] [--only 2,5] [--show]
 import { execFileSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
@@ -16,24 +16,38 @@ const { acquireTestLock } = await import('../../scripts/local-runtime.mjs')
 const { localDirectory, testPort, testSite: origin } = await import('../product/managed-login.mjs')
 const { androidDevice } = await import('./android.mjs')
 const { browserDevice } = await import('./browser.mjs')
+const { cases: checks } = await import('./cases.mjs')
 const { cast } = await import('./company.mjs')
+const { iphoneDevice } = await import('./iphone.mjs')
 const { relay } = await import('./relay.mjs')
 const { scenarios, seat } = await import('./scenarios.mjs')
+const { windowsDevice } = await import('./windows.mjs')
 
 const { values } = parseArgs({
-  options: { apps: { type: 'string' }, only: { type: 'string' }, show: { type: 'boolean' } },
+  options: {
+    apps: { type: 'string' },
+    only: { type: 'string' },
+    part: { type: 'string' },
+    show: { type: 'boolean' },
+  },
 })
 // A device without its app is played by a browser of the same size, and the result says so.
-const connect = { android: androidDevice }
+const connect = { windows: windowsDevice, iphone: iphoneDevice, android: androidDevice }
 const apps = values.apps?.split(',') ?? []
 if (apps.some((key) => !Object.hasOwn(connect, key)))
   throw Error(`--apps에는 ${Object.keys(connect).join(', ')}만 적을 수 있습니다.`)
+const only = values.only?.split(',')
 // Always in order: the last scenario moves a person to another team.
-const numbers = values.only
-  ? [...new Set(values.only.split(',').map(Number))].sort((a, b) => a - b)
-  : scenarios.map((_, at) => at + 1)
-if (!numbers.length || numbers.some((number) => !scenarios[number - 1]))
-  throw Error(`--only에는 1~${scenarios.length} 사이 번호를 쉼표로 적으세요.`)
+// `--part 1/2` is the first of two machines that share the work. The scenarios go with the last one.
+const [part, parts] = (values.part ?? '1/1').split('/').map(Number)
+const numbers = scenarios
+  .map((_, at) => at + 1)
+  .filter((number) => (only ? only.includes(String(number)) : part === parts))
+const chosen = checks
+  .filter(({ ids }) => !only || ids.some((id) => only.includes(id)))
+  .filter((_, at) => at % parts === part - 1)
+if (!numbers.length && !chosen.length)
+  throw Error(`--only에는 1~${scenarios.length} 사이 번호나 체크리스트 번호(D06)를 쉼표로 적으세요.`)
 
 const evidence = resolve(import.meta.dirname, '../../test-results/devices')
 const env = { ...process.env, MINGLE_INSTANCE: 'test', MINGLE_PASSWORD_LINKS_ENABLED: 'true' }
@@ -93,6 +107,17 @@ async function serve() {
 }
 
 const results = []
+// What went wrong around a check without failing it. Kept, so that a habit of it shows.
+const notes = []
+const note = (device, text) => {
+  notes.push({ device: device.title, text })
+  console.log(`참고 · ${device.title} · ${text}`)
+}
+async function ready(device) {
+  const mended = await device.ready?.()
+  if (mended) note(device, mended)
+}
+const cases = Object.fromEntries([...apps, 'web'].map((key) => [key, {}]))
 const ran = []
 try {
   await rm(evidence, { recursive: true, force: true })
@@ -100,7 +125,10 @@ try {
   await serve()
   const company = await cast(origin, JSON.parse(readFileSync(localDirectory('test') + '/accounts.json')))
   const devices = {}
-  for (const { key, ...one } of seats) {
+  // The checks need one device each, everybody else acts through the server. Without an app, a browser of the
+  // size of a phone and one of a PC stand in.
+  const targets = apps.length ? apps : ['iphone', 'windows']
+  for (const { key, ...one } of seats.filter(({ key }) => numbers.length || targets.includes(key))) {
     const line = await relay(testPort)
     closing.push(() => line.close())
     const real = apps.includes(key)
@@ -122,15 +150,55 @@ try {
             throw Error(`${device.title} · ${error.message}`, { cause: error })
           }
         }
-    devices[key] = Object.assign(device, { key })
+    devices[key] = Object.assign(device, { key, server: origin, line, note: (text) => note(device, text) })
     ran.push({ title: device.title, kind: device.kind })
     console.log(`${device.title} · ${device.kind}`)
   }
+  // First the checks: the last scenario signs 가람 out everywhere, also from the server client the checks use.
+  for (const key of [...targets, 'web'])
+    for (const check of chosen.filter(
+      // What only an app can do is left out where a browser stands in for it.
+      ({ on, app }) => (on ? on.includes(key) : key !== 'web') && (!app || apps.includes(key)),
+    )) {
+      if (stopping) break
+      // What only administrators do has no app. Those checks go through the server alone.
+      const device = devices[key] ?? { title: '웹', shot: async () => {}, offline: async () => {} }
+      const name = check.ids.join(' ')
+      const result = { ids: check.ids, title: check.title, device: device.title, state: '통과' }
+      results.push(result)
+      const started = performance.now()
+      try {
+        await company.keepAwake()
+        await ready(device)
+        const who = typeof check.who === 'function' ? check.who(key) : (check.who ?? 'member')
+        // Without anybody, the check signs in itself.
+        if (key !== 'web' && check.who !== null) await seat(device, company[who])
+        await check.run({ device, company, me: company[who] })
+      } catch (error) {
+        result.state = '실패'
+        result.error = error.message
+        process.exitCode = 1
+        await device.shot(join(evidence, `${name}-failed-${key}.png`)).catch(() => {})
+      } finally {
+        await device.offline(false)
+      }
+      result.ms = Math.round(performance.now() - started)
+      if (apps.includes(key) || key === 'web')
+        for (const id of check.ids) if (cases[key][id] !== '실패') cases[key][id] = result.state
+      console.log(`${result.state} · ${device.title} · ${name} ${check.title} · ${result.ms}ms`)
+      if (result.error) console.error('  ' + result.error.split('\n').slice(0, 4).join('\n  '))
+    }
   const all = Object.values(devices)
   for (const number of numbers) {
     if (stopping) break
-    const { title, run } = scenarios[number - 1]
+    const { title, run, cases: covers = {} } = scenarios[number - 1]
     const result = { number, title, state: '통과', steps: [], arrivals: [] }
+    // Only a real app passes or fails an item. A browser in its place says nothing about the app.
+    const count = () => {
+      for (const [id, keys] of Object.entries(covers))
+        for (const key of keys.filter((one) => apps.includes(one)))
+          if (cases[key][id] !== '실패') cases[key][id] = result.state
+    }
     results.push(result)
     const shots = async (name) => {
       for (const device of all)
@@ -143,6 +211,8 @@ try {
     }
     let current = '준비'
     try {
+      await company.keepAwake()
+      for (const device of all) await ready(device)
       await Promise.all(seats.map(({ key, role }) => seat(devices[key], company[role])))
       await run({
         ...devices,
@@ -169,6 +239,7 @@ try {
     } finally {
       for (const device of all) await device.offline(false)
     }
+    count()
     const times = result.arrivals.map(({ device, ms }) => `${device} ${ms}ms`).join(', ')
     console.log(`${result.state} · ${number}. ${title}${times ? ` · 도착 ${times}` : ''}`)
     if (result.failed) console.error(`  ${result.failed.step}\n  ${result.failed.error}`)
@@ -179,7 +250,8 @@ try {
 } finally {
   await writeFile(
     join(evidence, 'result.json'),
-    JSON.stringify({ devices: ran, scenarios: results }, null, 2),
+    // A run of a few items says nothing about the others.
+    JSON.stringify({ devices: ran, some: Boolean(only), cases, notes, scenarios: results }, null, 2),
   )
   await stop()
   console.log('결과 · test-results/devices')

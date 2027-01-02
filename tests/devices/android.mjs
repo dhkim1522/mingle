@@ -55,7 +55,7 @@ export async function androidDevice({ origin, line, title, show, closing }) {
       (state) => state === 'device',
       () => false,
     )
-  const https = await secure(line, origin, new URL(origin).port)
+  const https = await secure(line, origin, { port: new URL(origin).port })
   closing.push(() => https.close())
   const apk = build(https)
   let started
@@ -104,7 +104,8 @@ export async function androidDevice({ origin, line, title, show, closing }) {
     const own = activities.split(head)[1]
     return own !== undefined && !/^ +state=(STOPPED|DESTROYED)\b/.test(own.match(/^ +state=.*/m)?.[0] ?? '')
   }
-  async function start() {
+  const shell = async (command) => String(await device.shell(command)).trim()
+  async function start({ offline } = {}) {
     // Leaving the app first is what a person does. The app writes the login down then, and has stopped only
     // once that is done.
     await device.shell('input keyevent KEYCODE_HOME')
@@ -115,7 +116,7 @@ export async function androidDevice({ origin, line, title, show, closing }) {
     await device.shell(`am force-stop ${app}`)
     await device.shell(`am start -W -n ${app}/app.mingle.dev.MainActivity`)
     page = await (await device.webView({ pkg: app })).page()
-    await page.waitForURL(https.origin + '/**')
+    if (!offline) await page.waitForURL(https.origin + '/**')
   }
   await start()
   return {
@@ -124,7 +125,44 @@ export async function androidDevice({ origin, line, title, show, closing }) {
     origin: https.origin,
     kind: 'Android 앱, 에뮬레이터',
     offline: (value) => line.offline(value),
+    /** The way from the emulator to this Mac once broke in the middle of a run. Says so when it had to be laid again. */
+    async ready() {
+      const reached = async () =>
+        page.url().startsWith(https.origin) &&
+        (await page
+          .evaluate(() =>
+            fetch('/login', { cache: 'no-store', signal: AbortSignal.timeout(10_000) }).then(({ ok }) => ok),
+          )
+          .catch(() => false))
+      if (await reached()) return
+      // The page may have been on its way somewhere.
+      await pause(1000)
+      if (await reached()) return
+      const left = await adb('reverse', '--list').catch((error) => error.message)
+      const whole = left.includes(port)
+      if (!whole) await adb('reverse', port, 'tcp:' + https.port)
+      await page.goto(https.origin + '/app').catch(() => {})
+      if (!(await reached())) throw Error(`에뮬레이터가 시험 서버에 닿지 않음. 남은 통로: ${left || '없음'}`)
+      // With the way still there, it was the app that had not come back by itself.
+      return whole
+        ? '통로는 있는데 앱이 시험 서버의 화면에 있지 않아 다시 엶. 앱의 연결 복구를 확인할 것'
+        : '시험 서버로 가는 통로가 끊겨 다시 이음'
+    },
     restart: start,
+    back: () => shell('input keyevent KEYCODE_BACK'),
+    async away() {
+      await shell('input keyevent KEYCODE_HOME')
+      await pause(3000)
+      await shell(`am start -W -n ${app}/app.mingle.dev.MainActivity`)
+    },
+    async turn(sideways) {
+      await shell('settings put system accelerometer_rotation 0')
+      await shell(`settings put system user_rotation ${sideways ? 1 : 0}`)
+    },
+    /** The app in front, which is another one after a link that leads outside. */
+    front: async () =>
+      (await shell('dumpsys activity activities')).match(/topResumedActivity=.* (\S+)\//)?.[1],
+    own: app,
     // The whole screen, with the keyboard and the system bars.
     shot: (path) => device.screenshot({ path }),
     close: () => {},

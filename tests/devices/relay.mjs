@@ -5,6 +5,7 @@ import { connect, createServer } from 'node:net'
 export async function relay(target) {
   const open = new Set()
   let cut = false
+  let deaf = false
   const server = createServer((socket) => {
     if (cut) return socket.destroy()
     const upstream = connect(target, '127.0.0.1')
@@ -18,7 +19,13 @@ export async function relay(target) {
         open.delete(one)
         other.destroy()
       })
-      one.pipe(other)
+      one.on('data', (bytes) => {
+        // The server did the work, but its answer gets lost on the way back.
+        if (deaf && one === upstream) return
+        if (!other.write(bytes)) one.pause()
+      })
+      other.on('drain', () => one.resume())
+      one.on('end', () => other.end())
     }
   })
   server.listen(0, '127.0.0.1')
@@ -28,8 +35,13 @@ export async function relay(target) {
   }
   return {
     port: server.address().port,
+    loseAnswers(value) {
+      deaf = value
+    },
     offline(value) {
       cut = value
+      // Back online is back to normal, also after a check that failed halfway.
+      if (!value) deaf = false
       if (cut) drop()
     },
     async close() {

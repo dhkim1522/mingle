@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { setTimeout as pause } from 'node:timers/promises'
 import { seoulDay } from '../product/home.mjs'
 import { dayText } from '../product/managed-login.mjs'
+import { wait } from './browser.mjs'
 import { leaveDay } from './company.mjs'
 
 const button = (name, more) => ({ role: 'button', name, ...more })
@@ -12,7 +13,7 @@ const message = (text) => ({ role: 'article', has: text })
 const room = (name) => button(undefined, { has: name, within: { role: 'complementary' } })
 const token = (label) => `${label} ${randomUUID().slice(0, 6)}`
 
-async function until(check, label, ms = 15_000) {
+async function until(check, label, ms = wait) {
   const end = Date.now() + ms
   let last
   while (Date.now() < end) {
@@ -45,10 +46,26 @@ const status = (device, path, membershipId) =>
 export async function signIn(device, person) {
   await device.open(device.origin + '/login')
   await device.see(button('로그인'))
-  await device.fill('아이디', person.email)
-  await device.fill('비밀번호', person.password)
+  // An iPhone once had another password in the field than the one put there. Says so without the password.
+  const fields = async () => {
+    const [id, password] = [await device.value('아이디'), await device.value('비밀번호')]
+    return { id: id === person.email, password: password === person.password, length: password.length }
+  }
+  let before
+  for (let attempt = 0; attempt < 3 && !(before?.id && before.password); attempt++) {
+    await device.fill('아이디', person.email)
+    await device.fill('비밀번호', person.password)
+    before = await fields()
+    if (!(before.id && before.password))
+      device.note(`로그인 칸에 넣은 값이 달라짐: ${JSON.stringify(before)}`)
+  }
   await device.tap(button('로그인'))
-  await device.see(nav)
+  await device.see(nav).catch(async (error) => {
+    const after = await fields().catch(() => '화면 없음')
+    throw Error(`${error.message}\n누르기 전 ${JSON.stringify(before)} 누른 뒤 ${JSON.stringify(after)}`, {
+      cause: error,
+    })
+  })
   device.person = person
 }
 
@@ -76,9 +93,12 @@ async function seat(device, person) {
       async () => (await device.visible(nav)) || (await device.visible(button('로그인'))),
       `${device.title}에 첫 화면이 뜬다`,
     )
-    // A login lost in one scenario fails that one, not every scenario after it.
     if (await device.visible(nav)) return
-  } else if (device.person) await signOut(device)
+    // Nobody signed this person out. The next scenario signs in again, so that it can still run.
+    device.person = undefined
+    throw Error(`${device.title}에서 로그인이 풀려 있음`)
+  }
+  if (device.person) await signOut(device)
   await signIn(device, person)
 }
 
@@ -102,13 +122,23 @@ async function write(device, text) {
 
 const group = (from, name, others) =>
   from.post('/rooms', { kind: 'group', name, otherMemberIds: others.map(({ id }) => id) })
+/** How many messages wait for this person. Earlier checks may have left some. */
+const unread = async (device) =>
+  Number((await device.describe(button('대화', { within: nav })))?.match(/안 읽음 (\d+)건/)?.[1] ?? 0)
+
+export { button, dialog, message, nav, openRoom, seat, signOut, status, token, until, write }
+
 /** The order in which a device shows these messages, each as often as it is shown. */
 const shown = async (device, texts) =>
   (await device.texts({ role: 'article' })).flatMap((text) => texts.filter((one) => text.includes(one)))
 
+const every = ['android', 'iphone', 'windows']
+
+/** `cases` names the items of checklist.md that a scenario covers, and the devices that do them themselves. */
 export const scenarios = [
   {
     title: '로그인과 다시 열기',
+    cases: { A01: every, A02: every },
     async run({ all, step }) {
       await step('앱을 껐다 켜도 로그인이 남는다', () =>
         Promise.all(
@@ -122,28 +152,24 @@ export const scenarios = [
   },
   {
     title: '1:1 대화',
+    cases: { D01: ['windows'] },
     async run({ iphone, windows, company, step, arrival }) {
       const { member, lead } = company
       await member.post('/rooms', { kind: 'direct', otherMemberIds: [lead.id] }, [200, 201])
       await menu(windows, '업무')
       await openRoom(iphone, lead.name)
       const first = token('점심 먹고 회의할까요?')
+      const before = await unread(windows)
       await step('보낸 대화가 새로고침 없이 안 읽음으로 뜬다', async () => {
         const arrived = arrival(windows)
         await write(iphone, first)
-        await until(
-          async () => (await windows.describe(button('대화', { within: nav }))) === '안 읽음 1건',
-          '상대에게 안 읽음 1건이 뜬다',
-        )
+        await until(async () => (await unread(windows)) === before + 1, '상대의 안 읽음이 하나 늘어난다')
         arrived()
       })
       await step('읽으면 안 읽음이 사라진다', async () => {
         await openRoom(windows, member.name)
         await windows.see(message(first))
-        await until(
-          async () => !(await windows.describe(button('대화', { within: nav }))),
-          '안 읽음이 사라진다',
-        )
+        await until(async () => (await unread(windows)) <= before, '안 읽음이 다시 줄어든다')
       })
       const second = token('네, 1시에 봐요')
       await step('답장이 열린 대화에 바로 뜬다', async () => {
@@ -156,6 +182,7 @@ export const scenarios = [
   },
   {
     title: '네 사람이 동시에 보내는 단체 대화',
+    cases: { D03: every },
     async run({ all, company, step }) {
       const { admin, lead, member, designer } = company
       const name = token('동시 대화')
@@ -188,6 +215,7 @@ export const scenarios = [
   },
   {
     title: '사진 보내기',
+    cases: { D24: ['android'] },
     async run({ all, android, mac, company, step }) {
       const { admin, lead, member, designer } = company
       const name = token('사진 대화')
@@ -321,6 +349,7 @@ export const scenarios = [
   },
   {
     title: '연결이 끊긴 동안 온 대화',
+    cases: { D29: ['android'], D30: ['android'] },
     async run({ android, iphone, company, step }) {
       const { member, designer, hr } = company
       const name = token('끊김 대화')
@@ -358,6 +387,7 @@ export const scenarios = [
   },
   {
     title: '한 사람이 두 기기에서',
+    cases: { D31: ['android', 'windows'] },
     async run({ android, windows, iphone, company, step }) {
       const { lead, member } = company
       await seat(android, lead)
@@ -366,24 +396,22 @@ export const scenarios = [
       await menu(android, '업무')
       await openRoom(iphone, lead.name)
       const text = token('자료 보냈어요')
-      const unread = (device) => device.describe(button('대화', { within: nav }))
+      const before = await unread(windows)
       await step('두 기기에 안 읽음이 뜬다', async () => {
         await write(iphone, text)
         for (const device of [windows, android])
-          await until(
-            async () => (await unread(device)) === '안 읽음 1건',
-            `${device.title}에 안 읽음이 뜬다`,
-          )
+          await until(async () => (await unread(device)) === before + 1, `${device.title}에 안 읽음이 뜬다`)
       })
       await step('휴대폰에서 읽으면 PC에서도 사라진다', async () => {
         await openRoom(android, member.name)
         await android.see(message(text))
-        await until(async () => !(await unread(windows)), 'PC의 안 읽음이 사라진다')
+        await until(async () => (await unread(windows)) <= before, 'PC의 안 읽음도 줄어든다')
       })
     },
   },
   {
     title: '팀과 권한 변경',
+    cases: { N09: ['iphone'], N10: ['iphone'] },
     async run({ mac, iphone, company, step }) {
       const { member, dev, design } = company
       const edit = async (change) => {
@@ -424,4 +452,3 @@ export const scenarios = [
     },
   },
 ]
-export { seat }
