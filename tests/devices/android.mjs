@@ -107,6 +107,18 @@ export async function androidDevice({ origin, line, title, show, closing }) {
   await adb('shell', 'settings', 'put', 'secure', 'long_press_timeout', '5000')
   // So does this: a slow one says that its own system does not respond, over whatever the app shows.
   await adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1')
+  const forget = () => adb('logcat', '-b', 'events', '-c').catch(() => {})
+  /** What Android wrote down when the app stopped or did not respond. Its own windows about that are hidden. */
+  async function trouble() {
+    // Android takes a moment to write it.
+    await pause(3000)
+    const all = await adb('logcat', '-d', '-b', 'events', '-v', 'time', '-t', '3000')
+    // The next check is told only what happened since.
+    await forget()
+    const lines = all.split('\n').filter((line) => line.includes(app) && /am_(anr|crash)/.test(line))
+    return lines.slice(-3).join('\n')
+  }
+  await forget()
   await adb('install', '-r', apk)
   closing.push(() => adb('uninstall', app))
   // The phone's own port leads to this device's line, so the app uses the same address as the server.
@@ -133,19 +145,25 @@ export async function androidDevice({ origin, line, title, show, closing }) {
       if (attempt > 100) throw Error('앱이 뒤로 가지 않았습니다.')
       await pause(100)
     }
-    await device.shell(`am force-stop ${app}`)
-    await device.shell(`am start -W -n ${app}/app.mingle.dev.MainActivity`)
-    page = await (await device.webView({ pkg: app })).page()
-    if (!offline) await page.waitForURL(https.origin + '/**')
-  }
-  /** Takes up the page of the app again without touching the app. */
-  async function attach() {
     for (let attempt = 0; ; attempt++) {
-      page = await (await device.webView({ pkg: app })).page()
-      if (page.url().startsWith(https.origin)) return
-      if (attempt > 50) throw Error('앱이 시험 서버의 화면을 열지 않았습니다.')
-      await pause(300)
+      await device.shell(`am force-stop ${app}`)
+      await device.shell(`am start -W -n ${app}/app.mingle.dev.MainActivity`)
+      try {
+        return await attach(offline)
+      } catch (error) {
+        // Android sometimes ends the page just after the start. Only an app that starts anew gets another one:
+        // the tool goes on giving the page it had for as long as the app is the same.
+        if (attempt > 1 || !/has been closed/.test(error.message)) throw error
+        // Said each time, as an app that crashes when it starts would look the same.
+        console.log(`참고 · ${title} · 켠 직후 연결이 끊겨 앱을 새로 켬`)
+      }
     }
+  }
+  /** Takes up the page of the app without touching the app. */
+  async function attach(offline) {
+    // The first start on a new emulator of GitHub has taken longer than half a minute.
+    page = await (await device.webView({ pkg: app }, { timeout: 120_000 })).page()
+    if (!offline) await page.waitForURL(https.origin + '/**')
   }
   /** Where the page begins on the screen, for each way the phone is held. */
   const corners = {}
@@ -175,7 +193,12 @@ export async function androidDevice({ origin, line, title, show, closing }) {
     await found.evaluate((one) => {
       globalThis.mingleTestPress = new Promise((done) => {
         const hit = ({ target }) =>
-          done(one.contains(target) || target.contains(one) ? '' : target.outerHTML.slice(0, 120))
+          done(
+            // The words next to a check box stand for the box.
+            one.contains(target) || target.contains(one) || target.closest('label')?.control === one
+              ? ''
+              : target.outerHTML.slice(0, 120),
+          )
         addEventListener('click', hit, { capture: true, once: true })
         setTimeout(() => done(''), 1500)
       })
@@ -278,7 +301,12 @@ export async function androidDevice({ origin, line, title, show, closing }) {
       // Also when it is on the list, which does not say that anything gets through.
       await adb('reverse', port, 'tcp:' + https.port)
       await page.goto(https.origin + '/app').catch(() => {})
-      if (!(await reached())) throw Error(`에뮬레이터가 시험 서버에 닿지 않음. 남은 통로: ${left || '없음'}`)
+      if (!(await reached())) {
+        // An app that has crashed stays closed, and would fail every check that follows.
+        await start().catch(() => {})
+        if (await reached()) return ('앱이 닫혀 있어 다시 켬 ' + (await trouble().catch(() => ''))).trim()
+        throw Error(`에뮬레이터가 시험 서버에 닿지 않음. 남은 통로: ${left || '없음'}`)
+      }
       return whole
         ? '통로가 목록에는 있는데 닿지 않아 다시 잇고 화면을 엶. 통로가 막혔거나 앱이 스스로 돌아오지 못한 것'
         : '시험 서버로 가는 통로가 끊겨 다시 이음'
@@ -378,6 +406,7 @@ export async function androidDevice({ origin, line, title, show, closing }) {
     own: app,
     // The whole screen, with the keyboard and the system bars.
     shot: (path) => device.screenshot({ path }),
+    trouble,
     close: () => {},
   }
 }
