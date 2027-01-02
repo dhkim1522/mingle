@@ -94,7 +94,7 @@
 
 | 버전 | 확정일 | 변경 내용 | 관련 PR |
 | --- | --- | --- | --- |
-| v1.120 | 2027-01-02 | [조직 관리](design/mingle-v1/index.html#members)의 계정 상태와 [고객사 목록](design/mingle-v1/index.html#ops)의 상태도 목록과 같은 색 라벨로 고르고, 모바일은 필터 아이콘으로 줄여 고른 상태를 목록 위에 남깁니다. | [#PR](https://github.com/dhkim1522/mingle/pull/PR) |
+| v1.120 | 2027-01-02 | [조직 관리](design/mingle-v1/index.html#members)의 계정 상태와 [고객사 목록](design/mingle-v1/index.html#ops)의 상태도 목록과 같은 색 라벨로 고르고, 모바일은 필터 아이콘으로 줄여 고른 상태를 목록 위에 남깁니다. | [#361](https://github.com/dhkim1522/mingle/pull/361) |
 | v1.119 | 2027-01-02 | [홈](design/mingle-v1/index.html#today)의 오늘의 근무는 막대와 시각만 둡니다. 고정근무와 교대근무는 정해진 시작과 끝을, 유연근무와 쉬는 날은 출근한 시각만 보이고 남은 시간과 근무 시간은 적지 않습니다. 출근 버튼이 없는 날에만 이유를 적습니다. | [#355](https://github.com/dhkim1522/mingle/pull/355) |
 | v1.118 | 2027-01-02 | 휴대폰에서 [버튼](design/mingle-v1/index.html#guide/components)을 길게 눌러도 이름이 선택되거나 복사 메뉴가 뜨지 않습니다. 메시지와 본문은 그대로 선택해 복사할 수 있습니다. | [#356](https://github.com/dhkim1522/mingle/pull/356) |
 | v1.117 | 2027-01-02 | 관리자가 소속, 권한이나 정보를 바꿔 로그아웃되면 시간이 지났다고 하지 않고 [이유를 알립니다](design/mingle-v1/index.html#member-changed). [구성원 프로필](design/mingle-v1/index.html#profile)의 ‘1:1 대화’는 새 대화 창을 거치지 않고 대화를 바로 엽니다. | [#351](https://github.com/dhkim1522/mingle/pull/351) |
