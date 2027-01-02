@@ -94,6 +94,7 @@
 
 | 버전 | 확정일 | 변경 내용 | 관련 PR |
 | --- | --- | --- | --- |
+| v1.116 | 2027-01-02 | 휴대폰에서 [버튼](design/mingle-v1/index.html#guide/components)을 길게 눌러도 이름이 선택되거나 복사 메뉴가 뜨지 않습니다. 메시지와 본문은 그대로 선택해 복사할 수 있습니다. | [#PRNUM](https://github.com/dhkim1522/mingle/pull/PRNUM) |
 | v1.115 | 2027-01-02 | 관리자가 소속, 권한이나 정보를 바꿔 로그아웃되면 시간이 지났다고 하지 않고 [이유를 알립니다](design/mingle-v1/index.html#member-changed). [구성원 프로필](design/mingle-v1/index.html#profile)의 ‘1:1 대화’는 새 대화 창을 거치지 않고 대화를 바로 엽니다. | [#351](https://github.com/dhkim1522/mingle/pull/351) |
 | v1.114 | 2027-01-02 | [업무 보드](design/mingle-v1/index.html#board)와 [목록](design/mingle-v1/index.html#task-list)의 마감일과 완료일에는 올해여도 연도를 항상 붙입니다. 카드가 좁으면 ‘N일 지남’을 날짜 아래 줄로 내립니다. | [#347](https://github.com/dhkim1522/mingle/pull/347) |
 | v1.113 | 2027-01-02 | 움직임은 누른 반응, 상태 변화, 나타난 위치를 알릴 때만 쓰고 시간은 120, 180, 240ms 중에서 고릅니다. 마우스를 올린 모양은 마우스를 쓰는 기기에만 적용해 [업무 보드](design/mingle-v1/index.html#board)를 비롯한 화면에서 누른 버튼에 색이 남지 않습니다. | [#345](https://github.com/dhkim1522/mingle/pull/345) |

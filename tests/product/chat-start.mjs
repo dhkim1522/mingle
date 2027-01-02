@@ -63,6 +63,10 @@ export async function chatStart(browser, origin, keys) {
     await expect(title('안 읽은 대화가 있어요')).toBeVisible()
     await button('새 메시지 읽기').click()
     await expect(title('라온')).toBeVisible()
+    // Holding a button on a phone must not select its name. What people wrote can still be copied.
+    const selects = (target) => target.evaluate((one) => getComputedStyle(one).userSelect)
+    assert.equal(await selects(button('대화')), 'none')
+    assert.notEqual(await selects(page.getByRole('article').getByText('안녕하세요').first()), 'none')
     const row = (name) => page.getByRole('complementary').getByRole('button', { name: new RegExp(name) })
     await expect.poll(async () => (await me.get('/rooms')).items.map((r) => r.unreadCount)).toEqual([0, 1])
     await row('나래').click()

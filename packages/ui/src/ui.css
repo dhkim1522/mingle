@@ -137,6 +137,9 @@ button {
   background: transparent;
   padding: 0;
   border: 0;
+  /* A finger that stays for a moment would select the name of the button and open the menu to copy it. */
+  -webkit-user-select: none;
+  user-select: none;
 }
 a {
   color: inherit;
