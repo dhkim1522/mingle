@@ -10,7 +10,7 @@
 .worklog-find select {
   width: auto;
 }
-.worklog-find > :last-child {
+.worklog-find > .mg-search {
   flex: 0 1 200px;
 }
 .worklog-range {
@@ -40,6 +40,10 @@
   font-size: 13px;
   font-weight: 500;
 }
+.worklog thead [aria-sort] {
+  color: var(--accent-ink);
+  font-weight: 700;
+}
 .worklog :is(th, td):first-child,
 .worklog-days :is(th, td):is(:nth-child(2), :last-child) {
   text-align: left;
@@ -49,6 +53,10 @@
 }
 .worklog tr:last-child > * {
   border-bottom: 0;
+}
+.worklog thead .mg-btn {
+  display: inline-flex;
+  gap: 3px;
 }
 .worklog-total > * {
   font-weight: 700 !important;
@@ -74,6 +82,11 @@
 .worklog th strong {
   font-weight: 600;
 }
+@media (hover: hover) {
+  .worklog thead .mg-btn:hover:enabled {
+    color: var(--accent-ink);
+  }
+}
 .worklog-days td:last-child > * + * {
   margin-left: 4px;
 }
@@ -84,14 +97,12 @@
   .worklog-find > .mg-tabs > * {
     flex: 1;
   }
-  .worklog-find > .mg-field {
+  .worklog-find > .mg-search {
     flex: 1 1 0;
     min-width: 0;
   }
-  .worklog-find > :last-child {
-    flex: 1 1 100%;
-  }
   .worklog-range {
+    order: 1;
     flex: 1 0 100%;
   }
   .worklog-range > * {

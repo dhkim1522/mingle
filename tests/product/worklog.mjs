@@ -3,6 +3,7 @@ import { expect } from '@playwright/test'
 import { api } from './access.mjs'
 import { freshCompany } from './fresh-company.mjs'
 import { publish, workRules } from './home.mjs'
+import { pickFilter } from './list-filter.mjs'
 import { fixture, loginPage } from './managed-login.mjs'
 import { lastWeek, longAgo, settleFrom } from './missed-shifts.mjs'
 
@@ -304,10 +305,36 @@ async function screens({ origin, browser, hr, scoped, week: { mon, sun } }) {
     await expect(table('합계')).toContainText('1일 4시간')
     const mine = page.getByRole('row').filter({ hasText: '28시간 40분' }).filter({ hasText: '이윤서' })
     await expect(mine).toContainText('1시간 30분')
-    await page.getByLabel('상태').selectOption('지각')
+    await pickFilter(page, '상태', '지각')
     await expect(page.getByRole('row')).toHaveCount(3)
     await expect(table('합계')).toContainText('1명')
-    await page.getByLabel('상태').selectOption('모든 상태')
+    await pickFilter(page, '상태', '모든 상태')
+    // A column's name sorts by it, from the largest, and turns around when pressed again. The total stays on top.
+    const over = page.getByRole('columnheader', { name: '연장근무' })
+    const minutes = async () => {
+      const texts = await page.locator('.worklog tbody tr td[data-label="연장근무"]').allInnerTexts()
+      return texts
+        .slice(1)
+        .map((text) => 60 * (text.match(/(\d+)시간/)?.[1] ?? 0) + Number(text.match(/(\d+)분/)?.[1] ?? 0))
+    }
+    await expect(table('서지안')).toBeVisible()
+    const before = await minutes()
+    assert.ok(new Set(before).size > 1)
+    await over.getByRole('button').click()
+    await expect(over).toHaveAttribute('aria-sort', 'descending')
+    assert.deepEqual(
+      await minutes(),
+      before.toSorted((a, b) => b - a),
+    )
+    await over.getByRole('button').click()
+    await expect(over).toHaveAttribute('aria-sort', 'ascending')
+    assert.deepEqual(
+      await minutes(),
+      before.toSorted((a, b) => a - b),
+    )
+    await expect(page.getByRole('row').nth(1)).toContainText('합계')
+    await page.getByRole('columnheader', { name: '이름' }).getByRole('button').click()
+    assert.deepEqual(await minutes(), before)
     // A name opens that person's days. Their namesake stays out until the search is typed again.
     await mine.getByRole('button').click()
     await expect(page.getByRole('searchbox', { name: '구성원 검색' })).toHaveValue('이윤서')
@@ -335,11 +362,47 @@ async function screens({ origin, browser, hr, scoped, week: { mon, sun } }) {
     await expect(phone.getByRole('button', { name: /이윤서/ })).toHaveCount(2)
     await expect(phone.getByRole('button', { name: /한가람/ })).toHaveCount(0)
     await expect(phone.getByRole('button', { name: '구성원', exact: true })).toHaveCount(0)
-    await expect(phone.getByLabel('조직').getByRole('option')).toHaveText(['모든 조직', '제품팀'])
+    await phone.getByRole('button', { name: '필터', exact: true }).click()
+    const dialog = phone.getByRole('dialog', { name: '필터', exact: true })
+    await dialog.getByRole('button', { name: '조직, 모든 조직' }).click()
+    await expect(phone.getByRole('menuitemradio')).toHaveText(['모든 조직', '제품팀'])
+    await phone.keyboard.press('Escape')
+    await dialog.getByRole('button', { name: '지각', exact: true }).click()
+    await phone.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect(phone.getByRole('button', { name: /이윤서/ })).toHaveCount(1)
+    await phone.getByRole('button', { name: '지각 필터 해제' }).click()
+    await expect(phone.getByRole('button', { name: /이윤서/ })).toHaveCount(2)
     assert.equal(
       await phone.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth),
       0,
     )
+
+    // A person whose details cannot be read leaves the tabs above as they were.
+    const tabs = page.getByRole('group', { name: '인사 관리 메뉴' })
+    const whole = await tabs.boundingBox()
+    const record = {
+      id: 'r',
+      version: 1,
+      etag: '"v1"',
+      memberId: hr.id,
+      displayName: '담당',
+      employeeNumber: 'S-1',
+    }
+    const items = [
+      { ...record, position: '매니저', joinedOn: '2026-01-02', endedOn: null, department: '제품팀' },
+    ]
+    await page.route(
+      (url) => url.pathname === '/v1/hr/records',
+      (route) => route.fulfill({ json: { items, nextCursor: null } }),
+    )
+    await page.route(/\/v1\/hr\/records\/[^/?]+/, (route) => route.abort())
+    // The names are read again on coming to the screen.
+    await page.reload()
+    await page.getByRole('searchbox', { name: '담당 구성원 찾기' }).fill('S-1')
+    await expect(page.getByText('불러오지 못했어요')).toBeVisible()
+    const failed = await tabs.boundingBox()
+    assert.deepEqual([failed.width, failed.height], [whole.width, whole.height])
   } finally {
     await page.close()
     await phone.close()

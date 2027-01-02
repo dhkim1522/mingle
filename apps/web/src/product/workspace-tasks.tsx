@@ -6,7 +6,6 @@ import {
   IconTile,
   Input,
   Modal,
-  PickFilter,
   SearchField,
   Select,
   toast,
@@ -24,8 +23,8 @@ import {
   RotateCcw,
   Search,
   SquareCheck,
-  UsersRound,
   Users,
+  UsersRound,
 } from 'lucide-react'
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { useBoardMoves } from './board-moves'
@@ -41,12 +40,13 @@ import {
   useDiscardGuard,
 } from './controls'
 import { useFieldErrors } from './field-errors'
+import { type Filter, FilterChips, ListFilters, optionFilter } from './list-filters'
 import { PeopleMenu } from './people-picker'
 import { usePreferences } from './preferences'
 import { TaskBoard } from './workspace-board'
 import {
-  dayInMonth,
   type Directory,
+  dayInMonth,
   type Item,
   memberLabel,
   monthAt,
@@ -257,6 +257,44 @@ function TeamPanel({
     filterAssignee('')
     filterStatus('')
   }
+  const filters: Filter[] = [
+    {
+      label: '담당자 필터',
+      title: '담당자',
+      name: assignee ? memberLabel(directory, assignee) : '모든 담당자',
+      on: !!assignee,
+      clear: () => filterAssignee(''),
+      menu: (trigger) => (
+        <PeopleMenu
+          name="담당자 필터"
+          none="모든 담당자"
+          directory={{ ...directory, people: directory.members }}
+          candidates={people}
+          value={assignee ? [assignee] : []}
+          onChange={([id = '']) => filterAssignee(id)}
+          trigger={trigger}
+        />
+      ),
+    },
+  ]
+  // The columns of the board are the statuses, so only the list is narrowed by them.
+  if (list)
+    filters.unshift(
+      optionFilter<TaskStatus | ''>({
+        label: '상태 필터',
+        title: '상태',
+        value: state,
+        options: [
+          { value: '', name: '모든 상태' },
+          ...(Object.keys(taskLabels) as TaskStatus[]).map((value) => ({
+            value,
+            name: taskLabels[value],
+            status: taskLabels[value],
+          })),
+        ],
+        onChange: filterStatus,
+      }),
+    )
   const lead = session.leadTeamIds.includes(team.id)
   function add(status: TaskStatus = 'todo') {
     setInitialStatus(status)
@@ -454,41 +492,12 @@ function TeamPanel({
               </option>
             ))}
           </Select>
-          {list && (
-            <Select
-              compact
-              className="msw-state-filter"
-              aria-label="상태 필터"
-              value={state}
-              onChange={(e) => filterStatus(e.target.value as TaskStatus | '')}
-            >
-              <option value="">모든 상태</option>
-              {Object.entries(taskLabels).map(([value, name]) => (
-                <option key={value} value={value}>
-                  {name}
-                </option>
-              ))}
-            </Select>
-          )}
-          <PeopleMenu
-            name="담당자 필터"
-            none="모든 담당자"
-            directory={{ ...directory, people: directory.members }}
-            candidates={people}
-            value={assignee ? [assignee] : []}
-            onChange={([id = '']) => filterAssignee(id)}
-            trigger={
-              <PickFilter
-                className="msw-assignee"
-                label="담당자 필터"
-                value={assignee ? memberLabel(directory, assignee) : '모든 담당자'}
-              />
-            }
-          />
+          <ListFilters filters={filters} />
           <IconButton label="필터 초기화" className="msw-reset" disabled={!filtered} onClick={clear}>
             <RotateCcw size={16} />
           </IconButton>
         </div>
+        <FilterChips filters={filters} />
         {((selectedProject && lead) || cancelled.length > 0) && (
           <div className="msw-lifecycle">
             {selectedProject && lead && (
