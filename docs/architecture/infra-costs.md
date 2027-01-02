@@ -1,12 +1,38 @@
 # 인프라 비용 계산
 
-조사일 2026-12-31, 국내 업체는 2027-01-01 · 상태: 검토 중. 구성은 [#122](https://github.com/dhkim1522/mingle/issues/122)에서 정한다.
+조사일 2026-12-31, 국내 업체는 2027-01-01, 패키지와 더 싼 후보는 2027-01-02 · 상태: 검토 중. 구성은 [#122](https://github.com/dhkim1522/mingle/issues/122)에서 정한다.
 
 [배포 설계](delivery.md) · [시스템 구성](system-design.md) · [무료 한도와 사용량 계산기](infra-review.html)
 
 직원 40~100명이 쓸 때의 한 달 요금이다. 1달러는 1,334원으로 계산하고 천 원 단위로 반올림했다. 부가세와 카드 해외 결제 수수료는 뺐다. 서버와 DB는 여러 고객사가 함께 쓰므로 회사 수만큼 곱하지 않는다.
 
-## 추천 조합
+## 패키지 비교
+
+조사일 2027-01-02 · 상태: 검토 중. 어느 것도 확정하지 않았다.
+
+시작은 파일 100GB와 월 200GB 전송, 성장은 파일 400GB와 월 1TB 전송이다. 두 경우 모두 메일은 월 3만 통이고 서버와 DB 사양은 그대로 두었다. 부가세, 도메인, [파일 백업](#9-파일-백업), 관리 인건비는 뺐다.
+
+| 패키지 | 구성 | 시작 | 성장 | 맞는 경우 | 감수할 점 |
+| --- | --- | ---: | ---: | --- | --- |
+| A. 최저가 | Lightsail 4GB 한 대에 DB까지 + R2 + SES | 41,000원 | 48,000원 | 비용이 가장 중요할 때 | DB 백업과 복구를 직접 맡음 |
+| B. 절약 | Lightsail 2GB + PlanetScale 2GB + R2 + SES | 57,000원 | 64,000원 | 관리형 DB를 쓰며 더 줄일 때 | DB 백업 보관이 기본 2일. 접속 설정과 배포 도구 변경 |
+| C. 균형 | Lightsail 2GB + Supabase Small + R2 + SES | 65,000원 | 72,000원 | 지금 쓰는 DB를 유지할 때 | 서버 관리와 SES 연동이 필요 |
+| D. 빠른 이전 | Lightsail 2GB + Supabase Small + R2 + Resend Pro | 85,000원 | 92,000원 | 메일 연동을 새로 만들 시간이 없을 때 | 서버 관리가 필요. 나중에 SES로 바꾸면 C |
+| E. AWS 서울 | EC2 small + RDS small + S3 + Resend Pro | 130,000원 | 273,000원 | 서버, DB, 파일을 한 업체의 서울 리전에 둘 때 | 서버 관리가 필요. 전송이 늘면 비싸짐 |
+| F. 관리 최소 | Render 2GB + Supabase Small + Resend Pro | 139,000원 | 398,000원 | 지금 배포 방식을 그대로 쓸 때 | 싱가포르. 전송이 늘면 가장 비쌈 |
+
+- A~D는 R2를, F는 Supabase 저장소를 쓴다. 서버와 DB는 F만 싱가포르이고 나머지는 서울이다. R2는 서울 보관을 보장하지 않는다.
+- C의 서버를 [iwinv](https://www.iwinv.kr/server/server) 2GB(13,000원)로 바꾸면 시작 기준으로 약 3,000원 줄어든다. 전송이 하루 20GB, 월 600GB까지라 성장 기준에서는 추가 요금이 든다.
+- 40명 동시 사용을 버티는지는 어느 패키지도 시험하지 않았다. [#159](https://github.com/dhkim1522/mingle/issues/159)에서 확인하고, 사양을 올리면 금액도 오른다.
+
+| 요금 조사일 | 항목 |
+| --- | --- |
+| 2026-12-31 | Render, Supabase, R2, EC2, RDS, S3, Resend |
+| 2027-01-02 | Lightsail, PlanetScale, SES, iwinv |
+
+## 기존 추천 조합
+
+조사일 2026-12-31. 패키지 F와 같은 구성이다.
 
 | 항목 | 현재 시범판 | 최소로 시작 | 추천 | 최소 요금 | 추천 요금 |
 | --- | --- | --- | --- | ---: | ---: |
@@ -180,6 +206,25 @@ Supabase Pro에는 DB 디스크 8GB, 파일 100GB, 전송 250GB가 들어 있다
 | 카페24 한 대에 DB까지 | VPS 4GB 66,000, R2 2,000, 메일 27,000 | 95,000원 | 직접 |
 
 판단(검토 중): 국내 저가 업체로 옮겨 줄어드는 돈은 같은 구성에서 월 3,000~4,000원이다. DB를 직접 관리하면 월 22,000~23,000원이 더 줄어든다. 인사와 결재 자료의 백업과 복구를 맡길 수 있게 DB는 관리형을 유지한다. 비용이나 국내 보관이 중요하면 Lightsail과 Supabase 서울 조합을 먼저 본다.
+
+## 더 싼 후보
+
+조사일 2027-01-02 · 공식 요금표로 확인했다. 해외 업체 가운데 (2차)는 비교 글에서만 보았다.
+
+| 구분 | 업체 | 사양 | 월 요금 | 판단(검토 중) |
+| --- | --- | --- | ---: | --- |
+| 서버 | [Vultr 서울](https://api.vultr.com/v2/plans?per_page=500) | 1 vCPU·2GB, 전송 2TB | $10 (13,000원) | Lightsail보다 $2 싸지만 CPU가 절반 |
+| 서버 | Vultr 서울 | 2 vCPU·2GB, 전송 3TB | $15 (20,000원) | Lightsail($12)보다 비쌈 |
+| 서버 | Hetzner 싱가포르 | CPX22 | [€27쯤 (2차)](https://costsignal.org/providers/hetzner/pricing) | 2026년 인상 뒤 이점 없음 |
+| DB | [PlanetScale 서울](https://planetscale.com/pricing.md?region=gcp-asia-northeast3) | 1/8 vCPU·1GB, 디스크 10GB | $16 (21,000원) | 사양이 낮아 부하 시험 필요 |
+| DB | PlanetScale 서울 | 1/4 vCPU·2GB, 디스크 10GB | $24 (32,000원) | Supabase보다 $6 싸지만 파일 100GB가 없고 [백업 보관은 기본 2일](https://planetscale.com/docs/postgres/backups/point-in-time-recovery.md) |
+| DB | [DigitalOcean](https://www.digitalocean.com/pricing/managed-databases) | 1 vCPU·2GB | $30 (41,000원) | Supabase와 같은 값 |
+| DB | [Aiven Developer](https://aiven.io/pricing) | 1 CPU·1GB, 8GB | $5 (7,000원) | 리전을 고를 수 없음 |
+| 메일 | [Cloudflare](https://developers.cloudflare.com/email-service/platform/pricing/) | 월 3만 통 | $14 (19,000원) | 월 $5에 3,000통, 초과 1,000통당 $0.35. SES보다 비쌈 |
+
+- [SES](https://aws.amazon.com/ses/pricing/) 새 계정은 2026-07-21부터 1,000통당 $0.16인 Essentials로 시작한다. $0.10인 개별 요금으로 바꿀 수 있다.
+
+이 후보로 만든 조합은 [패키지 비교](#패키지-비교)에 있다.
 
 ## 드라이브 용량 기준
 
