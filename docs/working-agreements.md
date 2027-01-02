@@ -94,7 +94,7 @@
 
 | 버전 | 확정일 | 변경 내용 | 관련 PR |
 | --- | --- | --- | --- |
-| v1.118 | 2027-01-02 | 휴대폰에서 [버튼](design/mingle-v1/index.html#guide/components)을 길게 눌러도 이름이 선택되거나 복사 메뉴가 뜨지 않습니다. 메시지와 본문은 그대로 선택해 복사할 수 있습니다. | [#PRNUM](https://github.com/dhkim1522/mingle/pull/PRNUM) |
+| v1.118 | 2027-01-02 | 휴대폰에서 [버튼](design/mingle-v1/index.html#guide/components)을 길게 눌러도 이름이 선택되거나 복사 메뉴가 뜨지 않습니다. 메시지와 본문은 그대로 선택해 복사할 수 있습니다. | [#356](https://github.com/dhkim1522/mingle/pull/356) |
 | v1.117 | 2027-01-02 | 관리자가 소속, 권한이나 정보를 바꿔 로그아웃되면 시간이 지났다고 하지 않고 [이유를 알립니다](design/mingle-v1/index.html#member-changed). [구성원 프로필](design/mingle-v1/index.html#profile)의 ‘1:1 대화’는 새 대화 창을 거치지 않고 대화를 바로 엽니다. | [#351](https://github.com/dhkim1522/mingle/pull/351) |
 | v1.116 | 2027-01-02 | 안 읽음을 보라색 하나로 맞춥니다. [대화](design/mingle-v1/index.html#unread)와 [메일](design/mingle-v1/index.html#mail) 메뉴에도 [알림](design/mingle-v1/index.html#inbox)처럼 안 읽은 수를 두고, 휴대폰의 더보기에는 점을 둡니다. 안 읽은 대화방만 이름을 굵게 합니다. [알림을 끈 방](design/mingle-v1/index.html#room-pinned)은 옅은 회색 숫자로 두고 메뉴 숫자에서 뺍니다. | [#352](https://github.com/dhkim1522/mingle/pull/352) |
 | v1.115 | 2027-01-02 | [받은 메일](design/mingle-v1/index.html#mail)은 안 읽음과 첨부 있음으로, [근태 정정](design/mingle-v1/index.html#correction)은 이름으로 찾습니다. [상태 필터](design/mingle-v1/index.html#task-filter)는 목록과 같은 색 라벨로 고르고, 모바일의 필터는 검색 옆 아이콘 하나로 줄여 고른 조건을 목록 위에 남깁니다. [근무 조회](design/mingle-v1/index.html#worklog)의 사람별 표는 열 제목으로 정렬합니다. 열 제목은 견주어 보는 표에만 둡니다. 인사 관리의 구성원을 불러오지 못할 때 위쪽 탭이 잘리던 문제를 고칩니다. | [#354](https://github.com/dhkim1522/mingle/pull/354) |
