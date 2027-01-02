@@ -229,9 +229,14 @@ export async function androidDevice({ origin, line, title, show, closing }) {
      */
     async open(url) {
       await page
-        .evaluate(() =>
-          addEventListener('beforeunload', (event) => event.stopImmediatePropagation(), { capture: true }),
-        )
+        .evaluate(() => {
+          // The listeners of the app come first and cannot be stopped, so what they ask for is dropped instead.
+          const prevent = Event.prototype.preventDefault
+          Event.prototype.preventDefault = function () {
+            if (this.type !== 'beforeunload') prevent.call(this)
+          }
+          Object.defineProperty(BeforeUnloadEvent.prototype, 'returnValue', { set() {}, get: () => '' })
+        })
         .catch(() => {})
       await controls.open(url)
     },
