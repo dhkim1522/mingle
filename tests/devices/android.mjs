@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { execFile, execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -5,7 +6,7 @@ import { join, resolve } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import { _android } from '@playwright/test'
-import { pageDevice } from './browser.mjs'
+import { pageDevice, wait } from './browser.mjs'
 import { androidPush } from './push-worker.mjs'
 import { secure } from './secure.mjs'
 
@@ -141,6 +142,62 @@ export async function androidDevice({ origin, line, title, show, closing }) {
       await pause(300)
     }
   }
+  /** Where the page begins on the screen, for each way the phone is held. */
+  const corners = {}
+  async function corner(width) {
+    for (let attempt = 0; !corners[width] && attempt < 10; attempt++) {
+      const screen = await shell(
+        'uiautomator dump /sdcard/mingle.xml >/dev/null 2>&1; cat /sdcard/mingle.xml',
+      )
+      const view = screen.match(/<node[^>]*class="android.webkit.WebView"[^>]*bounds="\[(\d+),(\d+)\]/)
+      if (view) corners[width] = view.slice(1).map(Number)
+    }
+    return corners[width] ?? assert.fail('화면에서 앱의 위치를 찾지 못함')
+  }
+  /**
+   * A finger on the screen, not the mouse of the browser. Pressing a button closes the keyboard, which moves the
+   * button away, and a mouse that is let go after that misses it. A touch counts for what it began on.
+   */
+  async function touch(found) {
+    await keyboardSettled()
+    // Scrolls there and waits until the press would reach it.
+    await found.click({ trial: true, timeout: wait })
+    const { x, y, width, height } = await found.boundingBox()
+    const { ratio, wide } = await page.evaluate(() => ({ ratio: devicePixelRatio, wide: innerWidth }))
+    const [left, top] = await corner(wide)
+    const pressed = page.evaluate(() =>
+      new Promise((done) => {
+        addEventListener('click', done, { capture: true, once: true })
+        setTimeout(done, 1500)
+      }).then(() => {}),
+    )
+    const at = [left + (x + width / 2) * ratio, top + (y + height / 2) * ratio]
+    await shell(`input tap ${at.map(Math.round).join(' ')}`)
+    // The press may lead to another page.
+    await pressed.catch(() => {})
+  }
+  /** A check types and presses at once. A person presses when the keyboard has come up or gone, and nothing moves. */
+  const keyboardSettled = () =>
+    page
+      .evaluate(async () => {
+        const pass = () => new Promise((done) => setTimeout(done, 50))
+        const field = document.activeElement
+        const typing = field?.matches('textarea, input:not([type=checkbox], [type=radio], [type=file])')
+        globalThis.mingleTestKeyboard ??= { full: innerHeight }
+        const seen = globalThis.mingleTestKeyboard
+        seen.full = Math.max(seen.full, innerHeight)
+        // Not every field that has the focus brings it up, so each is waited for only once.
+        if (seen.field !== field)
+          for (let n = 0; n < 40 && typing === (innerHeight === seen.full); n++) await pass()
+        seen.field = field
+        for (let n = 0, height = innerHeight; n < 3; n++) {
+          await pass()
+          if (innerHeight !== height) n = 0
+          height = innerHeight
+        }
+      })
+      // The page is on its way to another one, which the press waits for.
+      .catch(() => {})
   const front = async () =>
     (await shell('dumpsys activity activities')).match(/topResumedActivity=.* (\S+)\//)?.[1]
   /** Presses what the phone itself shows, such as its question or a notification. */
@@ -163,8 +220,21 @@ export async function androidDevice({ origin, line, title, show, closing }) {
   const allow = () => shell(`pm grant ${app} ${alerts}`)
   if (androidPush()) await allow()
   await start()
+  const controls = pageDevice(() => page, touch)
   return {
-    ...pageDevice(() => page),
+    ...controls,
+    /**
+     * After a real touch the app asks before it leaves something unsaved, and that question stays on the screen.
+     * A check that only moves on does not mean to be asked. Leaving as a person does goes through the app itself.
+     */
+    async open(url) {
+      await page
+        .evaluate(() =>
+          addEventListener('beforeunload', (event) => event.stopImmediatePropagation(), { capture: true }),
+        )
+        .catch(() => {})
+      await controls.open(url)
+    },
     title,
     origin: https.origin,
     kind: 'Android 앱, 에뮬레이터',
