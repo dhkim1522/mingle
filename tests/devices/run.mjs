@@ -107,6 +107,12 @@ async function serve() {
   throw Error('시험 서버가 시작되지 않았습니다.')
 }
 
+/** That the app itself stopped or did not respond, before whatever the check says. The log shows only its start. */
+async function trouble(device) {
+  const found = await device.trouble?.().catch(() => '')
+  return found ? `앱이 멈추거나 꺼짐: ${found}\n` : ''
+}
+
 const results = []
 // What went wrong around a check without failing it. Kept, so that a habit of it shows.
 const notes = []
@@ -192,6 +198,7 @@ try {
         result.error = error.message
         process.exitCode = 1
         await device.shot(join(evidence, `${name}-failed-${key}.png`)).catch(() => {})
+        result.error = (await trouble(device)) + result.error
       } finally {
         await device.offline(false)
       }
@@ -256,9 +263,11 @@ try {
       })
     } catch (error) {
       result.state = '실패'
-      result.failed = { step: current, error: error.message }
-      process.exitCode = 1
+      // The screens first, as asking what happened takes a moment.
       await shots('failed')
+      const why = await Promise.all(all.map(trouble))
+      result.failed = { step: current, error: why.join('') + error.message }
+      process.exitCode = 1
     } finally {
       for (const device of all) await device.offline(false)
     }
