@@ -4,14 +4,14 @@ import {
   ArrowLeft,
   ChevronDown,
   CircleAlert,
+  Mail as Envelope,
   FilePen,
   FolderInput,
   Inbox,
   type LucideIcon,
-  Mail as Envelope,
   MailOpen,
-  Pencil,
   Paperclip,
+  Pencil,
   Search,
   Send,
   ShieldAlert,
@@ -31,11 +31,12 @@ import {
 import { flushSync } from 'react-dom'
 import { type Client, isTransient } from './api'
 import { alertFor, ConfirmDialog, errorMessage, Loading, useAction, useCommand } from './controls'
+import { FilterChips, ListFilters, optionFilter } from './list-filters'
 import { type Compose, MailCompose } from './mail-compose'
 import { destinations, MoveMenu } from './mail-move'
 import { MailReader } from './mail-reader'
 import { blank } from './mail-start'
-import { autoRoomName, dayAt, dayLabel, type Directory, todayIn, wallClock } from './workspace-data'
+import { autoRoomName, type Directory, dayAt, dayLabel, todayIn, wallClock } from './workspace-data'
 import './mail.css'
 
 export type MailFolder = Schema['MailFolder']
@@ -53,6 +54,7 @@ const folders: { id: MailFolder; name: string; icon: LucideIcon; empty: string }
   { id: 'spam', name: '스팸', icon: ShieldAlert, empty: '스팸 메일이 없어요' },
   { id: 'trash', name: '휴지통', icon: Trash2, empty: '휴지통이 비어 있어요' },
 ]
+type Only = '' | 'unread' | 'files'
 const pageSize = 50
 /** The server changes at most this many mails at once. */
 const changeLimit = 100
@@ -73,8 +75,14 @@ type Listed = {
   error?: string
 }
 /** One folder or one search, newest first. A refresh reads every page already shown, so the place is kept. */
-function useMails(client: Client, folder: MailFolder, keyword: string | undefined, revision: number) {
-  const scope = keyword === undefined ? folder : 'search:' + keyword
+function useMails(
+  client: Client,
+  folder: MailFolder,
+  only: Only,
+  keyword: string | undefined,
+  revision: number,
+) {
+  const scope = keyword === undefined ? `${folder}:${only}` : 'search:' + keyword
   const [wanted, want] = useState({ scope, pages: 1 })
   const pages = wanted.scope === scope ? wanted.pages : 1
   const [state, setState] = useState<Listed>()
@@ -95,7 +103,7 @@ function useMails(client: Client, folder: MailFolder, keyword: string | undefine
         const query = `limit=${pageSize}` + (next ? '&cursor=' + encodeURIComponent(next) : '')
         const page: Schema['MailPage'] & { total?: number } =
           keyword === undefined
-            ? await client.request(`/mail?folder=${folder}&${query}`, { signal })
+            ? await client.request(`/mail?folder=${folder}${only && '&only=' + only}&${query}`, { signal })
             : await client.request(`/mail/search?${query}`, { method: 'POST', body: { keyword }, signal })
         items.push(...page.items)
         next = page.nextCursor
@@ -121,7 +129,7 @@ function useMails(client: Client, folder: MailFolder, keyword: string | undefine
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [client, folder, keyword, scope, pages, revision, attempt])
+  }, [client, folder, only, keyword, scope, pages, revision, attempt])
   return {
     list: shown,
     growing: !!shown && shown.pages < pages,
@@ -137,8 +145,26 @@ const moved: Partial<Record<Change, string>> = {
   restore: '원래 메일함으로 옮겼어요',
 }
 
+/** Unread and draft mails, for the menu and the folders. */
+export function useMailCounts(client: Client, revision: number) {
+  const [counts, setCounts] = useState<Schema['MailCounts']>()
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a live change counts again.
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    client
+      .request<Schema['MailCounts']>('/mail/counts', { signal })
+      .then((next) => !signal.aborted && setCounts(next))
+      // The numbers only help; the lists report their own failures.
+      .catch(() => {})
+    return () => controller.abort()
+  }, [client, revision])
+  return counts
+}
+
 export function Mail({
   directory,
+  counts,
   revision,
   refresh,
   view,
@@ -148,6 +174,7 @@ export function Mail({
   back,
 }: {
   directory: Directory
+  counts?: Schema['MailCounts']
   revision: number
   refresh: (type: string) => void
   view: MailView
@@ -163,8 +190,10 @@ export function Mail({
   const id = view.id || compose?.draft || (compose ? 'new' : '')
   const [text, setText] = useState('')
   const keyword = searching ? text.trim() : undefined
-  const { list, growing, more, reload } = useMails(client, folder, keyword, revision)
-  const [counts, setCounts] = useState<Schema['MailCounts']>()
+  const [narrowed, narrow] = useState<Only>('')
+  // Only 받은 메일 fills up by itself, so only it can be narrowed.
+  const only = folder === 'inbox' && !searching ? narrowed : ''
+  const { list, growing, more, reload } = useMails(client, folder, only, keyword, revision)
   const [chosen, choose] = useState<ReadonlySet<string>>(new Set())
   const [emptying, confirmEmpty] = useState(false)
   const action = useAction()
@@ -172,19 +201,7 @@ export function Mail({
   const scroller = useRef<HTMLDivElement>(null)
   const scrolled = useRef(0)
   const opener = useRef('')
-  const place = `${folder}:${keyword ?? ''}`
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a live change counts again.
-  useEffect(() => {
-    const controller = new AbortController()
-    const { signal } = controller
-    client
-      .request<Schema['MailCounts']>('/mail/counts', { signal })
-      .then((next) => !signal.aborted && setCounts(next))
-      // The numbers only help; the lists report their own failures.
-      .catch(() => {})
-    return () => controller.abort()
-  }, [client, revision])
+  const place = `${folder}:${only}:${keyword ?? ''}`
 
   // Another folder or search starts at its top with nothing chosen.
   const [at, move] = useState(place)
@@ -289,11 +306,27 @@ export function Mail({
     }
   }
   function openFolder(next: MailFolder) {
+    narrow('')
     if (next !== folder || searching || id) show({ folder: next, searching: false, id: '' })
   }
   const here = folders.find((f) => f.id === folder) ?? folders[0]
   const count = (of: MailFolder) => (of === 'inbox' ? counts?.unread : of === 'drafts' ? counts?.drafts : 0)
   const allRead = picked.every((m) => m.read)
+  const filters =
+    folder === 'inbox' && !searching
+      ? [
+          optionFilter<Only>({
+            label: '메일 보기',
+            value: only,
+            options: [
+              { value: '', name: '모든 메일' },
+              { value: 'unread', name: '안 읽음' },
+              { value: 'files', name: '첨부 있음' },
+            ],
+            onChange: narrow,
+          }),
+        ]
+      : []
 
   return (
     <div className="msw-mail" data-alone={!!id || searching}>
@@ -467,6 +500,7 @@ export function Mail({
                 <Search />
               </IconButton>
             )}
+            {!!filters.length && <ListFilters key="filter" filters={filters} />}
             {folder === 'trash' && !searching && (
               <Button
                 key="empty"
@@ -482,6 +516,7 @@ export function Mail({
         )}
         <div className="msw-mail-scroll" ref={scroller}>
           {action.error && <div className="msw-mail-alert">{alertFor(action.error)}</div>}
+          <FilterChips filters={filters} />
           {keyword === '' ? null : !list || list.error ? (
             <Loading error={list?.error} reload={reload} />
           ) : items.length ? (
@@ -515,8 +550,8 @@ export function Mail({
             </>
           ) : (
             <EmptyState
-              icon={searching ? Search : here.icon}
-              title={searching ? '검색 결과가 없어요' : here.empty}
+              icon={searching || only ? Search : here.icon}
+              title={searching || only ? '검색 결과가 없어요' : here.empty}
             />
           )}
         </div>

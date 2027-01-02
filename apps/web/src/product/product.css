@@ -521,7 +521,9 @@
 .msw-calendar > [role="alert"] {
   flex: 1 0 auto;
 }
+.staff-root > .mg-tabs,
 .msw-page:has(.mg-empty) > .mg-tabs.mg-tabs {
+  flex: none;
   align-self: flex-start;
   max-width: 100%;
 }

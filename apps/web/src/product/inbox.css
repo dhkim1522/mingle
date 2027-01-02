@@ -1,18 +1,44 @@
 .msw-count {
-  position: absolute;
-  top: 2px;
-  right: 9px;
+  flex: none;
   min-width: 19px;
   padding-inline: 4px;
   border-radius: 999px;
   color: white;
   background: var(--accent);
-  box-shadow: 0 0 0 2px var(--surface);
   font-size: var(--font-caption);
   font-weight: 700;
   line-height: 19px;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
+  text-align: center;
+  white-space: nowrap;
+}
+/* A conversation that is not to notify. */
+.msw-count[data-quiet="true"] {
+  color: var(--button-ink);
+  background: color-mix(in srgb, var(--muted) 22%, transparent);
+}
+/* On an icon. */
+.msw-rail .msw-count,
+.msw-mobile-bar .msw-count {
+  position: absolute;
+  top: 2px;
+  left: calc(50% + 8px);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+@media (max-width: 700px) {
+  .msw-rail .msw-count {
+    top: 0;
+    left: calc(50% + 7px);
+  }
+}
+/* The widest number ends where its button ends, also in large text. */
+.msw-rail .msw-count[data-count="99+"] {
+  left: auto;
+  right: 0;
+}
+.msw-more-menu .msw-count {
+  margin-left: auto;
 }
 .msw-count::after {
   content: attr(data-count);
@@ -22,8 +48,8 @@
   display: flex;
 }
 .msw-mobile-bar .msw-count {
-  text-align: center;
   pointer-events: none;
+  left: auto;
   right: -5px;
   top: -4px;
 }
@@ -139,7 +165,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--blue);
+  background: var(--accent);
   box-shadow: 0 0 0 2px var(--surface);
 }
 .msw-notice-row[data-read="true"] .msw-notification {

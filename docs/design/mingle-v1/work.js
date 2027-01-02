@@ -185,14 +185,15 @@ function chats(id) {
   // 고정 핀과 알림 끔 표시는 시각 자리 앞에 작은 아이콘으로 둔다.
   const mark = (icon, label) =>
     `<span role="img" aria-label="${label}" style="display:inline-flex;color:#8a90ad;margin-right:3px;vertical-align:-2px">${i(icon, 14)}</span>`
-  const room = (personName, info, time, key, badge, c, extra = '', after = '') =>
+  // 안 읽은 방만 이름을 굵게 한다. 알림을 끈 방의 숫자는 옅은 회색이고 메뉴 숫자에 넣지 않는다.
+  const room = (personName, info, time, key, badge, c, extra = '', after = '', muted = false) =>
     go(
       key,
       flex(
         personName === groupName ? box('hash') : face(personName, c),
-        div('copy', between(b(personName), small(extra + time + after)) + between(small(info), badge ? tag(badge) : '')),
+        div('copy', between(b(personName), small(extra + time + after)) + between(small(info), badge ? div('menu-count' + (muted ? ' quiet' : ''), badge) : '')),
       ),
-      'room ' + (key && dm === (key === 'direct') && !unread && !menu && !pinned && !fromDirect ? 'picked' : ''),
+      'room ' + (badge && !muted ? 'fresh ' : '') + (key && dm === (key === 'direct') && !unread && !menu && !pinned && !fromDirect ? 'picked' : ''),
     )
   const roomItem = (icon, text, to, extra = '') =>
     go(
@@ -308,7 +309,7 @@ function chats(id) {
             tabs(
               [
                 ['start', '전체'],
-                ['unread', '안 읽음'],
+                ['unread', '안 읽음' + (unreadMenus[id]?.start ? ' ' + unreadMenus[id].start : '')],
               ],
               unread ? 'unread' : 'start',
             ),
@@ -340,7 +341,7 @@ function chats(id) {
             !unread && !empty
               ? small('1:1 대화') +
                   (hid ? '' : room('이윤서', '확인 메일 문구 정리했어요.', '11:06', 'direct', '', 'blue')) +
-                  room('박솔', '시안 한번 확인 부탁드려요.', '어제', null, '', 'pink', pinned ? mark('bell-off', '알림 꺼짐') : '')
+                  room('박솔', '시안 한번 확인 부탁드려요.', '어제', null, pinned ? '1' : '', 'pink', pinned ? mark('bell-off', '알림 꺼짐') : '', '', pinned)
               : '',
           )),
   )
@@ -520,7 +521,7 @@ function chats(id) {
   )
   return desk(
     'start',
-    list + (empty || unread ? welcome() : talk) + roomMenu + (capturing ? captureLayer() : ''),
+    UNREAD_CSS + `<style>.room b{font-weight:500}.room.fresh b{font-weight:700}</style>` + list + (empty || unread ? welcome() : talk) + roomMenu + (capturing ? captureLayer() : ''),
     'messenger ' + (first || empty || unread || searchMode || menu || pinned || directMenu || hid ? 'showlist' : 'showroom'),
   )
 }
@@ -540,9 +541,31 @@ const taskRows = [
   ['고객 설문 결과 정리', '김하늘', 'lilac', 2, '2026년 11월 20일', '2026년 11월 20일'],
   ['제품 소개서 2판 인쇄', '이윤서', 'blue', 2, '2026년 11월 13일', '2026년 11월 12일'],
 ]
-const TASK_LIST_CSS = `.trow{display:grid;grid-template-columns:minmax(0,1fr) 130px 84px 104px 104px;align-items:center;gap:12px;min-height:53px;padding-inline:12px;border-top:1px solid var(--stroke);width:100%;text-align:left}.trow>b{font-size:15px}.trow>small{font-size:13px;color:var(--muted)}.trow.thead{min-height:43px;border:0;color:var(--muted);font-size:12px}.trow .who{display:flex;align-items:center;gap:8px;font-size:13px}.trow .tag{justify-self:start}.trow .avatar{width:30px;height:30px;font-size:11px}@media(max-width:700px){.trow.thead{display:none}.trow{grid-template-columns:auto minmax(0,1fr) auto;gap:2px 10px;padding:9px 2px 11px}.trow>b{grid-column:1/3;font-size:14px;padding-block:4px}.trow .who{grid-area:1/3/3/4}.trow .who span{display:none}.trow .tag,.trow>small{grid-row:2}.trow.isdone>small:nth-of-type(1),.trow:not(.isdone)>small:nth-of-type(2){display:none}.trow.thead + .trow{border-top:0}.listpicks{display:grid;grid-template-columns:1fr 1fr;gap:10px}.listpicks .input{width:100%}}`
+const TASK_LIST_CSS = `.trow{display:grid;grid-template-columns:minmax(0,1fr) 130px 84px 104px 104px;align-items:center;gap:12px;min-height:53px;padding-inline:12px;border-top:1px solid var(--stroke);width:100%;text-align:left}.trow>b{font-size:15px}.trow>small{font-size:13px;color:var(--muted)}.trow.thead{min-height:43px;border:0;color:var(--muted);font-size:12px}.trow .who{display:flex;align-items:center;gap:8px;font-size:13px}.trow .tag{justify-self:start}.trow .avatar{width:30px;height:30px;font-size:11px}@media(max-width:700px){.trow.thead{display:none}.trow{grid-template-columns:auto minmax(0,1fr) auto;gap:2px 10px;padding:9px 2px 11px}.trow>b{grid-column:1/3;font-size:14px;padding-block:4px}.trow .who{grid-area:1/3/3/4}.trow .who span{display:none}.trow .tag,.trow>small{grid-row:2}.trow.isdone>small:nth-of-type(1),.trow:not(.isdone)>small:nth-of-type(2){display:none}.trow.thead + .trow{border-top:0}.filter-sheet{position:fixed;inset:0;z-index:5;padding:10px}.filter-sheet .tag{min-height:40px;padding-inline:14px;border-radius:999px;font-size:14px}.filter-sheet .input{width:100%}}.filter-at{position:relative}.filter-menu{position:absolute;z-index:4;top:calc(100% + 4px);right:0;width:168px;padding:5px;border:1px solid var(--stroke);border-radius:12px;background:#fff;box-shadow:0 12px 34px #22214724}.filter-menu>*{min-height:40px;padding:6px 8px;font-size:14px}`
+// 상태를 고르는 두 모양. PC는 드롭다운 아래의 메뉴, 모바일은 조건을 모은 창이다.
+const taskStatuses = [['할 일', 'gray'], ['진행 중', 'blue'], ['완료', 'mint']]
+const statusMenu = div(
+  'filter-menu',
+  between('모든 상태', i('check', 16)) +
+    taskStatuses.map(([name, color]) => go(name === '완료' ? 'task-list-done' : null, tag(name, color), 'flex')).join(''),
+)
+const taskFilterSheet = div(
+  'phone',
+  div(
+    'shade filter-sheet',
+    div(
+      'modal',
+      div('cap', '<h2>필터</h2>' + ic('x', 'task-list')) +
+        div(
+          'inside stack',
+          div('field', '<strong>상태</strong>' + flex(...taskStatuses.map(([name, color]) => go(name === '완료' ? 'task-list-done' : null, name, 'tag ' + color)))) +
+            sel('담당자', '모든 담당자'),
+        ),
+    ),
+  ),
+)
 function taskTable(id) {
-  const rows = taskRows.filter((row) => id === 'task-list' || row[3] === 2)
+  const rows = taskRows.filter((row) => id !== 'task-list-done' || row[3] === 2)
   return (
     `<style>${TASK_LIST_CSS}</style>` +
     div(
@@ -567,7 +590,9 @@ function taskTable(id) {
 function boards(id = 'board') {
   const cal = id === 'calendar',
     empty = id === 'empty-board',
-    list = ['task-list', 'task-list-done'].includes(id)
+    list = ['task-list', 'task-list-done', 'task-filter'].includes(id),
+    done = id === 'task-list-done',
+    choosing = id === 'task-filter'
   const side = div(
     'teams',
     `<h2>업무</h2>` +
@@ -624,12 +649,19 @@ function boards(id = 'board') {
         ],
         cal ? 'calendar' : list ? 'task-list' : 'board',
       ),
-      div('phone', ic('search')),
-      list
-        ? div('pc', flex(search('업무 검색'), filterSelect(id === 'task-list' ? '모든 상태' : '완료'), filterSelect('모든 담당자')))
-        : flex(div('pc', search('업무 검색')), filterSelect('모든 담당자')),
+      div('phone', flex(ic('search'), filterIcon(list ? 'task-filter' : null, done))),
+      div(
+        'pc',
+        flex(
+          search('업무 검색'),
+          list
+            ? div('filter-at', go('task-filter', filterSelect(done ? tag('완료', 'mint') : '모든 상태')), choosing ? statusMenu : '')
+            : '',
+          filterSelect('모든 담당자'),
+        ),
+      ),
     ) +
-    (list ? div('phone', div('listpicks', filterSelect(id === 'task-list' ? '모든 상태' : '완료') + filterSelect('모든 담당자'))) : '') +
+    (done ? filterChips(['완료', 'mint', 'task-list']) : '') +
     (cal
       ? calendar()
       : list
@@ -652,7 +684,7 @@ function boards(id = 'board') {
           'phone',
           row(btn('팀·프로젝트', 'teammenu', 'folder'), btn('새 프로젝트', 'project', 'plus', 'link')),
         ) +
-          body,
+          body + (choosing ? taskFilterSheet : ''),
       ),
     'boardview',
   )
@@ -1100,7 +1132,7 @@ function work(id) {
     return chats(id)
   if (id.startsWith('mail')) return mails(id)
   if (id === 'image-view') return imageViewer(chats('chat-image'))
-  if (['board', 'task-list', 'task-list-done', 'empty-board', 'calendar'].includes(id)) return boards(id)
+  if (['board', 'task-list', 'task-filter', 'task-list-done', 'empty-board', 'calendar'].includes(id)) return boards(id)
   const contacts = (group = false) =>
     desk(
       'contacts',
@@ -1465,7 +1497,7 @@ function notificationPanel(count) {
     ['calendar-days','blue','팀 정기 회의','일정 변경 · 09:40','event-detail'],
     ['clock-3','peach','근태 정정 요청','이윤서 · 09:06','correction'],
   ]
-  return `<style>${FEED_OVERLAY_CSS}</style>` + div('feed',
+  return `<style>${FEED_OVERLAY_CSS}.feed .feed-row:not(.seen) .ico::after{background:var(--violet)}</style>` + div('feed',
     between('<h1>알림</h1>', flex(btn('알림 설정','alerts','settings-2','link'),ic('x','approvals'))),
     between(tabs([[allTab,'전체'],[unreadTab,'안 읽음 '+count]],failed?'inbox':current),filterSelect('모든 종류')),
     div('feed-day',between(b('오늘'),btn('모두 읽음',null,'list-checks','link'))),
@@ -1657,7 +1689,12 @@ function mails(id) {
   const name = trash ? '휴지통' : '받은 메일'
   const bar =
     `<h3>${name}<span class="phone-only">${i('chevron-down', 18)}</span></h3>` +
-    flex(pc(search('메일 검색', 'mail-search')), phone(ic('search', 'mail-search')), trash ? btn('비우기', null, '', 'soft') : '')
+    flex(
+      pc(search('메일 검색', 'mail-search')),
+      phone(ic('search', 'mail-search')),
+      // 받은 메일만 안 읽음과 첨부 있음으로 거른다.
+      trash ? btn('비우기', null, '', 'soft') : pc(filterSelect('모든 메일')) + phone(ic('list-filter')),
+    )
   const write = div('mail-fab', btn('쓰기', 'mail-write', 'pencil', 'primary'))
   if (none) return page(bar, div('mail-none', box('inbox', 'lilac', 22) + b('받은 메일이 없어요')) + write)
   const sent =

@@ -19,17 +19,18 @@ import {
   EditButton,
   Loading,
   read,
+  StatusBadge,
   stamp,
   submitted,
   useAction,
   useDiscardGuard,
   useLoad,
   useReturnRefresh,
-  StatusBadge,
 } from './controls'
 import { useEditConflict } from './edit-conflict'
 import { each, type Versioned } from './edit-merge'
 import { useFieldErrors } from './field-errors'
+import { FilterChips, ListFilters, optionFilter } from './list-filters'
 import { MemberAvatar, PhotoProvider } from './photos'
 import {
   type Correction,
@@ -571,29 +572,44 @@ function Reviews(props: StaffProps & { correctionId?: string; actorName: MemberP
     open(undefined)
     reload()
   }
+  const [query, search] = useState('')
+  const term = query.trim().toLowerCase()
   const list =
-    data?.filter((r) =>
-      filter === 'linked' ? r.id === props.correctionId : filter === 'all' || r.status === filter,
+    data?.filter(
+      (r) =>
+        (filter === 'linked' ? r.id === props.correctionId : filter === 'all' || r.status === filter) &&
+        props.actorName(r.memberId).toLowerCase().includes(term),
     ) ?? []
+  const filters = [
+    optionFilter({
+      label: '근태 정정 처리 상태',
+      value: filter,
+      base: 'pending',
+      options: [
+        ...(props.correctionId ? [{ value: 'linked', name: '알림에서 연 요청' }] : []),
+        { value: 'pending', name: '검토 대기', status: '검토 대기' },
+        { value: 'approved', name: '승인', status: '승인' },
+        { value: 'rejected', name: '반려', status: '반려' },
+        { value: 'all', name: '전체' },
+      ],
+      onChange: select,
+    }),
+  ]
   return (
     <section className="staff-panel staff-reviews">
       <div className="staff-row">
         <h2 className="staff-heading">정정 요청 {data && <Badge>{list.length}건</Badge>}</h2>
         <div className="staff-inline">
-          <Select
-            compact
-            aria-label="근태 정정 처리 상태"
-            value={filter}
-            onChange={(event) => select(event.target.value)}
-          >
-            {props.correctionId && <option value="linked">알림에서 연 요청</option>}
-            <option value="pending">검토 대기</option>
-            <option value="approved">승인</option>
-            <option value="rejected">반려</option>
-            <option value="all">전체</option>
-          </Select>
+          <SearchField
+            label="구성원 검색"
+            placeholder="이름 검색"
+            value={query}
+            onChange={(event) => search(event.target.value)}
+          />
+          <ListFilters filters={filters} />
         </div>
       </div>
+      <FilterChips filters={filters} />
       {!data ? (
         <Loading error={error} reload={reload} />
       ) : list.length ? (
@@ -627,11 +643,13 @@ function Reviews(props: StaffProps & { correctionId?: string; actorName: MemberP
         <EmptyState
           icon={Clock3}
           title={
-            filter === 'linked'
-              ? '이 요청을 더 이상 볼 수 없어요'
-              : filter === 'approved' || filter === 'rejected'
-                ? '검색 결과가 없어요'
-                : '정정 요청이 없어요'
+            term
+              ? '검색 결과가 없어요'
+              : filter === 'linked'
+                ? '이 요청을 더 이상 볼 수 없어요'
+                : filter === 'approved' || filter === 'rejected'
+                  ? '검색 결과가 없어요'
+                  : '정정 요청이 없어요'
           }
         />
       )}

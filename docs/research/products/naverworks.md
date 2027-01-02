@@ -177,6 +177,14 @@
 - PC 앱에 ‘Windows 시작 시 자동 실행’ 설정이 있다. 창을 닫았을 때의 동작은 확인 못 함. — [기본 설정](https://help.worksmobile.com/ko/use-guides/message/settings/general/general-setting/)
 - 애플리케이션 정보에서 현재 버전과 최신 버전을 보여 주고, 다르면 업데이트하도록 안내한다. — [애플리케이션 정보](https://help.worksmobile.com/ko/use-guides/settings/app-information/)
 
+## 안 읽음 표시
+
+조사일 2027-01-02.
+
+- 모바일 하단 메뉴의 홈과 메시지에 빨간 숫자를 붙인다. 메일에는 숫자가 없지만 안 읽은 메일이 없는 화면인지는 확인 못 함. — [앱 스토어 화면](https://apps.apple.com/kr/app/id6447490502)
+- 안 읽은 메일은 제목을 굵게 하고 빨간 점을 붙인다. — [메일 읽기](https://help.worksmobile.com/ko/faqs/mail/read-mail/)
+- 메시지방과 메일 모두 ‘안읽음’만 모아 본다. 메일은 한 건, 여러 건, 메일함 전체를 읽음으로 바꾼다. — [메시지방 목록](https://guide.worksmobile.com/kr/message/message-guide/manage-message-room-list/), [메일 읽음 표시](https://help.worksmobile.com/ko/use-guides/mail/check-mail/mail-read-mark/)
+
 ## 확인 필요
 
 - ‘하위조직포함’의 기본값과 부서를 고른 채 검색할 때의 범위, 주소록 조직도의 인원에 겸직을 넣는지: 확인 못 함.

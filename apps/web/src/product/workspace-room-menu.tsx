@@ -11,7 +11,6 @@ import './workspace-room-menu.css'
 type Alerts = Room['alerts']
 export type RoomDialog = 'sheet' | 'leave' | 'rename'
 
-const NARROW = '(max-width:700px)'
 const LONG_PRESS = 500
 
 const alertChoices: [Alerts, string, typeof Bell][] = [
@@ -22,18 +21,6 @@ const alertChoices: [Alerts, string, typeof Bell][] = [
 // A direct room has no mentions, so it offers only all messages or none.
 const choicesFor = (room: Room) =>
   alertChoices.filter(([value]) => room.kind === 'group' || value !== 'mentions')
-
-// The chat list asks once for every row whether phones' long press applies.
-export function useNarrow() {
-  const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW).matches)
-  useEffect(() => {
-    const query = window.matchMedia(NARROW)
-    const update = () => setNarrow(query.matches)
-    query.addEventListener('change', update)
-    return () => query.removeEventListener('change', update)
-  }, [])
-  return narrow
-}
 
 type Save = (room: Room, pinned: boolean, alerts: Alerts) => void
 

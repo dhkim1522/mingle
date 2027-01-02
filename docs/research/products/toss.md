@@ -62,6 +62,12 @@
 
 - 대출 약관은 문구를 줄이지 않고 핵심을 강조해 읽히게 바꿔 전환율이 4.6%p 올랐다. 한 문장씩 나눈 안은 더 낮았다(2026-12). — [toss.tech](https://toss.tech/article/terms)
 
+## 안 읽음 표시
+
+조사일 2027-01-02.
+
+- 탭에 새 소식이 있으면 오른쪽 위에 빨간 동그라미(`redBean`)를 붙이고, 화면 읽기 프로그램에는 “(업데이트 있음)”으로 알린다. 숫자 표시 기준은 찾지 못했다. — [TDS Tab](https://tossmini-docs.toss.im/tds-mobile/components/tab/)
+
 ## 확인 필요
 
 - Simplicity 24 세션 “어려운 기능, 꼭 설명해야 할까?” 본문(페이지가 막혀 제목만 확인). — [Simplicity 24](https://toss.im/simplicity-24)

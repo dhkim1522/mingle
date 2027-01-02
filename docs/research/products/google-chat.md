@@ -15,3 +15,9 @@
 
 - 개인 계정은 ‘개인 정보’의 프로필 사진을 눌러 올리고 자른다. 사진이 없으면 이니셜이 보인다. — [계정 사진](https://support.google.com/accounts/answer/27442?hl=en)
 - Google Workspace 관리자가 사진, 이름, 전화번호 등 본인이 고칠 항목을 조직 단위나 그룹별로 정한다. — [프로필 변경 허용](https://knowledge.workspace.google.com/admin/users/allow-directory-users-to-change-their-profile-and-photo?hl=ko)
+
+## 안 읽음 표시
+
+조사일 2027-01-02.
+
+- 안 읽음으로 바꾼 대화 옆에 점을 붙이고, 홈의 ‘안 읽음’으로 모아 본다. — [읽음 표시](https://support.google.com/chat/answer/9965883?hl=en&co=GENIE.Platform%3DDesktop)
