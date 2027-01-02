@@ -109,10 +109,16 @@ const older = (cursor: string, limit: string) => `AND (${cursor}::text IS NULL O
     (SELECT c.at,c.id FROM mail_entries c WHERE c.tenant_id=$1 AND c.member_id=$2 AND c.id=${cursor}))
   ORDER BY e.at DESC,e.id DESC LIMIT ${limit}`
 
+const narrow = {
+  unread: 'AND e.read_at IS NULL',
+  files: `AND EXISTS (SELECT 1 FROM mail_files f
+    WHERE f.tenant_id=e.tenant_id AND f.message_id=e.message_id AND f.state='clean')`,
+}
 async function list(ctx: Access) {
-  const { folder } = ctx.query
-  const { limit, after, page } = paging(ctx, folder)
-  const { rows } = await ctx.db.query<Entry>(`${entries} AND e.folder=$3 ${older('$4', '$5')}`, [
+  const { folder, only } = ctx.query
+  const { limit, after, page } = paging(ctx, folder, only)
+  const narrowed = only ? narrow[only as keyof typeof narrow] : ''
+  const { rows } = await ctx.db.query<Entry>(`${entries} AND e.folder=$3 ${narrowed} ${older('$4', '$5')}`, [
     ctx.tenant,
     ctx.member,
     folder,

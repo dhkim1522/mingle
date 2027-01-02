@@ -9765,6 +9765,8 @@ export interface operations {
         parameters: {
             query: {
                 folder: components["schemas"]["MailFolder"];
+                /** @description 안 읽은 메일이나 첨부파일이 있는 메일만 받는다. */
+                only?: "unread" | "files";
                 /** @description 같은 세션과 검색 조건에서 받은 nextCursor */
                 cursor?: components["parameters"]["Cursor"];
                 /** @description 한 번에 반환할 최대 항목 수 */
