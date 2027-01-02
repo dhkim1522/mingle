@@ -14,6 +14,7 @@ process.env.MINGLE_WEB = Buffer.from(JSON.stringify({ signing: randomUUID() })).
 process.env.RESEND_API_KEY = randomUUID()
 process.env.MINGLE_MAIL_TEST_TO = 'owner@example.com'
 const { sendInquiry } = await import('../../apps/server/dist/inquiry.js')
+const { drainMail } = await import('../../apps/server/dist/password-mail.js')
 
 const inquiry = {
   company: '푸른<b>물류',
@@ -103,4 +104,60 @@ test('받는 주소를 따로 정할 수 있고, 설정이 없으면 보내지 �
   delete process.env.RESEND_API_KEY
   await assert.rejects(sendInquiry(inquiry, 'd'), failure(503))
   assert.equal(sent.length, 1)
+})
+
+test('운영자 계정이 바뀌면 비밀번호 메일을 끈 시범판에서도 같은 주소로 알린다', async (t) => {
+  process.env.RESEND_API_KEY = randomUUID()
+  process.env.MINGLE_MAIL_TEST_TO = 'owner@example.com'
+  delete process.env.MINGLE_INQUIRY_TO
+  const sent = []
+  let refused = true
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    sent.push({ ...JSON.parse(options.body), key: options.headers['Idempotency-Key'] })
+    return refused ? new Response('', { status: 500 }) : Response.json({ id: randomUUID() })
+  })
+  t.mock.method(console, 'error', () => {})
+  const rows = ['otpRegistered', 'recoveryCodeUsed', 'passwordChanged'].map((action) => ({
+    id: randomUUID(),
+    action,
+    at: new Date('2027-01-02T06:20:30Z'),
+    email: 'owner@mingle.test',
+  }))
+  const cleared = []
+  const pool = (ready) => ({
+    query: async (sql, params) => {
+      // Password links are off here, so nothing else is read.
+      assert.match(sql, /^UPDATE global_activity/)
+      if (params) cleared.push(params[0])
+      return { rows: params ? [] : ready.splice(0, 1) }
+    },
+  })
+  await drainMail(pool([rows[0]]))
+  assert.equal(sent.length, 1)
+  assert.deepEqual(cleared, [])
+  refused = false
+  await drainMail(pool([...rows]))
+  // The mail that failed goes out again under the same key.
+  assert.deepEqual(
+    sent.map((mail) => mail.key),
+    [rows[0].id, ...rows.map((row) => row.id)],
+  )
+  assert.deepEqual(
+    cleared,
+    rows.map((row) => row.id),
+  )
+  assert.deepEqual(
+    sent.slice(1).map((mail) => mail.subject),
+    ['인증 앱이 등록됐어요.', '복구 코드를 사용했어요.', '비밀번호가 변경됐어요.'],
+  )
+  for (const mail of sent) {
+    assert.deepEqual(mail.to, ['owner@example.com'])
+    assert.ok(mail.text.includes('owner@mingle.test') && mail.text.includes('2027. 1. 2. 15:20'))
+  }
+
+  // Without a recipient nothing is claimed, so the entries wait.
+  delete process.env.MINGLE_MAIL_TEST_TO
+  const waiting = [rows[0]]
+  await drainMail(pool(waiting))
+  assert.equal(waiting.length, 1)
 })

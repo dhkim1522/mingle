@@ -123,7 +123,11 @@ test('기본 발신 주소를 쓸 때 다른 구성원의 링크를 가입자에
     link_nonce: randomUUID(),
     first: false,
   }))
-  await drainMail({ query: async (_sql, params) => ({ rows: params ? [] : ready.splice(0, 1) }) })
+  await drainMail({
+    query: async (sql, params) => ({
+      rows: !params && sql.startsWith('UPDATE accounts') ? ready.splice(0, 1) : [],
+    }),
+  })
   assert.equal(deliveries.length, 1)
   assert.deepEqual(deliveries[0].to, ['owner@example.com'])
   assert.equal(deliveries[0].from, 'Mingle <onboarding@resend.dev>')
