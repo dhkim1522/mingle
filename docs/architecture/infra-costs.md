@@ -181,6 +181,31 @@ Supabase Pro에는 DB 디스크 8GB, 파일 100GB, 전송 250GB가 들어 있다
 
 판단(검토 중): 국내 저가 업체로 옮겨 줄어드는 돈은 같은 구성에서 월 3,000~4,000원이다. DB를 직접 관리하면 월 22,000~23,000원이 더 줄어든다. 인사와 결재 자료의 백업과 복구를 맡길 수 있게 DB는 관리형을 유지한다. 비용이나 국내 보관이 중요하면 Lightsail과 Supabase 서울 조합을 먼저 본다.
 
+## 더 싼 후보
+
+조사일 2027-01-02 · 공식 요금표로 확인했다. 해외 업체 가운데 (2차)는 비교 글에서만 보았다.
+
+| 구분 | 업체 | 사양 | 월 요금 | 판단(검토 중) |
+| --- | --- | --- | ---: | --- |
+| 서버 | [Vultr 서울](https://api.vultr.com/v2/plans?per_page=500) | 1 vCPU·2GB, 전송 2TB | $10 (13,000원) | Lightsail보다 $2 싸지만 CPU가 절반 |
+| 서버 | Vultr 서울 | 2 vCPU·2GB, 전송 3TB | $15 (20,000원) | Lightsail($12)보다 비쌈 |
+| 서버 | Hetzner 싱가포르 | CPX22 | [€27쯤 (2차)](https://costsignal.org/providers/hetzner/pricing) | 2026년 인상 뒤 이점 없음 |
+| DB | [PlanetScale 서울](https://planetscale.com/pricing.md?region=gcp-asia-northeast3) | 1/8 vCPU·1GB, 디스크 10GB | $16 (21,000원) | 사양이 낮아 부하 시험 필요 |
+| DB | PlanetScale 서울 | 1/4 vCPU·2GB, 디스크 10GB | $24 (32,000원) | Supabase보다 $6 싸지만 파일 100GB가 없고 [백업 보관은 기본 2일](https://planetscale.com/docs/postgres/backups/point-in-time-recovery.md) |
+| DB | [DigitalOcean](https://www.digitalocean.com/pricing/managed-databases) | 1 vCPU·2GB | $30 (41,000원) | Supabase와 같은 값 |
+| DB | [Aiven Developer](https://aiven.io/pricing) | 1 CPU·1GB, 8GB | $5 (7,000원) | 리전을 고를 수 없음 |
+| 메일 | [Cloudflare](https://developers.cloudflare.com/email-service/platform/pricing/) | 월 3만 통 | $14 (19,000원) | 월 $5에 3,000통, 초과 1,000통당 $0.35. SES보다 비쌈 |
+
+- [SES](https://aws.amazon.com/ses/pricing/) 새 계정은 2026-07-21부터 1,000통당 $0.16인 Essentials로 시작한다. $0.10인 개별 요금으로 바꿀 수 있다.
+
+| 조합 (파일 100GB, 월 200GB 전송, 메일 3만 통) | 계산 | 합계 |
+| --- | --- | ---: |
+| **Lightsail 2GB + Supabase Small 서울 + R2 + SES (추천)** | $12 + $30 + $1.67 + $5 | $49 (65,000원) |
+| Lightsail 2GB + PlanetScale 2GB + R2 + SES | $12 + $24 + $1.67 + $5 | $43 (57,000원) |
+| Lightsail 4GB 한 대에 DB까지 + R2 + SES | $24 + $1.67 + $5 | $31 (41,000원) |
+
+판단(검토 중): 첫 조합을 추천한다. Render 추천 조합보다 월 74,000원 적다. DB를 더 싼 곳으로 옮겨도 월 8,000원만 줄고, 접속 설정과 배포 도구를 바꿔야 하며 백업 보관이 짧아진다. 서버 운영체제 관리와 배포 구성, SES 연동은 새로 해야 한다.
+
 ## 드라이브 용량 기준
 
 | 서비스 | 1인당 용량 | 40명 | 100명 | 1인당 월 요금(세금 별도) |
