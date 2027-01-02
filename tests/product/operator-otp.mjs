@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { rm } from 'node:fs/promises'
 import { expect } from '@playwright/test'
 import { resetOperator } from '../../infra/operator-otp.mjs'
 import { api } from './access.mjs'
-import { address, appCode, fixture, forgetCode, forgetOperator } from './managed-login.mjs'
+import { accountMail } from './account-recovery.mjs'
+import { address, appCode, fixture, forgetCode, forgetOperator, localDirectory } from './managed-login.mjs'
 
 const path = '/platform/sessions'
 
@@ -19,6 +22,14 @@ async function server(origin, keys) {
   await fixture(origin, (db) =>
     db.query("DELETE FROM global_activity WHERE action IN ('otpRegistered','recoveryCodeUsed')"),
   )
+  await rm(localDirectory('test') + '/mail/operator-otpRegistered.html', { force: true })
+  // Mailed after the change is kept, and never with a key or a code in it.
+  const mailed = async (action, subject, secrets) => {
+    const mail = await accountMail('operator', action)
+    for (const text of [subject, credentials.email, '서버 관리자에게 바로 알려 주세요.'])
+      assert.ok(mail.includes(text), text)
+    for (const value of secrets) assert.ok(!mail.includes(value), 'secret mailed')
+  }
   const first = api(origin, 'platform')
   const send = (body, status, client = first) => client.post(path, { ...credentials, ...body }, status)
 
@@ -45,6 +56,7 @@ async function server(origin, keys) {
   const { recoveryCodes, ticket } = await send({ otp: registered, ticket: again.ticket }, 202)
   assert.equal(new Set(recoveryCodes).size, 8)
   await send({ ticket }, 201)
+  await mailed('otpRegistered', '인증 앱이 등록됐어요.', [again.secret, ...recoveryCodes])
   await first.get('/platform/tenants')
   assert.equal(await send({ otp: registered }, 422, api(origin, 'platform')), 'INVALID_CODE')
   assert.equal(await send({ ticket }, 409, api(origin, 'platform')), 'OTP_EXPIRED')
@@ -69,6 +81,7 @@ async function server(origin, keys) {
   const used = recoveryCodes[0].toLowerCase().replace('-', ' ')
   const renewed = await send({ recoveryCode: used }, 202, lost)
   assert.equal(renewed.step, 'enroll')
+  await mailed('recoveryCodeUsed', '복구 코드를 사용했어요.', [recoveryCodes[0], renewed.secret])
   await lost.get('/platform/tenants', 401)
   assert.equal(await send({ recoveryCode: used }, 422, lost), 'INVALID_CODE')
   await first.get('/platform/tenants')
@@ -105,7 +118,39 @@ async function server(origin, keys) {
   await lost.get('/platform/tenants', 401)
   assert.equal(await send({ recoveryCode: fresh.recoveryCodes[0] }, 422, second), 'INVALID_CODE')
   await freeAttempts()
-  assert.equal((await send({}, 202, second)).step, 'enroll')
+  const last = await send({}, 202, second)
+  assert.equal(last.step, 'enroll')
+  const saved = await send({ otp: appCode(last.secret), ticket: last.ticket }, 202, second)
+  await send({ ticket: saved.ticket }, 201, second)
+
+  const { rows: old } = await fixture(origin, (db) =>
+    db.query("SELECT password_hash FROM accounts WHERE id='owner'"),
+  )
+  try {
+    const newPassword = 'operator-' + randomUUID()
+    const change = { action: 'password', password: keys.owner, newPassword }
+    await second.post('/platform/security', { ...change, password: 'wrong' }, 401)
+    await second.post('/platform/security', change, 204)
+    await second.get('/platform/tenants', 401)
+    await mailed('passwordChanged', '비밀번호가 변경됐어요.', [newPassword])
+  } finally {
+    await fixture(origin, (db) =>
+      db.query("UPDATE accounts SET password_hash=$1 WHERE id='owner'", [old[0].password_hash]),
+    )
+  }
+  // Sending is over, and the refused change left nothing to send.
+  await fixture(origin, (db) =>
+    expect
+      .poll(
+        async () =>
+          (
+            await db.query(
+              "SELECT count(*)::int AS changes,count(mail_due)::int AS due FROM global_activity WHERE action='passwordChanged'",
+            )
+          ).rows,
+      )
+      .toEqual([{ changes: 1, due: 0 }]),
+  )
 
   const member = { email: address('yun'), password: keys.yun }
   await api(origin).post('/auth/login', { ...member, otp: '123456' }, 422)

@@ -29,6 +29,15 @@ export function recoveryCode(mail: string, account: string, address: string) {
   const digest = Buffer.from(seal('recovery-code-v1', mail, account, address), 'base64url')
   return String(digest.readUIntBE(0, 6) % 1_000_000).padStart(6, '0')
 }
+type SignInChange = 'otpRegistered' | 'recoveryCodeUsed' | 'passwordChanged'
+/** Records a change to how the operator signs in. The mail about it leaves once the change is committed. */
+export async function recordSignInChange(ctx: Access, operator: string, action: SignInChange) {
+  await ctx.db.query(
+    "INSERT INTO global_activity(owner_id,action,result,mail_due) VALUES($1,$2,'allowed',clock_timestamp())",
+    [operator, action],
+  )
+  ctx.mail = true
+}
 type Notice = 'recoveryChanged' | 'passwordChanged'
 /** Tells the account's owner about a change. An address that cannot be reached never blocks the change. */
 export async function queueNotice(ctx: Access, account: string, kind: Notice, recipient: string | null) {
@@ -61,7 +70,7 @@ export function deliverySettings(recipient?: string) {
     fail(503, 'MAIL_UNAVAILABLE')
   return { key, from }
 }
-/** Where the landing page's inquiries go. The address is a server setting and never part of the page. */
+/** Where inquiries from the landing page and notices to the operator go. A server setting, never part of a page. */
 export function inquiryRecipient() {
   if (!pilot) return 'inquiry@mingle.test'
   const address = process.env.MINGLE_INQUIRY_TO?.trim() || process.env.MINGLE_MAIL_TEST_TO?.trim()
@@ -185,6 +194,49 @@ function accountMessage(row: AccountMail) {
   })
 }
 
+type OperatorNotice = { id: string; action: SignInChange; at: Date; email: string }
+const clock = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul',
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+/** 2027. 1. 2. 15:20. Put together here, because the separators differ between versions of Node.js. */
+function minute(at: Date) {
+  const part = Object.fromEntries(clock.formatToParts(at).map(({ type, value }) => [type, value]))
+  return `${part.year}. ${part.month}. ${part.day}. ${part.hour}:${part.minute}`
+}
+const askServer = '않았다면 서버 관리자에게 바로 알려 주세요.'
+function operatorMessage({ action, at, email }: OperatorNotice) {
+  const facts = (name: string): [string, string][] => [
+    ['아이디', email],
+    [name, minute(at)],
+  ]
+  if (action === 'otpRegistered')
+    return letter({
+      subject: '인증 앱이 등록됐어요.',
+      copy: '앞으로 새 인증 앱의 숫자로 로그인해 주세요.',
+      facts: facts('등록 시각'),
+      note: '직접 등록하지 ' + askServer,
+    })
+  if (action === 'recoveryCodeUsed')
+    return letter({
+      subject: '복구 코드를 사용했어요.',
+      copy: '사용한 복구 코드는 다시 쓸 수 없어요.',
+      facts: facts('사용 시각'),
+      note: '직접 사용하지 ' + askServer,
+    })
+  return letter({
+    subject: '비밀번호가 변경됐어요.',
+    copy: '모든 기기에서 로그아웃됐어요. 새 비밀번호로 다시 로그인해 주세요.',
+    facts: facts('변경 시각'),
+    note: '직접 바꾸지 ' + askServer,
+  })
+}
+
 export const inquiryLetter = ({ company, name, email, phone, people, body }: Inquiry) =>
   letter({
     subject: company + '에서 도입 문의가 왔어요',
@@ -283,10 +335,29 @@ async function sendAccountMails(pool: Pool) {
     }
   }
 }
+/** Needs no password links: the operator's mail goes to an address from the server's settings. */
+async function sendOperatorNotices(pool: Pool) {
+  for (let i = 0; i < 40; i++) {
+    const {
+      rows: [row],
+    } =
+      await pool.query<OperatorNotice>(`UPDATE global_activity g SET mail_due=clock_timestamp()+interval '1 minute'
+     FROM accounts a WHERE a.id=g.owner_id AND g.id=(
+      SELECT id FROM global_activity WHERE mail_due<=clock_timestamp() AND at>clock_timestamp()-interval '1 day'
+       ORDER BY mail_due LIMIT 1 FOR UPDATE SKIP LOCKED)
+     RETURNING g.id,g.action,g.at,a.email`)
+    if (!row) return
+    try {
+      await deliver(row.id, inquiryRecipient(), 'operator-' + row.action, operatorMessage(row))
+      await pool.query('UPDATE global_activity SET mail_due=NULL WHERE id=$1', [row.id])
+    } catch (error) {
+      console.error('Operator mail delivery deferred', reason(error))
+    }
+  }
+}
 let running = false
 let again = false
 export async function drainMail(pool: Pool) {
-  if (!passwordLinksEnabled) return
   // Someone may be waiting for digits, so mail queued during a run does not wait for the next timer.
   again = true
   if (running) return
@@ -294,6 +365,8 @@ export async function drainMail(pool: Pool) {
   try {
     while (again) {
       again = false
+      await sendOperatorNotices(pool)
+      if (!passwordLinksEnabled) continue
       await sendLinks(pool)
       await sendAccountMails(pool)
     }
