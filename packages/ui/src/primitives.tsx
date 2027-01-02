@@ -534,6 +534,9 @@ export function ThemePicker({ value, onChange }: { value: Theme; onChange: (key:
     </fieldset>
   )
 }
+/** How many there are, as written on tabs and menus. */
+export const countText = (count: number) => (count > 99 ? '99+' : String(count))
+
 export function Tabs({
   label,
   items,
@@ -560,7 +563,7 @@ export function Tabs({
           <button type="button" key={t} aria-pressed={t === active} onClick={() => onChange(t)}>
             {Icon && <Icon aria-hidden />}
             {t}
-            {!!count && ` ${count > 99 ? '99+' : count}`}
+            {!!count && ` ${countText(count)}`}
           </button>
         )
       })}

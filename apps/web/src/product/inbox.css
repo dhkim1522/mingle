@@ -26,6 +26,12 @@
   left: calc(50% + 8px);
   box-shadow: 0 0 0 2px var(--surface);
 }
+@media (max-width: 700px) {
+  .msw-rail .msw-count {
+    top: 0;
+    left: calc(50% + 7px);
+  }
+}
 .msw-more-menu .msw-count {
   margin-left: auto;
 }

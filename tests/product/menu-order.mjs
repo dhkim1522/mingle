@@ -387,11 +387,11 @@ export async function menuOrderLayout({ page, origin, inspect }) {
   }
   await page.route(origin + '/v1/me', (route) => json(route, (me) => ({ ...me, menuOrder: order })))
   await page.route(/\/v1\/rooms(\?|$)/, (route) =>
-    json(route, (list) => ({ ...list, items: list.items.map((room) => ({ ...room, unreadCount: 3 })) })),
+    json(route, (list) => ({ ...list, items: list.items.map((room) => ({ ...room, unreadCount: 120 })) })),
   )
   await page.reload()
   await pcMenus(page, ['결재', '근태', '드라이브', '대화', '메일', '업무', '일정', '주소록'])
-  await expect(dots(rail(page)).first()).toBeVisible()
+  await expect(counts(button(page, '대화'))).toHaveAttribute('data-count', '99+')
   await inspect('menu-order')
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 })
