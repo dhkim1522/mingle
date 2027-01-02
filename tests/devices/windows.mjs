@@ -10,8 +10,15 @@ import { pageDevice } from './browser.mjs'
 const root = resolve(import.meta.dirname, '../..')
 const policy = 'HKLM\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments'
 const name = 'mingle.exe'
-const everyWindow = (act) =>
-  spawnSync('powershell', ['-NoProfile', '-Command', `(New-Object -ComObject Shell.Application).${act}()`])
+function powershell(command) {
+  const { status, stdout, stderr } = spawnSync('powershell', ['-NoProfile', '-Command', command], {
+    encoding: 'utf8',
+    timeout: 60_000,
+  })
+  assert.equal(status, 0, stderr)
+  return stdout.trim()
+}
+const everyWindow = (act) => powershell(`(New-Object -ComObject Shell.Application).${act}()`)
 
 function build(origin) {
   const executable = join(root, 'apps/desktop/src-tauri/target/release', name)
@@ -51,6 +58,8 @@ export async function windowsDevice({ origin, line, title, closing }) {
   let browser
   let page
   const running = () => app && app.exitCode === null && !app.signalCode
+  /** Whether the app has a window on the screen. A hidden one has no main window for Windows. */
+  const shows = () => powershell(`(Get-Process -Id ${app.pid}).MainWindowHandle`) !== '0'
   /** Ends the app as the menu of its icon does. Closing the window would only hide it while notifications are on. */
   async function quit() {
     if (!running()) return
@@ -67,6 +76,9 @@ export async function windowsDevice({ origin, line, title, closing }) {
   async function start() {
     await quit()
     app = spawn(executable, { stdio: 'inherit' })
+    await connect()
+  }
+  async function connect() {
     let refused
     for (const started = performance.now(); ; await pause(300)) {
       browser ??= await chromium
@@ -81,6 +93,22 @@ export async function windowsDevice({ origin, line, title, closing }) {
       if (page) return
       if (performance.now() - started > 60_000)
         throw Error(`앱이 시험 서버의 화면을 열지 않았습니다. ${refused ?? ''}`)
+    }
+  }
+  /** What the page itself says, asked over a connection that changes nothing about it. */
+  async function visibility() {
+    const targets = await (await fetch(`http://127.0.0.1:${debugging}/json/list`)).json()
+    const target = targets.find(({ url }) => url.startsWith(origin + '/'))
+    const socket = new WebSocket(target.webSocketDebuggerUrl)
+    try {
+      await once(socket, 'open', { signal: AbortSignal.timeout(5000) })
+      const answer = once(socket, 'message', { signal: AbortSignal.timeout(5000) })
+      const params = { expression: 'document.visibilityState', returnByValue: true }
+      socket.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params }))
+      const [{ data }] = await answer
+      return JSON.parse(data).result.result.value
+    } finally {
+      socket.close()
     }
   }
   closing.push(async () => {
@@ -107,21 +135,33 @@ export async function windowsDevice({ origin, line, title, closing }) {
       return stdout.split(/\r?\n/).filter(Boolean)
     },
     restart: start,
-    /** Closes the window, which hides the app while its notifications are on. */
+    /**
+     * Closes the window, which hides the app while its notifications are on. Playwright keeps a page that it is
+     * connected to awake and visible, so it lets go first: the app is then as alone as with a person.
+     */
     async leave() {
-      const hidden = () => page.evaluate(() => document.visibilityState === 'hidden')
-      for (let attempt = 0; !(await hidden()); attempt++) {
+      await browser.close()
+      browser = undefined
+      for (let attempt = 0; shows(); attempt++) {
         if (attempt > 15) throw Error('창을 닫아도 앱이 숨지 않음')
-        spawnSync('powershell', ['-NoProfile', '-Command', `(Get-Process -Id ${app.pid}).CloseMainWindow()`])
+        powershell(`[void](Get-Process -Id ${app.pid}).CloseMainWindow()`)
         await pause(1000)
       }
       assert.ok(running(), '창을 닫아도 앱은 계속 실행된다')
+      await pause(1000)
+      assert.equal(await visibility(), 'hidden', '숨은 화면')
     },
     /** Starting the app again brings the window back. */
     async back() {
-      const again = spawn(executable, { stdio: 'inherit' })
-      await Promise.race([once(again, 'exit'), pause(15_000)])
-      await page.waitForFunction(() => document.visibilityState === 'visible', undefined, { timeout: 15_000 })
+      if (!shows()) {
+        const again = spawn(executable, { stdio: 'inherit' })
+        await Promise.race([once(again, 'exit'), pause(15_000)])
+      }
+      for (let attempt = 0; !shows(); attempt++) {
+        if (attempt > 15) throw Error('다시 실행해도 창이 나오지 않음')
+        await pause(1000)
+      }
+      if (!browser) await connect()
     },
     async away() {
       everyWindow('MinimizeAll')

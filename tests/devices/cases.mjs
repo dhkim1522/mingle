@@ -2285,15 +2285,19 @@ export const cases = [
       const [hidden, shownText] = [token('숨긴 말'), token('보이는 말')]
       await oneMore(device, company, '새 메시지가 도착했어요.', () => say(lead, room, hidden), '푸시가 뜬다')
       // And while the app is out of sight, with the same words once more.
-      await device.leave()
-      await oneMore(
-        device,
-        company,
-        '새 메시지가 도착했어요.',
-        () => say(lead, room, token('안 보는 동안')),
-        '앱을 보고 있지 않아도 뜬다',
-      )
-      await device.back()
+      try {
+        await device.leave()
+        await oneMore(
+          device,
+          company,
+          '새 메시지가 도착했어요.',
+          () => say(lead, room, token('안 보는 동안')),
+          '앱을 보고 있지 않아도 뜬다',
+        )
+      } finally {
+        // Also after a failure, or nothing could be pressed in the checks that come next.
+        await device.back()
+      }
       const all = (await device.notes()).join()
       assert.ok(!all.includes(hidden) && !all.includes(lead.name), '보낸 사람과 내용이 보이지 않는다')
       await push.set({ preview: 'full' })

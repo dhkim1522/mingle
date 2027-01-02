@@ -11,10 +11,10 @@ const file = fileURLToPath(import.meta.url)
  */
 export function pushWorker(closing) {
   let worker
+  let ended
   let turn = Promise.resolve()
   closing.push(async () => {
     if (!worker || worker.exitCode !== null) return
-    const ended = once(worker, 'exit')
     worker.disconnect()
     await ended
   })
@@ -22,12 +22,12 @@ export function pushWorker(closing) {
     turn = turn
       .catch(() => {})
       .then(async () => {
-        worker ??= fork(file, { env: { ...process.env, MINGLE_INSTANCE: 'test' } })
+        if (!worker) {
+          worker = fork(file, { env: { ...process.env, MINGLE_INSTANCE: 'test' } })
+          ended = once(worker, 'exit').then(([code]) => [`보내는 프로세스가 끝남 (${code})`])
+        }
         // It may also end without an answer.
-        const answer = Promise.race([
-          once(worker, 'message'),
-          once(worker, 'exit').then(([code]) => [`보내는 프로세스가 끝남 (${code})`]),
-        ])
+        const answer = Promise.race([once(worker, 'message'), ended])
         worker.send(tenant)
         const [failed] = await answer
         if (failed) throw Error('푸시를 보내지 못함: ' + failed)
