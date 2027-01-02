@@ -10,7 +10,7 @@ on:
       - 'apps/web/src/product/device.ts'
       - '.github/workflows/windows.yml'
       - '.github/actions/prepare/**'
-  # Run on main to publish the installer. Other branches build and check only.
+  # Run on main for an installer to publish with apps/desktop/publish.mjs.
   workflow_dispatch:
 
 permissions:
@@ -22,7 +22,8 @@ concurrency:
 
 jobs:
   build:
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    # With our own runner the repository is private and Windows minutes cost money, so it runs by hand only.
+    if: github.event_name != 'pull_request' || (!github.event.pull_request.draft && !vars.MINGLE_RUNNER)
     runs-on: windows-2025
     timeout-minutes: 45
     defaults:
@@ -77,43 +78,3 @@ jobs:
           path: test-results/desktop/
           if-no-files-found: ignore
           retention-days: 7
-
-  # Publishes the exact file checked above. Build scripts never see the signing key, and the
-  # environment gives it to main only.
-  publish:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-    needs: build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    environment: windows-release
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/prepare
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: windows-installer
-          path: dist
-      - name: Sign the installer
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        # The version is signed too, so an older installer cannot be offered as a newer one.
-        run: |
-          file=$(ls "$PWD"/dist/mingle_*_x64-setup.exe)
-          version=${file##*/mingle_}
-          pnpm --filter @mingle/desktop exec tauri signer sign --app-version "${version%_x64-setup.exe}" "$file" > /dev/null
-      - name: Verify the signature and publish
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          node apps/desktop/release.mjs dist/*-setup.exe > dist/latest.json
-          gh release view windows > /dev/null 2>&1 ||
-            gh release create windows --target "$GITHUB_SHA" --latest=false --title '밍글 Windows 앱' \
-              --notes '`mingle_버전_x64-setup.exe` 가운데 가장 높은 버전을 내려받아 설치합니다. 이미 설치한 앱은 새 버전을 알려 줍니다. 테스트용이라 코드 서명이 없어 Windows가 경고를 표시합니다.'
-          # Installed apps read latest.json, so it changes last. Earlier installers stay for going back.
-          gh release upload windows dist/*-setup.exe --clobber
-          gh release upload windows dist/latest.json --clobber

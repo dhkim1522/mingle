@@ -31,7 +31,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # With our own runner the repository is private and these minutes cost money, so they run by hand only.
   android:
+    if: github.event_name == 'workflow_dispatch' || !vars.MINGLE_RUNNER
     strategy:
       fail-fast: false
       matrix:
@@ -76,6 +78,7 @@ jobs:
           if-no-files-found: ignore
 
   windows:
+    if: github.event_name == 'workflow_dispatch' || !vars.MINGLE_RUNNER
     runs-on: windows-2025
     timeout-minutes: 60
     defaults:
@@ -118,7 +121,7 @@ jobs:
 
   report:
     # A pull request from a copy of the repository may not write to the issue.
-    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: always() && needs.android.result != 'skipped' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     needs: [android, windows]
     runs-on: ubuntu-24.04
     timeout-minutes: 5

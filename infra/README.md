@@ -7,7 +7,7 @@ Phase 0은 **가상 데이터로 배포 경로와 복구 절차를 검증**한�
 | 구간 | 현재 구성 | 확인 방법 |
 | --- | --- | --- |
 | 로컬 | PostgreSQL 17, S3 호환 RustFS, Mailpit, Node.js 24 점검 서버, Caddy | `infra/local.sh check` |
-| GitHub | [Linux 자동 검사](../.github/workflows/infra.yml) | Actions의 verify 단계와 복원 결과 |
+| GitHub | [Linux 자동 검사](../.github/workflows/infra.yml), 비공개일 때 [로컬 러너](runner/README.md) | Actions의 verify 단계와 복원 결과 |
 | 시험 환경 | [Render 설정](../render.yaml), [Supabase 점검 역할](staging.sql) | 실제 HTTPS와 WSS, 커밋, DB와 비공개 버킷 조회를 대조 |
 | 운영 | 별도 배포 승인 대상 | 운영 계정·키·고객 데이터와 자동 배포는 연결하지 않음 |
 

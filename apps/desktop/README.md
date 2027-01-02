@@ -15,17 +15,17 @@
 
 ## 확인
 
-[Windows 앱 검사](../../.github/workflows/windows.yml)가 PR마다 Rust 검사, 임시 키로 하는 [업데이트 서명 검사](signature.test.mjs), 시험 서버에 붙인 [동작 확인](smoke.mjs), 설치 파일 빌드와 설치·제거를 실행한다. 설치 파일은 실행 결과의 `windows-installer`에서 7일 동안 받을 수 있다. 동작 확인은 창과 브라우저를 여러 번 띄우므로 GitHub Actions에서만 실행된다. 알림을 직접 누르는 동작과 작업 표시줄 아이콘 메뉴는 자동으로 확인하지 못하므로 테스트 PC에서 본다.
+[Windows 앱 검사](../../.github/workflows/windows.yml)가 PR마다([로컬 러너](../../infra/runner/README.md)를 쓰는 동안에는 수동으로) Rust 검사, 임시 키로 하는 [업데이트 서명 검사](signature.test.mjs), 시험 서버에 붙인 [동작 확인](smoke.mjs), 설치 파일 빌드와 설치·제거를 실행한다. 설치 파일은 실행 결과의 `windows-installer`에서 7일 동안 받을 수 있다. 동작 확인은 창과 브라우저를 여러 번 띄우므로 GitHub Actions에서만 실행된다. 알림을 직접 누르는 동작과 작업 표시줄 아이콘 메뉴는 자동으로 확인하지 못하므로 테스트 PC에서 본다.
 
 Windows나 macOS에 Rust가 있으면 `pnpm --filter @mingle/desktop tauri dev`로 앱을 열 수 있다. 로컬 서버에 붙이려면 `MINGLE_SERVER=http://127.0.0.1:<포트>`를 지정한다. macOS에서는 Windows 전용 동작(내려받기 표시, 업데이트 설치)을 확인할 수 없다.
 
 ## 배포
 
 1. `src-tauri/Cargo.toml`의 `version`을 올리고 `Cargo.lock`을 함께 갱신해 병합한다. 웹 화면만 바뀌었으면 새 앱을 배포하지 않는다.
-2. `main`에서 `Mingle Windows app` workflow를 수동 실행한다. 검사를 통과한 설치 파일에 서명해 `windows` 릴리스에 올리고, 마지막에 업데이트 정보 `latest.json`을 바꾼다. 서명에는 버전도 들어가며, 서명한 버전이 파일의 버전과 다르거나 이미 배포한 버전 이하이면 실패한다. 앱도 버전이 없거나 알린 버전과 다른 서명을 거부한다.
+2. `main`에서 `Mingle Windows app` workflow를 수동 실행한다. 성공하면 서명 키가 있는 PC에서 `node apps/desktop/publish.mjs <실행 번호> <키 파일>`을 실행한다. 검사를 통과한 설치 파일에 서명해 공개 저장소 [mingle-releases](https://github.com/dhkim1522/mingle-releases/releases/tag/windows)의 `windows` 릴리스에 올리고, 마지막에 업데이트 정보 `latest.json`을 바꾼다. 그 저장소에는 설치 파일만 두고 코드는 올리지 않는다. 서명에는 버전도 들어가며, 서명한 버전이 파일의 버전과 다르거나 이미 배포한 버전 이하이면 실패한다. 앱도 버전이 없거나 알린 버전과 다른 서명을 거부한다.
 3. 테스트 PC에서 설치·업데이트와 로그인·대화·업무·결재·출근을 확인한다. 창을 닫은 뒤 알림이 오고, 누르면 해당 화면이 열리는지도 본다.
 
-업데이트 서명 키는 `main`에서만 쓸 수 있는 GitHub 환경 `windows-release`에 있다. 키를 잃으면 설치된 앱이 새 버전을 받지 못해 다시 설치해야 하므로 저장소 밖에 따로 보관한다.
+업데이트 서명 키는 GitHub에 두지 않고 소유자의 PC에만 둔다. 키를 잃으면 설치된 앱이 새 버전을 받지 못해 다시 설치해야 하므로 다른 곳에도 사본을 보관한다.
 
 - **설치 경고** 테스트용이라 코드 서명이 없다. SmartScreen 경고에서 ‘추가 정보 → 실행’을 누른다. 스마트 앱 컨트롤이 켜진 PC에서는 실행할 수 없다.
 - **업데이트 실패** 내려받기·서명 확인·설치 시작이 실패하면 쓰던 앱을 그대로 둔다. 설치한 새 버전에 문제가 있으면 릴리스에 남아 있는 이전 설치 파일로 다시 설치하고, 고친 내용을 더 높은 버전으로 배포한다. 자동으로 되돌리지는 않는다.
