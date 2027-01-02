@@ -456,6 +456,51 @@ export async function notificationPreferences(browser, origin, keys) {
 
 // The real registered worker handles both events. Stand in for the OS and
 // the preview endpoint so this also works without an external push provider.
+/** A notification opens a new window. Nobody has used the keyboard there, so nothing is outlined as if they had. */
+export async function openedByNotification(browser, origin, keys) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ko-KR' })
+  const reader = api(origin)
+  const sender = api(origin)
+  try {
+    const page = await context.newPage()
+    await loginPage(page, origin, keys, 'yun')
+    await page.getByRole('button', { name: '알림', exact: true }).first().waitFor()
+    await page.close()
+    const [{ membershipId }] = await reader.login('yun', keys.yun, 'sand')
+    await sender.login('min', keys.min, 'sand')
+    const room = await sender.post('/rooms', { kind: 'direct', otherMemberIds: [membershipId] }, [200, 201])
+    const text = '알림으로 여는 메시지 ' + randomUUID().slice(0, 8)
+    const title = '알림으로 여는 업무 ' + randomUUID().slice(0, 8)
+    await sender.post('/rooms/' + room.id + '/messages', { body: text, clientMessageId: randomUUID() })
+    await sender.post('/teams/product/tasks', { title, assigneeId: membershipId })
+    const { items } = await reader.get('/notifications?limit=20')
+    const focused = (opened) =>
+      opened.evaluate(() => {
+        const { outlineStyle } = getComputedStyle(document.activeElement)
+        return { text: document.activeElement.textContent, outlined: outlineStyle !== 'none' }
+      })
+    for (const [kind, shown] of [
+      ['message', text],
+      ['task', '업무 상세'],
+    ]) {
+      const opened = await context.newPage()
+      await opened.goto(origin + '/app#notification=' + items.find((item) => item.kind === kind).id)
+      // It still has the focus, for a screen reader to go on from there.
+      await expect.poll(async () => (await focused(opened)).text).toContain(shown)
+      assert.equal((await focused(opened)).outlined, false, kind)
+      if (kind === 'task') {
+        await opened.keyboard.press('Tab')
+        await expect(opened.getByRole('button', { name: '닫기', exact: true })).toBeFocused()
+        assert.equal((await focused(opened)).outlined, true, 'the keyboard keeps its outline')
+      }
+      await opened.close()
+    }
+  } finally {
+    for (const client of [reader, sender])
+      await client.request('DELETE', '/auth/sessions/current', undefined, 204).catch(() => {})
+    await context.close()
+  }
+}
 async function verifyWorker(context) {
   const worker = context.serviceWorkers().find((sw) => sw.url().endsWith('/notification-worker.js'))
   assert.ok(worker)

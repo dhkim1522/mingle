@@ -247,9 +247,6 @@
   line-height: var(--leading-intro);
   overflow-wrap: anywhere;
 }
-.msw-mail-read > h1:focus {
-  outline: none;
-}
 .msw-mail-people {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
