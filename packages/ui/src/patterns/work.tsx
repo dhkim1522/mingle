@@ -250,7 +250,7 @@ export function TaskCard({
   onStatusChange,
   onDragStart,
 }: TaskCardProps) {
-  const [, month, day] = dueDate?.split('-') ?? []
+  const [year, month, day] = dueDate?.split('-') ?? []
   const DateIcon = status === 'done' ? CircleCheck : CalendarDays
   return (
     <article
@@ -298,14 +298,17 @@ export function TaskCard({
       {project && <span className="mg-task-project">{project}</span>}
       <div className="mg-task-meta">
         <DateIcon size={16} aria-label={taskLabels[status]} />
-        {month && day ? (
-          <time dateTime={dueDate}>
-            {Number(month)}월 {Number(day)}일
-          </time>
-        ) : (
-          '날짜 미정'
-        )}
-        {daysLate > 0 && <Badge tone="rose">{daysLate}일 지남</Badge>}
+        <div className="mg-task-date">
+          {month && day ? (
+            <time dateTime={dueDate}>
+              {year}년 {Number(month)}월{'\u00a0'}
+              {Number(day)}일
+            </time>
+          ) : (
+            '날짜 미정'
+          )}
+          {daysLate > 0 && <Badge tone="rose">{daysLate}일 지남</Badge>}
+        </div>
         {assignee && (
           <span title={assignee}>{avatar ?? <Avatar name={assignee} tone={tone} size={30} />}</span>
         )}
