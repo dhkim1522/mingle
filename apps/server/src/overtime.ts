@@ -122,10 +122,7 @@ export function backFromLeave(
   })
 }
 
-/**
- * The time between clock-in and clock-out without the breaks, as home shows a finished day (dayWorked in
- * home-day.ts). Nobody knows it before the clock-out.
- */
+/** The time between clock-in and clock-out without the breaks. Nobody knows it before the clock-out. */
 export function workedMinutes({ schedule, own, start, end }: WorkRecord) {
   if (!schedule || end === null) return undefined
   const shift = scheduled(schedule)
