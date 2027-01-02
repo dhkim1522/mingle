@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { dirname, relative, resolve } from 'node:path'
 import test from 'node:test'
 import { isDocumentationOnly, scope } from '../../scripts/ci-scope.mjs'
@@ -216,4 +216,16 @@ test('every module the product checks import still requires them', () => {
     'scripts/release-checked.mjs',
   ]
   for (const file of modules(...entries)) assert.equal(scope(diff(file)).product, true, file)
+})
+
+test('초안에서 건너뛴 실행이 검토를 연 PR의 검사를 취소하지 않는다', () => {
+  // A push and opening the review at the same moment start two runs, and the later one cancels the earlier.
+  const folder = new URL('../../.github/workflows/', import.meta.url)
+  const groups = readdirSync(folder).flatMap((name) => {
+    const text = readFileSync(new URL(name, folder), 'utf8')
+    const group = /^concurrency:\n {2}group: (.+)\n {2}cancel-in-progress: .*pull_request/m.exec(text)?.[1]
+    return group ? [[name, group]] : []
+  })
+  assert.ok(groups.length)
+  for (const [name, group] of groups) assert.match(group, /github\.event\.pull_request\.draft/, name)
 })
