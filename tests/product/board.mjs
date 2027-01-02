@@ -424,6 +424,7 @@ export async function board(browser, origin, keys) {
       viewport: { width: 1440, height: 900 },
       isMobile: true,
       hasTouch: true,
+      reducedMotion: 'reduce',
     })
     try {
       const touch = await tablet.newPage()
@@ -438,6 +439,15 @@ export async function board(browser, origin, keys) {
       await status.selectOption(next)
       await expect(status).toHaveValue(next)
       await expect(status).not.toBeFocused()
+
+      // A touched button keeps :hover, but not the look of a mouse over it. When a tap sets it varies, so
+      // the pointer is placed there.
+      await touch.setViewportSize({ width: 390, height: 844 })
+      const teams = button(touch, '팀·프로젝트')
+      const plain = await teams.evaluate(fill)
+      await teams.hover()
+      await expect.poll(() => teams.evaluate((el) => el.matches(':hover'))).toBe(true)
+      assert.equal(await teams.evaluate(fill), plain)
     } finally {
       await tablet.close()
     }
