@@ -326,7 +326,9 @@ async function screens({ browser, origin, keys, admin }) {
       await route.fulfill({ response, json: { ...(await response.json()), ...none } })
     })
     await loginPage(member, origin, keys, 'yun')
-    await expect(member.getByText('근무일이 아니에요')).toBeVisible()
+    // The usual hours are not shown on a day off, and working is still possible.
+    await expect(member.getByRole('button', { name: '출근하기', exact: true })).toBeVisible()
+    await expect(member.locator('.home-meter small')).toHaveText(['', ''])
     await loginPage(page, origin, keys, 'min')
     await page.goto(origin + '/admin')
     const btn = (name, root = page) => root.getByRole('button', { name, exact: true })
