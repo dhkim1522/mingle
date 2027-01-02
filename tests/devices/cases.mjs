@@ -9,9 +9,12 @@ import {
   menu,
   message,
   openRoom,
+  shown,
   signIn,
   signOut,
+  status,
   token,
+  unread,
   until,
   write,
 } from './scenarios.mjs'
@@ -1147,7 +1150,7 @@ export const cases = [
     },
   },
   {
-    ids: ['T04', 'T05', 'A11'],
+    ids: ['T04', 'T05', 'A11', 'N09'],
     who: null,
     title: '인사 이동과 퇴사',
     async run({ device, company: { admin, both, dev, design, designer, lead, member } }) {
@@ -2006,6 +2009,154 @@ export const cases = [
       }
       await device.open(device.origin + '/app')
       await signOut(device)
+    },
+  },
+  {
+    ids: ['D01', 'D31'],
+    title: '새 대화가 바로 오고, 다른 기기에서 읽으면 안 읽음이 사라짐',
+    async run({ device, me, company: { lead } }) {
+      const room = await direct(lead, me)
+      const mine = async () => (await me.get('/rooms')).items.find(({ id }) => id === room.id)
+      // On a phone the conversation covers the menu.
+      const away = async () => {
+        if (await device.visible(button('대화 목록'))) await device.tap(button('대화 목록'))
+        await menu(device, '업무')
+      }
+      await openRoom(device, lead.name)
+      const [live, later, last] = [token('열어 둔 채'), token('다른 화면에서'), token('다른 기기에서')]
+      await say(lead, room, live)
+      await device.see(message(live))
+      await write(device, token('답장'))
+      await until(async () => !(await mine()).unreadCount, '열어 둔 대화는 읽은 것이 된다')
+      await away()
+      const before = await unread(device)
+      await say(lead, room, later)
+      await until(async () => (await unread(device)) === before + 1, '안 읽음이 뜬다')
+      await openRoom(device, lead.name)
+      await device.see(message(later))
+      await until(async () => !(await mine()).unreadCount, '읽으면 읽은 것이 된다')
+      // The same person reads on another device.
+      await away()
+      await until(async () => (await unread(device)) === before, '안 읽음이 사라진다')
+      const sent = await say(lead, room, last)
+      await until(async () => (await unread(device)) === before + 1, '안 읽음이 다시 뜬다')
+      await me.request('PUT', `/rooms/${room.id}/read`, { seq: sent.seq }, [200, 204])
+      await until(async () => (await unread(device)) === before, '다른 기기에서 읽어도 사라진다')
+    },
+  },
+  {
+    ids: ['D24'],
+    title: '사진을 보내고 모두가 같은 사진을 엶',
+    async run({ device, me, company: { lead } }) {
+      const room = await direct(lead, me)
+      await openRoom(device, lead.name)
+      const name = `${token('시안')}.png`
+      const data = await device.run(() => {
+        const canvas = Object.assign(document.createElement('canvas'), { width: 320, height: 200 })
+        const paint = canvas.getContext('2d')
+        paint.fillStyle = '#2266cc'
+        paint.fillRect(0, 0, 320, 200)
+        return canvas.toDataURL('image/png').split(',')[1]
+      })
+      const picture = Buffer.from(data, 'base64')
+      await device.attach('파일 첨부', { name, mimeType: 'image/png', buffer: picture })
+      await device.see(button(name + ' 제거'))
+      await device.tap(button('메시지 전송'))
+      await device.see(button(name + ' 크게 보기'), 40_000)
+      let received
+      await until(async () => {
+        const { items } = await lead.get(`/rooms/${room.id}/messages?limit=20`)
+        received = items.flatMap(({ attachmentIds }) => attachmentIds ?? [])
+        return received.length > 0
+      }, '상대에게 간다')
+      const wide = (image) => [image.readUInt32BE(16), image.readUInt32BE(20)]
+      assert.deepEqual(wide(await lead.get(`/attachments/${received.at(-1)}/content`)), wide(picture))
+      await device.tap(button(name + ' 크게 보기'))
+      await until(
+        () =>
+          device.run(() =>
+            [...document.querySelectorAll('[role=dialog] img')].some(
+              ({ complete, naturalWidth }) => complete && naturalWidth > 0,
+            ),
+          ),
+        '보낸 사진이 크게 열린다',
+      )
+      await device.open(device.origin + '/app')
+    },
+  },
+  {
+    ids: ['D29', 'D30'],
+    title: '연결이 끊긴 동안 온 대화와 보낸 대화',
+    async run({ device, me, company: { lead } }) {
+      const room = await direct(lead, me)
+      await openRoom(device, lead.name)
+      const texts = ['끊기기 전', '끊긴 사이 하나', '끊긴 사이 둘', '끊긴 사이 셋'].map(token)
+      await say(lead, room, texts[0])
+      await device.see(message(texts[0]))
+      const own = token('끊긴 채 보낸 말')
+      await device.offline(true)
+      for (const text of texts.slice(1)) await say(lead, room, text)
+      await write(device, own)
+      assert.deepEqual(await shown(device, texts), texts.slice(0, 1))
+      await device.offline(false)
+      await until(
+        async () => (await shown(device, texts)).length >= texts.length,
+        '놓친 대화가 모두 온다',
+        40_000,
+      )
+      assert.deepEqual(await shown(device, texts), texts)
+      const failed = button('전송 실패, 메뉴 열기')
+      if (await device.visible(failed)) {
+        await device.tap(failed)
+        await device.tap({ role: 'menuitem', name: '다시 보내기' })
+      }
+      const arrived = async () =>
+        (await lead.get(`/rooms/${room.id}/messages?limit=50`)).items.filter(({ body }) => body === own)
+          .length
+      await until(async () => (await arrived()) > 0, '보낸 말이 간다', 40_000)
+      assert.equal(await arrived(), 1, '한 번만 간다')
+      assert.equal((await shown(device, [own])).length, 1)
+    },
+  },
+  {
+    ids: ['N10'],
+    who: null,
+    title: '관리자 권한을 주고 회수하면 바로 적용',
+    async run({ device, company: { admin, dev } }) {
+      const person = await admin.colleague('ro' + crypto.randomUUID().slice(0, 4), '권한', [dev.id])
+      if (device.person) await signOut(device)
+      await signIn(device, person)
+      const path = '/admin/members/' + person.id
+      const change = async (on) => {
+        const now = await admin.get(path)
+        await admin.patch(path, { roles: { ...now.roles, admin: on } }, now.etag)
+        await device.see(button(/로그인/))
+      }
+      const reply = () => status(device, '/admin/overview', person.id)
+      assert.equal(await reply(), 403)
+      await change(true)
+      await signIn(device, person)
+      assert.equal(await reply(), 200)
+      await change(false)
+      await signIn(device, person)
+      assert.equal(await reply(), 403)
+      await signOut(device)
+    },
+  },
+  {
+    ids: ['S07'],
+    on: ['android', 'iphone'],
+    app: true,
+    title: '내려받은 파일이 휴대폰에 저장됨',
+    async run({ device, me }) {
+      const name = `mingle-${crypto.randomUUID().slice(0, 8)}.txt`
+      const body = `가상 자료 ${crypto.randomUUID()}`
+      await driveFile(me, name, body)
+      await menu(device, '드라이브')
+      await device.tap(button(name + ' 메뉴'))
+      await choose(device, '내려받기')
+      assert.equal(await device.saved(name), body, '저장된 파일이 원본과 같다')
+      await device.see(row(name))
     },
   },
 ]

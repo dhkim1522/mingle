@@ -156,6 +156,28 @@ export async function androidDevice({ origin, line, title, show, closing }) {
       await pause(3000)
       await shell(`am start -W -n ${app}/app.mingle.dev.MainActivity`)
     },
+    /** Presses save on the system's own screen and reads the file that is then on the phone. */
+    async saved(name) {
+      const file = `/sdcard/Download/${name}`
+      for (let attempt = 0; attempt < 60; attempt++) {
+        if ((await shell(`ls ${file} 2>/dev/null`)) === file) {
+          const body = await shell(`cat ${file}`)
+          await shell(`rm ${file}`)
+          return body
+        }
+        const screen = await shell(
+          'uiautomator dump /sdcard/mingle.xml >/dev/null 2>&1; cat /sdcard/mingle.xml',
+        )
+        const at = screen
+          .match(/<node[^>]*resource-id="android:id\/button1"[^>]*>/)?.[0]
+          .match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/)
+          ?.slice(1)
+          .map(Number)
+        if (at) await shell(`input tap ${(at[0] + at[2]) / 2} ${(at[1] + at[3]) / 2}`)
+        await pause(500)
+      }
+      throw Error('휴대폰에 파일이 저장되지 않음')
+    },
     async turn(sideways) {
       await shell('settings put system accelerometer_rotation 0')
       await shell(`settings put system user_rotation ${sideways ? 1 : 0}`)

@@ -142,7 +142,7 @@ const group = (from, name, others) =>
 const unread = async (device) =>
   Number((await device.describe(button('대화', { within: nav })))?.match(/안 읽음 (\d+)건/)?.[1] ?? 0)
 
-export { button, dialog, message, nav, openRoom, seat, signOut, status, token, until, write }
+export { button, dialog, message, nav, openRoom, seat, shown, signOut, status, token, unread, until, write }
 
 /** The order in which a device shows these messages, each as often as it is shown. */
 const shown = async (device, texts) =>
