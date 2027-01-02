@@ -15,6 +15,7 @@ const names = (page) => page.locator('.ma-order-row > span')
 const grip = (page, name) => button(page, name + ' 끌어서 옮기기')
 const line = (page) => page.locator('.msw-rail-line')
 const dots = (root) => root.locator('.msw-dot:visible')
+const counts = (root) => root.locator('.msw-count:visible')
 const pcMenus = async (page, list) =>
   expect(rail(page).getByRole('button')).toHaveText(['홈', ...list, '알림', '설정', /.+/])
 const phoneBar = async (page, list) =>
@@ -28,9 +29,10 @@ export async function menuOrder(browser, origin, keys) {
   const away = await freshCompany(origin, operator, keys.owner, '메뉴 격리')
   const team = await admin.post('/admin/teams', { name: '메뉴팀' })
   const yun = await admin.colleague('yun', '이윤서', [team.id])
+  const sol = await admin.colleague('sol', '박솔', [team.id])
   await server(origin, { admin, away, yun })
   await desktop(browser, origin, { admin, yun })
-  await handset(browser, origin, { admin, yun })
+  await handset(browser, origin, { admin, yun, sol })
 }
 
 async function server(origin, { admin, away, yun }) {
@@ -250,7 +252,7 @@ async function desktop(browser, origin, { admin, yun }) {
   }
 }
 
-async function handset(browser, origin, { admin, yun }) {
+async function handset(browser, origin, { admin, yun, sol }) {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     hasTouch: true,
@@ -314,6 +316,7 @@ async function handset(browser, origin, { admin, yun }) {
     await expect(moreItems).toHaveText(['대화', '메일', '드라이브', '주소록', '근태', '개인 설정'])
     await expect(dots(more)).toHaveCount(0)
     await expect(button(more, '대화')).toHaveAccessibleDescription('안 읽음 1건')
+    await expect(counts(button(more, '대화'))).toHaveAttribute('data-count', '1')
     await button(more, '대화').click()
     await expect(button(page, '더보기')).toHaveAttribute('aria-current', 'page')
     await page.getByRole('button', { name: /안녕하세요/ }).click()
@@ -325,6 +328,29 @@ async function handset(browser, origin, { admin, yun }) {
     await expect(page.getByLabel('메시지 보내기')).toHaveCount(0)
     await expect(dots(rail(page))).toHaveCount(0)
     await expect(button(page, '더보기')).not.toHaveAccessibleDescription(/안 읽음/)
+
+    // A conversation that is not to notify keeps its number in the list, away from the menu and the tab.
+    const say = (to, body) => admin.post(`/rooms/${to.id}/messages`, { clientMessageId: randomUUID(), body })
+    const otherMemberIds = [yun.id, sol.id]
+    const quiet = await admin.post('/rooms', { kind: 'group', name: '조용한 방', otherMemberIds })
+    const silence = { pinned: false, alerts: 'off' }
+    await yun.request('PUT', `/rooms/${quiet.id}/preferences`, silence, 200)
+    await say(quiet, '천천히 보세요')
+    const row = page.locator('.msw-room-list').getByTitle('조용한 방')
+    await expect(row).toHaveAccessibleDescription('안 읽음 1건')
+    await expect(row).toHaveAttribute('data-unread', 'false')
+    await expect(row.locator('.msw-count')).toHaveAttribute('data-quiet', 'true')
+    const tab = page.getByRole('group', { name: '대화 읽음 상태' }).getByRole('button').nth(1)
+    await expect(tab).toHaveText('안 읽음')
+    await expect(dots(rail(page))).toHaveCount(0)
+    // Others count, and so does a quiet one that calls this person.
+    await say(room, '하나 더')
+    await expect(tab).toHaveText('안 읽음 1')
+    await expect(dots(rail(page))).toHaveCount(1)
+    await say(quiet, '@이윤서 확인해 주세요')
+    await expect(tab).toHaveText('안 읽음 3')
+    await expect(row).toHaveAttribute('data-unread', 'true')
+    await expect(row.locator('.msw-count')).toHaveAttribute('data-quiet', 'false')
 
     // Every menu still opens from where it now is, and a new sign-in keeps the order.
     for (const name of bar) {
@@ -361,11 +387,11 @@ export async function menuOrderLayout({ page, origin, inspect }) {
   }
   await page.route(origin + '/v1/me', (route) => json(route, (me) => ({ ...me, menuOrder: order })))
   await page.route(/\/v1\/rooms(\?|$)/, (route) =>
-    json(route, (list) => ({ ...list, items: list.items.map((room) => ({ ...room, unreadCount: 3 })) })),
+    json(route, (list) => ({ ...list, items: list.items.map((room) => ({ ...room, unreadCount: 120 })) })),
   )
   await page.reload()
   await pcMenus(page, ['결재', '근태', '드라이브', '대화', '메일', '업무', '일정', '주소록'])
-  await expect(dots(rail(page)).first()).toBeVisible()
+  await expect(counts(button(page, '대화'))).toHaveAttribute('data-count', '99+')
   await inspect('menu-order')
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 })
