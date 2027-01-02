@@ -576,14 +576,14 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
     setCreated(undefined)
     if (id) refresh('room.changed')
   }
-  const command = useCommand()
   /** Goes to the conversation with one person, which the server makes when there is none yet. */
   async function startDirect(person: Member) {
     const known = roomRows?.find((room) => room.kind === 'direct' && room.memberIds.includes(person.id))
     // The server brings a hidden one back to the list.
     if (known && !known.hidden) return enter(known.id)
     const body: Schema['RoomInput'] = { kind: 'direct', otherMemberIds: [person.id] }
-    const room = await client.request<Room>('/rooms', { method: 'POST', body, key: command('/rooms', body) })
+    // A key of its own each time: a repeated one is not carried out, and two people have one conversation anyway.
+    const room = await client.request<Room>('/rooms', { method: 'POST', body })
     enter(room.id)
   }
   function openArea(id: Area) {

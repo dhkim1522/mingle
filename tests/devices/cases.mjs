@@ -260,16 +260,21 @@ export const cases = [
       await device.tap(button(undefined, { has: lead.name, within: { role: 'main' } }))
       await device.tap(button('1:1 대화', { within: dialog('구성원 프로필') }))
       await device.see(message(text))
-      // One that was hidden comes back to the list with it.
-      await me.request('PUT', `/rooms/${room.id}/hidden`, { hidden: true }, 204)
+      // One that was hidden comes back to the list with it, each time and without opening the app again.
       const hidden = async () => (await me.get('/rooms')).items.find(({ id }) => id === room.id).hidden
-      assert.equal(await hidden(), true)
       await device.open(device.origin + '/app')
-      await menu(device, '주소록')
-      await device.tap(button(undefined, { has: lead.name, within: { role: 'main' } }))
-      await device.tap(button('1:1 대화', { within: dialog('구성원 프로필') }))
-      await device.see(message(text))
-      await until(async () => !(await hidden()), '숨긴 대화가 목록에 돌아온다')
+      for (const time of ['처음', '다시']) {
+        await menu(device, '주소록')
+        await me.request('PUT', `/rooms/${room.id}/hidden`, { hidden: true }, 204)
+        assert.equal(await hidden(), true)
+        // The open app has to hear of it first.
+        await pause(1500)
+        await device.tap(button(undefined, { has: lead.name, within: { role: 'main' } }))
+        await device.tap(button('1:1 대화', { within: dialog('구성원 프로필') }))
+        await device.see(message(text))
+        await until(async () => !(await hidden()), `숨긴 대화가 목록에 돌아온다: ${time}`)
+        if (await device.visible(button('대화 목록'))) await device.tap(button('대화 목록'))
+      }
       assert.equal((await direct(me, lead)).id, room.id)
     },
   },
