@@ -377,16 +377,25 @@ export async function worklogPerformance(origin, keys) {
     return performance.now() - from
   }
   const month = 'from=2026-10-01&to=2026-11-01'
-  const look = async () => {
-    const { people } = await viewer.get('/hr/attendance?' + month)
-    assert.ok(
-      people.filter((one) => one.memberId.startsWith('log-')).every((one) => one.workedMinutes === 31 * 480),
-    )
+  // The records are read in parts. Nobody's may be left out or counted twice where two parts meet.
+  const look = async (period = month, length = 31) => {
+    const { total, people } = await viewer.get('/hr/attendance?' + period)
+    const added = people.filter((one) => one.memberId.startsWith('log-'))
+    assert.equal(added.length, 500)
+    assert.ok(added.every((one) => one.workedMinutes === length * 480))
+    return total
   }
   const looks = []
-  for (let i = 0; i < 5; i++) looks.push(await timed(look))
-  const days = await timed(() => viewer.get(`/hr/attendance/days?${month}&limit=100`))
-  const quarter = await timed(() => viewer.get('/hr/attendance?from=2026-08-01&to=2026-11-01'))
+  for (let i = 0; i < 5; i++) looks.push(await timed(() => look()))
+  const total = await look()
+  const days = await timed(async () => {
+    const list = await viewer.get(`/hr/attendance/days?${month}&limit=100`)
+    assert.deepEqual(list.total, total)
+    // The latest day first, whichever part it came in.
+    assert.equal(new Set(list.items.map((day) => day.memberId)).size, 100)
+    assert.ok(list.items.every((day) => day.date === '2026-10-31' && day.workedMinutes === 480))
+  })
+  const quarter = await timed(() => look('from=2026-08-01&to=2026-11-01', 92))
   const saver = api(origin)
   await saver.login('yun', keys.yun, 'sand')
   const busy = Promise.all([look(), look(), look()])
