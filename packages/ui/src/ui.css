@@ -161,6 +161,11 @@ textarea:disabled {
   outline: 3px solid var(--accent-ink);
   outline-offset: 3px;
 }
+/* A message, heading or note that the page moves to, so that it is read next. There is nothing to press, and a
+   page that has just opened would draw the line for somebody who never touched the keyboard. */
+:is(h1, h2, h3, p, div, section)[tabindex="-1"]:not([role]):focus-visible {
+  outline: 0;
+}
 svg {
   flex-shrink: 0;
 }
