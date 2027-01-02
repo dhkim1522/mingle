@@ -395,9 +395,6 @@
   font-size: var(--font-name);
   font-weight: 700;
 }
-.mx-organization .mx-member-filter {
-  width: auto;
-}
 .mx-list {
   box-shadow: var(--card-shadow);
   display: grid;

@@ -68,6 +68,7 @@ import {
 import { useFieldErrors } from './field-errors'
 import { endAfter, type FieldRule } from './field-rules'
 import { IssuedAccounts } from './issued-accounts'
+import { FilterChips, ListFilters, optionFilter } from './list-filters'
 import { orgScope } from './org-scope'
 import { MemberAvatar, PhotoProvider } from './photos'
 import { usePreferences } from './preferences'
@@ -401,6 +402,17 @@ function CompanyAdmin({
       m.roles.leadTeamIds.length > 0) &&
     [m.email, m.displayName].join(' ').toLowerCase().includes(query.trim().toLowerCase())
   const filtered = (staff?.main ?? members).filter(inView)
+  const filters = [
+    optionFilter<typeof memberFilter>({
+      label: '계정 상태',
+      value: memberFilter,
+      options: [
+        { value: 'all', name: '모든 상태' },
+        ...memberStates.map(({ id, label }) => ({ value: id, name: label, status: label })),
+      ],
+      onChange: filterMembers,
+    }),
+  ]
   const extra = staff?.extra.filter(inView) ?? []
   const editable = (m: Schema['AdminMember']) =>
     m.status !== 'departed' &&
@@ -700,21 +712,9 @@ function CompanyAdmin({
                               placeholder="이름·아이디 검색"
                               onChange={(e) => search(e.target.value)}
                             />
-                            <Select
-                              compact
-                              aria-label="계정 상태"
-                              className="mx-member-filter"
-                              value={memberFilter}
-                              onChange={(e) => filterMembers(e.target.value as typeof memberFilter)}
-                            >
-                              <option value="all">모든 상태</option>
-                              {memberStates.map(({ id, label }) => (
-                                <option key={id} value={id}>
-                                  {label}
-                                </option>
-                              ))}
-                            </Select>
+                            <ListFilters filters={filters} />
                           </div>
+                          <FilterChips filters={filters} />
                           {memberView === '조직' &&
                             (current ? (
                               <p className="mx-muted">

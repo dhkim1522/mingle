@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { expect } from '@playwright/test'
 import { api } from './access.mjs'
+import { filterField, filterOption, pickFilter } from './list-filter.mjs'
 import { fixture, loginPage } from './managed-login.mjs'
 import { activateLink } from './password-links.mjs'
 import { chooseOne, peopleField, peopleList } from './people.mjs'
@@ -225,7 +226,7 @@ export async function adminUpdates(browser, origin, keys) {
       suspendedMembers: 1,
       departedMembers: 1,
     })
-    const filter = admin.getByRole('combobox', { name: '계정 상태' })
+    const filter = filterField(admin, '계정 상태')
     for (const [label, value, who, count] of [
       ['사용 중', 'active', account, 2],
       ['재발급 필요', 'expired', stale, 1],
@@ -246,19 +247,34 @@ export async function adminUpdates(browser, origin, keys) {
             'data-tone',
             'rose',
           )
-      } else await filter.selectOption(value)
-      await expect(filter).toHaveValue(value)
+      } else await pickFilter(admin, '계정 상태', '퇴사')
+      await expect(filter).toHaveText(label ?? '퇴사')
       await expect(admin.getByText(who.email, { exact: true })).toBeVisible()
       await expect(admin.locator('.ma-members > *')).toHaveCount(count)
       // Nothing can be changed after a departure, so that row alone does not open.
       await expect(row(who.email)).toHaveCount(value === 'departed' ? 0 : 1)
     }
+    // A phone keeps the filter in one icon, and pressing the chosen state above the list takes it back.
+    const size = admin.viewportSize()
+    await admin.setViewportSize({ width: 390, height: 844 })
+    await button(admin, '퇴사 필터 해제').click()
+    await expect(row(stale.email)).toBeVisible()
+    await button(admin, '필터').click()
+    await filterOption(admin, '재발급 필요').click()
+    await expect(admin.locator('.ma-members > *')).toHaveCount(1)
+    await expect(button(admin, '재발급 필요 필터 해제')).toBeVisible()
+    await admin.setViewportSize(size)
     await button(admin, '관리 홈').click()
     await expect(admin.getByRole('heading', { name: '구성원 4명 퇴사 1명' })).toBeVisible()
     await button(admin, '조직 관리').click()
     await limitedAdmin()
 
     await loginPage(ops, origin, keys, 'owner', '/admin')
+    await button(ops, '필터').click()
+    await expect(ops.getByRole('menuitemradio')).toHaveText(['모든 상태', '운영 중', '개설 중', '정지'])
+    await filterOption(ops, '정지').click()
+    await expect(button(ops, new RegExp(name))).toHaveCount(0)
+    await button(ops, '정지 필터 해제').click()
     await button(ops, new RegExp(name)).click()
     const modal = ops.getByRole('dialog')
     async function act(label, reason, submit) {

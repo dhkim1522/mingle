@@ -67,6 +67,7 @@ import {
 import { FieldRejected, useFieldErrors } from './field-errors'
 import { accountId, companyCode } from './field-rules'
 import { AccountName, IssuedAccounts } from './issued-accounts'
+import { FilterChips, ListFilters, optionFilter } from './list-filters'
 import { Activity, ScopedData } from './platform-data'
 import { Preferences, usePreferences } from './preferences'
 import { holdPage } from './quiet-update'
@@ -298,6 +299,21 @@ function Console({
       (!state || state === t.state) &&
       [t.name, t.domain].some((value) => value.toLowerCase().includes(query.trim().toLowerCase())),
   )
+  const filters = [
+    optionFilter<Tenant['state'] | ''>({
+      label: '고객사 상태',
+      value: state ?? '',
+      options: [
+        { value: '', name: '모든 상태' },
+        ...(['active', 'provisioning', 'suspended'] as const).map((value) => ({
+          value,
+          name: states[value],
+          status: states[value],
+        })),
+      ],
+      onChange: (value) => filter(value || undefined),
+    }),
+  ]
   const nextState = target?.state === 'suspended' ? 'active' : 'suspended'
   function go(id: string) {
     if (access) return
@@ -625,20 +641,9 @@ function Console({
                   value={query}
                   onChange={(event) => search(event.target.value)}
                 />
-                <Select
-                  compact
-                  aria-label="고객사 상태"
-                  value={state ?? ''}
-                  onChange={(event) =>
-                    filter((event.target.value || undefined) as Tenant['state'] | undefined)
-                  }
-                >
-                  <option value="">모든 상태</option>
-                  <option value="active">운영 중</option>
-                  <option value="provisioning">개설 중</option>
-                  <option value="suspended">정지</option>
-                </Select>
+                <ListFilters filters={filters} />
               </div>
+              <FilterChips filters={filters} />
               {matches?.length ? (
                 <div className="ma-shortcuts ma-tenants">
                   {matches.map((t) => (

@@ -60,7 +60,8 @@ function adminFlow(id) {
     orgPage(
       'members',
       card(
-        memberFilters('전체 구성원', '1명', at('members', filterSelect('재발급 필요'))),
+        memberFilters('전체 구성원', '1명', div('pc', at('members', filterSelect(tag('재발급 필요', 'pink')))) + filterIcon('members', true)),
+        filterChips(['재발급 필요', 'pink', 'members']),
         go(
           'manage',
           badgeName('한가람', '제품팀 · garam@sand.mingle.test', 'blue', stateTag('재발급 필요')) +
