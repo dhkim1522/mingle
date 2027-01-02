@@ -322,6 +322,20 @@ async function screens({ origin, browser, hr, scoped, week: { mon, sun } }) {
     assert.ok(new Set(before).size > 1)
     await over.getByRole('button').click()
     await expect(over).toHaveAttribute('aria-sort', 'descending')
+    // Each name ends where its numbers end.
+    const ends = await page.locator('.worklog table').evaluate((table) => {
+      const right = (node) => {
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        return Math.round(range.getBoundingClientRect().right)
+      }
+      const [head, total] = table.rows
+      return [...head.cells].slice(1).map((cell, index) => right(cell) - right(total.cells[index + 1]))
+    })
+    assert.ok(
+      ends.every((gap) => Math.abs(gap) <= 1),
+      'column names apart from their numbers: ' + ends,
+    )
     assert.deepEqual(
       await minutes(),
       before.toSorted((a, b) => b - a),

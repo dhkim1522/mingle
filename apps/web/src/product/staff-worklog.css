@@ -54,10 +54,6 @@
 .worklog tr:last-child > * {
   border-bottom: 0;
 }
-.worklog thead .mg-btn {
-  display: inline-flex;
-  gap: 3px;
-}
 .worklog-total > * {
   font-weight: 700 !important;
 }
@@ -71,6 +67,10 @@
   color: inherit;
   font: inherit;
   text-align: left;
+}
+.worklog thead .mg-btn {
+  display: inline-flex;
+  gap: 3px;
 }
 .worklog th .mg-btn:hover:enabled {
   background: none;

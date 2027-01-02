@@ -32,7 +32,6 @@ import { type FieldControl, FieldRejected } from './field-errors'
 import { watchForUpdate } from './quiet-update'
 import { type StatusName, statusTone } from './status-tones'
 
-/** A status label. Its colour comes from the name; pass children only to show the actual days or hours. */
 const NARROW = '(max-width:700px)'
 /** Whether the screen is laid out for a phone. */
 export function useNarrow() {
@@ -46,6 +45,7 @@ export function useNarrow() {
   return narrow
 }
 
+/** A status label. Its colour comes from the name; pass children only to show the actual days or hours. */
 export function StatusBadge({ name, children = name }: { name: StatusName; children?: ReactNode }) {
   return <Badge tone={statusTone(name)}>{children}</Badge>
 }
