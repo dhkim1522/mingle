@@ -103,9 +103,8 @@ export async function androidDevice({ origin, line, title, show, closing }) {
     await pause(1000)
   }
   // A slow emulator can hold the finger down for longer than the usual half a second. That would be a long press.
-  // Set before the app starts, which reads it then.
+  // Set before the app starts, which reads it then. It stays, as this emulator is there for the checks alone.
   await adb('shell', 'settings', 'put', 'secure', 'long_press_timeout', '5000')
-  closing.push(() => adb('shell', 'settings', 'delete', 'secure', 'long_press_timeout'))
   await adb('install', '-r', apk)
   closing.push(() => adb('uninstall', app))
   // The phone's own port leads to this device's line, so the app uses the same address as the server.
