@@ -13,6 +13,8 @@ const longest = 92
 const dayMs = 86_400_000
 // A few milliseconds of work. Everybody shares one server, so a long list lets other requests in between.
 const atOnce = 200
+// The driver reads the answer to one query in one go, so a long list is asked for in parts of about this many.
+const readAtOnce = 4000
 
 type Person = { id: string; name: string; teamName?: string; active: boolean; dailyMinutes?: number }
 // Times stay numbers until a row is sent: a list has thousands of rows and shows a page of them.
@@ -59,19 +61,23 @@ const byMember = (row: { memberId: string }) => row.memberId
 
 /**
  * One row for each record, as the members see them in their own list, and one for each day that has only leave or
- * an absence. Every table is read once for everybody. Nothing is locked or written down here, so nobody's save
- * waits for a long list.
+ * an absence. Nothing is locked or written down here, so nobody's save waits for a long list.
  */
 async function days(ctx: Access, members: string[], from: string, to: string): Promise<Day[]> {
   if (!members.length) return []
-  const records = await recordsAround(
-    ctx,
-    // The index knows work days only. A corrected clock-in may have left its own,
-    // and one moved by more than a month is not found.
-    `member_id=ANY($2::text[]) AND work_date BETWEEN $3::date-31 AND $4::date+31
-      AND (effective_start AT TIME ZONE time_zone)::date>=$3 AND (effective_start AT TIME ZONE time_zone)::date<$4`,
-    [members, from, to],
-  )
+  const records: Awaited<ReturnType<typeof recordsAround>> = []
+  const together = Math.ceil((readAtOnce * dayMs) / (Date.parse(to) - Date.parse(from)))
+  for (let next = 0; next < members.length; next += together) {
+    const part = await recordsAround(
+      ctx,
+      // The index knows work days only. A corrected clock-in may have left its own,
+      // and one moved by more than a month is not found.
+      `member_id=ANY($2::text[]) AND work_date BETWEEN $3::date-31 AND $4::date+31
+        AND (effective_start AT TIME ZONE time_zone)::date>=$3 AND (effective_start AT TIME ZONE time_zone)::date<$4`,
+      [members.slice(next, next + together), from, to],
+    )
+    for (const record of part) records.push(record)
+  }
   const listed = records.filter(({ startsOn }) => startsOn >= from && startsOn < to)
   const dates = records.map(({ date }) => date)
   const first = dates.reduce((a, b) => (b < a ? b : a), from)
