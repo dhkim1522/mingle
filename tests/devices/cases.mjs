@@ -2255,6 +2255,15 @@ export const cases = [
       await signIn(device, person)
       const path = '/admin/members/' + person.id
       const change = async (on) => {
+        // The reason comes over the live connection. Before there is one, the app only learns that the login ended.
+        const connects = () =>
+          device.run(() =>
+            performance
+              .getEntriesByType('resource')
+              .some(({ name, responseStatus }) => name.endsWith('/realtime/tickets') && responseStatus < 300),
+          )
+        await until(connects, '실시간 연결을 맺는다')
+        await pause(1500)
         const now = await admin.get(path)
         await admin.patch(path, { roles: { ...now.roles, admin: on } }, now.etag)
         await device.see({ role: 'heading', name: '관리자가 내 정보를 변경했어요' })
