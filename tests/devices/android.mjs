@@ -31,20 +31,20 @@ function build({ origin, cert }) {
   const android = join(root, 'apps/mobile/android')
   // The app trusts this run's certificate by itself. Nothing is added to the phone.
   const raw = join(android, 'app/src/deviceTest/res/raw')
-  mkdirSync(raw, { recursive: true })
-  writeFileSync(join(raw, 'device_test_cert.pem'), cert)
   const firebase = join(android, 'app/src/deviceTest/google-services.json')
-  // The settings of the ordinary app, under the name of this one.
-  if (androidPush())
-    writeFileSync(
-      firebase,
-      readFileSync(androidPush(), 'utf8').replaceAll(
-        `"package_name": "${ordinary}"`,
-        `"package_name": "${app}"`,
-      ),
-    )
-  sync(origin)
   try {
+    mkdirSync(raw, { recursive: true })
+    writeFileSync(join(raw, 'device_test_cert.pem'), cert)
+    // The settings of the ordinary app, under the name of this one.
+    if (androidPush())
+      writeFileSync(
+        firebase,
+        readFileSync(androidPush(), 'utf8').replaceAll(
+          `"package_name": "${ordinary}"`,
+          `"package_name": "${app}"`,
+        ),
+      )
+    sync(origin)
     // Maven Central refuses GitHub's machines now and then.
     const mirror = process.env.CI ? ['-I', 'gradle/central-mirror.gradle'] : []
     execFileSync('./gradlew', ['-q', ...mirror, 'assembleDeviceTest'], {
@@ -53,7 +53,7 @@ function build({ origin, cert }) {
       stdio: ['ignore', 'ignore', 'inherit'],
     })
   } finally {
-    rmSync(join(raw, 'device_test_cert.pem'))
+    rmSync(join(raw, 'device_test_cert.pem'), { force: true })
     rmSync(firebase, { force: true })
     sync('')
   }
@@ -165,16 +165,18 @@ export async function androidDevice({ origin, line, title, show, closing }) {
     const { x, y, width, height } = await found.boundingBox()
     const { ratio, wide } = await page.evaluate(() => ({ ratio: devicePixelRatio, wide: innerWidth }))
     const [left, top] = await corner(wide)
-    const pressed = page.evaluate(() =>
-      new Promise((done) => {
-        addEventListener('click', done, { capture: true, once: true })
-        setTimeout(done, 1500)
-      }).then(() => {}),
-    )
+    const pressed = page
+      .evaluate(() =>
+        new Promise((done) => {
+          addEventListener('click', done, { capture: true, once: true })
+          setTimeout(done, 1500)
+        }).then(() => {}),
+      )
+      // The press may lead to another page, also before the phone has answered that it was made.
+      .catch(() => {})
     const at = [left + (x + width / 2) * ratio, top + (y + height / 2) * ratio]
     await shell(`input tap ${at.map(Math.round).join(' ')}`)
-    // The press may lead to another page.
-    await pressed.catch(() => {})
+    await pressed
   }
   /** A check types and presses at once. A person presses when the keyboard has come up or gone, and nothing moves. */
   const keyboardSettled = () =>

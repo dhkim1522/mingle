@@ -169,6 +169,9 @@ try {
       if (check.push && key !== 'windows' && !devices[key].push) {
         skipped[key] ??= []
         skipped[key].push(...check.ids)
+        console.log(
+          `건너뜀 · ${devices[key].title} · ${check.ids.join(' ')} ${check.title} · Firebase 키 없음`,
+        )
         continue
       }
       // What only administrators do has no app. Those checks go through the server alone.

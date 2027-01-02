@@ -2409,6 +2409,9 @@ export const cases = [
         false,
         '다음 사람에게 이전 계정의 대화가 열리지 않는다',
       )
+      // The app forgets what was pressed when it signs in again, and does not ask the server about it.
+      const refused = { role: 'alert', has: '열람 권한이 없는 알림' }
+      assert.equal(await device.visible(refused), false, '이전 계정이 누른 알림을 열려고 하지 않는다')
       await signOut(device)
     },
   },
