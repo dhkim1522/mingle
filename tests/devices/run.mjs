@@ -263,10 +263,11 @@ try {
       })
     } catch (error) {
       result.state = '실패'
+      // The screens first, as asking what happened takes a moment.
+      await shots('failed')
       const why = await Promise.all(all.map(trouble))
       result.failed = { step: current, error: why.join('') + error.message }
       process.exitCode = 1
-      await shots('failed')
     } finally {
       for (const device of all) await device.offline(false)
     }

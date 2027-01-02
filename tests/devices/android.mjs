@@ -145,24 +145,23 @@ export async function androidDevice({ origin, line, title, show, closing }) {
       if (attempt > 100) throw Error('앱이 뒤로 가지 않았습니다.')
       await pause(100)
     }
-    await device.shell(`am force-stop ${app}`)
-    await device.shell(`am start -W -n ${app}/app.mingle.dev.MainActivity`)
-    await attach(offline)
+    for (let attempt = 0; ; attempt++) {
+      await device.shell(`am force-stop ${app}`)
+      await device.shell(`am start -W -n ${app}/app.mingle.dev.MainActivity`)
+      try {
+        return await attach(offline)
+      } catch (error) {
+        // Android sometimes ends the page just after the start. Only an app that starts anew gets another one:
+        // the tool goes on giving the page it had for as long as the app is the same.
+        if (attempt > 1 || !/has been closed/.test(error.message)) throw error
+      }
+    }
   }
   /** Takes up the page of the app without touching the app. */
   async function attach(offline) {
-    for (let attempt = 0; ; attempt++) {
-      try {
-        // The first start on a new emulator of GitHub has taken longer than half a minute.
-        page = await (await device.webView({ pkg: app }, { timeout: 120_000 })).page()
-        if (!offline) await page.waitForURL(https.origin + '/**')
-        return
-      } catch (error) {
-        // Android may make the page anew just after the start, which ends the first one.
-        if (attempt > 4 || !/has been closed/.test(error.message)) throw error
-        await pause(500)
-      }
-    }
+    // The first start on a new emulator of GitHub has taken longer than half a minute.
+    page = await (await device.webView({ pkg: app }, { timeout: 120_000 })).page()
+    if (!offline) await page.waitForURL(https.origin + '/**')
   }
   /** Where the page begins on the screen, for each way the phone is held. */
   const corners = {}
