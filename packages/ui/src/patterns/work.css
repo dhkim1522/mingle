@@ -289,7 +289,15 @@ button.mg-task-title::after {
   color: var(--muted);
   min-height: 30px;
 }
-.mg-task-meta > span:not(.mg-badge) {
+/* On a narrow card the label moves below the date before the date itself breaks. */
+.mg-task-date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 8px;
+  min-width: 0;
+}
+.mg-task-meta > span {
   margin-left: auto;
 }
 .mg-schedule-item {

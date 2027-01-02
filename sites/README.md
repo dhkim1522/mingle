@@ -22,7 +22,7 @@
 ## 파일 갱신
 
 - `index.html`에 소개 문구와 구조, `style.css`에 반응형 스타일, `view.js`에 화면 목록·설명과 선택 동작을 둔다. 이미지 경로는 문서 기준 상대 경로다.
-- 랜딩의 미리보기 01·03·04·07·06은 v1의 대화·업무 보드·캘린더·결재 대기·근태 예시를 사용한다. 포트폴리오의 `screens/NN.png`는 [전체 검토본](../docs/design/review.html#gallery)의 화면 번호와 같다. 원본은 1440 × 900이다. 화면을 교체하면 커밋 전에 `pnpm run png:optimize <파일.png ...>`로 무손실 압축한다. 포트폴리오의 `relations.svg`, `work.svg`, `leave.svg`는 [관계도](../docs/architecture/domain-model.md)와 [처리 순서](../docs/architecture/sequences.md)에서 공개용으로 고른 그림이다.
+- 랜딩의 미리보기 01·03·04·07·06은 v1의 `chat`, `board`, `calendar`, `approvals`, `leave` 화면(1440px)을 그대로 쓴다. 제품 화면이 바뀌면 함께 교체한다. 포트폴리오의 `screens/NN.png`는 [전체 검토본](../docs/design/review.html#gallery)의 화면 번호와 같다. 원본은 1440 × 900이다. 화면을 교체하면 커밋 전에 `pnpm run png:optimize <파일.png ...>`로 무손실 압축한다. 포트폴리오의 `relations.svg`, `work.svg`, `leave.svg`는 [관계도](../docs/architecture/domain-model.md)와 [처리 순서](../docs/architecture/sequences.md)에서 공개용으로 고른 그림이다.
 - 카카오톡 등에 링크를 보내면 나오는 이미지는 랜딩의 `share.png`(1200×600)다. `mingle-kit.svg`를 첫 화면 배경 위에 놓고 만들었다. 이미지를 바꾸면 파일 이름도 바꿔 예전 미리보기가 남지 않게 한다.
 - 랜딩의 요금을 바꾸면 `index.html`의 요금표·타사 비교와 `view.js`의 계산 기준, [배치 검사](../tests/product/landing.mjs)를 함께 고친다. 타사 요금을 다시 확인하면 비교 날짜도 바꾼다.
 - 아이콘 라이선스를 함께 배포한다. 새 이미지나 설계도를 추가할 때는 가상 데이터만 포함됐는지 확인하고, 변경한 화면과 숫자를 각 페이지에 반영한다.

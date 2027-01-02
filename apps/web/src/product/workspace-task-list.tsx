@@ -147,7 +147,7 @@ export function TaskList({
               {date && (
                 <>
                   <span className="msw-sr">{name} </span>
-                  <time dateTime={date}>{dayLabel(date)}</time>
+                  <time dateTime={date}>{dayLabel(date, true)}</time>
                 </>
               )}
             </span>
