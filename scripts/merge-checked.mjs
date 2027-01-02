@@ -1,7 +1,6 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
-import { ciNote, ciTime } from './ci-time.mjs'
 import { owner } from './push-main.mjs'
 import { catalogPath, changedScreens, checkUIEvidence, isProductUI } from './ui-evidence.mjs'
 
@@ -228,6 +227,7 @@ if (import.meta.main) {
       }
       // The merge and the deployment are done. A failed measurement must not look like a failed merge.
       try {
+        const { ciNote, ciTime } = await import('./ci-time.mjs')
         console.log(ciNote(ciTime(api)))
       } catch {
         console.warn('확인 필요 · CI 시간을 재지 못했습니다.')
