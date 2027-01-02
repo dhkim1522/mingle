@@ -939,6 +939,19 @@ export async function migrateLegacy(origin) {
           assert.ok(forced[0].forced)
           await db.query("DELETE FROM tasks WHERE id IN ('edited','untouched','open')")
         }
+        if (version === '062') {
+          // Nothing recorded before is mailed. The server may clear what is due, but not rewrite the history.
+          const { rows } = await db.query(
+            'SELECT count(*)::int AS entries,count(mail_due)::int AS due FROM global_activity',
+          )
+          assert.ok(rows[0].entries > 0)
+          assert.equal(rows[0].due, 0)
+          const { rows: allowed } =
+            await db.query(`SELECT column_name FROM information_schema.column_privileges
+            WHERE table_schema='rehearsal' AND table_name='global_activity' AND grantee='mingle_runtime'
+              AND privilege_type='UPDATE'`)
+          assert.deepEqual(allowed, [{ column_name: 'mail_due' }])
+        }
         if (version === '059') {
           const { rows } = await db.query(
             'SELECT count(*)::int AS entries,sum(minutes)::int AS minutes,count(moved_from)::int AS moved FROM leave_entries',

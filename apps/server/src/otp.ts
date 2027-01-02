@@ -2,6 +2,7 @@ import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } f
 import type { Schema } from '@mingle/contracts'
 import { appSecrets } from './config'
 import { type Access, fail, ok, type Reply, same, seal } from './core'
+import { recordSignInChange } from './password-mail'
 import { reserveLogin } from './throttle'
 
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
@@ -74,11 +75,6 @@ type Row = {
   last_step: string
   pending_secret: string | null
 }
-const activity = (ctx: Access, account: string, action: string) =>
-  ctx.db.query("INSERT INTO global_activity(owner_id,action,result) VALUES($1,$2,'allowed')", [
-    account,
-    action,
-  ])
 
 async function enroll(ctx: Access, account: string, email: string) {
   const secret = randomBytes(20)
@@ -131,7 +127,7 @@ export async function secondStep(
     )
     // Whoever still holds a session from the lost device is signed out.
     await db.query('DELETE FROM sessions WHERE account_id=$1', [account])
-    await activity(ctx, account, 'otpRegistered')
+    await recordSignInChange(ctx, account, 'otpRegistered')
     return
   }
   if (otp === undefined && recoveryCode === undefined) {
@@ -146,7 +142,7 @@ export async function secondStep(
       account,
       digest,
     ])
-    await activity(ctx, account, 'recoveryCodeUsed')
+    await recordSignInChange(ctx, account, 'recoveryCodeUsed')
     await clear()
     return enroll(ctx, account, email)
   }
