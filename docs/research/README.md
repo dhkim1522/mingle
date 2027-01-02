@@ -19,6 +19,7 @@
 - [Google Chat](products/google-chat.md)
 - [Microsoft 365·Entra](products/microsoft-365.md)
 - [다우오피스](products/daouoffice.md)
+- [도토](products/doto.md)
 - [화면 캡처 도구](products/capture-tools.md)
 - [협업·운영 도구](products/collab-tools.md)
 - [근태·인사 서비스의 홈](products/hr-home.md)
