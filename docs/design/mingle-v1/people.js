@@ -108,7 +108,8 @@ function entry(id) {
   const returning = id === 'login-return',
     login = id === 'login' || returning,
     first = id === 'first-login',
-    expired = id === 'expired'
+    changed = id === 'member-changed',
+    expired = id === 'expired' || changed
   const form = login
     ? stack(
         accountField(returning),
@@ -140,9 +141,11 @@ function entry(id) {
         logo +
           (login
             ? kit
-            : box(expired ? 'clock-3' : first ? 'key-round' : 'shield-check', first ? 'mint' : 'peach', 22)) +
+            : box(changed ? 'user-round' : expired ? 'clock-3' : first ? 'key-round' : 'shield-check', first ? 'mint' : 'peach', 22)) +
           '<h2>' +
-          (expired
+          (changed
+            ? '관리자가 내 정보를 변경했어요'
+            : expired
             ? '로그인 시간이 지났어요'
             : id === 'no-access'
               ? '관리 권한이 필요해요'
@@ -1149,7 +1152,7 @@ function people(id) {
   if (link) return link + passwordStyles
   if (['login', 'login-return'].includes(id)) return entry(id) +
     '<style>.entrycard .between>.link{padding-inline:4px}.entrycard .stack>.between{flex-wrap:wrap}</style>'
-  if (['landing', 'first-login', 'expired', 'no-access', 'loading'].includes(id)) return entry(id)
+  if (['landing', 'first-login', 'expired', 'member-changed', 'no-access', 'loading'].includes(id)) return entry(id)
   if (id.startsWith('alerts-')) return notificationSettings(id)
   if (['ops-settings', 'settings', 'settings-menu', 'settings-work', 'alerts', 'password', 'account', 'recovery-email', 'recovery-code'].includes(id))
     return preferences(id)
