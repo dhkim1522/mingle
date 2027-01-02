@@ -323,8 +323,21 @@ const movedMenus = {
 const inOrder = (ids) => ids.map((id) => [...workNav, mailNav].find(([key]) => key === id))
 // 매일 쓰는 메뉴와 신청·기록 메뉴 사이의 선.
 const RAIL_CSS = `<style>.rail-line{width:44px;height:1px;margin:7px auto;background:var(--stroke)}</style>`
-// 안 읽은 대화가 있다는 점. 휴대폰에서 대화를 더보기로 옮겼으면 더보기에 붙는다.
-const MENU_DOT = '<style>.navitem:has(.menu-dot){position:relative}.menu-dot{position:absolute;top:8px;right:14px;width:8px;height:8px;border-radius:50%;background:#b7304c}</style><div class="menu-dot"></div>'
+// 안 읽은 수는 대화와 메일 메뉴에 숫자로, 휴대폰의 더보기에는 점으로 둔다. 안 읽은 것이 있는 화면에서만 보인다.
+const unreadMenus = {
+  ...Object.fromEntries(['unread', 'room-menu', 'room-pinned', 'direct-menu', 'room-hidden', 'inbox', 'inbox-read', 'inbox-unread', 'inbox-unread-read', 'inbox-more-error'].map((id) => [id, { start: 3 }])),
+  mail: { mail: 4 },
+  more: { mail: 4 },
+  'today-menu': { start: 3, mail: 4 },
+}
+const UNREAD_CSS = `<style>.navitem:has(.menu-count,.menu-dot){position:relative}.menu-count{min-width:19px;padding:0 4px;box-sizing:border-box;line-height:19px;font-size:12px;font-weight:700;border-radius:12px;text-align:center;white-space:nowrap;background:var(--violet);color:white}.navitem .menu-count{position:absolute;top:2px;left:calc(50% + 8px);box-shadow:0 0 0 2px white}.menu-count.quiet{background:#dcdfe8;color:#484f70}.menu-dot{position:absolute;top:8px;right:14px;width:8px;height:8px;border-radius:50%;background:var(--violet);box-shadow:0 0 0 2px white}@media(max-width:700px){.navitem .menu-count{top:0;left:calc(50% + 7px)}}</style>`
+function unreadMark(id, menus) {
+  const counts = unreadMenus[current]
+  if (!counts) return ''
+  if (id === 'workmenu')
+    return Object.keys(counts).some((key) => !menus.includes(key)) ? UNREAD_CSS + '<div class="menu-dot"></div>' : ''
+  return counts[id] ? UNREAD_CSS + div('menu-count', counts[id]) : ''
+}
 function shell(active, content, type = 'work', extra = '') {
   const ops = type === 'ops',
     desk = type === 'work',
@@ -334,10 +347,11 @@ function shell(active, content, type = 'work', extra = '') {
   const hasFeed = desk && ['inbox', 'inbox-read', 'inbox-unread', 'inbox-unread-read', 'inbox-more-error'].includes(current)
   const count = hasFeed && current.endsWith('-read') ? 2 : 3
   const badge = hasFeed ? div('feed-badge', count) : ''
+  const phoneMenus = desk ? (moved ? inOrder(movedMenus.phone) : nav).filter(([id]) => moved || !['mail', 'company-calendar', 'drive', 'contacts'].includes(id)).slice(0, 4) : []
   const item = ([id, text, key]) =>
     go(
       id,
-      i(key, desk ? 22 : 20) + text + (moved && ['start', 'workmenu'].includes(id) ? MENU_DOT : ''),
+      i(key, desk ? 22 : 20) + text + (desk ? unreadMark(id, phoneMenus.map(([key]) => key)) : ''),
       'navitem ' + ((accessing || (!hasFeed && (active === id || (['mail', 'company-calendar', 'drive', 'contacts', 'attendance'].includes(active) && id === 'workmenu')))) ? 'active' : ''),
     )
   const accountMenu = ops ? 'operatormenu' : 'managermenu'
@@ -376,7 +390,7 @@ function shell(active, content, type = 'work', extra = '') {
   const bottom = div(
     'mobilebottom',
     (desk
-      ? [...(moved ? inOrder(movedMenus.phone) : nav).filter(([id]) => moved || !['mail', 'company-calendar', 'drive', 'contacts'].includes(id)).slice(0, 4), ['workmenu', '더보기', 'menu']]
+      ? [...phoneMenus, ['workmenu', '더보기', 'menu']]
       : accessing
         ? nav
         : ops
