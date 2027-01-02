@@ -86,6 +86,9 @@ export function api(origin, surface = 'app') {
             ? 30000
             : 10000,
       ),
+    }).catch((error) => {
+      // On its own it says only `fetch failed`, not which request or why.
+      throw Error(`${method} ${path} 답을 받지 못함: ${error.cause?.code ?? error.message}`, { cause: error })
     })
     assert.ok(
       [expected].flat().includes(res.status),

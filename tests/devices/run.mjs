@@ -107,15 +107,6 @@ async function serve() {
   throw Error('시험 서버가 시작되지 않았습니다.')
 }
 
-/** A request that got no answer only says `fetch failed`. Adds why, and which step of the check it was. */
-function lost(error) {
-  let at = error
-  while (at?.cause && !at.cause.code) at = at.cause
-  if (!at?.cause) return ''
-  const step = at.stack.split('\n').find((line) => /(cases|scenarios|company)\.mjs/.test(line))
-  return `\n연결 오류 ${at.cause.code} ${step?.trim() ?? ''}`
-}
-
 const results = []
 // What went wrong around a check without failing it. Kept, so that a habit of it shows.
 const notes = []
@@ -198,7 +189,7 @@ try {
         await check.run({ device, company, me: company[who] })
       } catch (error) {
         result.state = '실패'
-        result.error = error.message + lost(error)
+        result.error = error.message
         process.exitCode = 1
         await device.shot(join(evidence, `${name}-failed-${key}.png`)).catch(() => {})
       } finally {
