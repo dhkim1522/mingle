@@ -28,6 +28,7 @@ RUN curl -fsSL -o /tmp/runner.tar.gz \
   && ./bin/installdependencies.sh \
   && chown -R runner:runner /opt/runner \
   && rm -rf /var/lib/apt/lists/*
-COPY start.sh /start.sh
+COPY start.sh clean.sh /
+RUN echo ACTIONS_RUNNER_HOOK_JOB_STARTED=/clean.sh > .env
 VOLUME /var/lib/docker
 ENTRYPOINT ["tini", "-g", "--", "/start.sh"]

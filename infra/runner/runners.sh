@@ -10,7 +10,14 @@ dk() { docker --context "colima-$profile" "$@"; }
 
 # The token works for one hour and only for registering. It is not stored.
 register() {
-  ! dk exec "$1" test -f /opt/runner/.runner || return 0
+  local known
+  known=$(gh api "repos/$repo/actions/runners?per_page=100" --jq '.runners[].name')
+  if dk exec "$1" test -f /opt/runner/.runner; then
+    ! grep -qx "$1" <<< "$known" || return 0
+    # GitHub forgets a runner that stayed away for 14 days.
+    dk exec "$1" sh -c 'cd /opt/runner && rm -f .runner .credentials .credentials_rsaparams'
+    dk restart "$1" > /dev/null
+  fi
   gh api --method POST "repos/$repo/actions/runners/registration-token" --jq .token |
     dk exec --interactive --user runner --env HOME=/home/runner "$1" bash -c 'read -r token
       ./config.sh --unattended --replace --url "$0" --name "$1" --labels mingle --token "$token"' \
