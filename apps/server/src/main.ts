@@ -365,7 +365,7 @@ async function start() {
         SELECT enabled FROM attendance_networks LIMIT 0; SELECT detail FROM changes LIMIT 0;
         SELECT day FROM holiday_workdays LIMIT 0; SELECT yearly FROM company_closures LIMIT 0;
         SELECT result FROM staff_missing_days LIMIT 0; SELECT settled_through FROM attendance_days LIMIT 0; SELECT auto_end FROM staff_shifts LIMIT 0; SELECT added_at FROM members LIMIT 0; SELECT day_id,kind FROM staff_requests LIMIT 0;
-        SELECT reason,scope_id,collection FROM global_activity LIMIT 0;
+        SELECT reason,scope_id,collection,mail_due FROM global_activity LIMIT 0;
         SELECT blocked_at FROM staff_blocks LIMIT 0; SELECT blocked_shift FROM staff_requests LIMIT 0;
         SELECT updated_by,updated_version,updated_at,done_at FROM tasks LIMIT 0;
         SELECT updated_by,updated_version,updated_at FROM events LIMIT 0;
@@ -505,7 +505,7 @@ async function start() {
   startAttendanceDays(pool, (events) => notify(events))
   if (watch) process.send?.('ready')
   console.log('Mingle', origin)
-  if (passwordLinksEnabled) setInterval(() => void drainMail(pool), 15000).unref()
+  setInterval(() => void drainMail(pool), 15000).unref()
   setInterval(async () => {
     try {
       const { rows } = await pool.query<{ id: string }>('SELECT id FROM tenants')

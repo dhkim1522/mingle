@@ -22,7 +22,7 @@ import {
 import { groupsChanged } from './groups'
 import { secondStep } from './otp'
 import { correct, newHash, passwordProblem, roomToCheck, secret } from './password'
-import { mask, queueNotice } from './password-mail'
+import { mask, queueNotice, recordSignInChange } from './password-mail'
 import { loginEmail, reserve, reserveLogin } from './throttle'
 
 export const none: Schema['Roles'] = { admin: false, hrAll: false, leadTeamIds: [], hrTeamIds: [] }
@@ -528,7 +528,8 @@ export async function security(ctx: MemberContext) {
     sid,
   ])
   const action = changing ? 'passwordChanged' : 'otherSessionsEnded'
-  if (surface === 'platform')
+  if (surface === 'platform' && changing) await recordSignInChange(ctx, auth.account_id, 'passwordChanged')
+  else if (surface === 'platform')
     await db.query("INSERT INTO global_activity(owner_id,action,result) VALUES($1,$2,'allowed')", [
       auth.account_id,
       action,
