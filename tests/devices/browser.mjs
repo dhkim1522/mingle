@@ -6,8 +6,9 @@ export const wait = Number(process.env.MINGLE_DEVICE_WAIT ?? 15) * 1000
 /**
  * What a scenario can do on a device. Every device offers the same names. A target is
  * `{ role, name, has, within }`: the role and name a screen reader gives, a text inside, and the target around it.
+ * `press` replaces the click of a mouse where the device is touched.
  */
-export function pageDevice(page) {
+export function pageDevice(page, press = (found) => found.click({ timeout: wait })) {
   const find = (scope, { role, name, has, within }) => {
     let found = (within ? find(scope, within) : scope).getByRole(role, {
       ...(name === undefined ? {} : { name }),
@@ -23,7 +24,7 @@ export function pageDevice(page) {
       .filter({ visible: true })
       .first()
   return {
-    tap: (target) => one(target).click({ timeout: wait }),
+    tap: (target) => press(one(target)),
     see: (target, ms = wait) => expect(one(target)).toBeVisible({ timeout: ms }),
     gone: (target, ms = wait) => expect(find(page(), target)).toHaveCount(0, { timeout: ms }),
     visible: (target) => one(target).isVisible(),

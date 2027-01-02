@@ -147,7 +147,8 @@ async function pushOn(device, person) {
     async set(change) {
       const { options } = await read()
       const subscription = await device.run(
-        () => globalThis.mingleTestRegistration ?? { platform: 'windows' },
+        // A phone has a token of its own that the server sends to.
+        () => globalThis.Capacitor?.nativePromise('Push', 'register', {}) ?? { platform: 'windows' },
       )
       const path = `/notifications/devices/${await id()}`
       const { status } = await asApp(device, person, 'PUT', path, {
@@ -1556,7 +1557,7 @@ export const cases = [
       await device.see({ role: 'heading', name: /개발팀/ })
       await menu(device, '결재')
       await device.see(button('새 기안'))
-      await device.back()
+      await device.goBack()
       await device.see(button('새 업무'))
     },
   },
@@ -2274,8 +2275,9 @@ export const cases = [
   },
   {
     ids: ['L10', 'L12'],
-    on: ['windows'],
+    on: ['windows', 'android'],
     app: true,
+    push: true,
     who: null,
     title: '다른 화면을 볼 때의 1:1 대화 푸시와 미리보기',
     async run({ device, company }) {
@@ -2318,9 +2320,147 @@ export const cases = [
     },
   },
   {
-    ids: ['L13', 'L17'],
-    on: ['windows'],
+    ids: ['L11'],
+    on: ['android'],
     app: true,
+    push: true,
+    who: null,
+    title: '푸시를 누르면 닫힌 앱, 뒤에 있는 앱, 열린 앱에서 해당 자료가 열림',
+    async run({ device, company }) {
+      const { lead, dev } = company
+      const { person } = await listener(device, company)
+      const [said, work, paper] = [token('누를 대화'), token('누를 업무'), token('누를 결재')]
+      const room = await direct(lead, person)
+      await device.leave()
+      await oneMore(device, company, '새 메시지가 도착했어요.', () => say(lead, room, said), '닫힌 앱에 온다')
+      await device.openNote('새 메시지가 도착했어요.')
+      await device.see(message(said))
+      await device.open(device.origin + '/app')
+      await device.behind()
+      await oneMore(
+        device,
+        company,
+        '업무 알림이 도착했어요.',
+        () => lead.post(`/teams/${dev.id}/tasks`, { title: work, assigneeId: person.id }),
+        '뒤에 있는 앱에 온다',
+      )
+      await device.openNote('업무 알림이 도착했어요.')
+      await device.see(dialog('업무 상세'))
+      assert.equal(await device.value('업무 제목', dialog()), work)
+      await device.open(device.origin + '/app')
+      await oneMore(
+        device,
+        company,
+        '결재 알림이 도착했어요.',
+        () => file(lead, paper, [[person]]),
+        '열린 앱에 온다',
+      )
+      await device.openNote('결재 알림이 도착했어요.')
+      await device.see({ role: 'heading', name: paper })
+      await signOut(device)
+    },
+  },
+  {
+    ids: ['L08'],
+    on: ['android'],
+    app: true,
+    push: true,
+    who: null,
+    title: '볼 수 없게 된 자료와 로그아웃한 계정의 알림은 열리지 않음',
+    async run({ device, company }) {
+      const { lead, member, admin, db } = company
+      const { person, push } = await listener(device, company)
+      await push.set({ pushTypes: [...push.options.pushTypes, 'group'] })
+      const name = token('나갈 방')
+      const room = await lead.post('/rooms', {
+        kind: 'group',
+        name,
+        otherMemberIds: [person.id, member.id],
+      })
+      const secret = token('못 볼 말')
+      const arrived = '새 메시지가 도착했어요.'
+      await oneMore(device, company, arrived, () => say(lead, room, secret), '볼 수 있을 때 온다')
+      await person.request('DELETE', `/rooms/${room.id}/membership`, undefined, 204)
+      await device.openNote(arrived)
+      await device.see({ role: 'alert', has: '열람 권한이 없는 알림' })
+      assert.equal(await device.visible(message(secret)), false)
+      // The login runs out while the app is closed, so the phone still shows what came before.
+      const talk = await direct(lead, person)
+      const own = token('이전 계정의 말')
+      await device.open(device.origin + '/app')
+      await oneMore(device, company, arrived, () => say(lead, talk, own), '로그인한 동안 온다')
+      await device.leave()
+      await db((base) =>
+        base.query(
+          "UPDATE sessions SET expires_at=now()-interval '1 minute' WHERE tenant_id=$1 AND member_id=$2",
+          [admin.tenantId, person.id],
+        ),
+      )
+      await device.openNote(arrived)
+      await device.see(button('로그인'))
+      device.person = undefined
+      const other = await admin.colleague('ps' + crypto.randomUUID().slice(0, 4), '다음 사람', [
+        company.dev.id,
+      ])
+      await signIn(device, other)
+      await pause(3000)
+      assert.equal(
+        await device.visible(message(own)),
+        false,
+        '다음 사람에게 이전 계정의 대화가 열리지 않는다',
+      )
+      // The app forgets what was pressed when it signs in again, and does not ask the server about it.
+      const refused = { role: 'alert', has: '열람 권한이 없는 알림' }
+      assert.equal(await device.visible(refused), false, '이전 계정이 누른 알림을 열려고 하지 않는다')
+      await signOut(device)
+    },
+  },
+  {
+    ids: ['L07'],
+    on: ['android'],
+    app: true,
+    push: true,
+    who: null,
+    title: '첫 로그인 뒤 알림 권한을 묻고, 거절해도 나머지 기능을 씀',
+    async run({ device, company }) {
+      const { lead, dev, admin } = company
+      const person = await admin.colleague('ps' + crypto.randomUUID().slice(0, 4), '거절', [dev.id])
+      if (device.person) await signOut(device)
+      await device.fresh()
+      try {
+        await signIn(device, person)
+        await device.refuse()
+        const room = await direct(lead, person)
+        const said = token('권한 없이 받은 말')
+        await say(lead, room, said)
+        await settle(company)
+        assert.deepEqual(await device.notes(), [], '거절한 기기에는 뜨지 않는다')
+        await openRoom(device, lead.name)
+        await device.see(message(said))
+        const answer = token('권한 없이 보낸 말')
+        await write(device, answer)
+        await device.see(message(answer))
+        // It asks once, and the settings say where to allow it later.
+        await device.restart()
+        await menu(device, '개인 설정')
+        await device.tap(button('알림', { within: dialog() }))
+        await device.see({ role: 'switch', name: '이 기기 푸시 알림', within: dialog() })
+        await until(
+          async () => (await device.texts(dialog())).join().includes('기기 설정의 알림에서 밍글을 허용'),
+          '허용하는 방법을 알려 준다',
+        )
+        await signOut(device)
+      } finally {
+        await device.allow()
+        await device.restart()
+      }
+    },
+  },
+  {
+    ids: ['L13', 'L17'],
+    on: ['windows', 'android'],
+    app: true,
+    push: true,
     who: null,
     title: '처음부터 오는 푸시의 종류와 나오지 않는 내용',
     async run({ device, company }) {
@@ -2410,8 +2550,9 @@ export const cases = [
   },
   {
     ids: ['L19'],
-    on: ['windows'],
+    on: ['windows', 'android'],
     app: true,
+    push: true,
     who: null,
     title: '읽었거나 처리했거나 오래된 항목은 푸시하지 않음',
     async run({ device, company }) {
@@ -2445,8 +2586,9 @@ export const cases = [
   },
   {
     ids: ['L20', 'L23'],
-    on: ['windows'],
+    on: ['windows', 'android'],
     app: true,
+    push: true,
     who: null,
     title: '기기마다 한 번씩 오고, 끈 기기는 다시 로그인해도 꺼져 있음',
     async run({ device, company }) {

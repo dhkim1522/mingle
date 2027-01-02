@@ -1,11 +1,13 @@
+import assert from 'node:assert/strict'
 import { execFile, execFileSync, spawn } from 'node:child_process'
-import { existsSync, mkdirSync, openSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import { _android } from '@playwright/test'
-import { pageDevice } from './browser.mjs'
+import { pageDevice, wait } from './browser.mjs'
+import { androidPush } from './push-worker.mjs'
 import { secure } from './secure.mjs'
 
 const run = promisify(execFile)
@@ -14,7 +16,9 @@ const sdk = process.env.ANDROID_HOME ?? join(homedir(), 'Library/Android/sdk')
 const tool = join(sdk, 'platform-tools/adb')
 const emulator = { name: 'mingle_test', port: 5584 }
 // The test app sits next to the ordinary one, which keeps its own login.
-const app = 'app.mingle.dev.test'
+const ordinary = 'app.mingle.dev'
+const app = ordinary + '.test'
+const alerts = 'android.permission.POST_NOTIFICATIONS'
 
 /** Builds the app against the test server, then leaves the folder as an ordinary build expects it. */
 function build({ origin, cert }) {
@@ -27,10 +31,20 @@ function build({ origin, cert }) {
   const android = join(root, 'apps/mobile/android')
   // The app trusts this run's certificate by itself. Nothing is added to the phone.
   const raw = join(android, 'app/src/deviceTest/res/raw')
-  mkdirSync(raw, { recursive: true })
-  writeFileSync(join(raw, 'device_test_cert.pem'), cert)
-  sync(origin)
+  const firebase = join(android, 'app/src/deviceTest/google-services.json')
   try {
+    mkdirSync(raw, { recursive: true })
+    writeFileSync(join(raw, 'device_test_cert.pem'), cert)
+    // The settings of the ordinary app, under the name of this one.
+    if (androidPush())
+      writeFileSync(
+        firebase,
+        readFileSync(androidPush(), 'utf8').replaceAll(
+          `"package_name": "${ordinary}"`,
+          `"package_name": "${app}"`,
+        ),
+      )
+    sync(origin)
     // Maven Central refuses GitHub's machines now and then.
     const mirror = process.env.CI ? ['-I', 'gradle/central-mirror.gradle'] : []
     execFileSync('./gradlew', ['-q', ...mirror, 'assembleDeviceTest'], {
@@ -39,7 +53,8 @@ function build({ origin, cert }) {
       stdio: ['ignore', 'ignore', 'inherit'],
     })
   } finally {
-    rmSync(join(raw, 'device_test_cert.pem'))
+    rmSync(join(raw, 'device_test_cert.pem'), { force: true })
+    rmSync(firebase, { force: true })
     sync('')
   }
   return join(android, 'app/build/outputs/apk/deviceTest/app-deviceTest.apk')
@@ -118,9 +133,115 @@ export async function androidDevice({ origin, line, title, show, closing }) {
     page = await (await device.webView({ pkg: app })).page()
     if (!offline) await page.waitForURL(https.origin + '/**')
   }
+  /** Takes up the page of the app again without touching the app. */
+  async function attach() {
+    for (let attempt = 0; ; attempt++) {
+      page = await (await device.webView({ pkg: app })).page()
+      if (page.url().startsWith(https.origin)) return
+      if (attempt > 50) throw Error('앱이 시험 서버의 화면을 열지 않았습니다.')
+      await pause(300)
+    }
+  }
+  /** Where the page begins on the screen, for each way the phone is held. */
+  const corners = {}
+  async function corner(width) {
+    for (let attempt = 0; !corners[width] && attempt < 10; attempt++) {
+      const screen = await shell(
+        'uiautomator dump /sdcard/mingle.xml >/dev/null 2>&1; cat /sdcard/mingle.xml',
+      )
+      const view = screen.match(/<node[^>]*class="android.webkit.WebView"[^>]*bounds="\[(\d+),(\d+)\]/)
+      if (view) corners[width] = view.slice(1).map(Number)
+    }
+    return corners[width] ?? assert.fail('화면에서 앱의 위치를 찾지 못함')
+  }
+  /**
+   * A finger on the screen, not the mouse of the browser. Pressing a button closes the keyboard, which moves the
+   * button away, and a mouse that is let go after that misses it. A touch counts for what it began on.
+   */
+  async function touch(found) {
+    await keyboardSettled()
+    // Scrolls there and waits until the press would reach it.
+    await found.click({ trial: true, timeout: wait })
+    const { x, y, width, height } = await found.boundingBox()
+    const { ratio, wide } = await page.evaluate(() => ({ ratio: devicePixelRatio, wide: innerWidth }))
+    const [left, top] = await corner(wide)
+    const pressed = page
+      .evaluate(() =>
+        new Promise((done) => {
+          addEventListener('click', done, { capture: true, once: true })
+          setTimeout(done, 1500)
+        }).then(() => {}),
+      )
+      // The press may lead to another page, also before the phone has answered that it was made.
+      .catch(() => {})
+    const at = [left + (x + width / 2) * ratio, top + (y + height / 2) * ratio]
+    await shell(`input tap ${at.map(Math.round).join(' ')}`)
+    await pressed
+  }
+  /** A check types and presses at once. A person presses when the keyboard has come up or gone, and nothing moves. */
+  const keyboardSettled = () =>
+    page
+      .evaluate(async () => {
+        const pass = () => new Promise((done) => setTimeout(done, 50))
+        const field = document.activeElement
+        const typing = field?.matches('textarea, input:not([type=checkbox], [type=radio], [type=file])')
+        globalThis.mingleTestKeyboard ??= { full: innerHeight }
+        const seen = globalThis.mingleTestKeyboard
+        seen.full = Math.max(seen.full, innerHeight)
+        // Not every field that has the focus brings it up, so each is waited for only once.
+        if (seen.field !== field)
+          for (let n = 0; n < 40 && typing === (innerHeight === seen.full); n++) await pass()
+        seen.field = field
+        for (let n = 0, height = innerHeight; n < 3; n++) {
+          await pass()
+          if (innerHeight !== height) n = 0
+          height = innerHeight
+        }
+      })
+      // The page is on its way to another one, which the press waits for.
+      .catch(() => {})
+  const front = async () =>
+    (await shell('dumpsys activity activities')).match(/topResumedActivity=.* (\S+)\//)?.[1]
+  /** Presses what the phone itself shows, such as its question or a notification. */
+  async function press(matches, what) {
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const screen = await shell(
+        'uiautomator dump /sdcard/mingle.xml >/dev/null 2>&1; cat /sdcard/mingle.xml',
+      )
+      const at = (screen.match(/<node[^>]*>/g) ?? [])
+        .find(matches)
+        ?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/)
+        ?.slice(1)
+        .map(Number)
+      if (at) return shell(`input tap ${(at[0] + at[2]) / 2} ${(at[1] + at[3]) / 2}`)
+      await pause(500)
+    }
+    throw Error(`휴대폰에 ${what} 보이지 않음`)
+  }
+  // Only the check of the question itself is asked.
+  const allow = () => shell(`pm grant ${app} ${alerts}`)
+  if (androidPush()) await allow()
   await start()
+  const controls = pageDevice(() => page, touch)
   return {
-    ...pageDevice(() => page),
+    ...controls,
+    /**
+     * After a real touch the app asks before it leaves something unsaved, and that question stays on the screen.
+     * A check that only moves on does not mean to be asked. Leaving as a person does goes through the app itself.
+     */
+    async open(url) {
+      await page
+        .evaluate(() => {
+          // The listeners of the app come first and cannot be stopped, so what they ask for is dropped instead.
+          const prevent = Event.prototype.preventDefault
+          Event.prototype.preventDefault = function () {
+            if (this.type !== 'beforeunload') prevent.call(this)
+          }
+          Object.defineProperty(BeforeUnloadEvent.prototype, 'returnValue', { set() {}, get: () => '' })
+        })
+        .catch(() => {})
+      await controls.open(url)
+    },
     title,
     origin: https.origin,
     kind: 'Android 앱, 에뮬레이터',
@@ -149,7 +270,7 @@ export async function androidDevice({ origin, line, title, show, closing }) {
         : '시험 서버로 가는 통로가 끊겨 다시 이음'
     },
     restart: start,
-    back: () => shell('input keyevent KEYCODE_BACK'),
+    goBack: () => shell('input keyevent KEYCODE_BACK'),
     async away() {
       await shell('input keyevent KEYCODE_HOME')
       await pause(3000)
@@ -185,8 +306,61 @@ export async function androidDevice({ origin, line, title, show, closing }) {
       await shell(`settings put system user_rotation ${sideways ? 1 : 0}`)
     },
     /** The app in front, which is another one after a link that leads outside. */
-    front: async () =>
-      (await shell('dumpsys activity activities')).match(/topResumedActivity=.* (\S+)\//)?.[1],
+    front,
+    push: Boolean(androidPush()),
+    /** What the phone holds from the app: the text of each notification, title and body in one. */
+    async notes() {
+      const all = await shell('dumpsys notification --noredact')
+      const list = all.slice(all.indexOf('Notification List:')).split(/\n {2}\S/)[0]
+      return list
+        .split('NotificationRecord(')
+        .filter((one) => one.includes(`pkg=${app} `))
+        .map((one) =>
+          ['title', 'text']
+            .map((key) => one.match(new RegExp(`android\\.${key}=\\S+ \\(([^]*?)\\)\\n`))?.[1] ?? '')
+            .join(' ')
+            .trim(),
+        )
+        .filter(Boolean)
+    },
+    /** Closes the app as a swipe in the list of recent apps does. Nothing of it runs after that. */
+    async leave() {
+      await shell('input keyevent KEYCODE_HOME')
+      for (let attempt = 0; await running(); attempt++) {
+        if (attempt > 100) throw Error('앱이 뒤로 가지 않았습니다.')
+        await pause(100)
+      }
+      const task = (await shell('am stack list')).match(new RegExp(`taskId=(\\d+): ${app}/`))?.[1]
+      if (task) await shell(`am stack remove ${task}`)
+      for (let attempt = 0; await shell(`pidof ${app}`); attempt++) {
+        if (attempt > 30) throw Error('앱이 닫히지 않음')
+        await shell(`am kill ${app}`)
+        await pause(300)
+      }
+    },
+    behind: () => shell('input keyevent KEYCODE_HOME'),
+    async back() {
+      await shell(`am start -W -n ${app}/app.mingle.dev.MainActivity`)
+      await attach()
+    },
+    /** Pulls down the notifications and presses the one with these words. */
+    async openNote(words) {
+      await shell('cmd statusbar expand-notifications')
+      await press((node) => node.includes(words), `‘${words}’ 알림이`)
+      for (let attempt = 0; (await front()) !== app; attempt++) {
+        if (attempt > 50) throw Error('알림을 눌러도 앱이 열리지 않음')
+        await pause(200)
+      }
+      await attach()
+    },
+    /** The app as on the day it was installed, which asks about notifications. `allow` ends that. */
+    async fresh() {
+      await shell(`pm clear ${app}`)
+      await shell(`pm revoke ${app} ${alerts}`)
+      await start()
+    },
+    refuse: () => press((node) => /permission_deny_button"/.test(node), '알림 권한을 묻는 창이'),
+    allow,
     own: app,
     // The whole screen, with the keyboard and the system bars.
     shot: (path) => device.screenshot({ path }),
