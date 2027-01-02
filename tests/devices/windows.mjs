@@ -151,7 +151,8 @@ export async function windowsDevice({ origin, line, title, closing }) {
       // whether its window is gone, and nothing may be closed after that.
       for (let attempt = 0; !(await turned('hidden', 2000)); attempt++) {
         if (attempt > 10) throw Error('창을 닫아도 앱이 숨지 않음')
-        powershell(`[void](Get-Process -Id ${app.pid}).CloseMainWindow()`)
+        // A page that did not answer may be hidden already.
+        if (await turned('visible', 0)) powershell(`[void](Get-Process -Id ${app.pid}).CloseMainWindow()`)
       }
       assert.ok(running(), '창을 닫아도 앱은 계속 실행된다')
     },
