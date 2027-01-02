@@ -8,7 +8,7 @@ ARG RUNNER_SHA256=e281e58381a03c67a5f4387b0323ac57c879e24872a46e14570b1ef0690f49
 ARG PLAYWRIGHT=1.66.0
 ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 TZ=UTC
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends ca-certificates curl git gh jq unzip xz-utils zstd sudo \
+  && apt-get install -y --no-install-recommends ca-certificates curl git gh jq zip unzip xz-utils zstd sudo \
     procps iproute2 iptables python3 python3-venv openssl tini \
     docker.io docker-buildx docker-compose-v2 \
   && rm -rf /var/lib/apt/lists/*

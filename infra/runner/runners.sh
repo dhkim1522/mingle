@@ -4,9 +4,18 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 repo=dhkim1522/mingle
-count=${MINGLE_RUNNERS:-3}
+count=${MINGLE_RUNNERS:-2}
 profile=mingle-ci
 dk() { docker --context "colima-$profile" "$@"; }
+
+# The token works for one hour and only for registering. It is not stored.
+register() {
+  ! dk exec "$1" test -f /opt/runner/.runner || return 0
+  gh api --method POST "repos/$repo/actions/runners/registration-token" --jq .token |
+    dk exec --interactive --user runner --env HOME=/home/runner "$1" bash -c 'read -r token
+      ./config.sh --unattended --replace --url "$0" --name "$1" --labels mingle --token "$token"' \
+      "https://github.com/$repo" "$1"
+}
 
 up() {
   # A pull request from a stranger could run its code here, so a public repository is refused.
@@ -20,15 +29,13 @@ up() {
     name=mingle-runner-$i
     if dk container inspect "$name" > /dev/null 2>&1; then
       dk start "$name" > /dev/null
-      continue
+    else
+      dk run --detach --name "$name" --hostname "$name" --privileged --restart unless-stopped \
+        --shm-size 1g --volume "$name:/var/lib/docker" mingle-runner > /dev/null
     fi
-    dk create --interactive --name "$name" --hostname "$name" --privileged --restart unless-stopped \
-      --shm-size 1g --env "REPOSITORY=https://github.com/$repo" \
-      --volume "$name:/var/lib/docker" mingle-runner > /dev/null
-    gh api --method POST "repos/$repo/actions/runners/registration-token" --jq .token |
-      dk start --interactive --attach "$name" > /dev/null 2>&1 &
+    register "$name"
   done
-  sleep 20
+  sleep 5
   status
 }
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts this container's own Docker, registers the runner the first time, then waits for jobs.
+# Starts this container's own Docker, waits until runners.sh has registered the runner, then takes jobs.
 set -euo pipefail
 
 rm -f /var/run/docker.pid /run/docker/containerd/containerd.pid
@@ -14,10 +14,5 @@ docker info > /dev/null
 if [ $# -gt 0 ]; then exec sudo --user runner --set-home --preserve-env=CI "$@"; fi
 
 cd /opt/runner
-if [ ! -f .runner ]; then
-  # The token works for one hour and only for registering. It is read from standard input, never stored.
-  read -r token
-  sudo --user runner --set-home ./config.sh --unattended --replace --url "$REPOSITORY" \
-    --name "$(hostname)" --labels mingle --token "$token"
-fi
+until [ -f .runner ]; do sleep 1; done
 exec sudo --user runner --set-home ./run.sh
