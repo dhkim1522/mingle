@@ -140,12 +140,12 @@ export async function androidDevice({ origin, line, title, show, closing }) {
       if (await reached()) return
       const left = await adb('reverse', '--list').catch((error) => error.message)
       const whole = left.includes(port)
-      if (!whole) await adb('reverse', port, 'tcp:' + https.port)
+      // Also when it is on the list, which does not say that anything gets through.
+      await adb('reverse', port, 'tcp:' + https.port)
       await page.goto(https.origin + '/app').catch(() => {})
       if (!(await reached())) throw Error(`에뮬레이터가 시험 서버에 닿지 않음. 남은 통로: ${left || '없음'}`)
-      // With the way still there, it was the app that had not come back by itself.
       return whole
-        ? '통로는 있는데 앱이 시험 서버의 화면에 있지 않아 다시 엶. 앱의 연결 복구를 확인할 것'
+        ? '통로가 목록에는 있는데 닿지 않아 다시 잇고 화면을 엶. 통로가 막혔거나 앱이 스스로 돌아오지 못한 것'
         : '시험 서버로 가는 통로가 끊겨 다시 이음'
     },
     restart: start,
@@ -154,6 +154,31 @@ export async function androidDevice({ origin, line, title, show, closing }) {
       await shell('input keyevent KEYCODE_HOME')
       await pause(3000)
       await shell(`am start -W -n ${app}/app.mingle.dev.MainActivity`)
+    },
+    /** Presses save on the system's own screen and reads the file that is then on the phone. */
+    async saved(name) {
+      const file = `/sdcard/Download/${name}`
+      for (let attempt = 0; attempt < 60; attempt++) {
+        if ((await shell(`ls ${file} 2>/dev/null`)) === file) {
+          const body = await shell(`cat ${file}`)
+          // The system makes the file first, and the app fills it after that.
+          if (body) {
+            await shell(`rm ${file}`)
+            return body
+          }
+        }
+        const screen = await shell(
+          'uiautomator dump /sdcard/mingle.xml >/dev/null 2>&1; cat /sdcard/mingle.xml',
+        )
+        const at = screen
+          .match(/<node[^>]*resource-id="android:id\/button1"[^>]*>/)?.[0]
+          .match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/)
+          ?.slice(1)
+          .map(Number)
+        if (at) await shell(`input tap ${(at[0] + at[2]) / 2} ${(at[1] + at[3]) / 2}`)
+        await pause(500)
+      }
+      throw Error('휴대폰에 파일이 저장되지 않음')
     },
     async turn(sideways) {
       await shell('settings put system accelerometer_rotation 0')

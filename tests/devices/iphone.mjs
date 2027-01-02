@@ -1,9 +1,9 @@
 import { execFile, execFileSync, execSync, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { homedir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import { wait } from './browser.mjs'
@@ -238,6 +238,9 @@ export async function iphoneDevice({ origin, line, title, show, closing }) {
           'appium:usePrebuiltWDA': existsSync(join(tools, 'driver/Build/Products')),
           'appium:wdaLaunchTimeout': 300_000,
           'appium:newCommandTimeout': 0,
+          // Otherwise every touch may first wait ten seconds for an app that never counts as idle. The scenarios
+          // look for themselves whether the screen lies still.
+          'appium:waitForIdleTimeout': 0,
           // An app without a signature goes by the name of its process.
           'appium:additionalWebviewBundleIds': ['process-App'],
         },
@@ -406,6 +409,45 @@ export async function iphoneDevice({ origin, line, title, show, closing }) {
     turn: (sideways) => session('POST', '/orientation', { orientation: sideways ? 'LANDSCAPE' : 'PORTRAIT' }),
     front: async () => (await execute('mobile: activeAppInfo')).bundleId,
     own: app,
+    /** Presses save on the system's own screen and reads the file that is then on the phone. */
+    async saved(name) {
+      const context = await session('GET', '/context')
+      await session('POST', '/context', { name: 'NATIVE_APP' })
+      // The share sheet first, then the choice of a folder.
+      const steps = ['{"저장", "Save"}', '{"파일에 저장", "Save to Files"}']
+      const files = join(
+        homedir(),
+        'Library/Developer/CoreSimulator/Devices',
+        udid,
+        'data/Containers/Shared/AppGroup',
+      )
+      try {
+        for (let attempt = 0; attempt < 60; attempt++) {
+          let found
+          try {
+            found = readdirSync(files, { recursive: true }).find((path) => basename(path) === name)
+          } catch {
+            // A folder of the system went away in between.
+          }
+          if (found) {
+            const body = readFileSync(join(files, found), 'utf8')
+            rmSync(join(files, found))
+            return body
+          }
+          for (const labels of steps) {
+            const value = `label IN ${labels} AND type IN {"XCUIElementTypeButton", "XCUIElementTypeCell"}`
+            const [step] = await session('POST', '/elements', { using: '-ios predicate string', value })
+            if (!step) continue
+            await session('POST', `/element/${Object.values(step)[0]}/click`, {}).catch(() => {})
+            break
+          }
+          await pause(500)
+        }
+        throw Error('휴대폰에 파일이 저장되지 않음')
+      } finally {
+        await session('POST', '/context', { name: context })
+      }
+    },
     async restart(more) {
       // Leaving the app first is what a person does, and when the app writes the login down.
       await execute('mobile: pressButton', { name: 'home' })

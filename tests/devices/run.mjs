@@ -19,6 +19,7 @@ const { browserDevice } = await import('./browser.mjs')
 const { cases: checks } = await import('./cases.mjs')
 const { cast } = await import('./company.mjs')
 const { iphoneDevice } = await import('./iphone.mjs')
+const { pushWorker } = await import('./push-worker.mjs')
 const { relay } = await import('./relay.mjs')
 const { scenarios, seat } = await import('./scenarios.mjs')
 const { windowsDevice } = await import('./windows.mjs')
@@ -124,6 +125,8 @@ try {
   await mkdir(evidence, { recursive: true })
   await serve()
   const company = await cast(origin, JSON.parse(readFileSync(localDirectory('test') + '/accounts.json')))
+  const send = pushWorker(closing)
+  company.push = () => send(company.admin.tenantId)
   const devices = {}
   // The checks need one device each, everybody else acts through the server. Without an app, a browser of the
   // size of a phone and one of a PC stand in.
@@ -189,6 +192,16 @@ try {
       if (result.error) console.error('  ' + result.error.split('\n').slice(0, 4).join('\n  '))
     }
   const all = Object.values(devices)
+  // The checks leave conversations unread, and a full one opens at the first of those instead of at its end.
+  if (numbers.length && chosen.length)
+    for (const { role } of seats) {
+      const person = company[role]
+      for (const { id, seq } of (await person.get('/rooms')).items.map(({ id, lastSeq }) => ({
+        id,
+        seq: lastSeq,
+      })))
+        if (seq) await person.request('PUT', `/rooms/${id}/read`, { seq }, [200, 204])
+    }
   for (const number of numbers) {
     if (stopping) break
     const { title, run, cases: covers = {} } = scenarios[number - 1]
