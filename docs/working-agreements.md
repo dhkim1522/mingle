@@ -94,6 +94,7 @@
 
 | 버전 | 확정일 | 변경 내용 | 관련 PR |
 | --- | --- | --- | --- |
+| v1.114 | 2027-01-02 | [업무 보드](design/mingle-v1/index.html#board)와 [목록](design/mingle-v1/index.html#task-list)의 마감일과 완료일에는 올해여도 연도를 항상 붙입니다. 카드가 좁으면 ‘N일 지남’을 날짜 아래 줄로 내립니다. | [#347](https://github.com/dhkim1522/mingle/pull/347) |
 | v1.113 | 2027-01-02 | 움직임은 누른 반응, 상태 변화, 나타난 위치를 알릴 때만 쓰고 시간은 120, 180, 240ms 중에서 고릅니다. 마우스를 올린 모양은 마우스를 쓰는 기기에만 적용해 [업무 보드](design/mingle-v1/index.html#board)를 비롯한 화면에서 누른 버튼에 색이 남지 않습니다. | [#345](https://github.com/dhkim1522/mingle/pull/345) |
 | v1.112 | 2027-01-01 | 빈 화면과 불러오기 실패 안내는 같은 타일 아이콘으로 통일하고 남은 공간의 가운데에 하나만 둡니다. PC에서 파일을 끌어 오면 [대화](design/mingle-v1/index.html#chat)는 메시지가 보이는 칸, [드라이브](design/mingle-v1/index.html#drive)는 목록 칸, [메일 쓰기](design/mingle-v1/index.html#mail-write)는 첨부 칸에만 놓을 자리를 표시합니다. 메일의 첨부 칸은 제목 바로 아래로 옮깁니다. 드라이브의 올리기 버튼은 하나만 두고, [관리 홈](design/mingle-v1/index.html#home)의 첫 안내는 버튼을 오른쪽 끝에 둡니다. | [#323](https://github.com/dhkim1522/mingle/pull/323) |
 | v1.111 | 2027-01-01 | [첫 정책](design/mingle-v1/index.html#publish)은 흔한 값과 오늘 날짜로 채우고 변경 사유를 묻지 않습니다. 연차 일수와 결재자는 채우지 않습니다. 여러 [계정을 발급](design/mingle-v1/index.html#issued)하면 한 사람을 한 줄에 두고 한 명씩 복사합니다. 이름이 같은 조직과 지난 적용일은 고칠 칸 아래에 이유를 알립니다. 하나뿐인 탭을 없애고 ‘순서 변경’, ‘이용 정지’, ‘열람’으로 말을 맞춥니다. | [#319](https://github.com/dhkim1522/mingle/pull/319) |
