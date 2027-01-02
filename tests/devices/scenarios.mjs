@@ -62,9 +62,25 @@ export async function signIn(device, person) {
   await device.tap(button('로그인'))
   await device.see(nav).catch(async (error) => {
     const after = await fields().catch(() => '화면 없음')
-    throw Error(`${error.message}\n누르기 전 ${JSON.stringify(before)} 누른 뒤 ${JSON.stringify(after)}`, {
-      cause: error,
-    })
+    // Whether the request left at all, came back, and with what.
+    const sent = await device
+      .run(() => ({
+        요청: performance
+          .getEntriesByType('resource')
+          .filter(({ name }) => name.includes('/v1/auth/'))
+          .map(({ name, responseStatus, duration }) =>
+            [name.split('/v1')[1].split('?')[0], responseStatus, Math.round(duration)].join(' '),
+          ),
+        버튼: document.querySelector('button[type=submit]')?.outerHTML.slice(0, 200),
+        안내: [...document.querySelectorAll('[role=alert]')].map((one) => one.textContent),
+      }))
+      .catch((failed) => failed.message)
+    throw Error(
+      `${error.message}\n누르기 전 ${JSON.stringify(before)} 누른 뒤 ${JSON.stringify(after)} ${JSON.stringify(sent)}`,
+      {
+        cause: error,
+      },
+    )
   })
   device.person = person
 }

@@ -238,6 +238,9 @@ export async function iphoneDevice({ origin, line, title, show, closing }) {
           'appium:usePrebuiltWDA': existsSync(join(tools, 'driver/Build/Products')),
           'appium:wdaLaunchTimeout': 300_000,
           'appium:newCommandTimeout': 0,
+          // Otherwise every touch may first wait ten seconds for an app that never counts as idle. The scenarios
+          // look for themselves whether the screen lies still.
+          'appium:waitForIdleTimeout': 0,
           // An app without a signature goes by the name of its process.
           'appium:additionalWebviewBundleIds': ['process-App'],
         },

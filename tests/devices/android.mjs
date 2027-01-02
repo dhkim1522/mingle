@@ -140,7 +140,8 @@ export async function androidDevice({ origin, line, title, show, closing }) {
       if (await reached()) return
       const left = await adb('reverse', '--list').catch((error) => error.message)
       const whole = left.includes(port)
-      if (!whole) await adb('reverse', port, 'tcp:' + https.port)
+      // Also when it is on the list, which does not say that anything gets through.
+      await adb('reverse', port, 'tcp:' + https.port)
       await page.goto(https.origin + '/app').catch(() => {})
       if (!(await reached())) throw Error(`에뮬레이터가 시험 서버에 닿지 않음. 남은 통로: ${left || '없음'}`)
       // With the way still there, it was the app that had not come back by itself.
