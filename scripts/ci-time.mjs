@@ -1,7 +1,8 @@
 // Runs after every merge (merge-checked.mjs). Asks for a proposal only when the required checks have become slow.
-// One slow run is often a busy runner, so the limit applies to the middle of the last ten.
+// One slow run is often a busy runner, so the limit applies to the middle of the last nine.
+// An odd number has one middle.
 export const limitMinutes = 15
-const sample = 10
+const sample = 9
 // Without product changes every job ends in seconds and says nothing about the speed.
 const fullMinutes = 3
 

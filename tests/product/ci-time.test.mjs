@@ -30,15 +30,15 @@ function github(runs) {
 }
 
 test('a few slow runs do not count as slow', () => {
-  assert.deepEqual(ciTime(github([...times(4, 40), ...times(6, 12)])), { slow: false, total: 12 })
+  assert.deepEqual(ciTime(github([...times(4, 40), ...times(5, 12)])), { slow: false, total: 12 })
 })
 
 test('reruns and runs without product checks are left out, even when a busy runner made them long', () => {
   const short = [job('scope', 0, 5, 5.2), job('product (first)', 5.2, 6, 6.5)]
   const others = [...times(6, 7, short), ...times(6, 300, full, 2)]
-  assert.equal(ciTime(github([...others, ...times(9, 30)])), null)
+  assert.equal(ciTime(github([...others, ...times(8, 30)])), null)
   assert.match(ciNote(null), /부족/)
-  assert.equal(ciTime(github([...others, ...times(10, 30)])).total, 30)
+  assert.equal(ciTime(github([...others, ...times(9, 30)])).total, 30)
 })
 
 test('a slow result names the wait of a later job and the longest jobs', () => {
@@ -49,7 +49,7 @@ test('a slow result names the wait of a later job and the longest jobs', () => {
     job('product (first)', 0.2, 5.2, 16.2),
     job('design', 0, 0, 0, 'skipped'),
   ]
-  const time = ciTime(github(times(10, spent, jobs)))
+  const time = ciTime(github(times(9, spent, jobs)))
   assert.deepEqual(time, {
     slow: true,
     total: spent,
