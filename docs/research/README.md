@@ -72,3 +72,4 @@
 - [그룹웨어 요금제](topics/pricing.md)
 - [소개 사이트의 요금과 문의 구성](topics/landing.md)
 - [문서 화면의 목차와 탭](topics/document-layout.md)
+- [CI가 느려진 것을 알아채는 방법](topics/ci-watch.md)
