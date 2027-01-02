@@ -60,7 +60,7 @@ import { myProfile } from './my-profile.mjs'
 import { navigation } from './navigation.mjs'
 import { notificationDelivery } from './notification-delivery.mjs'
 import { noticePerformance } from './notice-performance.mjs'
-import { notificationPreferences, notifications } from './notifications.mjs'
+import { notificationPreferences, notifications, openedByNotification } from './notifications.mjs'
 import { office } from './office.mjs'
 import { onboarding } from './onboarding.mjs'
 import { operations } from './operations.mjs'
@@ -340,6 +340,7 @@ async function rulesAndFiles(keys) {
   )
   await notifications(origin, keys)
   await notificationPreferences(browser, origin, keys)
+  await openedByNotification(browser, origin, keys)
   await inboxPages(browser, origin, keys)
   await mailFromPush(browser, origin, keys)
   console.log('PASS · notification visibility, device preferences, preview, consent and opt-out')
