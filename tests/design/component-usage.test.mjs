@@ -69,7 +69,6 @@ const rules = {
       'apps/web/src/product/inbox.css': 3,
       'apps/web/src/product/preferences.css': 13,
       'apps/web/src/product/product.css': 5,
-      'apps/web/src/product/workspace-chat.css': 1,
       'apps/web/src/product/workspace-mention.css': 2,
     },
   },

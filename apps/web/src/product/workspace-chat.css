@@ -79,10 +79,8 @@
 .msw-room-name .mg-badge {
   flex: none;
 }
-/* The number of unread messages. */
-.msw-room-copy small + .mg-badge {
-  background: var(--accent);
-  color: white;
+.msw-room-list button[data-unread="false"] .msw-room-name b {
+  font-weight: 500;
 }
 .msw-start {
   max-width: 100%;

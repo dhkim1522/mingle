@@ -145,8 +145,26 @@ const moved: Partial<Record<Change, string>> = {
   restore: '원래 메일함으로 옮겼어요',
 }
 
+/** Unread and draft mails, for the menu and the folders. */
+export function useMailCounts(client: Client, revision: number) {
+  const [counts, setCounts] = useState<Schema['MailCounts']>()
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a live change counts again.
+  useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
+    client
+      .request<Schema['MailCounts']>('/mail/counts', { signal })
+      .then((next) => !signal.aborted && setCounts(next))
+      // The numbers only help; the lists report their own failures.
+      .catch(() => {})
+    return () => controller.abort()
+  }, [client, revision])
+  return counts
+}
+
 export function Mail({
   directory,
+  counts,
   revision,
   refresh,
   view,
@@ -156,6 +174,7 @@ export function Mail({
   back,
 }: {
   directory: Directory
+  counts?: Schema['MailCounts']
   revision: number
   refresh: (type: string) => void
   view: MailView
@@ -175,7 +194,6 @@ export function Mail({
   // Only 받은 메일 fills up by itself, so only it can be narrowed.
   const only = folder === 'inbox' && !searching ? narrowed : ''
   const { list, growing, more, reload } = useMails(client, folder, only, keyword, revision)
-  const [counts, setCounts] = useState<Schema['MailCounts']>()
   const [chosen, choose] = useState<ReadonlySet<string>>(new Set())
   const [emptying, confirmEmpty] = useState(false)
   const action = useAction()
@@ -184,18 +202,6 @@ export function Mail({
   const scrolled = useRef(0)
   const opener = useRef('')
   const place = `${folder}:${only}:${keyword ?? ''}`
-
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a live change counts again.
-  useEffect(() => {
-    const controller = new AbortController()
-    const { signal } = controller
-    client
-      .request<Schema['MailCounts']>('/mail/counts', { signal })
-      .then((next) => !signal.aborted && setCounts(next))
-      // The numbers only help; the lists report their own failures.
-      .catch(() => {})
-    return () => controller.abort()
-  }, [client, revision])
 
   // Another folder or search starts at its top with nothing chosen.
   const [at, move] = useState(place)

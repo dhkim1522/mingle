@@ -185,14 +185,15 @@ function chats(id) {
   // 고정 핀과 알림 끔 표시는 시각 자리 앞에 작은 아이콘으로 둔다.
   const mark = (icon, label) =>
     `<span role="img" aria-label="${label}" style="display:inline-flex;color:#8a90ad;margin-right:3px;vertical-align:-2px">${i(icon, 14)}</span>`
-  const room = (personName, info, time, key, badge, c, extra = '', after = '') =>
+  // 안 읽은 방만 이름을 굵게 한다. 알림을 끈 방의 숫자는 옅은 회색이고 메뉴 숫자에 넣지 않는다.
+  const room = (personName, info, time, key, badge, c, extra = '', after = '', muted = false) =>
     go(
       key,
       flex(
         personName === groupName ? box('hash') : face(personName, c),
-        div('copy', between(b(personName), small(extra + time + after)) + between(small(info), badge ? tag(badge) : '')),
+        div('copy', between(b(personName), small(extra + time + after)) + between(small(info), badge ? div('menu-count' + (muted ? ' quiet' : ''), badge) : '')),
       ),
-      'room ' + (key && dm === (key === 'direct') && !unread && !menu && !pinned && !fromDirect ? 'picked' : ''),
+      'room ' + (badge && !muted ? 'fresh ' : '') + (key && dm === (key === 'direct') && !unread && !menu && !pinned && !fromDirect ? 'picked' : ''),
     )
   const roomItem = (icon, text, to, extra = '') =>
     go(
@@ -308,7 +309,7 @@ function chats(id) {
             tabs(
               [
                 ['start', '전체'],
-                ['unread', '안 읽음'],
+                ['unread', '안 읽음' + (unreadMenus[id]?.start ? ' ' + unreadMenus[id].start : '')],
               ],
               unread ? 'unread' : 'start',
             ),
@@ -340,7 +341,7 @@ function chats(id) {
             !unread && !empty
               ? small('1:1 대화') +
                   (hid ? '' : room('이윤서', '확인 메일 문구 정리했어요.', '11:06', 'direct', '', 'blue')) +
-                  room('박솔', '시안 한번 확인 부탁드려요.', '어제', null, '', 'pink', pinned ? mark('bell-off', '알림 꺼짐') : '')
+                  room('박솔', '시안 한번 확인 부탁드려요.', '어제', null, pinned ? '1' : '', 'pink', pinned ? mark('bell-off', '알림 꺼짐') : '', '', pinned)
               : '',
           )),
   )
@@ -520,7 +521,7 @@ function chats(id) {
   )
   return desk(
     'start',
-    list + (empty || unread ? welcome() : talk) + roomMenu + (capturing ? captureLayer() : ''),
+    UNREAD_CSS + `<style>.room b{font-weight:500}.room.fresh b{font-weight:700}</style>` + list + (empty || unread ? welcome() : talk) + roomMenu + (capturing ? captureLayer() : ''),
     'messenger ' + (first || empty || unread || searchMode || menu || pinned || directMenu || hid ? 'showlist' : 'showroom'),
   )
 }
@@ -1496,7 +1497,7 @@ function notificationPanel(count) {
     ['calendar-days','blue','팀 정기 회의','일정 변경 · 09:40','event-detail'],
     ['clock-3','peach','근태 정정 요청','이윤서 · 09:06','correction'],
   ]
-  return `<style>${FEED_OVERLAY_CSS}</style>` + div('feed',
+  return `<style>${FEED_OVERLAY_CSS}.feed .feed-row:not(.seen) .ico::after{background:var(--violet)}</style>` + div('feed',
     between('<h1>알림</h1>', flex(btn('알림 설정','alerts','settings-2','link'),ic('x','approvals'))),
     between(tabs([[allTab,'전체'],[unreadTab,'안 읽음 '+count]],failed?'inbox':current),filterSelect('모든 종류')),
     div('feed-day',between(b('오늘'),btn('모두 읽음',null,'list-checks','link'))),

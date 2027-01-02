@@ -1,5 +1,5 @@
 import type { Schema } from '@mingle/contracts'
-import { Button, EmptyState, IconButton, IconTile, Modal, Select, toast } from '@mingle/ui'
+import { Button, countText, EmptyState, IconButton, IconTile, Modal, Select, toast } from '@mingle/ui'
 import {
   Bell,
   CalendarDays,
@@ -539,7 +539,7 @@ export function Inbox({
   }
   const filtered = data.rows ?? []
   const chosen = Object.entries(kinds).find(([kind]) => kind === filter)?.[1]
-  const unreadLabel = data.count ? `안 읽음 ${data.count}` : '안 읽음'
+  const unreadLabel = data.count ? `안 읽음 ${countText(data.count)}` : '안 읽음'
   const today = wallClock(new Date().toISOString(), session.timeZone).slice(0, 10)
   const yesterday = dayAt(today, -1)
   const byDay = new Map<string, Item[]>()
