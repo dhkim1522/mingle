@@ -128,18 +128,22 @@ export async function flexClockTest(origin, keys, browser) {
   try {
     page.setDefaultTimeout(8000)
     await loginPage(page, origin, { [member.email]: member.password }, member.email)
-    const meter = page.locator('.home-meter small')
-    await expect(meter).toHaveText(['11:00', '20:00'])
+    const meter = page.locator('.home-meter')
+    const filled = () => meter.locator('i > i').evaluate((bar) => Number.parseFloat(bar.style.width))
+    // Only the clock-in shows, as the end moves with it.
+    await expect(meter).toHaveText('11:00')
+    const whole = await filled()
     const taken = await leave(member, at('09:00'), at('11:00'))
     await page.reload()
-    await expect(meter).toHaveText(['11:00', '18:00'])
+    await expect(meter).toHaveText('11:00')
+    await expect.poll(filled).toBeGreaterThan(whole)
     assert.deepEqual((await member.get('/me/shifts/current')).activeHours, {
       startsAt: at('11:00'),
       endsAt: at('18:00'),
     })
     await cancel(taken)
     await page.reload()
-    await expect(meter).toHaveText(['11:00', '20:00'])
+    await expect(meter).toHaveText('11:00')
   } finally {
     await page.close()
   }

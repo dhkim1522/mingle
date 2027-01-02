@@ -474,7 +474,7 @@ function today(id) {
     extra ? line(flex(box('clock-3', 'peach'), copy('연장근무 신청', '근태 · 이윤서 · 12월 14일')), '오늘 요청', 'overtime-review') : '',
   ]
   const bar = (width, from, text, to) =>
-    div('meter', `<i><em style="width:${width}%"></em></i>` + div('ends', small(from) + b(text) + small(to)))
+    div('meter', `<i><em style="width:${width}%"></em></i>` + div('ends', small(from) + (text ? b(text) : '') + small(to)))
   const punch = div(
     'card punch',
     flex(
@@ -488,8 +488,8 @@ function today(id) {
       ),
     ) +
       (done
-        ? bar(100, '08:58', '8시간 7분 근무', '18:05')
-        : bar(on ? 33.3 : 0, '09:00', on ? '퇴근까지 6시간' : away ? '오늘은 휴가예요' : blocked ? '시작 시각 5분 지남' : '시작까지 8분', '18:00')) +
+        ? bar(100, '08:58', '', '18:05')
+        : bar(on ? 33.3 : 0, '09:00', away ? '오늘은 휴가예요' : '', '18:00')) +
       (done || auto || away ? '' : on ? main('퇴근하기', 'today-done', 'log-out') : main('출근하기', 'today-on', 'log-in')) +
       (blocked ? outsideNote(on) : ''),
   )

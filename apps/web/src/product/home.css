@@ -74,8 +74,10 @@
   border-radius: inherit;
   background: var(--accent);
 }
+/* Keeps its height without a time, so the clock-in moves nothing below. */
 .home-meter > div {
   display: flex;
+  min-height: 19px;
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
