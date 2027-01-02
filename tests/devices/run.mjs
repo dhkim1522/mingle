@@ -161,7 +161,11 @@ try {
   for (const key of [...targets, 'web'])
     for (const check of chosen.filter(
       // What only an app can do is left out where a browser stands in for it.
-      ({ on, app }) => (on ? on.includes(key) : key !== 'web') && (!app || apps.includes(key)),
+      ({ on, app, push }) =>
+        (on ? on.includes(key) : key !== 'web') &&
+        (!app || apps.includes(key)) &&
+        // A phone gets a push only on a machine that has the key of Firebase.
+        (!push || key === 'windows' || devices[key].push),
     )) {
       if (stopping) break
       // What only administrators do has no app. Those checks go through the server alone.
