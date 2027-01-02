@@ -63,6 +63,32 @@ export async function chatStart(browser, origin, keys) {
     await expect(title('안 읽은 대화가 있어요')).toBeVisible()
     await button('새 메시지 읽기').click()
     await expect(title('라온')).toBeVisible()
+    // Holding a button on a phone must not select its name. What people wrote can still be copied, and a mouse
+    // copies as before.
+    const selects = (target) => target.evaluate((one) => getComputedStyle(one).userSelect)
+    assert.notEqual(await selects(button('대화')), 'none')
+    const phone = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+      locale: 'ko-KR',
+      storageState: await context.storageState(),
+    })
+    try {
+      const touched = await phone.newPage()
+      touched.setDefaultTimeout(10000)
+      await touched.goto(origin + '/app')
+      const menu = touched.getByRole('button', { name: '더보기', exact: true })
+      await menu.waitFor()
+      assert.equal(await selects(menu), 'none')
+      await touched.getByRole('button', { name: '대화', exact: true }).click()
+      await touched.getByRole('button', { name: /라온/ }).first().click()
+      const words = touched.getByRole('article').getByText('안녕하세요').first()
+      await words.waitFor()
+      assert.notEqual(await selects(words), 'none')
+    } finally {
+      await phone.close()
+    }
     const row = (name) => page.getByRole('complementary').getByRole('button', { name: new RegExp(name) })
     await expect.poll(async () => (await me.get('/rooms')).items.map((r) => r.unreadCount)).toEqual([0, 1])
     await row('나래').click()
