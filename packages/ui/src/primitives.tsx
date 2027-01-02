@@ -373,9 +373,15 @@ function Overlay({
             const search = (e.currentTarget as HTMLElement).querySelector<HTMLElement>(
               '.mg-pick-inline input',
             )
-            if (!search || matchMedia('(pointer: coarse)').matches) return
-            e.preventDefault()
-            search.focus()
+            if (search && !matchMedia('(pointer: coarse)').matches) {
+              e.preventDefault()
+              search.focus()
+            } else if (opener.current === document.body) {
+              // Opened by the page, as from a notification, or by a press that Safari gives no focus. Nobody chose
+              // the close button, so the window itself takes the focus and the first Tab goes to what it holds.
+              e.preventDefault()
+              ;(e.currentTarget as HTMLElement).focus()
+            }
           }}
           onCloseAutoFocus={(e) => {
             if (opener.current?.isConnected) {

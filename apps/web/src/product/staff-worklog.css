@@ -18,9 +18,6 @@
   align-items: center;
   gap: 6px;
 }
-.worklog:focus {
-  outline: 0;
-}
 .worklog table {
   width: 100%;
   border-collapse: collapse;
