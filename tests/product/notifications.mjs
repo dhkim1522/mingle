@@ -456,8 +456,6 @@ export async function notificationPreferences(browser, origin, keys) {
   }
 }
 
-// The real registered worker handles both events. Stand in for the OS and
-// the preview endpoint so this also works without an external push provider.
 /** A notification opens a new window. Nobody has used the keyboard there, so nothing is outlined as if they had. */
 export async function openedByNotification(browser, origin, keys) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ko-KR' })
@@ -478,8 +476,10 @@ export async function openedByNotification(browser, origin, keys) {
     const { items } = await reader.get('/notifications?limit=20')
     const focused = (opened) =>
       opened.evaluate(() => {
-        const { outlineStyle } = getComputedStyle(document.activeElement)
-        return { text: document.activeElement.textContent, outlined: outlineStyle !== 'none' }
+        // Without a focus of its own the page would answer with everything it shows.
+        const place = document.activeElement
+        const text = place.matches('[data-seq], [role="dialog"]') ? place.textContent : ''
+        return { text, outlined: getComputedStyle(place).outlineStyle !== 'none' }
       })
     for (const [kind, shown] of [
       ['message', text],
@@ -503,6 +503,9 @@ export async function openedByNotification(browser, origin, keys) {
     await context.close()
   }
 }
+
+// The real registered worker handles both events. Stand in for the OS and
+// the preview endpoint so this also works without an external push provider.
 async function verifyWorker(context) {
   const worker = context.serviceWorkers().find((sw) => sw.url().endsWith('/notification-worker.js'))
   assert.ok(worker)
