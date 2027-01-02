@@ -81,7 +81,11 @@ export async function chatStart(browser, origin, keys) {
       const menu = touched.getByRole('button', { name: '더보기', exact: true })
       await menu.waitFor()
       assert.equal(await selects(menu), 'none')
-      assert.notEqual(await selects(touched.getByRole('heading').first()), 'none')
+      await touched.getByRole('button', { name: '대화', exact: true }).click()
+      await touched.getByRole('button', { name: /라온/ }).first().click()
+      const words = touched.getByRole('article').getByText('안녕하세요').first()
+      await words.waitFor()
+      assert.notEqual(await selects(words), 'none')
     } finally {
       await phone.close()
     }
