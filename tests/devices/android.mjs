@@ -105,6 +105,8 @@ export async function androidDevice({ origin, line, title, show, closing }) {
   // A slow emulator can hold the finger down for longer than the usual half a second. That would be a long press.
   // Set before the app starts, which reads it then. It stays, as this emulator is there for the checks alone.
   await adb('shell', 'settings', 'put', 'secure', 'long_press_timeout', '5000')
+  // So does this: a slow one says that its own system does not respond, over whatever the app shows.
+  await adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1')
   await adb('install', '-r', apk)
   closing.push(() => adb('uninstall', app))
   // The phone's own port leads to this device's line, so the app uses the same address as the server.
@@ -169,17 +171,19 @@ export async function androidDevice({ origin, line, title, show, closing }) {
     const { ratio, wide } = await page.evaluate(() => ({ ratio: devicePixelRatio, wide: innerWidth }))
     const [left, top] = await corner(wide)
     const at = [left + (x + width / 2) * ratio, top + (y + height / 2) * ratio]
-    const pressed = page
-      .evaluate(() =>
-        new Promise((done) => {
-          addEventListener('click', done, { capture: true, once: true })
-          setTimeout(done, 1500)
-        }).then(() => {}),
-      )
-      // The press may lead to another page, also before the phone has answered that it was made.
-      .catch(() => {})
+    // In place before the press, which a slow answer would otherwise miss.
+    await found.evaluate((one) => {
+      globalThis.mingleTestPress = new Promise((done) => {
+        const hit = ({ target }) =>
+          done(one.contains(target) || target.contains(one) ? '' : target.outerHTML.slice(0, 120))
+        addEventListener('click', hit, { capture: true, once: true })
+        setTimeout(() => done(''), 1500)
+      })
+    })
     await shell(`input tap ${at.map(Math.round).join(' ')}`)
-    await pressed
+    // The press may have led to another page.
+    const other = await page.evaluate(() => globalThis.mingleTestPress).catch(() => '')
+    if (other) console.log(`참고 · ${title} · 누르는 사이 화면이 바뀌어 다른 곳이 눌림: ${other}`)
   }
   /** A check types and presses at once. A person presses when the keyboard has come up or gone, and nothing moves. */
   const keyboardSettled = () =>

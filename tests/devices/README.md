@@ -28,7 +28,7 @@ avdmanager create avd -n mingle_test -k "system-images;android-36;google_apis;ar
 - 켜져 있는 `mingle_test`가 있으면 그대로 쓰고, 없으면 켰다가 끝날 때 끈다.
 - 시험용 앱은 ‘밍글 시험’으로 따로 설치했다가 끝나면 지운다. 이미 설치한 밍글 앱과 로그인은 그대로다.
 - 앱은 HTTPS에서만 로그인을 유지한다. 실행할 때마다 만든 인증서를 시험용 앱만 믿게 하며, 기기 설정은 바꾸지 않는다.
-- 느린 에뮬레이터가 짧은 터치를 길게 누르기로 처리하지 않게 `mingle_test`의 길게 누르기 시간을 5초로 늘려 둔다.
+- 느린 에뮬레이터가 짧은 터치를 길게 누르기로 처리하지 않게 `mingle_test`의 길게 누르기 시간을 5초로 늘리고, 시스템이 응답하지 않는다는 창을 숨겨 둔다.
 - 푸시 시험은 실제 Firebase로 보낸다. 저장소 밖의 `~/.config/mingle`에 서비스 계정 키 `firebase-admin.json`과 앱 설정 `google-services.json`이 모두 있을 때만 실행하고, 없으면 건너뛴다. GitHub에는 키를 두지 않아 Mac에서 실행한 뒤 결과를 이슈에 올린다.
 
 ## iPhone
