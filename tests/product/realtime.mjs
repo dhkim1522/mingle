@@ -51,8 +51,9 @@ export async function realtime(origin, keys) {
     socket.on('error', () => {
       state.error = true
     })
-    socket.on('close', (code) => {
+    socket.on('close', (code, reason) => {
       state.closed = code
+      state.reason = String(reason)
     })
     socket.on('message', (data) => state.frames.push(JSON.parse(String(data))))
     socket.on('open', () => {
@@ -161,6 +162,7 @@ export async function realtime(origin, keys) {
     await logout(team)
     await lead.request('DELETE', `${base}/messages/${message.id}`)
     await until(() => receiver.closed === 1008 && sender.frames.length === 3, '로그아웃 후 알림 차단')
+    assert.equal(receiver.reason, 'session.revoked')
     assert.equal(receiver.frames.length, 3)
     assert.equal(sender.frames[2].version, frame.version + 3)
     assert.equal(sender.frames[2].readSeq, undefined)
@@ -175,6 +177,8 @@ export async function realtime(origin, keys) {
     await lead.request('PATCH', path, { teamIds }, { 'If-Match': etag })
     sessions.delete(moved)
     await until(() => watching.closed === 1008, '팀 변경 직후 연결 종료', 1500)
+    // The screen says who ended it, and not that the time has passed.
+    assert.equal(watching.reason, 'member.changed')
     await until(() => idle.closed === 1006, '첫 프레임 대기 만료', 7000)
     assert.equal(idle.frames.length, 0)
     assert.equal(outsider.frames.length, 0)

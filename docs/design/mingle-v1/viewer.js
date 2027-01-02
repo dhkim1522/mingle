@@ -201,7 +201,7 @@ const pathways = {
   'operator-otp': ['operator-recovery', 'login', 'ops'],
   'operator-enroll': ['operator-codes', 'login'],
   'operator-recovery': ['operator-enroll', 'login'],
-  login: ['ask', 'login-return', 'first-login', 'operator-otp', 'operator-enroll', 'start', 'ops', 'expired', 'loading', 'no-access'],
+  login: ['ask', 'login-return', 'first-login', 'operator-otp', 'operator-enroll', 'start', 'ops', 'expired', 'member-changed', 'loading', 'no-access'],
   chat: ['message-menu', 'chat-find', 'message-reply', 'message-edit', 'chat-people', 'message-forward', 'message-sending', 'send-error', 'mention-pick'],
   'chat-find': ['chat', 'message-search'],
   'chat-image': ['image-view', 'message-menu'],

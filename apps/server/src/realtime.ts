@@ -179,6 +179,16 @@ async function deliver(db: PoolClient, tenant: string, peers: Peer[], heartbeat:
     [tenant, peers.map((p) => p.digest)],
   )
   const scopes = new Map(result.rows.map((r) => [r.digest, r]))
+  // A session without a scope has ended. Only a change of its member by the company raises the version as well.
+  const ended = peers.filter((p) => !scopes.has(p.digest))
+  const versions = new Map<string, number>()
+  if (ended.length) {
+    const { rows } = await db.query<{ id: string; version: number }>(
+      `SELECT id,version FROM members WHERE tenant_id=$1 AND id=ANY($2) AND status='active'`,
+      [tenant, ended.map((p) => p.identity.member)],
+    )
+    for (const { id, version } of rows) versions.set(id, version)
+  }
   for (const peer of peers) {
     const who = scopes.get(peer.digest)
     const { socket, identity } = peer
@@ -189,7 +199,8 @@ async function deliver(db: PoolClient, tenant: string, peers: Peer[], heartbeat:
       who.version !== identity.version
     ) {
       // A session with a new permission version may reconnect. A revoked one must clear its UI.
-      socket.close(1008, who ? '' : 'session.revoked')
+      const changed = versions.has(identity.member) && versions.get(identity.member) !== identity.version
+      socket.close(1008, who ? '' : changed ? 'member.changed' : 'session.revoked')
       continue
     }
     for (const event of events.rows) {

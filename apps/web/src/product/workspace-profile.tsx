@@ -1,6 +1,6 @@
 import { Button, Modal } from '@mingle/ui'
 import { useRef } from 'react'
-import { CopyButton } from './controls'
+import { alertFor, CopyButton, useAction } from './controls'
 import { MemberAvatar } from './photos'
 import { PresenceText } from './presence'
 import { type Directory, groupsOf, type Member } from './workspace-data'
@@ -32,13 +32,14 @@ export function MemberProfile({
   directory: Directory
   person: Member
   close: () => void
-  chat: (person: Member) => void
+  /** Opens the conversation. The profile stays until that is done, and says so when it fails. */
+  chat: (person: Member) => void | Promise<void>
 }) {
-  const { leave, onAfterClose } = useLeave(close)
+  const { run, busy, error } = useAction()
   const { session } = directory
   const talk = session.menus.includes('chat')
   return (
-    <Modal width="narrow" title="구성원 프로필" open onOpenChange={close} onAfterClose={onAfterClose}>
+    <Modal width="narrow" title="구성원 프로필" open onOpenChange={() => !busy && close()}>
       <div className="msw-form">
         <div className="msw-profile">
           <MemberAvatar memberId={person.id} name={person.displayName} size={75} />
@@ -77,9 +78,20 @@ export function MemberProfile({
             </p>
           )}
         </div>
+        {alertFor(error)}
         {talk && (
           <div className="mx-actions">
-            <Button onClick={() => leave(() => chat(person))}>1:1 대화</Button>
+            <Button
+              loading={busy}
+              onClick={() =>
+                void run(async () => {
+                  await chat(person)
+                  close()
+                })
+              }
+            >
+              1:1 대화
+            </Button>
           </div>
         )}
       </div>

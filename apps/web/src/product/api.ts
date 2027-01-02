@@ -304,7 +304,8 @@ export function createClient(
 export function live(
   client: Client,
   refresh: (type: string, event?: Schema['PresenceEvent']) => void,
-  onRevoked?: () => void,
+  /** `changed`: an administrator changed this person, which is why the session ended. */
+  onRevoked?: (changed: boolean) => void,
 ) {
   let socket: WebSocket | undefined
   let timer: number | undefined
@@ -337,9 +338,10 @@ export function live(
       }
       ws.onclose = ({ code, reason }) => {
         if (stop.signal.aborted) return
-        if (onRevoked && code === 1008 && reason === 'session.revoked')
+        const changed = reason === 'member.changed'
+        if (onRevoked && code === 1008 && (changed || reason === 'session.revoked'))
           void settled().then(() => {
-            if (!stop.signal.aborted) onRevoked()
+            if (!stop.signal.aborted) onRevoked(changed)
           })
         else reconnect()
       }

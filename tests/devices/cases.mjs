@@ -259,9 +259,22 @@ export const cases = [
       await menu(device, '주소록')
       await device.tap(button(undefined, { has: lead.name, within: { role: 'main' } }))
       await device.tap(button('1:1 대화', { within: dialog('구성원 프로필') }))
-      // The address book asks once more, also for somebody with whom there is a conversation already.
-      await device.tap(button('1:1 대화 시작', { within: dialog('새 대화') }))
       await device.see(message(text))
+      // One that was hidden comes back to the list with it, each time and without opening the app again.
+      const hidden = async () => (await me.get('/rooms')).items.find(({ id }) => id === room.id).hidden
+      await device.open(device.origin + '/app')
+      for (const time of ['처음', '다시']) {
+        await menu(device, '주소록')
+        await me.request('PUT', `/rooms/${room.id}/hidden`, { hidden: true }, 204)
+        assert.equal(await hidden(), true)
+        // The open app has to hear of it first.
+        await pause(1500)
+        await device.tap(button(undefined, { has: lead.name, within: { role: 'main' } }))
+        await device.tap(button('1:1 대화', { within: dialog('구성원 프로필') }))
+        await device.see(message(text))
+        await until(async () => !(await hidden()), `숨긴 대화가 목록에 돌아온다: ${time}`)
+        if (await device.visible(button('대화 목록'))) await device.tap(button('대화 목록'))
+      }
       assert.equal((await direct(me, lead)).id, room.id)
     },
   },
@@ -2244,7 +2257,7 @@ export const cases = [
       const change = async (on) => {
         const now = await admin.get(path)
         await admin.patch(path, { roles: { ...now.roles, admin: on } }, now.etag)
-        await device.see(button(/로그인/))
+        await device.see({ role: 'heading', name: '관리자가 내 정보를 변경했어요' })
       }
       const reply = () => status(device, '/admin/overview', person.id)
       assert.equal(await reply(), 403)
