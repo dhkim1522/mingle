@@ -58,6 +58,7 @@
 - [운영자의 고객사 관리와 활동 기록](topics/operator-access.md)
 - [업무·결재 상세와 이어서 처리](topics/detail-panel.md)
 - [카드와 목록의 구성](topics/list-layout.md)
+- [목록에서 거르기와 정렬](topics/list-filters.md)
 - [회사 로고와 서비스 이름](topics/branding.md)
 - [이체(지급) 신청 양식](topics/payment-request.md)
 - [기본 결재 양식](topics/approval-forms.md)

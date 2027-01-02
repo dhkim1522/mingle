@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { expect } from '@playwright/test'
 import { api } from './access.mjs'
+import { filterField } from './list-filter.mjs'
 import { loginPage } from './managed-login.mjs'
 
 const match = (item) => ({ 'If-Match': item.etag })
@@ -375,9 +376,14 @@ export async function staffTest(origin, keys, browser) {
       page.setDefaultTimeout(8000)
       await expect(app).toHaveURL(origin + '/app')
       await expect(page).toHaveURL(origin + '/admin')
-      await expect(page.getByLabel('근태 정정 처리 상태')).toHaveValue('linked')
+      await expect(filterField(page, '근태 정정 처리 상태')).toHaveText('알림에서 연 요청')
       await expect(page.locator('.staff-request')).toHaveCount(1)
       await expect(page.locator('.staff-request')).toContainText('단말기 기록 확인')
+      const person = page.getByRole('searchbox', { name: '구성원 검색' })
+      await person.fill('없는 이름')
+      await expect(page.getByText('검색 결과가 없어요')).toBeVisible()
+      await person.fill('')
+      await expect(page.locator('.staff-request')).toHaveCount(1)
       await btn('반려').click()
       await page.getByRole('dialog').locator('textarea, input[name=reason]').first().fill('재확인')
       await page.keyboard.press('Escape')

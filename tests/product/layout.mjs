@@ -14,6 +14,7 @@ import { formOwnerLayout } from './form-owner.mjs'
 import { homeLayout, press, seoulDay } from './home.mjs'
 import { checkLanding } from './landing.mjs'
 import { clearMails, seedMails } from './mail-box.mjs'
+import { pickFilter } from './list-filter.mjs'
 import { address, appCode, fixture, forgetOperator, localDirectory, testSite } from './managed-login.mjs'
 import { menuOrderLayout } from './menu-order.mjs'
 import { missedShiftsLayout } from './missed-shifts.mjs'
@@ -281,11 +282,11 @@ async function review(owner, large) {
       }
       if (id === 'sent') {
         const [search, filter] = await Promise.all(
-          ['.mg-search:visible', 'select.mg-field[data-compact]:visible'].map((one) =>
+          ['.mg-search:visible', ':is(.list-filter, .list-filter-icon):visible'].map((one) =>
             page.locator(one).first().boundingBox(),
           ),
         )
-        assert.ok(Math.abs(search.height - filter.height) <= 0.5, '검색칸과 선택칸 높이 ' + w)
+        assert.ok(Math.abs(search.height - filter.height) <= 0.5, '검색칸과 필터 높이 ' + w)
       }
       if (id === 'settings') await expect(btn('관리자 시스템', dialog)).toBeVisible({ visible: w > 700 })
       if (id === 'attendance') await expect(btn('출근하기')).toBeInViewport({ ratio: 0.99 })
@@ -2492,8 +2493,21 @@ async function review(owner, large) {
         await click('완료 업무 모두 보기')
         await expect(page.getByRole('list', { name: '업무 목록' })).toBeVisible()
         await inspect('all-tasks-done')
-        await page.getByLabel('상태 필터').selectOption('')
+        await pickFilter(page, '상태 필터', '모든 상태')
         await inspect('all-tasks')
+        // The filters of a phone are in a window of their own, which a wide screen never shows.
+        for (const w of [390, 320]) {
+          await width(w)
+          await click('필터')
+          await expect(dialog).toHaveAccessibleName('필터')
+          const box = await dialog.boundingBox()
+          assert.ok(box.x >= 0 && box.x + box.width <= w, '필터 창 폭 ' + w)
+          for (const one of await dialog.getByRole('button').all())
+            await expect(one).toBeInViewport({ ratio: 0.99 })
+          await page.keyboard.press('Escape')
+          await expect(dialog).toHaveCount(0)
+        }
+        await width(1440)
         await page.unrouteAll({ behavior: 'wait' })
         await click('보드')
         await click('대화')

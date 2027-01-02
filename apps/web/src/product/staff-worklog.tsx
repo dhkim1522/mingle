@@ -1,18 +1,20 @@
 import type { Schema } from '@mingle/contracts'
 import { Badge, Button, EmptyState, Input, SearchField, Select, Tabs } from '@mingle/ui'
-import { Clock3, Search, UsersRound } from 'lucide-react'
+import { ArrowDown, ArrowUp, Clock3, Search, UsersRound } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { minutes as duration, leaveAmount } from './business-labels'
-import { alertFor, Loading, StatusBadge, useLoad, useReturnRefresh } from './controls'
+import { alertFor, Loading, StatusBadge, useLoad, useNarrow, useReturnRefresh } from './controls'
 import { ListEnd } from './list-end'
+import { FilterChips, ListFilters, optionFilter } from './list-filters'
 import { MemberAvatar } from './photos'
 import type { StaffProps } from './staff-common'
+import type { StatusName } from './status-tones'
 import { dayAt, dayLabel, monthAt, todayIn, wallClock } from './workspace-data'
 import './staff-worklog.css'
 
 type Totals = Schema['WorkLogTotals']
 type Day = Schema['WorkLogDay']
-const states: [Schema['WorkLogState'], string][] = [
+const states: [Schema['WorkLogState'], StatusName][] = [
   ['late', '지각'],
   ['leftEarly', '조퇴'],
   ['absent', '결근'],
@@ -53,6 +55,7 @@ export function WorkLog({ client, session, teams }: StaffProps & { teams: Teams 
   const [person, open] = useState('')
   const [team, pickTeam] = useState('')
   const [state, pickState] = useState('')
+  const [order, sort] = useState<Order>(byName)
   const panel = useRef<HTMLElement>(null)
   useEffect(() => {
     const timer = window.setTimeout(() => search(typed.trim().slice(0, 100)), 260)
@@ -70,6 +73,24 @@ export function WorkLog({ client, session, teams }: StaffProps & { teams: Teams 
     }).filter(([, value]) => value),
   ).toString()
   const filtered = !!(team || state || person || query)
+  const narrow = useNarrow()
+  const filters = [
+    optionFilter({
+      label: '조직',
+      value: team,
+      options: [{ value: '', name: '모든 조직' }, ...teams.map(({ id, name }) => ({ value: id, name }))],
+      onChange: pickTeam,
+    }),
+    optionFilter({
+      label: '상태',
+      value: state,
+      options: [
+        { value: '', name: '모든 상태' },
+        ...states.map(([value, name]) => ({ value, name, status: name })),
+      ],
+      onChange: pickState,
+    }),
+  ]
   return (
     <section className="staff-panel worklog" aria-label="근무 조회" ref={panel} tabIndex={-1}>
       <div className="worklog-find">
@@ -104,22 +125,7 @@ export function WorkLog({ client, session, teams }: StaffProps & { teams: Teams 
             />
           </div>
         )}
-        <Select compact aria-label="조직" value={team} onChange={(e) => pickTeam(e.target.value)}>
-          <option value="">모든 조직</option>
-          {teams.map(({ id, name }) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </Select>
-        <Select compact aria-label="상태" value={state} onChange={(e) => pickState(e.target.value)}>
-          <option value="">모든 상태</option>
-          {states.map(([id, name]) => (
-            <option key={id} value={id}>
-              {name}
-            </option>
-          ))}
-        </Select>
+        {!narrow && <ListFilters filters={filters} />}
         <SearchField
           label="구성원 검색"
           placeholder="이름 검색"
@@ -129,7 +135,9 @@ export function WorkLog({ client, session, teams }: StaffProps & { teams: Teams 
             open('')
           }}
         />
+        {narrow && <ListFilters filters={filters} />}
       </div>
+      <FilterChips filters={filters} />
       {problem ? (
         alertFor(problem)
       ) : view === '사람별' ? (
@@ -137,6 +145,8 @@ export function WorkLog({ client, session, teams }: StaffProps & { teams: Teams 
           client={client}
           params={params}
           filtered={filtered}
+          order={order}
+          sort={sort}
           open={({ memberId, displayName }) => {
             type(displayName)
             open(memberId)
@@ -149,6 +159,25 @@ export function WorkLog({ client, session, teams }: StaffProps & { teams: Teams 
       )}
     </section>
   )
+}
+
+type Row = Schema['WorkLogPerson']
+const columns: { name: string; of?: (row: Row) => number }[] = [
+  { name: '이름' },
+  { name: '근무 시간', of: (row) => row.workedMinutes },
+  { name: '연장근무', of: (row) => row.overtimeMinutes },
+  { name: '지각', of: (row) => row.late },
+  { name: '조퇴', of: (row) => row.leftEarly },
+  { name: '결근', of: (row) => row.absent },
+  { name: '휴가', of: (row) => row.leaveMinutes },
+]
+type Order = { column: string; down: boolean }
+/** The order the server sends. People who are equal in another column stay in it. */
+const byName: Order = { column: '이름', down: false }
+function sorted(people: Row[], { column, down }: Order) {
+  const of = columns.find(({ name }) => name === column)?.of
+  if (!of) return down ? people.toReversed() : people
+  return people.toSorted((a, b) => (down ? of(b) - of(a) : of(a) - of(b)))
 }
 
 type ListProps = { client: StaffProps['client']; params: string; filtered: boolean }
@@ -177,8 +206,11 @@ function People({
   client,
   params,
   filtered,
+  order,
+  sort,
   open,
-}: ListProps & { open: (row: Schema['WorkLogPerson']) => void }) {
+}: ListProps & { order: Order; sort: (order: Order) => void; open: (row: Row) => void }) {
+  const narrow = useNarrow()
   const { data, error, reload } = useLoad(
     useCallback(
       (signal: AbortSignal) => client.request<Schema['WorkLog']>(`/hr/attendance?${params}`, { signal }),
@@ -199,11 +231,28 @@ function People({
     <table>
       <thead>
         <tr>
-          {['이름', '근무 시간', '연장근무', '지각', '조퇴', '결근', '휴가'].map((name) => (
-            <th key={name} scope="col">
-              {name}
-            </th>
-          ))}
+          {columns.map(({ name, of }) => {
+            const { down } = order
+            const chosen = !narrow && order.column === name && (down || name !== byName.column)
+            return (
+              <th key={name} scope="col" aria-sort={chosen ? (down ? 'descending' : 'ascending') : undefined}>
+                {narrow ? (
+                  name
+                ) : (
+                  // Numbers start from the largest: who worked most, who was late most often.
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => sort({ column: name, down: order.column === name ? !down : !!of })}
+                  >
+                    {name}
+                    {chosen &&
+                      (down ? <ArrowDown size={14} aria-hidden /> : <ArrowUp size={14} aria-hidden />)}
+                  </Button>
+                )}
+              </th>
+            )
+          })}
         </tr>
       </thead>
       <tbody>
@@ -213,7 +262,7 @@ function People({
           </th>
           {cells(data.total)}
         </tr>
-        {data.people.map((row) => (
+        {(narrow ? data.people : sorted(data.people, order)).map((row) => (
           <tr key={row.memberId}>
             <th scope="row">
               <Button variant="ghost" onClick={() => open(row)}>

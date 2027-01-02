@@ -44,9 +44,15 @@ export function PickField({
 export function PickFilter({
   label,
   value,
+  shown = value,
   className = '',
   ...props
-}: Omit<ComponentProps<'button'>, 'children' | 'value'> & { label: string; value: string }) {
+}: Omit<ComponentProps<'button'>, 'children' | 'value'> & {
+  label: string
+  value: string
+  /** Shown in place of the plain value, such as a status label. */
+  shown?: ReactNode
+}) {
   return (
     <button
       type="button"
@@ -54,7 +60,7 @@ export function PickFilter({
       aria-label={`${label}, ${value}`}
       {...props}
     >
-      <span>{value}</span>
+      <span>{shown}</span>
       <ChevronDown size={16} aria-hidden />
     </button>
   )
