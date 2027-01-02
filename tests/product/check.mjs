@@ -26,7 +26,7 @@ import { clockDays } from './clock-days.mjs'
 import { companyCalendar } from './company-calendar.mjs'
 import { companyLogo } from './company-logo.mjs'
 import { companyShare } from './company-share.mjs'
-import { driveScreens, driveShareScreens, driveShareTest, driveTest } from './drive.mjs'
+import { driveScreens, driveShareScreens, driveShareTest, driveSharingEnds, driveTest } from './drive.mjs'
 import { editConflicts } from './edit-conflicts.mjs'
 import { executables } from './executable.mjs'
 import { fileDrop } from './file-drop.mjs'
@@ -396,6 +396,7 @@ async function rulesAndFiles(keys) {
   )
   await driveShareTest(origin, keys)
   await driveShareScreens(browser, origin, keys)
+  await driveSharingEnds(browser, origin, keys)
   console.log(
     'PASS · shared folders: view and edit, teams below, revoked access, moving with its audience, departures and screens',
   )

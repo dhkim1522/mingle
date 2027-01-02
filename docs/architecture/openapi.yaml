@@ -16203,6 +16203,7 @@ components:
           - groups.changed
           - organization.changed
           - mail.changed
+          - drive.changed
           - push.ready
           - session.revoked
         resourceId:

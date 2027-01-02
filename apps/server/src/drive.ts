@@ -5,6 +5,7 @@ import {
   type Access,
   audit,
   check,
+  emit,
   empty,
   fail,
   ok,
@@ -33,6 +34,8 @@ export const mine = (ctx: Access) => 'my:' + ctx.member
 export const isShare = (space: string) => space.startsWith('share:')
 /** What stands at the top of a space: nothing in my drive, the shared folder itself in its own. */
 export const topOf = (space: string) => (isShare(space) ? space.slice(6) : null)
+/** Says neither which folder nor who: every open drive reads again what its person may see now. */
+export const shareChanged = (ctx: Access) => emit(ctx, 'drive.changed', 'drive', 1, { everyone: true })
 const ownerOf = (space: string) => (isShare(space) ? null : space.slice(3))
 
 type Grant = Schema['DriveGrant']
@@ -379,6 +382,8 @@ async function move(ctx: Access) {
   if (!(await fits(ctx, at.parent, row))) fail(422, 'DRIVE_DEPTH')
   const name = await freeName(ctx, at, row.name, row.kind === 'file')
   await transfer(ctx, row, ids, { ...at, name })
+  // The people it was shared with may have it open.
+  if (isShare(row.space) && at.space !== row.space) await shareChanged(ctx)
   await audit(ctx, 'moved', 'drive', row.id)
   return ok(await shown(ctx, row.id))
 }

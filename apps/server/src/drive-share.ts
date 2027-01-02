@@ -6,9 +6,10 @@ import {
   lockSpaces,
   mine,
   type Row,
-  select,
-  shown,
   type Space,
+  select,
+  shareChanged,
+  shown,
   spaces,
   transfer,
   view,
@@ -78,6 +79,7 @@ async function save(ctx: Access, folder: string, grants: Schema['DriveGrant'][])
      FROM json_to_recordset($3) g(kind text,id text,role text)`,
     [ctx.tenant, folder, JSON.stringify(grants)],
   )
+  await shareChanged(ctx)
 }
 export async function createShare(ctx: Access) {
   const input = ctx.body as Schema['DriveShareInput']
