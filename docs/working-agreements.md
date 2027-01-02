@@ -94,6 +94,7 @@
 
 | 버전 | 확정일 | 변경 내용 | 관련 PR |
 | --- | --- | --- | --- |
+| v1.116 | 2027-01-02 | [홈](design/mingle-v1/index.html#today)의 오늘의 근무는 막대와 시각만 둡니다. 고정근무와 교대근무는 정해진 시작과 끝을, 유연근무와 쉬는 날은 출근한 시각만 보이고 남은 시간과 근무 시간은 적지 않습니다. 출근 버튼이 없는 날에만 이유를 적습니다. | [#355](https://github.com/dhkim1522/mingle/pull/355) |
 | v1.115 | 2027-01-02 | [받은 메일](design/mingle-v1/index.html#mail)은 안 읽음과 첨부 있음으로, [근태 정정](design/mingle-v1/index.html#correction)은 이름으로 찾습니다. [상태 필터](design/mingle-v1/index.html#task-filter)는 목록과 같은 색 라벨로 고르고, 모바일의 필터는 검색 옆 아이콘 하나로 줄여 고른 조건을 목록 위에 남깁니다. [근무 조회](design/mingle-v1/index.html#worklog)의 사람별 표는 열 제목으로 정렬합니다. 열 제목은 견주어 보는 표에만 둡니다. 인사 관리의 구성원을 불러오지 못할 때 위쪽 탭이 잘리던 문제를 고칩니다. | [#354](https://github.com/dhkim1522/mingle/pull/354) |
 | v1.114 | 2027-01-02 | [업무 보드](design/mingle-v1/index.html#board)와 [목록](design/mingle-v1/index.html#task-list)의 마감일과 완료일에는 올해여도 연도를 항상 붙입니다. 카드가 좁으면 ‘N일 지남’을 날짜 아래 줄로 내립니다. | [#347](https://github.com/dhkim1522/mingle/pull/347) |
 | v1.113 | 2027-01-02 | 움직임은 누른 반응, 상태 변화, 나타난 위치를 알릴 때만 쓰고 시간은 120, 180, 240ms 중에서 고릅니다. 마우스를 올린 모양은 마우스를 쓰는 기기에만 적용해 [업무 보드](design/mingle-v1/index.html#board)를 비롯한 화면에서 누른 버튼에 색이 남지 않습니다. | [#345](https://github.com/dhkim1522/mingle/pull/345) |
