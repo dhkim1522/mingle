@@ -102,6 +102,11 @@ export async function androidDevice({ origin, line, title, show, closing }) {
       throw Error('Android 에뮬레이터가 켜지지 않았습니다. test-results/devices/emulator.log를 확인하세요.')
     await pause(1000)
   }
+  // A slow emulator can hold the finger down for longer than the usual half a second. That would be a long press.
+  // Set before the app starts, which reads it then. It stays, as this emulator is there for the checks alone.
+  await adb('shell', 'settings', 'put', 'secure', 'long_press_timeout', '5000')
+  // So does this: a slow one says that its own system does not respond, over whatever the app shows.
+  await adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1')
   await adb('install', '-r', apk)
   closing.push(() => adb('uninstall', app))
   // The phone's own port leads to this device's line, so the app uses the same address as the server.
@@ -165,18 +170,20 @@ export async function androidDevice({ origin, line, title, show, closing }) {
     const { x, y, width, height } = await found.boundingBox()
     const { ratio, wide } = await page.evaluate(() => ({ ratio: devicePixelRatio, wide: innerWidth }))
     const [left, top] = await corner(wide)
-    const pressed = page
-      .evaluate(() =>
-        new Promise((done) => {
-          addEventListener('click', done, { capture: true, once: true })
-          setTimeout(done, 1500)
-        }).then(() => {}),
-      )
-      // The press may lead to another page, also before the phone has answered that it was made.
-      .catch(() => {})
     const at = [left + (x + width / 2) * ratio, top + (y + height / 2) * ratio]
+    // In place before the press, which a slow answer would otherwise miss.
+    await found.evaluate((one) => {
+      globalThis.mingleTestPress = new Promise((done) => {
+        const hit = ({ target }) =>
+          done(one.contains(target) || target.contains(one) ? '' : target.outerHTML.slice(0, 120))
+        addEventListener('click', hit, { capture: true, once: true })
+        setTimeout(() => done(''), 1500)
+      })
+    })
     await shell(`input tap ${at.map(Math.round).join(' ')}`)
-    await pressed
+    // The press may have led to another page.
+    const other = await page.evaluate(() => globalThis.mingleTestPress).catch(() => '')
+    if (other) console.log(`참고 · ${title} · 누르는 사이 화면이 바뀌어 다른 곳이 눌림: ${other}`)
   }
   /** A check types and presses at once. A person presses when the keyboard has come up or gone, and nothing moves. */
   const keyboardSettled = () =>
@@ -184,18 +191,25 @@ export async function androidDevice({ origin, line, title, show, closing }) {
       .evaluate(async () => {
         const pass = () => new Promise((done) => setTimeout(done, 50))
         const field = document.activeElement
-        const typing = field?.matches('textarea, input:not([type=checkbox], [type=radio], [type=file])')
+        // A date has a picker instead of the keyboard.
+        const words = ['text', 'search', 'email', 'password', 'tel', 'url', 'number']
+        const typing = Boolean(
+          field?.matches('textarea') || (field?.matches('input') && words.includes(field.type)),
+        )
         globalThis.mingleTestKeyboard ??= { full: innerHeight }
         const seen = globalThis.mingleTestKeyboard
         seen.full = Math.max(seen.full, innerHeight)
-        // Not every field that has the focus brings it up, so each is waited for only once.
-        if (seen.field !== field)
-          for (let n = 0; n < 40 && typing === (innerHeight === seen.full); n++) await pass()
+        const waits = () => typing === (innerHeight === seen.full)
+        for (let n = 0; n < 20 && seen.field !== field && waits(); n++) await pass()
         seen.field = field
-        for (let n = 0, height = innerHeight; n < 3; n++) {
+        // A field that the app or the check itself put the cursor in has no keyboard until the first touch
+        // anywhere, and would then push away the button under the finger. Pressing a button takes the cursor out
+        // of the field in any case, so it leaves a moment sooner.
+        if (typing && waits()) field.blur()
+        for (let n = 0, was = innerHeight; n < 3; n++) {
           await pass()
-          if (innerHeight !== height) n = 0
-          height = innerHeight
+          if (innerHeight !== was) n = 0
+          was = innerHeight
         }
       })
       // The page is on its way to another one, which the press waits for.
