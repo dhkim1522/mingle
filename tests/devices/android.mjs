@@ -200,14 +200,16 @@ export async function androidDevice({ origin, line, title, show, closing }) {
           seen.full = Math.max(seen.full, innerHeight)
           const waits = () => Boolean(typing) === (innerHeight === seen.full)
           for (let n = 0; n < 20 && seen.field !== field && waits(); n++) await pass()
-          const { x, y, width, height } = field.getBoundingClientRect()
-          const silent = seen.field !== field && typing && waits() && !field.readOnly && width && height
+          const first = seen.field !== field
           seen.field = field
           for (let n = 0, was = innerHeight; n < 3; n++) {
             await pass()
             if (innerHeight !== was) n = 0
             was = innerHeight
           }
+          // Only now, as a slow keyboard may have come up after all and moved the field.
+          const { x, y, width, height } = field.getBoundingClientRect()
+          const silent = first && typing && waits() && !field.readOnly && width && height
           return silent ? { x: x + width / 2, y: y + height / 2 } : undefined
         })
         // The page is on its way to another one, which the press waits for.
