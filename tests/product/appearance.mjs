@@ -77,19 +77,13 @@ export function appearanceIssues(landing = false) {
       match('아이콘 크기', style.backgroundSize, 16)
       match('아이콘 여백', style.getPropertyValue('--select-inset'), compact ? 6 : 10)
       match('텍스트 끝 여백', style.paddingInlineEnd, compact ? 26 : 32)
-      if (select.matches('.ma-filters > select,.staff-inline > select')) {
-        const available = select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
-        if (available < parseFloat(style.fontSize) * 4.4)
-          issues.add('select · 상태 필터의 글자 공간이 부족합니다')
-        const refresh = select.nextElementSibling
-        if (refresh?.matches('.mg-icon')) {
-          const button = refresh.getBoundingClientRect()
-          const field = select.getBoundingClientRect()
-          if (button.top >= field.bottom) issues.add('select · 새로고침 버튼이 다음 줄로 밀립니다')
-        }
-      }
     })
   }
+  // A chosen status is read whole. Names of people and teams may end in an ellipsis.
+  inspect('.list-filter .mg-badge', (_, match, badge, box) => {
+    const space = badge.parentElement.getBoundingClientRect()
+    if (box.right > space.right + 0.5) issues.add('상태 필터 · 고른 상태가 잘립니다')
+  })
   inspect('.mg-icon, .mg-org-expand, .msw-attach .mg-file-picker', (_, match, button, box) => {
     if (box.width < 36 || box.height < 41) issues.add('아이콘 동작 영역 · 최소 36 × 41')
     const control = button instanceof HTMLLabelElement ? button.control : button
