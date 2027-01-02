@@ -154,6 +154,8 @@ export async function androidDevice({ origin, line, title, show, closing }) {
         // Android sometimes ends the page just after the start. Only an app that starts anew gets another one:
         // the tool goes on giving the page it had for as long as the app is the same.
         if (attempt > 1 || !/has been closed/.test(error.message)) throw error
+        // Said each time, as an app that crashes when it starts would look the same.
+        console.log(`참고 · ${title} · 켠 직후 연결이 끊겨 앱을 새로 켬`)
       }
     }
   }
