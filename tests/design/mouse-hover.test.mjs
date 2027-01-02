@@ -39,3 +39,9 @@ test('함께 적은 선택·초점 모양은 모든 기기에 그대로 적용�
   assert.equal(touch.selector, '.a:is(.no-hover, [aria-current]), .b:focus')
   assert.equal(mouse.nodes[0].selector, '.a:is(:hover, [aria-current]), .b:focus')
 })
+
+test('마우스를 올리지 않은 모양은 마우스 기기용으로 직접 묶게 한다', () => {
+  const rule = '.a:not(:hover) { opacity: 0 }'
+  assert.throws(() => convert(rule), /@media \(hover: hover\)/)
+  assert.equal(convert(`@media (hover: hover) { ${rule} }`).first.first.selector, '.a:not(:hover)')
+})

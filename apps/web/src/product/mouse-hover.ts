@@ -15,6 +15,9 @@ export const mouseHover: Extract<Accepted, { postcssPlugin: string }> = {
     })
     root.walkRules(/:hover/, (rule) => {
       if (limited.has(rule)) return
+      // Without :hover this would match under a mouse as well.
+      if (/:not\([^)]*:hover/.test(rule.selector))
+        throw rule.error(':not(:hover)는 @media (hover: hover) 안에 쓰세요')
       const media = new AtRule({ name: 'media', params: '(hover: hover) and (pointer: fine)' })
       const mouse = rule.clone()
       limited.add(mouse)
