@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 import { managementFonts, signInFonts } from './src/product/font-ranges.ts'
+import { mouseHover } from './src/product/mouse-hover.ts'
 
 const mark = readFileSync(new URL('../../packages/assets/src/mark.svg', import.meta.url), 'utf8')
 const gatedRanges = Object.keys({ ...signInFonts, ...managementFonts })
@@ -87,6 +88,7 @@ export default defineConfig({
     tailwindcss(),
   ],
   publicDir: 'product-public',
+  css: { postcss: { plugins: [mouseHover] } },
   build: {
     outDir: 'dist-product',
     rollupOptions: { input: fileURLToPath(new URL('./product.html', import.meta.url)) },
