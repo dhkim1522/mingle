@@ -2260,7 +2260,11 @@ export const cases = [
           device.run(() =>
             performance
               .getEntriesByType('resource')
-              .some(({ name, responseStatus }) => name.endsWith('/realtime/tickets') && responseStatus < 300),
+              // Safari records no status, and a request that never connected has 0.
+              .some(
+                ({ name, responseStatus: code = 200 }) =>
+                  name.endsWith('/realtime/tickets') && code >= 200 && code < 300,
+              ),
           )
         await until(connects, '실시간 연결을 맺는다')
         await pause(1500)
