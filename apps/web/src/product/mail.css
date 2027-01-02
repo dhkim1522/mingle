@@ -78,6 +78,9 @@
 .msw-mail-bar .mg-search {
   flex: 0 1 256px;
 }
+.msw-mail-scroll > .list-filter-chips {
+  padding: 10px 16px 4px;
+}
 .msw-mail-bar[data-searching="true"] .mg-search {
   flex: 0 1 520px;
 }

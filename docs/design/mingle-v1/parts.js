@@ -65,6 +65,11 @@ const sel = (label, v) => inp(label, v, 'select')
 // The label of a field that takes several people, with how many are chosen.
 const counted = (label, count) =>
   `${label} <span class="tag lilac" style="margin-block:-4px;margin-inline-start:2px;vertical-align:top">${typeof count === 'number' ? count + '명' : count}</span>`
+// 목록의 필터. PC는 드롭다운, 모바일은 검색 옆 아이콘 하나이고 고른 조건은 목록 위의 filterChips에 남는다.
+const FILTER_CSS = `<style>.filter-on{background:#efedff;color:var(--deep)}.filter-chip{min-height:32px;padding:4px 8px 4px 12px;border-radius:999px;font-size:13px}.input.filter-select:has(.tag){padding-inline-start:8px}</style>`
+const filterIcon = (to, on) => FILTER_CSS + `<div class="phone">${go(to, i('list-filter', 19), 'iconbtn' + (on ? ' filter-on' : ''))}</div>`
+const filterChips = (...chips) =>
+  div('phone', flex(...chips.map(([name, color, to]) => go(to, name + i('x', 15), 'tag filter-chip ' + color))))
 const filterSelect = (value) => div('input select filter-select', div('fieldval', value) + i('chevron-down', 16))
 const date = (label, v) => inp(label, v, 'date')
 // 시작과 종료를 나란히 두고 각각 날짜와 시각을 따로 고른다. 휴대폰에서는 위아래로 놓는다. 값: [이름, 날짜, 시각]

@@ -53,14 +53,14 @@ import {
   useState,
 } from 'react'
 import { flushSync } from 'react-dom'
-import { MemberAvatar } from './photos'
 import { ApiError, type Client } from './api'
 import { CaptureEditor, captureName, captureThumb, prepareCapture, snapshotScreen } from './capture'
 import { AttachedMessage } from './chat-images'
-import { alertFor, errorMessage, Loading, StatusBadge, useAction, useCommand } from './controls'
+import { alertFor, errorMessage, Loading, StatusBadge, useAction, useCommand, useNarrow } from './controls'
 import { useFileDrop } from './file-drop'
 import { attachmentHint, Files, type RefusedFile, RefusedFiles, sortPicked, uploadAttachment } from './files'
 import { LinkedText } from './linked-text'
+import { MemberAvatar } from './photos'
 import { usePreferences } from './preferences'
 import { holdPage } from './quiet-update'
 import {
@@ -93,7 +93,6 @@ import {
   type RoomDialog,
   RoomDialogs,
   RoomMenu,
-  useNarrow,
   useRoomHidden,
   useRoomPreferences,
 } from './workspace-room-menu'
