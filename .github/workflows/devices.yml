@@ -19,7 +19,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: 번호나 체크리스트 항목만 (예 6,L10). 비우면 전체
+        description: Windows에서 돌릴 번호나 체크리스트 항목 (예 6,L10). 비우면 전체
         type: string
         default: ''
 
@@ -104,7 +104,9 @@ jobs:
         env:
           MINGLE_APP_BUILT: ${{ steps.app.outputs.cache-hit }}
           ONLY: ${{ inputs.only }}
-        run: pnpm run test:devices --apps windows ${ONLY:+--only "$ONLY"}
+        run: |
+          [[ "$ONLY" =~ ^[A-Z0-9,]*$ ]] || { echo '번호와 항목은 숫자, 대문자, 쉼표로만 적으세요'; exit 1; }
+          pnpm run test:devices --apps windows ${ONLY:+--only "$ONLY"}
       - name: Keep the result and the screens
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

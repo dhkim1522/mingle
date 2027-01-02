@@ -143,6 +143,7 @@ async function pushOn(device, person) {
   await until(async () => (await id()) && (await read())?.enabled, '로그인하면 푸시가 켜진다', 30_000)
   return {
     id: await id(),
+    options: (await read()).options,
     async set(change) {
       const { options } = await read()
       const subscription = await device.run(
@@ -2146,13 +2147,13 @@ export const cases = [
       const name = `${token('시안')}.png`
       const paint = (color) =>
         device.run((fill) => {
-          const canvas = Object.assign(document.createElement('canvas'), { width: 320, height: 200 })
+          const canvas = Object.assign(document.createElement('canvas'), { width: 2400, height: 1500 })
           const brush = canvas.getContext('2d')
           brush.fillStyle = fill
-          brush.fillRect(0, 0, 320, 200)
+          brush.fillRect(0, 0, 2400, 1500)
           return canvas.toDataURL('image/png').split(',')[1]
         }, color)
-      // The picture itself, in its own size and colour, and not only a frame for it.
+      // The picture itself, in its own colour and in a size that no preview has.
       const opens = async (file, color) => {
         await device.see(button(file + ' 크게 보기'), 40_000)
         await device.tap(button(file + ' 크게 보기'))
@@ -2160,7 +2161,7 @@ export const cases = [
           () =>
             device.run((wanted) => {
               const image = [...document.querySelectorAll('[role=dialog] img')].find(
-                ({ complete, naturalWidth }) => complete && naturalWidth === 320,
+                ({ complete, naturalWidth }) => complete && naturalWidth === 2400,
               )
               if (!image) return false
               const canvas = Object.assign(document.createElement('canvas'), { width: 1, height: 1 })
@@ -2283,6 +2284,16 @@ export const cases = [
       const room = await direct(lead, person)
       const [hidden, shownText] = [token('숨긴 말'), token('보이는 말')]
       await oneMore(device, company, '새 메시지가 도착했어요.', () => say(lead, room, hidden), '푸시가 뜬다')
+      // And while the app is out of sight, with the same words once more.
+      await device.leave()
+      await oneMore(
+        device,
+        company,
+        '새 메시지가 도착했어요.',
+        () => say(lead, room, token('안 보는 동안')),
+        '앱을 보고 있지 않아도 뜬다',
+      )
+      await device.back()
       const all = (await device.notes()).join()
       assert.ok(!all.includes(hidden) && !all.includes(lead.name), '보낸 사람과 내용이 보이지 않는다')
       await push.set({ preview: 'full' })
@@ -2306,6 +2317,8 @@ export const cases = [
     async run({ device, company }) {
       const { lead, member, dev } = company
       const { person, push } = await listener(device, company)
+      const usual = ['direct', 'mail', 'assigned', 'approvalRequest', 'attendance']
+      assert.deepEqual([...push.options.pushTypes].sort(), [...usual].sort(), '처음 켜져 있는 종류')
       await push.set({ preview: 'full' })
       const secret = token('원문')
       const shift = await clockIn(person)
@@ -2339,31 +2352,47 @@ export const cases = [
         ],
       ])
         await oneMore(device, company, words, act, words)
-      // A group and the work of others stay silent until they are switched on.
+      // The other kinds stay silent until they are switched on.
       const room = await lead.post('/rooms', {
         kind: 'group',
         name: token('조용한 방'),
         otherMemberIds: [person.id, member.id],
       })
-      const [quiet, loud] = [token('조용한 말'), token('켠 뒤의 말')]
-      const others = await count(device, '업무 알림이 도착했어요.')
-      await say(lead, room, quiet)
-      await lead.post(`/teams/${dev.id}/tasks`, { title: token('남의 업무'), assigneeId: member.id })
+      const others = [
+        ['가상 그룹 대화', () => say(lead, room, `가상 그룹 대화 ${crypto.randomUUID()}`)],
+        [
+          '업무 알림이 도착했어요.',
+          () => lead.post(`/teams/${dev.id}/tasks`, { title: secret, assigneeId: member.id }),
+        ],
+        ['결재 알림이 도착했어요.', async () => decide(lead, await file(person, secret, [[lead]]))],
+        [
+          '일정이 변경됐어요.',
+          () =>
+            lead.post(`/teams/${dev.id}/events`, {
+              title: secret,
+              startsAt: `${seoulDay(1)}T10:00:00+09:00`,
+              endsAt: `${seoulDay(1)}T11:00:00+09:00`,
+              timeZone: 'Asia/Seoul',
+            }),
+        ],
+      ]
+      const counts = () => Promise.all(others.map(([words]) => count(device, words)))
+      const before = await counts()
+      for (const [, act] of others) await act()
       await settle(company)
-      assert.equal(await count(device, quiet), 0, '그룹 대화는 오지 않는다')
-      assert.equal(await count(device, '업무 알림이 도착했어요.'), others, '팀의 다른 업무는 오지 않는다')
+      assert.deepEqual(await counts(), before, '켜지 않은 종류는 오지 않는다')
       await push.set({
         preview: 'full',
-        pushTypes: ['direct', 'mail', 'assigned', 'approvalRequest', 'attendance', 'group'],
+        pushTypes: [...usual, 'group', 'team', 'approvalResult', 'calendar'],
       })
-      await oneMore(device, company, loud, () => say(lead, room, loud), '켜면 그룹 대화도 온다')
+      for (const [words, act] of others) await oneMore(device, company, words, act, `켜면 온다: ${words}`)
       // A message that is only a file says that there is one, and not its name.
       const talk = await direct(lead, person)
       await oneMore(
         device,
         company,
-        lead.name,
-        () => sayFile(lead, talk, secret + '.txt', 'text/plain', '가상 자료'),
+        '첨부파일 1개',
+        () => sayFile(lead, talk, secret + '.txt', 'text/plain', '가상 자료', '첨부파일 1개'),
         '파일만 보낸 대화도 온다',
       )
       assert.ok(!(await device.notes()).some((text) => text.includes(secret)), '원문이 나오지 않는다')
@@ -2450,13 +2479,15 @@ export const cases = [
       await settle(company)
       await until(async () => (await sentTo(one)).length > 0, '다른 기기에는 보낸다')
       assert.deepEqual(await sentTo(one), [other], '끈 기기에는 보내지 않는다')
+      assert.equal(await count(device, one), 0, '끈 기기에는 뜨지 않는다')
       await signOut(device)
       await signIn(device, person)
       await menu(device, '업무')
       await pause(3000)
       await say(lead, room, still)
       await settle(company)
-      assert.equal((await count(device, one)) + (await count(device, still)), 0, '다시 로그인해도 꺼져 있다')
+      assert.deepEqual(await sentTo(still), [other], '다시 로그인해도 이 기기에는 보내지 않는다')
+      assert.equal(await count(device, still), 0, '다시 로그인해도 꺼져 있다')
       // On again for the checks that come after.
       await settings()
       await device.tap(toggle)

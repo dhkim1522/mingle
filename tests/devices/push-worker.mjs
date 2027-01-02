@@ -23,7 +23,11 @@ export function pushWorker(closing) {
       .catch(() => {})
       .then(async () => {
         worker ??= fork(file, { env: { ...process.env, MINGLE_INSTANCE: 'test' } })
-        const answer = once(worker, 'message')
+        // It may also end without an answer.
+        const answer = Promise.race([
+          once(worker, 'message'),
+          once(worker, 'exit').then(([code]) => [`보내는 프로세스가 끝남 (${code})`]),
+        ])
         worker.send(tenant)
         const [failed] = await answer
         if (failed) throw Error('푸시를 보내지 못함: ' + failed)

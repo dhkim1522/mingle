@@ -10,6 +10,8 @@ import { pageDevice } from './browser.mjs'
 const root = resolve(import.meta.dirname, '../..')
 const policy = 'HKLM\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments'
 const name = 'mingle.exe'
+const everyWindow = (act) =>
+  spawnSync('powershell', ['-NoProfile', '-Command', `(New-Object -ComObject Shell.Application).${act}()`])
 
 function build(origin) {
   const executable = join(root, 'apps/desktop/src-tauri/target/release', name)
@@ -40,6 +42,10 @@ export async function windowsDevice({ origin, line, title, closing }) {
   const rules = `--remote-debugging-port=${debugging} --host-resolver-rules="MAP 127.0.0.1:${port} 127.0.0.1:${line.port}"`
   reg('add', policy, '/v', name, '/t', 'REG_SZ', '/d', rules, '/f')
   closing.push(() => reg('delete', policy, '/v', name, '/f'))
+  // An installed app is known to Windows by its entry in the start menu. Without one it may show no notifications.
+  const identity = 'HKCU\\Software\\Classes\\AppUserModelId\\app.mingle.dev'
+  reg('add', identity, '/v', 'DisplayName', '/d', 'Mingle', '/f')
+  closing.push(() => reg('delete', identity, '/f'))
 
   let app
   let browser
@@ -101,16 +107,21 @@ export async function windowsDevice({ origin, line, title, closing }) {
       return stdout.split(/\r?\n/).filter(Boolean)
     },
     restart: start,
+    /** Out of sight, as when the person works in another window. */
+    async leave() {
+      everyWindow('MinimizeAll')
+      await pause(2000)
+      const state = await page.evaluate(() => document.visibilityState)
+      assert.equal(state, 'hidden', '창이 내려가지 않음')
+    },
+    async back() {
+      everyWindow('UndoMinimizeAll')
+      await pause(1000)
+    },
     async away() {
-      const windows = (act) =>
-        spawnSync('powershell', [
-          '-NoProfile',
-          '-Command',
-          `(New-Object -ComObject Shell.Application).${act}()`,
-        ])
-      windows('MinimizeAll')
+      everyWindow('MinimizeAll')
       await pause(3000)
-      windows('UndoMinimizeAll')
+      everyWindow('UndoMinimizeAll')
     },
     close: () => {},
   }
