@@ -144,9 +144,8 @@ export async function androidDevice({ origin, line, title, show, closing }) {
       await adb('reverse', port, 'tcp:' + https.port)
       await page.goto(https.origin + '/app').catch(() => {})
       if (!(await reached())) throw Error(`에뮬레이터가 시험 서버에 닿지 않음. 남은 통로: ${left || '없음'}`)
-      // With the way still there, it was the app that had not come back by itself.
       return whole
-        ? '통로는 있는데 앱이 시험 서버의 화면에 있지 않아 다시 엶. 앱의 연결 복구를 확인할 것'
+        ? '통로가 목록에는 있는데 닿지 않아 다시 잇고 화면을 엶. 통로가 막혔거나 앱이 스스로 돌아오지 못한 것'
         : '시험 서버로 가는 통로가 끊겨 다시 이음'
     },
     restart: start,
@@ -162,8 +161,11 @@ export async function androidDevice({ origin, line, title, show, closing }) {
       for (let attempt = 0; attempt < 60; attempt++) {
         if ((await shell(`ls ${file} 2>/dev/null`)) === file) {
           const body = await shell(`cat ${file}`)
-          await shell(`rm ${file}`)
-          return body
+          // The system makes the file first, and the app fills it after that.
+          if (body) {
+            await shell(`rm ${file}`)
+            return body
+          }
         }
         const screen = await shell(
           'uiautomator dump /sdcard/mingle.xml >/dev/null 2>&1; cat /sdcard/mingle.xml',

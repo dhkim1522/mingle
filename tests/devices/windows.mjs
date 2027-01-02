@@ -88,6 +88,18 @@ export async function windowsDevice({ origin, line, title, closing }) {
     origin,
     kind: 'Windows 앱',
     offline: (value) => line.offline(value),
+    /** What the notification centre of Windows holds from the app: the text of each, title and body in one. */
+    async notes() {
+      const script = `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+[void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
+[Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory('app.mingle.dev') | ForEach-Object { $_.Content.InnerText -replace '\\s+', ' ' }`
+      const { status, stdout, stderr } = spawnSync('powershell', ['-NoProfile', '-Command', script], {
+        encoding: 'utf8',
+        timeout: 60_000,
+      })
+      assert.equal(status, 0, stderr)
+      return stdout.split(/\r?\n/).filter(Boolean)
+    },
     restart: start,
     async away() {
       const windows = (act) =>

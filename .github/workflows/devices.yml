@@ -17,6 +17,11 @@ on:
     # 03:00 in Korea
     - cron: '0 18 * * *'
   workflow_dispatch:
+    inputs:
+      only:
+        description: 번호나 체크리스트 항목만 (예 6,L10). 비우면 전체
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -98,7 +103,8 @@ jobs:
       - name: Run every scenario with the Windows app
         env:
           MINGLE_APP_BUILT: ${{ steps.app.outputs.cache-hit }}
-        run: pnpm run test:devices --apps windows
+          ONLY: ${{ inputs.only }}
+        run: pnpm run test:devices --apps windows ${ONLY:+--only "$ONLY"}
       - name: Keep the result and the screens
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -423,7 +423,12 @@ export async function iphoneDevice({ origin, line, title, show, closing }) {
       )
       try {
         for (let attempt = 0; attempt < 60; attempt++) {
-          const found = readdirSync(files, { recursive: true }).find((path) => basename(path) === name)
+          let found
+          try {
+            found = readdirSync(files, { recursive: true }).find((path) => basename(path) === name)
+          } catch {
+            // A folder of the system went away in between.
+          }
           if (found) {
             const body = readFileSync(join(files, found), 'utf8')
             rmSync(join(files, found))
