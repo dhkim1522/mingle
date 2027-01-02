@@ -137,6 +137,7 @@ function allowed(who: Scope, event: Notice) {
     return (
       event.type === 'presence.changed' ||
       event.type === 'groups.changed' ||
+      (event.type === 'drive.changed' && event.resourceId === 'drive') ||
       (event.type === 'organization.changed' && event.resourceId === 'directory')
     )
   if ('memberId' in target && target.memberId !== who.member) return false

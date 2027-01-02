@@ -204,6 +204,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
     presence: 0,
     groups: 0,
     mail: 0,
+    drive: 0,
   })
   // Gone with this component, which is keyed by the membership and the version of its rights.
   const [kept] = useState<Kept>(() => new Map())
@@ -228,7 +229,9 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
         )
         return
       }
-      if (!['mail.changed', 'room.changed', 'task.changed', 'approval.changed'].includes(type)) {
+      if (
+        !['mail.changed', 'drive.changed', 'room.changed', 'task.changed', 'approval.changed'].includes(type)
+      ) {
         outdated.current = 'all'
         window.clearTimeout(statusTimer.current)
         statusTimer.current = undefined
@@ -242,7 +245,8 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
         window.dispatchEvent(new Event('mingle:business'))
       const all = ['ready', 'permissions.changed', 'settings.changed'].includes(type)
       if (type === 'organization.changed') {
-        update((v) => ({ ...v, directory: v.directory + 1, work: v.work + 1 }))
+        // A folder shared with a team is open to the teams below it, which can have moved.
+        update((v) => ({ ...v, directory: v.directory + 1, work: v.work + 1, drive: v.drive + 1 }))
         return
       }
       if (type === 'presence.changed' || type === 'groups.changed') {
@@ -253,14 +257,16 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
         }))
         return
       }
-      if (type === 'mail.changed') {
-        update((v) => ({ ...v, mail: v.mail + 1 }))
+      if (type === 'mail.changed' || type === 'drive.changed') {
+        const part = type === 'mail.changed' ? 'mail' : 'drive'
+        update((v) => ({ ...v, [part]: v[part] + 1 }))
         return
       }
       update((v) => ({
         ...v,
         notices: v.notices + 1,
         mail: v.mail + Number(all),
+        drive: v.drive + Number(all),
         presence: v.presence + Number(type === 'calendar.changed' || type === 'leave.changed'),
         directory: v.directory + Number(all),
         chat: v.chat + Number(all || type === 'room.changed'),
@@ -851,7 +857,13 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
                 />
               )}
               {area === 'drive' && (
-                <Drive directory={directory} uploads={uploads} view={driveView} show={showDrive} />
+                <Drive
+                  directory={directory}
+                  uploads={uploads}
+                  view={driveView}
+                  show={showDrive}
+                  sharing={version.drive}
+                />
               )}
               {area === 'directory' && (
                 <AddressBook

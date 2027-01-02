@@ -11,6 +11,7 @@ import {
   type Place,
   type Row,
   select,
+  shareChanged,
   shown,
   type Space,
   spaceKey,
@@ -56,6 +57,7 @@ export async function trash(ctx: Access) {
      WHERE tenant_id=$1 AND id IN (SELECT id FROM tree)`,
     [ctx.tenant, row.id, ctx.member],
   )
+  if (isShare(row.space)) await shareChanged(ctx)
   await audit(ctx, 'trashed', 'drive', row.id)
 }
 
