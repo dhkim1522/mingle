@@ -94,8 +94,10 @@ button:focus-visible {
   outline: 3px solid #5742bd;
   outline-offset: 3px;
 }
-button:hover:enabled {
-  filter: brightness(0.9);
+@media (hover: hover) and (pointer: fine) {
+  button:hover:enabled {
+    filter: brightness(0.9);
+  }
 }
 button:disabled {
   opacity: 0.78;
