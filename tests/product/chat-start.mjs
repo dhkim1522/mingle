@@ -73,6 +73,14 @@ export async function chatStart(browser, origin, keys) {
     assert.equal((await me.get('/rooms')).items[0].id, rooms[1].id)
     await reopen()
     await expect(title('나래')).toBeVisible()
+    // A hidden conversation that is opened from the profile of the person is back in the list.
+    await me.request('PUT', `/rooms/${rooms[0].id}/hidden`, { hidden: true }, 204)
+    await expect(row('나래')).toHaveCount(0)
+    await button('주소록').click()
+    await page.getByRole('main').getByRole('button', { name: /나래/ }).click()
+    await page.getByRole('dialog').getByRole('button', { name: '1:1 대화', exact: true }).click()
+    await expect(title('나래')).toBeVisible()
+    await expect(row('나래')).toBeVisible()
     // It is hidden: the most recent one instead.
     await me.request('PUT', `/rooms/${rooms[0].id}/hidden`, { hidden: true }, 204)
     await reopen()

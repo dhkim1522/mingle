@@ -580,7 +580,8 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
   /** Goes to the conversation with one person, which the server makes when there is none yet. */
   async function startDirect(person: Member) {
     const known = roomRows?.find((room) => room.kind === 'direct' && room.memberIds.includes(person.id))
-    if (known) return enter(known.id)
+    // The server brings a hidden one back to the list.
+    if (known && !known.hidden) return enter(known.id)
     const body: Schema['RoomInput'] = { kind: 'direct', otherMemberIds: [person.id] }
     const room = await client.request<Room>('/rooms', { method: 'POST', body, key: command('/rooms', body) })
     enter(room.id)
