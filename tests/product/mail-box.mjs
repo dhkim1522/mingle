@@ -409,7 +409,7 @@ async function desktop(page, min) {
   await expect(page.getByRole('heading', { name: '받은 메일' })).toBeVisible()
   await expect(button(side, /^받은 메일/)).toHaveAccessibleName('받은 메일 안 읽음 2')
   await expect(button(rail, '메일')).toHaveAccessibleDescription('안 읽음 2건')
-  await expect(rail.locator('.msw-count')).toHaveAttribute('data-count', '2')
+  await expect(button(rail, '메일').locator('.msw-count')).toHaveAttribute('data-count', '2')
   await expect(page.locator('.msw-mail-list > li')).toHaveCount(50)
   await button(page, '더 보기').click()
   await expect(page.locator('.msw-mail-list > li')).toHaveCount(65)
@@ -425,7 +425,7 @@ async function desktop(page, min) {
   await expect(page.locator('.msw-mail-text')).toHaveText(letter)
   await expect(button(side, /^받은 메일/)).toHaveAccessibleName('받은 메일 안 읽음 1')
   await expect(button(rail, '메일')).toHaveAccessibleDescription('안 읽음 1건')
-  await expect(rail.locator('.msw-count')).toHaveAttribute('data-count', '1')
+  await expect(button(rail, '메일').locator('.msw-count')).toHaveAttribute('data-count', '1')
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.getByRole('button', { name: /^결과\.txt .* 내려받기$/ }).click(),
