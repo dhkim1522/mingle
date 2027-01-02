@@ -225,6 +225,13 @@ if (import.meta.main) {
           '병합은 완료됐지만 배포를 확인하지 못했습니다. release 검사와 Render 배포 기록을 확인하세요.',
         )
       }
+      // The merge and the deployment are done. A failed measurement must not look like a failed merge.
+      try {
+        const { ciNote, ciTime } = await import('./ci-time.mjs')
+        console.log(ciNote(ciTime(api)))
+      } catch {
+        console.warn('확인 필요 · CI 시간을 재지 못했습니다.')
+      }
     }
   } catch (err) {
     console.error('처리 중단 ·', err.message)
