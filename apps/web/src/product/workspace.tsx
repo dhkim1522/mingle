@@ -50,7 +50,7 @@ import { useDriveUploads } from './drive-upload'
 import { useFieldErrors } from './field-errors'
 import { Home } from './home'
 import { Inbox, useInbox } from './inbox'
-import { inboxView, Mail, type MailView } from './mail'
+import { inboxView, Mail, type MailView, useMailCounts } from './mail'
 import type { Compose } from './mail-compose'
 import { useDeliveries } from './mail-sent'
 import { orgScope } from './org-scope'
@@ -58,7 +58,8 @@ import { type Area, areas, barMenus, menusFor, usePhone } from './menu-order'
 import { PeopleField } from './people-picker'
 import { MyStatus, PresenceText } from './presence'
 import { Attendance } from './staff-attendance'
-import { Chat, useOutbox } from './workspace-chat'
+import { UnreadCount } from './unread'
+import { Chat, unreadTotal, useOutbox } from './workspace-chat'
 import {
   autoRoomName,
   type Directory,
@@ -281,6 +282,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
   const outbox = useOutbox(client, refresh, version.directory)
   const uploads = useDriveUploads(client)
   const inbox = useInbox(client, version.notices)
+  const mailCounts = useMailCounts(client, version.mail)
   // Opening a second link to the same room, team or document must still resolve the target.
   const [linkVisit, visitLink] = useState(0)
   // People records live in the management app too, so an HR manager needs its entrance as well.
@@ -534,14 +536,15 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
             ),
         }
       : undefined
-  const unread = rooms.rows?.reduce((n, room) => n + room.unreadCount, 0)
-  const unreadText = `안 읽음 ${unread}건`
-  const moreNews = !!unread && extras.includes('chat')
-  const indicator = inbox.count ? (
-    <span className="msw-count" aria-hidden="true" data-count={inbox.count > 99 ? '99+' : inbox.count} />
-  ) : null
+  const unread: Partial<Record<Area, number>> = {
+    chat: unreadTotal(rooms.rows),
+    mail: mailCounts?.unread,
+  }
+  const moreUnread = extras.reduce((total, id) => total + (unread[id] ?? 0), 0)
+  const unreadLabel = (count = 0) => (count > 0 ? `안 읽음 ${count}건` : undefined)
+  const indicator = <UnreadCount count={inbox.count ?? 0} />
   const bell = {
-    'aria-description': inbox.count ? `안 읽음 ${inbox.count}건` : undefined,
+    'aria-description': unreadLabel(inbox.count),
     'aria-expanded': inbox.open,
     onClick: inbox.toggle,
   }
@@ -613,7 +616,6 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
           </span>
           {active.map((id) => {
             const { text, icon: Icon } = areas[id]
-            const news = id === 'chat' && !!unread
             return (
               <Fragment key={id}>
                 {id === 'approvals' && !session.menuOrder?.pc && (
@@ -623,12 +625,12 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
                   type="button"
                   className={extras.includes(id) ? 'msw-extra' : undefined}
                   aria-current={!inbox.open && id === area ? 'page' : undefined}
-                  aria-description={news ? unreadText : undefined}
+                  aria-description={unreadLabel(unread[id])}
                   onClick={() => openArea(id)}
                 >
                   <Icon size={24} />
                   {text}
-                  {news && <span aria-hidden="true" className="msw-dot" />}
+                  <UnreadCount count={unread[id] ?? 0} />
                 </button>
               </Fragment>
             )
@@ -639,12 +641,12 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
             data-utility=""
             aria-haspopup="dialog"
             aria-current={!inbox.open && extras.includes(area) ? 'page' : undefined}
-            aria-description={moreNews ? unreadText : undefined}
+            aria-description={unreadLabel(moreUnread)}
             onClick={() => showMore('menu')}
           >
             <Menu size={22} />
             더보기
-            {moreNews && <span aria-hidden="true" className="msw-dot" />}
+            {moreUnread > 0 && <span aria-hidden="true" className="msw-dot" />}
           </button>
           <button
             type="button"
@@ -732,6 +734,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
                 >
                   <Bell size={18} />
                   알림
+                  {indicator}
                 </Button>
               )}
               {extras.map((id) => {
@@ -740,11 +743,12 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
                   <Button
                     key={id}
                     variant="ghost"
-                    aria-description={id === 'chat' && moreNews ? unreadText : undefined}
+                    aria-description={unreadLabel(unread[id])}
                     onClick={() => openFromMenu(() => openExtra(id))}
                   >
                     <Icon size={18} />
                     {text}
+                    <UnreadCount count={unread[id] ?? 0} />
                   </Button>
                 )
               })}
@@ -847,6 +851,7 @@ function MemberWorkspace({ client, workViews, session, onLogout, onRevoked, onAc
               {area === 'mail' && (
                 <Mail
                   directory={directory}
+                  counts={mailCounts}
                   revision={version.mail}
                   refresh={refresh}
                   view={mailView}

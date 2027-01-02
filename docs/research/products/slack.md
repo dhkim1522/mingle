@@ -127,6 +127,14 @@
 - 지원이 끝난 버전의 PC·모바일 앱에는 업데이트하라는 알림을 띄우고, 업데이트할 때까지 쓸 수 없게 한다. — [지원 기간](https://slack.com/intl/en-au/help/articles/1500001836081-Slacks-deprecation-schedule)
 - Enterprise 관리자는 관리하지 않는 휴대폰의 알림에 보일 내용을 제한할 수 있다. — [휴대폰 암호](https://slack.com/help/articles/360033808693)
 
+## 안 읽음 표시
+
+조사일 2027-01-02.
+
+- 모바일 하단 DM과 내 활동에는 보라색 점, 목록의 DM에는 보라색 숫자를 둔다. — [앱 스토어 화면](https://apps.apple.com/kr/app/id618783545)
+- 안 읽은 대화는 이름을 굵게 하고, 나를 멘션하면 숫자를 붙인다. 앱 아이콘은 점이 새 소식, 숫자가 DM이나 멘션이다. — [알림 안내](https://slack.com/help/articles/360025446073-Guide-to-Slack-notifications)
+- ‘읽지 않음’에서 대화별로 또는 모두 읽음으로 바꾸고 되돌릴 수 있다. — [안 읽은 메시지](https://slack.com/help/articles/226410907-View-all-your-unread-messages)
+
 ## 확인 필요
 
 - 사람 추가로 새 그룹 DM이 생겨도 원래 1:1 DM은 남는다.

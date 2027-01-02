@@ -207,7 +207,9 @@ async function review(owner, large) {
           const unread = id.startsWith('inbox-unread')
           const count = id.endsWith('-read') ? 2 : 3
           await expect(btn('알림')).toHaveAttribute('aria-description', `안 읽음 ${count}건`)
-          const badge = page.locator(w <= 700 ? '.msw-mobile-bar .msw-count' : '.msw-rail .msw-count')
+          const badge = page.locator(
+            w <= 700 ? '.msw-mobile-bar .msw-count' : '.msw-rail > .msw-bell .msw-count',
+          )
           await expect(badge).toBeVisible()
           await expect(badge).toHaveAttribute('data-count', String(count))
           await expect(btn(`안 읽음 ${count}`, panel)).toHaveAttribute('aria-pressed', String(unread))
