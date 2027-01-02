@@ -84,6 +84,7 @@
 
 ## 프로필
 
+- 1:1 대화를 새로 여는 것과 이어서 여는 것을 한 동작으로 처리한다(개발자 문서, 2027-01-02). — [conversations.open](https://docs.slack.dev/reference/methods/conversations.open/)
 - 본인이 이름, 표시 이름, 직함, 전화번호, 시간대 등을 고친다. 자물쇠가 붙은 항목은 소유자나 관리자만 고친다. — [프로필 편집](https://slack.com/help/articles/204092246-Edit-your-profile)
 - 사진은 512~1024px이고 올릴 때 자른다. 지우기는 PC에서만 된다. — [프로필 사진](https://slack.com/help/articles/115005506003-Upload-a-profile-photo)
 - Enterprise는 조직 소유자가 구성원의 사진과 이름 수정을 막을 수 있다. — [조직의 프로필 설정](https://slack.com/help/articles/5836076140691-Manage-profile-settings-in-your-Enterprise-organization)

@@ -259,8 +259,6 @@ export const cases = [
       await menu(device, '주소록')
       await device.tap(button(undefined, { has: lead.name, within: { role: 'main' } }))
       await device.tap(button('1:1 대화', { within: dialog('구성원 프로필') }))
-      // The address book asks once more, also for somebody with whom there is a conversation already.
-      await device.tap(button('1:1 대화 시작', { within: dialog('새 대화') }))
       await device.see(message(text))
       assert.equal((await direct(me, lead)).id, room.id)
     },
@@ -2244,7 +2242,7 @@ export const cases = [
       const change = async (on) => {
         const now = await admin.get(path)
         await admin.patch(path, { roles: { ...now.roles, admin: on } }, now.etag)
-        await device.see(button(/로그인/))
+        await device.see({ role: 'heading', name: '관리자가 내 정보를 변경했어요' })
       }
       const reply = () => status(device, '/admin/overview', person.id)
       assert.equal(await reply(), 403)

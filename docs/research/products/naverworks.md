@@ -93,6 +93,7 @@
 
 ## 프로필
 
+- 구성원의 프로필 사진을 누르고 메시지, 메일, 일정 초대 가운데 골라 연락한다. 중간에 확인 창이 있는지는 확인 못 함(2027-01-02). — [구성원에게 연락](https://help.worksmobile.com/ko/use-guides/contacts/company-members/contact-member/)
 - 본인이 사진, 닉네임, 사내 번호, 휴대폰, 담당 업무 등을 고친다. 이름, 직책·직급, 부서, 회사 이메일은 관리자만 고친다. — [내 프로필 수정](https://help.worksmobile.com/ko/?p=108718)
 - PC 웹은 프로필 사진 위의 아이콘을 누른 뒤 ‘변경’을, 모바일은 ‘수정’ 뒤 아이콘을 누른다. — [Edit my profile](https://help.worksmobile.com/en/use-guides/settings/personal/edit-my-profile/)
 - 사진은 10MB까지이고 관리자가 변경을 막으면 카메라 아이콘이 나오지 않는다. — [내 프로필 수정](https://help.worksmobile.com/ko/?p=108718)

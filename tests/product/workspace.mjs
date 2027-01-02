@@ -35,13 +35,31 @@ export async function workspace(browser, origin, keys) {
     await button(lead, '주소록').click()
     const contact = lead.getByRole('button', { name: /이윤서/ })
     await contact.click()
-    await button(lead.getByRole('dialog'), '1:1 대화').click()
-    await expect(button(lead, '1:1 대화 시작')).toBeEnabled()
     await lead.keyboard.press('Escape')
     await expect(contact).toBeFocused()
     await contact.click()
-    await button(lead.getByRole('dialog'), '1:1 대화').click()
-    await button(lead, '1:1 대화 시작').click()
+    // A failure is told in the profile, which stays for another try.
+    await lead.route('**/v1/rooms', (route) =>
+      route.request().method() === 'POST' ? route.abort() : route.continue(),
+    )
+    const talk = button(lead.getByRole('dialog'), '1:1 대화')
+    const known = await lead.evaluate(async () => {
+      const { membershipId } = await (await fetch('/v1/auth/session')).json()
+      const headers = { 'X-Membership-Id': membershipId }
+      const [rooms, people] = await Promise.all(
+        ['rooms', 'members?limit=100'].map(async (path) => (await fetch('/v1/' + path, { headers })).json()),
+      )
+      const person = people.items.find(({ displayName }) => displayName === '이윤서')
+      return rooms.items.some(({ kind, memberIds }) => kind === 'direct' && memberIds.includes(person.id))
+    })
+    if (!known) {
+      await talk.click()
+      await expect(lead.getByRole('dialog').getByRole('alert')).toBeVisible()
+    }
+    await lead.unroute('**/v1/rooms')
+    // It goes straight to the conversation, without asking for the same person again.
+    await talk.click()
+    await expect(lead.getByRole('dialog')).toHaveCount(0)
     await expect(lead.getByRole('heading', { name: '이윤서' })).toBeVisible()
     // Both users are in the room before sending. The second page must
     // receive the message without a navigation, reload or local mutation.

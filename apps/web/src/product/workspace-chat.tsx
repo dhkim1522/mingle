@@ -250,7 +250,8 @@ type ChatProps = {
   lastRoom: () => string | null
   target?: number
   enter: (id: string, seq?: number) => void
-  newRoom: (person?: Member) => void
+  newRoom: () => void
+  startDirect: (person: Member) => Promise<void>
   myProfile: () => void
   refresh: (type: string) => void
   connection: number
@@ -1105,7 +1106,7 @@ function Conversation({
   refresh,
   target,
   enter,
-  newRoom,
+  startDirect,
   myProfile,
   created,
   convert,
@@ -2225,7 +2226,7 @@ function Conversation({
           person={directory.members.find((member) => member.id === profile.id) ?? profile}
           close={() => showProfile(undefined)}
           // This conversation is already open, so closing the profile is enough.
-          chat={(person) => person.id !== counterpart?.id && newRoom(person)}
+          chat={(person) => (person.id === counterpart?.id ? undefined : startDirect(person))}
         />
       )}
       {noticePanel && (

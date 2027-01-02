@@ -398,7 +398,7 @@ PC는 높이 39px의 머리행 아래 최소 50px 한 줄로 정리합니다. �
 
 카드 최대 폭 445px, 반경 26px, 여백은 PC 34 / 38, 모바일 28 / 23입니다. 로고·그림·제목 간격 14px, 큰 묶음 사이 24px, 주 버튼 높이 48px입니다. 제목·설명·계정 안내와 아이콘은 가운데, 필드명과 입력값은 왼쪽에 맞춥니다.
 
-[로그인](mingle-v1/index.html#login) · [최초 비밀번호 설정](mingle-v1/index.html#first-login) · [관리자 권한 안내](mingle-v1/index.html#no-access) · [세션 만료](mingle-v1/index.html#expired)
+[로그인](mingle-v1/index.html#login) · [최초 비밀번호 설정](mingle-v1/index.html#first-login) · [관리자 권한 안내](mingle-v1/index.html#no-access) · [세션 만료](mingle-v1/index.html#expired) · [내 정보 변경](mingle-v1/index.html#member-changed)
 
 ### 대화와 답장
 
