@@ -2325,6 +2325,9 @@ async function review(owner, large) {
           if (path === '/v1/rooms' && row.name === '신규 서비스 출시 준비') row.mentioned = true
           if (row.body?.startsWith('모바일에서 체험 신청부터'))
             Object.assign(row, { body: '@모두 ' + row.body, mentionAll: true })
+          // Everything before the call is a day older, so the tinted line also carries the date.
+          else if (path.endsWith('/messages') && row.seq < 5)
+            row.createdAt = new Date(Date.parse(row.createdAt) - 86400000).toISOString()
         }
         await route.fulfill({ response, json })
       }
@@ -2337,6 +2340,7 @@ async function review(owner, large) {
       await click('대화')
       await click(/신규 서비스 출시 준비/)
       await expect(page.locator('[data-mentioned]')).toContainText('@모두 모바일에서 체험 신청부터')
+      await expect(page.locator('[data-mentioned] .msw-day')).toBeVisible()
       await expect(page.getByRole('img', { name: '나를 멘션한 메시지' }).first()).toBeVisible()
       await inspect('mention-shown')
       await btn('알림').click()

@@ -68,8 +68,9 @@
 .msw-history [data-mentioned="true"] .mg-mention {
   background: var(--surface);
 }
-/* The tinted line lowers the contrast of the muted time, so it leans toward the text color. */
-.msw-history [data-mentioned="true"] .mg-bubble-line time {
+/* The tinted line lowers the contrast of the muted time and date, so they lean toward the text color. */
+.msw-history [data-mentioned="true"] .mg-bubble-line time,
+.msw-history [data-mentioned="true"] .msw-day time {
   color: color-mix(in srgb, var(--muted) 60%, var(--ink));
 }
 .mg-bubble[data-mine] .mg-mention {
