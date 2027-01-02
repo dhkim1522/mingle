@@ -26,7 +26,7 @@ import {
   useLoad,
   useReturnRefresh,
 } from './controls'
-import { dayProgress, daysBetween, dayWorked } from './home-day'
+import { dayProgress, daysBetween } from './home-day'
 import { mailTime } from './mail'
 import { CorrectionEditor } from './staff-attendance'
 import { closedState, end, start, useShiftClock } from './staff-clock'
@@ -82,19 +82,21 @@ function Punch({ clock, session, now }: { clock: Clock; session: Schema['Session
   const kept = active ?? finished
   const schedule = waiting && !active ? undefined : scheduleOf(work, kept)
   const wall = (value: string) => wallClock(value, zone)
+  const clockTime = (value: string) => wall(value).slice(11, 16)
   const progress =
     finished && !active && !waiting
-      ? dayWorked({ schedule, since: wall(start(finished)), until: wall(end(finished) ?? start(finished)) })
+      ? { from: clockTime(start(finished)), to: clockTime(end(finished) ?? start(finished)), done: 1 }
       : schedule &&
         (!active || hours) &&
         dayProgress({
           schedule,
           now,
-          planned: hours && { from: wall(hours.startsAt), to: wall(hours.endsAt) },
+          active:
+            active && hours
+              ? { since: wall(start(active)), from: wall(hours.startsAt), to: wall(hours.endsAt) }
+              : undefined,
           workdays: work?.workdays,
           daysOff: work?.daysOff,
-          onLeave: closed === 'leave',
-          over: closed === 'ended',
         })
   const pressable = leaving || (entering && !waiting && !finished)
   const title = active
@@ -136,7 +138,8 @@ function Punch({ clock, session, now }: { clock: Clock; session: Schema['Session
             </i>
             <div>
               <small>{progress.from}</small>
-              <strong>{progress.text}</strong>
+              {/* No button is left on these days, and this says why. */}
+              {closed && <strong>{closed === 'leave' ? '오늘은 휴가예요' : '근무 시간이 끝났어요'}</strong>}
               <small>{progress.to}</small>
             </div>
           </div>
