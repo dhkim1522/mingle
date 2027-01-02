@@ -58,8 +58,6 @@ export async function windowsDevice({ origin, line, title, closing }) {
   let browser
   let page
   const running = () => app && app.exitCode === null && !app.signalCode
-  /** Whether the app has a window on the screen. A hidden one has no main window for Windows. */
-  const shows = () => powershell(`(Get-Process -Id ${app.pid}).MainWindowHandle`) !== '0'
   /** Ends the app as the menu of its icon does. Closing the window would only hide it while notifications are on. */
   async function quit() {
     if (!running()) return
@@ -111,6 +109,13 @@ export async function windowsDevice({ origin, line, title, closing }) {
       socket.close()
     }
   }
+  async function until(check, ms = 15_000) {
+    for (const end = performance.now() + ms; ; await pause(300)) {
+      if (await check()) return true
+      if (performance.now() > end) return false
+    }
+  }
+  const turned = (state, ms) => until(async () => (await visibility().catch(() => undefined)) === state, ms)
   closing.push(async () => {
     await browser?.close().catch(() => {})
     if (running()) spawnSync('taskkill', ['/f', '/t', '/pid', String(app.pid)])
@@ -142,26 +147,29 @@ export async function windowsDevice({ origin, line, title, closing }) {
     async leave() {
       await browser.close()
       browser = undefined
-      for (let attempt = 0; shows(); attempt++) {
-        if (attempt > 15) throw Error('창을 닫아도 앱이 숨지 않음')
+      // The app has windows of its own that nobody sees, and needs them to be started again. Only the page knows
+      // whether its window is gone, and nothing may be closed after that.
+      for (let attempt = 0; !(await turned('hidden', 2000)); attempt++) {
+        if (attempt > 10) throw Error('창을 닫아도 앱이 숨지 않음')
         powershell(`[void](Get-Process -Id ${app.pid}).CloseMainWindow()`)
-        await pause(1000)
       }
       assert.ok(running(), '창을 닫아도 앱은 계속 실행된다')
-      await pause(1000)
-      assert.equal(await visibility(), 'hidden', '숨은 화면')
     },
-    /** Starting the app again brings the window back. */
+    /** Starting the app again brings the window back. If it does not, the next checks still get a working app. */
     async back() {
-      if (!shows()) {
-        const again = spawn(executable, { stdio: 'inherit' })
-        await Promise.race([once(again, 'exit'), pause(15_000)])
+      const again = spawn(executable, { stdio: 'inherit' })
+      await Promise.race([once(again, 'exit'), pause(15_000)])
+      if (await turned('visible', 15_000)) {
+        if (!browser) await connect()
+        return
       }
-      for (let attempt = 0; !shows(); attempt++) {
-        if (attempt > 15) throw Error('다시 실행해도 창이 나오지 않음')
-        await pause(1000)
-      }
-      if (!browser) await connect()
+      for (const one of [again, app])
+        if (one.exitCode === null) spawnSync('taskkill', ['/f', '/t', '/pid', String(one.pid)])
+      await until(() => !running())
+      await browser?.close().catch(() => {})
+      browser = undefined
+      await start()
+      throw Error('다시 실행해도 창이 나오지 않아 앱을 새로 켬')
     },
     async away() {
       everyWindow('MinimizeAll')
