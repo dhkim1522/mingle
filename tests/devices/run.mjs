@@ -119,6 +119,7 @@ async function ready(device) {
   if (mended) note(device, mended)
 }
 const cases = Object.fromEntries([...apps, 'web'].map((key) => [key, {}]))
+const skipped = {}
 const ran = []
 try {
   await rm(evidence, { recursive: true, force: true })
@@ -161,13 +162,15 @@ try {
   for (const key of [...targets, 'web'])
     for (const check of chosen.filter(
       // What only an app can do is left out where a browser stands in for it.
-      ({ on, app, push }) =>
-        (on ? on.includes(key) : key !== 'web') &&
-        (!app || apps.includes(key)) &&
-        // A phone gets a push only on a machine that has the key of Firebase.
-        (!push || key === 'windows' || devices[key].push),
+      ({ on, app }) => (on ? on.includes(key) : key !== 'web') && (!app || apps.includes(key)),
     )) {
       if (stopping) break
+      // A phone gets a push only on a machine that has the key of Firebase. What such a machine found stays.
+      if (check.push && key !== 'windows' && !devices[key].push) {
+        skipped[key] ??= []
+        skipped[key].push(...check.ids)
+        continue
+      }
       // What only administrators do has no app. Those checks go through the server alone.
       const device = devices[key] ?? { title: '웹', shot: async () => {}, offline: async () => {} }
       const name = check.ids.join(' ')
@@ -268,7 +271,7 @@ try {
   await writeFile(
     join(evidence, 'result.json'),
     // A run of a few items says nothing about the others.
-    JSON.stringify({ devices: ran, some: Boolean(only), cases, notes, scenarios: results }, null, 2),
+    JSON.stringify({ devices: ran, some: Boolean(only), cases, skipped, notes, scenarios: results }, null, 2),
   )
   await stop()
   console.log('결과 · test-results/devices')

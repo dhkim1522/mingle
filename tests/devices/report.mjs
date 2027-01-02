@@ -40,17 +40,25 @@ function readResults(folder, before) {
     if (!(files.get(job)?.attempt > attempt)) files.set(job, { name, attempt })
   }
   const found = {}
+  const skipped = {}
   let some = false
   for (const { name } of files.values()) {
     const result = JSON.parse(readFileSync(join(folder, name), 'utf8'))
     some ||= Boolean(result.some)
+    for (const [app, ids] of Object.entries(result.skipped ?? {})) {
+      skipped[app] ??= []
+      skipped[app].push(...ids)
+    }
     for (const [app, cases] of Object.entries(result.cases)) {
       found[app] ??= {}
       for (const [id, state] of Object.entries(cases)) if (found[app][id] !== '실패') found[app][id] = state
     }
   }
   const all = { ...before }
-  for (const [app, cases] of Object.entries(found)) all[app] = some ? { ...before[app], ...cases } : cases
+  for (const [app, cases] of Object.entries(found)) {
+    const kept = Object.entries(before[app] ?? {}).filter(([id]) => some || skipped[app]?.includes(id))
+    all[app] = { ...Object.fromEntries(kept), ...cases }
+  }
   return all
 }
 
