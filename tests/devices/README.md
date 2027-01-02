@@ -2,7 +2,7 @@
 
 가상 회사의 관리자(맥북), 팀장(Windows), 팀원(iPhone), 다른 팀 직원(Android)이 각자 기기에서 대화·결재·권한 변경을 주고받는 흐름을 한 번에 확인한다. 계획과 시나리오 표는 [#324](https://github.com/dhkim1522/mingle/issues/324)에 있다. 확인할 항목 전체는 [체크리스트](checklist.md)에 있다.
 
-GitHub Actions의 [기기 시험](../../.github/workflows/devices.yml)이 앱이나 시험을 고친 PR과 매일 새벽 3시에 실행한다. 병합 조건에는 넣지 않는다. 아래 명령으로 Mac에서도 실행한다.
+GitHub Actions의 [기기 시험](../../.github/workflows/devices.yml)이 앱이나 시험을 고친 PR과 매일 새벽 3시에 실행한다. [로컬 러너](../../infra/runner/README.md)를 쓰는 동안에는 수동으로만 실행한다. 병합 조건에는 넣지 않는다. 아래 명령으로 Mac에서도 실행한다.
 
 ```sh
 pnpm run test:devices                          # 네 대 모두 이 Mac의 브라우저로 대신한다

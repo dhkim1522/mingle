@@ -22,7 +22,7 @@ jobs:
   # Decides once which optional steps the change needs. The jobs below read its outputs.
   scope:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.MINGLE_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 3
     outputs:
       product: ${{ steps.scope.outputs.product }}
@@ -44,7 +44,7 @@ jobs:
   product-part:
     name: ${{ github.event.pull_request.draft && 'draft-product' || 'product' }} (${{ matrix.part }})
     if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && inputs.only != 'visual'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.MINGLE_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -90,7 +90,7 @@ jobs:
     name: ${{ github.event.pull_request.draft && 'draft-product' || 'product' }}
     needs: product-part
     if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) && inputs.only != 'visual'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.MINGLE_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 2
     steps:
       - name: Require both product parts
@@ -105,7 +105,7 @@ jobs:
   rendering:
     name: ${{ github.event.pull_request.draft && 'draft-rendering' || 'rendering' }}
     if: (github.event_name != 'pull_request' || !github.event.pull_request.draft) && inputs.only != 'visual'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.MINGLE_RUNNER || 'ubuntu-24.04' }}
     needs: scope
     timeout-minutes: 10
     env:
@@ -156,7 +156,7 @@ jobs:
   visual-profile:
     name: ${{ inputs.only == 'visual' && 'capture-visual' || github.event.pull_request.draft && 'draft-visual' || 'visual' }} (${{ matrix.profile }})
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.MINGLE_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 10
     strategy:
       fail-fast: false
@@ -210,7 +210,7 @@ jobs:
     name: ${{ inputs.only == 'visual' && 'capture-visual' || github.event.pull_request.draft && 'draft-visual' || 'visual' }}
     needs: visual-profile
     if: always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.MINGLE_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 2
     steps:
       - name: Require both visual profiles
