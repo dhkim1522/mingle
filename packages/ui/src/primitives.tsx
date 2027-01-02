@@ -539,6 +539,7 @@ export function Tabs({
   items,
   active,
   icons,
+  counts,
   onChange,
 }: {
   label: string
@@ -546,16 +547,20 @@ export function Tabs({
   active: string
   /** Icons by item, for tabs that name a device or a view. */
   icons?: Record<string, LucideIcon>
+  /** How many an item holds, written after its name. Nothing for none. */
+  counts?: Record<string, number>
   onChange: (item: string) => void
 }) {
   return (
     <fieldset className="mg-tabs" aria-label={label}>
       {items.map((t) => {
         const Icon = icons?.[t]
+        const count = counts?.[t]
         return (
           <button type="button" key={t} aria-pressed={t === active} onClick={() => onChange(t)}>
             {Icon && <Icon aria-hidden />}
             {t}
+            {!!count && ` ${count > 99 ? '99+' : count}`}
           </button>
         )
       })}

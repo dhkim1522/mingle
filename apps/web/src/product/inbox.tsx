@@ -24,6 +24,7 @@ import { appPush } from './device'
 import { ListEnd } from './list-end'
 import { RequestCard } from './staff-common'
 import { ShiftReviewDialog } from './staff-gaps'
+import { unreadText } from './unread'
 import {
   type Directory,
   dayAt,
@@ -539,7 +540,7 @@ export function Inbox({
   }
   const filtered = data.rows ?? []
   const chosen = Object.entries(kinds).find(([kind]) => kind === filter)?.[1]
-  const unreadLabel = data.count ? `안 읽음 ${data.count}` : '안 읽음'
+  const unreadLabel = data.count ? `안 읽음 ${unreadText(data.count)}` : '안 읽음'
   const today = wallClock(new Date().toISOString(), session.timeZone).slice(0, 10)
   const yesterday = dayAt(today, -1)
   const byDay = new Map<string, Item[]>()

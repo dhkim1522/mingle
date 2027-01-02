@@ -42,6 +42,7 @@
 - [설명 문구 최소화](topics/ux-explanation.md)
 - [계정 발급과 이메일 항목](topics/accounts.md)
 - [알림 목록 배치](topics/notifications.md)
+- [안 읽음 표시](topics/unread.md)
 - [캡처 편집](topics/capture-editing.md)
 - [앱 제작 방식, 로그인 유지, 코드 서명](topics/apps.md)
 - [날짜 칸의 빈 상태](topics/date-input.md)

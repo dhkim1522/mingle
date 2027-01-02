@@ -44,6 +44,14 @@
 
 - 관리자가 Intune으로 휴대폰 알림의 제목을 빼고 내용을 “You have a new message”로 바꿀 수 있다. — [Teams 모바일 관리](https://learn.microsoft.com/en-us/intune/app-management/configuration/configure-teams-mobile)
 
+## 안 읽음 표시
+
+조사일 2027-01-02.
+
+- 모바일 하단 채팅에는 빨간 숫자, 대화 목록에는 보라색 점과 굵은 이름을 둔다. — [앱 스토어 화면](https://apps.apple.com/kr/app/id1113153706)
+- 2026년 5~6월에 바꿈: 배지 숫자에 들어가는 대화에 보라색 점을 붙이고, 목록의 멘션·중요 표시를 없앤다. — [MC1268911 사본(2차)](https://mc.merill.net/message/MC1268911)
+- 알림을 끈 채팅은 배지 숫자에서 뺀다. 숫자는 메시지 수가 아니라 대화 수다. 채팅 목록 위에 모두 읽음이 있다. — [배지 숫자](https://support.microsoft.com/en-us/office/catch-up-with-and-manage-badge-count-activity-in-microsoft-teams-d55a5249-8f72-4f99-9d2a-04fe4b9d68ce)
+
 ## 확인 필요
 
 - 원문을 연 뒤 목록 칸이 유지된다는 직접 문장은 없다(‘right pane’ 표현에서 판단).

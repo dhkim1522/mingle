@@ -136,7 +136,8 @@
   top: 7px;
   right: 20%;
   border-radius: 50%;
-  background: var(--danger);
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface);
   width: 8px;
   height: 8px;
 }
@@ -443,6 +444,10 @@
     max-width: 85px;
     gap: 4px;
     white-space: nowrap;
+  }
+  .msw-rail .msw-count {
+    top: 0;
+    left: calc(50% + 7px);
   }
   .msw-rail > .msw-more {
     display: grid;
