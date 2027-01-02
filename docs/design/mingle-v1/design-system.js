@@ -642,7 +642,7 @@ globalThis.designSystem = {
     [
       '인증과 권한 안내',
       `카드 최대 폭 ${geometry.entryMaxWidth.pc}px, 반경 ${geometry.entryRadius.pc}px, 여백은 PC ${geometry.entryPaddingY.pc} / ${geometry.entryPaddingX.pc}, 모바일 ${geometry.entryPaddingY.mobile} / ${geometry.entryPaddingX.mobile}입니다. 로고·그림·제목 간격 14px, 큰 묶음 사이 24px, 주 버튼 높이 48px입니다. 제목·설명·계정 안내와 아이콘은 가운데, 필드명과 입력값은 왼쪽에 맞춥니다.`,
-      ['login', 'first-login', 'no-access', 'expired'],
+      ['login', 'first-login', 'no-access', 'expired', 'member-changed'],
     ],
     [
       '대화와 답장',

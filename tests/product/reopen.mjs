@@ -223,11 +223,10 @@ export async function reopen(origin, keys, browser) {
       { roles: { admin: false, hrAll: false, hrTeamIds: [], leadTeamIds: [team.id] } },
       row.etag,
     )
+    // The open screen hears who ended the sign-in, and says so until the person goes on.
+    await expect(second.getByRole('heading', { name: '관리자가 내 정보를 변경했어요' })).toBeVisible()
     await returnToTab(second)
-    await second
-      .getByRole('button', { name: '다시 로그인' })
-      .or(second.locator('input[name=email]'))
-      .waitFor()
+    await second.getByRole('button', { name: '다시 로그인' }).waitFor()
     await expect(second.getByText(mark)).toHaveCount(0)
     await answers.release()
   } finally {

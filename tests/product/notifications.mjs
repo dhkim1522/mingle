@@ -433,9 +433,9 @@ export async function notificationPreferences(browser, origin, keys) {
 
     // Opening an item always closes the list. Reopening it keeps the tab and kind.
     await panel.getByLabel('알림 종류').selectOption('task')
-    // Run in one go, the checks before this leave more than the tab has room for.
-    const tab = (count) => `안 읽음 ${count > 99 ? '99+' : count}`
-    await button(tab(unreadCount), panel).click()
+    // The tab shortens what is over 99, which a run in one piece reaches.
+    const unreadTab = (count) => button(`안 읽음 ${count > 99 ? '99+' : count}`, panel)
+    await unreadTab(unreadCount).click()
     const task = panel.locator('.msw-notification').filter({ hasText: title })
     await expect(task).toHaveAccessibleDescription('안 읽음')
     assert.ok(await task.evaluate((item) => item.scrollWidth <= item.clientWidth + 1))
@@ -446,7 +446,7 @@ export async function notificationPreferences(browser, origin, keys) {
     await expect(panel).toHaveCount(0)
     await button('알림').click()
     await expect(panel.getByLabel('알림 종류')).toHaveValue('task')
-    await expect(button(tab(unreadCount - 1), panel)).toHaveAttribute('aria-pressed', 'true')
+    await expect(unreadTab(unreadCount - 1)).toHaveAttribute('aria-pressed', 'true')
     await expect(button('알림')).toHaveAttribute('aria-description', `안 읽음 ${unreadCount - 1}건`)
     await expect(task).toHaveCount(0)
     await button('전체', panel).click()
