@@ -138,6 +138,14 @@ button {
   padding: 0;
   border: 0;
 }
+/* A finger that stays for a moment would select the name of the button and open the menu to copy it.
+   A mouse can still drag over rows that are buttons, and copy them with the rest. */
+@media (pointer: coarse) {
+  button {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
 a {
   color: inherit;
   text-decoration: none;
