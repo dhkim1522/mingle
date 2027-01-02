@@ -116,7 +116,7 @@ test('운영자 계정이 바뀌면 비밀번호 메일을 끈 시범판에서�
     sent.push({ ...JSON.parse(options.body), key: options.headers['Idempotency-Key'] })
     return refused ? new Response('', { status: 500 }) : Response.json({ id: randomUUID() })
   })
-  t.mock.method(console, 'error', () => {})
+  const errors = t.mock.method(console, 'error', () => {})
   const rows = ['otpRegistered', 'recoveryCodeUsed', 'passwordChanged'].map((action) => ({
     id: randomUUID(),
     action,
@@ -155,9 +155,14 @@ test('운영자 계정이 바뀌면 비밀번호 메일을 끈 시범판에서�
     assert.ok(mail.text.includes('owner@mingle.test') && mail.text.includes('2027. 1. 2. 15:20'))
   }
 
-  // Without a recipient nothing is claimed, so the entries wait.
+  // Settings that do not fit are in the log, and the entry stays due.
+  const logged = errors.mock.callCount()
+  process.env.MINGLE_INQUIRY_TO = 'sales@example.com'
+  await drainMail(pool([rows[0]]))
+  delete process.env.MINGLE_INQUIRY_TO
   delete process.env.MINGLE_MAIL_TEST_TO
-  const waiting = [rows[0]]
-  await drainMail(pool(waiting))
-  assert.equal(waiting.length, 1)
+  await drainMail(pool([rows[0]]))
+  assert.equal(errors.mock.callCount(), logged + 2)
+  assert.equal(sent.length, rows.length + 1)
+  assert.equal(cleared.length, rows.length)
 })

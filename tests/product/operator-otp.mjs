@@ -139,12 +139,18 @@ async function server(origin, keys) {
     )
   }
   // Sending is over, and the refused change left nothing to send.
-  await fixture(origin, async (db) => {
-    const { rows } = await db.query(
-      "SELECT count(*)::int AS changes,count(mail_due)::int AS due FROM global_activity WHERE action='passwordChanged'",
-    )
-    assert.deepEqual(rows, [{ changes: 1, due: 0 }])
-  })
+  await fixture(origin, (db) =>
+    expect
+      .poll(
+        async () =>
+          (
+            await db.query(
+              "SELECT count(*)::int AS changes,count(mail_due)::int AS due FROM global_activity WHERE action='passwordChanged'",
+            )
+          ).rows,
+      )
+      .toEqual([{ changes: 1, due: 0 }]),
+  )
 
   const member = { email: address('yun'), password: keys.yun }
   await api(origin).post('/auth/login', { ...member, otp: '123456' }, 422)

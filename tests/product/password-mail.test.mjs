@@ -58,7 +58,7 @@ test('시범판은 계정별 등록 주소에만 공개 HTTPS 링크를 보내�
   const pool = {
     query: async (sql, params) => {
       if (params) sent.push(params)
-      return { rows: params ? [] : ready.splice(0, 1) }
+      return { rows: !params && sql.startsWith('UPDATE accounts') ? ready.splice(0, 1) : [] }
     },
   }
   const requests = []

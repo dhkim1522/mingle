@@ -337,15 +337,6 @@ async function sendAccountMails(pool: Pool) {
 }
 /** Needs no password links: the operator's mail goes to an address from the server's settings. */
 async function sendOperatorNotices(pool: Pool) {
-  let recipient: string
-  try {
-    recipient = inquiryRecipient()
-    deliverySettings(recipient)
-  } catch (error) {
-    // Mail is not set up here. The entry stays in the operator's history.
-    if (error instanceof ApiFailure) return
-    throw error
-  }
   for (let i = 0; i < 40; i++) {
     const {
       rows: [row],
@@ -357,7 +348,7 @@ async function sendOperatorNotices(pool: Pool) {
      RETURNING g.id,g.action,g.at,a.email`)
     if (!row) return
     try {
-      await deliver(row.id, recipient, 'operator-' + row.action, operatorMessage(row))
+      await deliver(row.id, inquiryRecipient(), 'operator-' + row.action, operatorMessage(row))
       await pool.query('UPDATE global_activity SET mail_due=NULL WHERE id=$1', [row.id])
     } catch (error) {
       console.error('Operator mail delivery deferred', reason(error))
