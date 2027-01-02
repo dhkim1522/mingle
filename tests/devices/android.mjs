@@ -166,6 +166,9 @@ export async function androidDevice({ origin, line, title, show, closing }) {
     // Scrolls there and waits until the press would reach it.
     await found.click({ trial: true, timeout: wait })
     const { x, y, width, height } = await found.boundingBox()
+    const { ratio, wide } = await page.evaluate(() => ({ ratio: devicePixelRatio, wide: innerWidth }))
+    const [left, top] = await corner(wide)
+    const at = [left + (x + width / 2) * ratio, top + (y + height / 2) * ratio]
     const pressed = page
       .evaluate(() =>
         new Promise((done) => {
@@ -175,52 +178,38 @@ export async function androidDevice({ origin, line, title, show, closing }) {
       )
       // The press may lead to another page, also before the phone has answered that it was made.
       .catch(() => {})
-    await finger(x + width / 2, y + height / 2)
+    await shell(`input tap ${at.map(Math.round).join(' ')}`)
     await pressed
   }
-  /** Touches this spot of the page. */
-  async function finger(x, y) {
-    const { ratio, wide } = await page.evaluate(() => ({ ratio: devicePixelRatio, wide: innerWidth }))
-    const [left, top] = await corner(wide)
-    await shell(`input tap ${Math.round(left + x * ratio)} ${Math.round(top + y * ratio)}`)
-  }
   /** A check types and presses at once. A person presses when the keyboard has come up or gone, and nothing moves. */
-  async function keyboardSettled() {
-    const settle = () =>
-      page
-        .evaluate(async () => {
-          const pass = () => new Promise((done) => setTimeout(done, 50))
-          const field = document.activeElement
-          // A date has a picker instead of the keyboard.
-          const words = ['text', 'search', 'email', 'password', 'tel', 'url', 'number']
-          const typing = field?.matches('textarea') || (field?.matches('input') && words.includes(field.type))
-          globalThis.mingleTestKeyboard ??= { full: innerHeight }
-          const seen = globalThis.mingleTestKeyboard
-          seen.full = Math.max(seen.full, innerHeight)
-          const waits = () => Boolean(typing) === (innerHeight === seen.full)
-          for (let n = 0; n < 20 && seen.field !== field && waits(); n++) await pass()
-          const first = seen.field !== field
-          seen.field = field
-          for (let n = 0, was = innerHeight; n < 3; n++) {
-            await pass()
-            if (innerHeight !== was) n = 0
-            was = innerHeight
-          }
-          // Only now, as a slow keyboard may have come up after all and moved the field.
-          const { x, y, width, height } = field.getBoundingClientRect()
-          const silent = first && typing && waits() && !field.readOnly && width && height
-          return silent ? { x: x + width / 2, y: y + height / 2 } : undefined
-        })
-        // The page is on its way to another one, which the press waits for.
-        .catch(() => {})
-    const field = await settle()
-    if (!field) return
-    // A field that the app or the check itself put the cursor in has no keyboard until the first touch anywhere,
-    // and would then push away the button under the finger. A person has touched the field to type.
-    await finger(field.x, field.y)
-    await page.evaluate(() => delete globalThis.mingleTestKeyboard.field).catch(() => {})
-    await settle()
-  }
+  const keyboardSettled = () =>
+    page
+      .evaluate(async () => {
+        const pass = () => new Promise((done) => setTimeout(done, 50))
+        const field = document.activeElement
+        // A date has a picker instead of the keyboard.
+        const words = ['text', 'search', 'email', 'password', 'tel', 'url', 'number']
+        const typing = Boolean(
+          field?.matches('textarea') || (field?.matches('input') && words.includes(field.type)),
+        )
+        globalThis.mingleTestKeyboard ??= { full: innerHeight }
+        const seen = globalThis.mingleTestKeyboard
+        seen.full = Math.max(seen.full, innerHeight)
+        const waits = () => typing === (innerHeight === seen.full)
+        for (let n = 0; n < 20 && seen.field !== field && waits(); n++) await pass()
+        seen.field = field
+        // A field that the app or the check itself put the cursor in has no keyboard until the first touch
+        // anywhere, and would then push away the button under the finger. Pressing a button takes the cursor out
+        // of the field in any case, so it leaves a moment sooner.
+        if (typing && waits()) field.blur()
+        for (let n = 0, was = innerHeight; n < 3; n++) {
+          await pass()
+          if (innerHeight !== was) n = 0
+          was = innerHeight
+        }
+      })
+      // The page is on its way to another one, which the press waits for.
+      .catch(() => {})
   const front = async () =>
     (await shell('dumpsys activity activities')).match(/topResumedActivity=.* (\S+)\//)?.[1]
   /** Presses what the phone itself shows, such as its question or a notification. */
